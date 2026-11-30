@@ -49,6 +49,7 @@ export function getPublicModuleLinks(
 
   return Object.entries(moduleRegistry)
     .filter(([slug, module]) => {
+      if (module.adminOnly) return false;
       const setting = visibility[slug];
       return setting
         ? setting.enabled && setting.isPublic

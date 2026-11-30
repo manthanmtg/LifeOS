@@ -31,6 +31,7 @@ import {
   type InteractionType,
 } from "../types";
 import PersonDocuments from "./PersonDocuments";
+import PersonLoans from "@/modules/lending/PersonLoans";
 import {
   getBirthdayDisplay,
   getBirthdayDetails,
@@ -438,6 +439,7 @@ export default function PersonProfile({
 
         {/* Moments */}
         <div className="lg:col-span-2 space-y-4">
+          <PersonLoans key={person._id} personId={person._id} />
           <div className="bg-zinc-900/40 border border-zinc-800/40 rounded-2xl p-5">
             <div className="flex items-center justify-between mb-5">
               <div>

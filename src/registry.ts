@@ -2,6 +2,7 @@ interface ModuleConfig {
   name: string;
   icon: string;
   defaultPublic: boolean;
+  adminOnly?: boolean;
   contentType: string; // The module_type used in the content collection
   description: string;
   tags: string[];
@@ -56,6 +57,16 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     contentType: "emi_loan",
     description: "Manage loans, EMIs, payoff schedules, and balances.",
     tags: ["loan", "emi", "debt", "payments"],
+  },
+  lending: {
+    name: "Lending",
+    icon: "HandCoins",
+    defaultPublic: false,
+    adminOnly: true,
+    contentType: "lending_loan",
+    description:
+      "Track money lent to People contacts and the repayments you receive.",
+    tags: ["loans", "borrowers", "repayments", "outstanding"],
   },
   calculators: {
     name: "Calculators",

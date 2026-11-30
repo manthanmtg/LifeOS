@@ -1,3 +1,9 @@
+import { ObjectId } from "mongodb";
+import {
+  BorrowerIdSchema,
+  LENDING_TYPE,
+  LendingLoanSchema,
+} from "@/modules/lending/model";
 import { NextRequest } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { ApiSuccess, ApiError } from "@/lib/api-response";
@@ -55,6 +61,35 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const content: Record<string, unknown>[] | undefined = body.data.content;
+    let contentDocs = content?.map(stripMongoId);
+    if (content?.some((document) => document.module_type === LENDING_TYPE)) {
+      const borrowerIds = new Map<string, ObjectId>();
+      contentDocs = content.map((document) => {
+        const restored = stripMongoId(document);
+        const oldId = BorrowerIdSchema.safeParse(document._id);
+        if (document.module_type !== "person" || !oldId.success)
+          return restored;
+
+        const _id = new ObjectId();
+        borrowerIds.set(oldId.data, _id);
+        return { ...restored, _id };
+      });
+
+      for (const document of contentDocs) {
+        if (document.module_type !== LENDING_TYPE) continue;
+        const loan = LendingLoanSchema.safeParse(document.payload);
+        if (!loan.success)
+          return ApiError("Backup contains an invalid lending record.", 400);
+        const borrower = borrowerIds.get(loan.data.borrower_id);
+        document.payload = {
+          ...loan.data,
+          borrower_id: borrower?.toHexString() ?? loan.data.borrower_id,
+        };
+        document.is_public = false;
+      }
+    }
+
     const db = await getDb();
     const results: Record<string, number> = {};
 
@@ -73,15 +108,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Restore content collection
-    if (body.data.content && Array.isArray(body.data.content)) {
+    if (contentDocs) {
       await db.collection("content").deleteMany({});
-      if (body.data.content.length > 0) {
-        const docs = body.data.content.map((d: Record<string, unknown>) =>
-          stripMongoId(d),
-        );
-        await db.collection("content").insertMany(docs);
+      if (contentDocs.length > 0) {
+        await db.collection("content").insertMany(contentDocs);
       }
-      results.content = body.data.content.length;
+      results.content = contentDocs.length;
     }
 
     // Restore metrics collection

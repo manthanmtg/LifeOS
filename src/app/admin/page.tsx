@@ -27,6 +27,10 @@ const widgetImports: Record<string, ComponentType> = {
     ssr: false,
     loading: () => <WidgetSkeleton />,
   }),
+  lending: dynamic(() => import("@/modules/lending/Widget"), {
+    ssr: false,
+    loading: () => <WidgetSkeleton />,
+  }),
   calculators: dynamic(() => import("@/modules/calculators/Widget"), {
     ssr: false,
     loading: () => <WidgetSkeleton />,

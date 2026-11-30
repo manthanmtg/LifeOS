@@ -781,9 +781,12 @@ export default function SettingsPage() {
                   {moduleOrder.map((key) => {
                     const mod = moduleRegistry[key];
                     if (!mod) return null;
-                    const state = config?.moduleRegistry?.[key] || {
-                      enabled: true,
-                      isPublic: mod.defaultPublic ?? false,
+                    const state = {
+                      enabled: config.moduleRegistry?.[key]?.enabled ?? true,
+                      isPublic:
+                        !mod.adminOnly &&
+                        (config.moduleRegistry?.[key]?.isPublic ??
+                          mod.defaultPublic),
                     };
                     return (
                       <Reorder.Item
@@ -826,11 +829,13 @@ export default function SettingsPage() {
                           <button
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => toggleModule(key, "isPublic")}
-                            disabled={!state.enabled}
+                            disabled={!state.enabled || mod.adminOnly}
                             aria-label={
-                              state.isPublic
-                                ? `Hide ${mod.name} from public visitors`
-                                : `Show ${mod.name} to public visitors`
+                              mod.adminOnly
+                                ? `${mod.name} is private`
+                                : state.isPublic
+                                  ? `Hide ${mod.name} from public visitors`
+                                  : `Show ${mod.name} to public visitors`
                             }
                             className={cn(
                               "flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",
@@ -880,9 +885,12 @@ export default function SettingsPage() {
                   {sortedModuleKeys.map((key) => {
                     const mod = moduleRegistry[key];
                     if (!mod) return null;
-                    const state = config?.moduleRegistry?.[key] || {
-                      enabled: true,
-                      isPublic: mod.defaultPublic ?? false,
+                    const state = {
+                      enabled: config.moduleRegistry?.[key]?.enabled ?? true,
+                      isPublic:
+                        !mod.adminOnly &&
+                        (config.moduleRegistry?.[key]?.isPublic ??
+                          mod.defaultPublic),
                     };
                     return (
                       <div
@@ -940,11 +948,13 @@ export default function SettingsPage() {
                         <div className="flex items-center gap-2 shrink-0">
                           <button
                             onClick={() => toggleModule(key, "isPublic")}
-                            disabled={!state.enabled}
+                            disabled={!state.enabled || mod.adminOnly}
                             aria-label={
-                              state.isPublic
-                                ? `Hide ${mod.name} from public visitors`
-                                : `Show ${mod.name} to public visitors`
+                              mod.adminOnly
+                                ? `${mod.name} is private`
+                                : state.isPublic
+                                  ? `Hide ${mod.name} from public visitors`
+                                  : `Show ${mod.name} to public visitors`
                             }
                             className={cn(
                               "flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",

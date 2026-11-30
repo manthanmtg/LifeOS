@@ -1,3 +1,4 @@
+import { LENDING_TYPE } from "@/modules/lending/model";
 import { getDb } from "@/lib/mongodb";
 import { SchemaRegistry } from "@/lib/schemas";
 import { ContentDocument } from "@/lib/types";
@@ -29,12 +30,13 @@ export async function GET(request: Request) {
     if (
       !isAdmin &&
       module_type &&
-      WARRANTY_DOMAIN_MANAGED_TYPES.has(module_type)
+      (module_type === LENDING_TYPE ||
+        WARRANTY_DOMAIN_MANAGED_TYPES.has(module_type))
     ) {
       return ApiError("Unauthorized", 401);
     }
 
-    const query: Record<string, string | boolean> = {};
+    const query: Record<string, unknown> = {};
     if (module_type) query.module_type = module_type;
 
     if (isAdmin) {
@@ -45,6 +47,7 @@ export async function GET(request: Request) {
     } else {
       // General public can ONLY see public content
       query.is_public = true;
+      if (!module_type) query.module_type = { $ne: LENDING_TYPE };
     }
 
     const db = await getDb();
@@ -74,6 +77,12 @@ export async function POST(request: Request) {
       return ApiError("module_type is required", 400);
     }
 
+    if (module_type === LENDING_TYPE) {
+      return ApiError(
+        "Use the dedicated lending API for this module_type",
+        400,
+      );
+    }
     if (DOMAIN_MANAGED_TYPES.has(module_type)) {
       return ApiError(
         "Use the dedicated expense-spaces API for this module_type",

@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { CircleAlert, HandCoins } from "lucide-react";
+import WidgetCard from "@/components/dashboard/WidgetCard";
+import {
+  WidgetHighlight,
+  WidgetStat,
+} from "@/components/dashboard/widget-primitives";
+import { formatAmount, LENDING_TYPE } from "./model";
+
+interface Summary {
+  totalOutstanding: number;
+  openCount: number;
+}
+
+export default function LendingWidget() {
+  const [summary, setSummary] = useState<Summary>();
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/widgets/summary?module_type=${LENDING_TYPE}`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (response.ok) {
+          const { data } = await response.json();
+          if (!controller.signal.aborted) setSummary(data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  return (
+    <WidgetCard
+      title="Lending"
+      href="/admin/lending"
+      icon={HandCoins}
+      loading={loading}
+    >
+      {summary ? (
+        <div className="space-y-3">
+          <WidgetStat
+            value={formatAmount(summary.totalOutstanding)}
+            label="Total outstanding"
+          />
+          <WidgetHighlight
+            icon={HandCoins}
+            text={`${summary.openCount} open ${summary.openCount === 1 ? "loan" : "loans"}`}
+          />
+        </div>
+      ) : (
+        !loading && (
+          <WidgetHighlight
+            icon={CircleAlert}
+            text="Unable to load lending summary"
+            variant="warning"
+          />
+        )
+      )}
+    </WidgetCard>
+  );
+}

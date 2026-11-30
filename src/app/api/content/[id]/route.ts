@@ -1,3 +1,4 @@
+import { LENDING_TYPE } from "@/modules/lending/model";
 import { getDb } from "@/lib/mongodb";
 import { SchemaRegistry } from "@/lib/schemas";
 import { ContentDocument } from "@/lib/types";
@@ -46,6 +47,7 @@ export async function GET(
     // Security check for private documents
     if (
       !result.is_public ||
+      result.module_type === LENDING_TYPE ||
       WARRANTY_DOMAIN_MANAGED_TYPES.has(result.module_type)
     ) {
       const cookieStore = await cookies();
@@ -87,6 +89,9 @@ export async function PUT(
 
     const existing = await contentColl.findOne({ _id: contentObjectId });
     if (!existing) return ApiNotFound();
+    if (existing.module_type === LENDING_TYPE) {
+      return ApiError("Use the dedicated lending API for this content", 400);
+    }
     if (DOMAIN_MANAGED_TYPES.has(existing.module_type)) {
       return domainManagedError();
     }
@@ -155,6 +160,9 @@ export async function PATCH(
     const contentColl = db.collection<ContentDocument>("content");
     const existing = await contentColl.findOne({ _id: contentObjectId });
     if (!existing) return ApiNotFound();
+    if (existing.module_type === LENDING_TYPE) {
+      return ApiError("Use the dedicated lending API for this content", 400);
+    }
     if (DOMAIN_MANAGED_TYPES.has(existing.module_type)) {
       return domainManagedError();
     }
@@ -241,6 +249,9 @@ export async function DELETE(
       { projection: { module_type: 1 } },
     );
     if (!existing) return ApiNotFound();
+    if (existing.module_type === LENDING_TYPE) {
+      return ApiError("Use the dedicated lending API for this content", 400);
+    }
     if (DOMAIN_MANAGED_TYPES.has(existing.module_type)) {
       return domainManagedError();
     }

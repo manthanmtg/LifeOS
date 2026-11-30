@@ -165,8 +165,8 @@ describe("AdminHeader", () => {
       "Recurring Expenses",
       "Expense Spaces",
       "EMI Tracker",
+      "Lending",
       "Calculators",
-      "Reading",
     ];
 
     const mobileLinks = within(mobileNav).getAllByRole("link");

@@ -1,3 +1,4 @@
+import { LendingLoanSchema } from "@/modules/lending/model";
 import { z } from "zod";
 import { NotificationPreferencesSchema } from "@/lib/notifications/schemas";
 
@@ -1771,6 +1772,7 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   metric: MetricEventSchema,
   compass_task: CompassTaskSchema,
   emi_loan: EmiLoanSchema,
+  lending_loan: LendingLoanSchema,
   crop_history: CropHistorySchema,
   rain_area: RainAreaSchema,
   rain_entry: RainEntrySchema,

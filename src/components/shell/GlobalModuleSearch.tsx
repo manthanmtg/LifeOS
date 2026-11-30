@@ -35,6 +35,7 @@ import {
   Tv,
   Presentation,
   WalletCards,
+  HandCoins,
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -75,6 +76,7 @@ const IconMap: Record<string, LucideIcon> = {
   Tv,
   Presentation,
   WalletCards,
+  HandCoins,
   ShieldCheck,
 };
 

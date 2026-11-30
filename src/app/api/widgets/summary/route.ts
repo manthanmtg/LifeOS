@@ -1,3 +1,8 @@
+import {
+  LENDING_TYPE,
+  outstanding,
+  type LendingLoan,
+} from "@/modules/lending/model";
 import { getDb } from "@/lib/mongodb";
 import { ContentDocument, SystemConfig } from "@/lib/types";
 import { ApiSuccess, ApiError } from "@/lib/api-response";
@@ -397,6 +402,29 @@ export async function GET(request: Request) {
         updated_at: 1,
       },
     };
+
+    if (module_type === LENDING_TYPE) {
+      const records = await db
+        .collection<ContentDocument<LendingLoan>>("content")
+        .find(
+          { module_type },
+          {
+            projection: {
+              "payload.principal": 1,
+              "payload.repayments.amount": 1,
+            },
+          },
+        )
+        .toArray();
+      const balances = records.map(({ payload }) => outstanding(payload));
+      return ApiSuccess({
+        totalOutstanding: balances.reduce(
+          (total, balance) => total + balance,
+          0,
+        ),
+        openCount: balances.filter((balance) => balance > 0).length,
+      });
+    }
 
     const query: Record<string, unknown> = { module_type };
 

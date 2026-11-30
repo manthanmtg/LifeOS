@@ -35,6 +35,7 @@ import {
   Tv,
   Presentation,
   WalletCards,
+  HandCoins,
   ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,7 @@ const IconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Tv,
   Presentation,
   WalletCards,
+  HandCoins,
   ShieldCheck,
 };
 
