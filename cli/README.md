@@ -78,6 +78,41 @@ lifeoscli update expenses "$expense_id" --category Dining --version "$version"
 lifeoscli delete expenses "$expense_id" --version "$version" --yes
 ```
 
+## Using the CLI as an automation or agent
+
+The CLI is designed to be driven by scripts and AI agents, not just humans.
+Follow this order and nothing requires reading source code:
+
+1. **Install** — `pipx install https://<server>/api/cli/wheel`, or read
+   `GET /api/cli/install-info` for the version, checksum and exact commands.
+2. **Discover before acting** — `lifeoscli modules` shows every module's
+   status (`available` / `planned`) and `lifeoscli describe RESOURCE [ACTION]`
+   shows the method, required flags (`--version`, `--parent-id`), declared
+   filters, JSON Schema of the input and examples. `GET /api/cli/v1/capabilities`
+   returns the same contract as one machine-readable document.
+3. **Always use `--format json`** — success envelopes go to stdout, error
+   envelopes to stderr with empty stdout. Never parse the human tables.
+4. **Branch on exit codes** — 0 success (empty results are success), 2 bad
+   input or unknown name (the `hint` carries closest-name suggestions),
+   3 token, 4 scope/module, 5 not found, 6 conflict, 7 planned/ineligible,
+   8 server disabled or incompatible, 9 transport/5xx, 130 interrupt. A
+   rejected operation (exit 7) is different from a failed write (exit 6).
+5. **Handle writes safely** — updates and deletes need the observed
+   `version` token: `get` the record, then pass `--version` (or embed a
+   `version` key in `--input`). On exit 6, re-read and retry — never repeat
+   the mutation blindly. On a transport failure during a write, the CLI says
+   _"The server may have saved this change"_: list or get before repeating.
+   POSTs are never auto-retried; idempotent reads retry twice with backoff
+   on 429/502/503/504.
+6. **Headless rules** — when stdin or stdout is redirected, `--version` (or a
+   `version` key in `--input`) is mandatory for versioned mutations and
+   `--yes` is mandatory for destructive commands. Confirmation prompts can
+   never substitute for a write-capable token.
+7. **Authenticate from the environment** — set both `LIFEOS_SERVER` and
+   `LIFEOS_TOKEN` from your secret store; they must agree on the origin or
+   the client refuses to send. Tokens come from Settings → CLI; rotation
+   invalidates every copy immediately.
+
 ## Grammar
 
 - `lifeoscli auth login|status|logout`
@@ -94,22 +129,31 @@ Updates and deletes use the observed `version` token. Interactive sessions fetch
 
 Human-readable tables go to a terminal; JSON goes to stdout when piped or when `--format json` is passed. Errors print a JSON envelope to stderr with empty stdout and a stable exit code:
 
-| Exit | Meaning |
-| ---- | ------- |
-| 0 | Success (empty results are still success) |
-| 2 | Invalid input / unknown resource or action |
-| 3 | Invalid or missing token |
-| 4 | Insufficient scope or disabled module |
-| 5 | Record not found |
-| 6 | Conflict — refresh and review the record |
-| 7 | Action not eligible or planned |
-| 8 | Compatibility — feature disabled or wrong server |
-| 9 | Rate limited, service unavailable or transport failure |
-| 130 | Interrupted |
+| Exit | Meaning                                                |
+| ---- | ------------------------------------------------------ |
+| 0    | Success (empty results are still success)              |
+| 2    | Invalid input / unknown resource or action             |
+| 3    | Invalid or missing token                               |
+| 4    | Insufficient scope or disabled module                  |
+| 5    | Record not found                                       |
+| 6    | Conflict — refresh and review the record               |
+| 7    | Action not eligible or planned                         |
+| 8    | Compatibility — feature disabled or wrong server       |
+| 9    | Rate limited, service unavailable or transport failure |
+| 130  | Interrupted                                            |
 
 ## Troubleshooting
 
 - **Exit 8, "did not return the CLI API envelope"** — the server URL is wrong, or the deployment explicitly set `LIFEOS_CLI_ENABLED=false`.
+
+## More documentation
+
+- **Wire contract as implemented** (envelopes, error codes, pagination,
+  version tokens, PAT lifecycle): `docs/cli-api.md` in the repository.
+- **Design history**: `cli_plan/` holds the original implementation plan and
+  delivery sequence; where it diverges from the shipped behavior (flag
+  default, wheel hosting, shipped wave-C actions), `docs/cli-api.md` and this
+  README are authoritative.
 - **Exit 3 after rotation** — the stored token was replaced. Run `auth login` again with a fresh token from Settings.
 - **Exit 6** — the record changed since you observed it. `get` the current record and retry.
 - **Exit 7 on a known action** — the action is planned (see `describe`) or requires the browser; the reason and UI path are printed.

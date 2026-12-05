@@ -1,0 +1,132 @@
+# LifeOS CLI API (v1) — wire contract
+
+Current as of commit `7724994`. This is the contract as **implemented**;
+`cli_plan/server.md` is the original design document and is superseded where
+noted (feature flag default, app-served wheel, wave-C expenses actions).
+
+The machine-readable source of truth is `GET /api/cli/v1/capabilities` — this
+document explains the shapes; the endpoint enumerates every resource, action,
+schema, filter and state.
+
+## Endpoints
+
+| Endpoint                                         | Auth                   | Purpose                                                                                |
+| ------------------------------------------------ | ---------------------- | -------------------------------------------------------------------------------------- |
+| `GET /api/cli/v1/session`                        | Bearer PAT             | Validate a token; returns `apiMajor`, `generationId`, `mode`, `expiresAt`              |
+| `GET /api/cli/v1/capabilities`                   | Bearer PAT             | Discovery: modules, resources, actions, schemas, filters, states                       |
+| `GET /api/cli/v1/resources/{resource}/{action}`  | Bearer PAT             | Read actions (query parameters)                                                        |
+| `POST /api/cli/v1/resources/{resource}/{action}` | Bearer PAT             | Writes and read-mode computations (JSON body)                                          |
+| `GET /api/cli/wheel`                             | none                   | 302 to the app-served wheel (`public/cli/…`) for `pipx install <server>/api/cli/wheel` |
+| `GET /api/cli/install-info`                      | none                   | `{version, wheelUrl, sha256, installCommand, …}`                                       |
+| `GET/POST/DELETE /api/admin/cli-token`           | Browser cookie session | PAT management (Settings panel); bearer tokens rejected                                |
+
+Feature gate: `LIFEOS_CLI_ENABLED` is **on by default**; set `false` to disable.
+Disabled deployments return 404 `CLI_DISABLED` on CLI routes and hide the
+Settings panel.
+
+## Authentication
+
+- Exactly one credential: `Authorization: Bearer lifeos_pat_…`. A cookie, a
+  JWT in the bearer header, or both together are rejected (401).
+- Clients should send `X-LifeOS-CLI-Version: 1`; a different API major is
+  rejected with 426 `INCOMPATIBLE_VERSION`. Omitting the header is tolerated.
+- Verification is constant-time against a stored SHA-256 digest; expired,
+  revoked, unknown and malformed tokens are indistinguishable (401).
+- Reads always hit the primary; revocation takes effect on the next request.
+  An already-authorized operation may finish.
+
+## Envelopes
+
+Success (HTTP 2xx):
+
+```json
+{
+  "success": true,
+  "data": { "…": "…" },
+  "meta": { "apiVersion": 1, "requestId": "req-uuid" }
+}
+```
+
+Lists use `data: [...]` plus `meta.nextCursor` (`null` at the end). Creates
+return 201. Every response carries `Cache-Control: private, no-store` and an
+`X-Request-Id` header.
+
+Failure (non-2xx):
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "CONFLICT",
+    "message": "The expense changed since it was observed…",
+    "resource": "expenses",
+    "action": "update",
+    "hint": "Get the current record and retry."
+  },
+  "meta": { "apiVersion": 1, "requestId": "req-uuid" }
+}
+```
+
+`details` carries field paths and constraints for validation failures — never
+the submitted values.
+
+## Error codes → HTTP → CLI exit
+
+| HTTP        | Code                                                      | Exit | Meaning                                                    |
+| ----------- | --------------------------------------------------------- | ---- | ---------------------------------------------------------- |
+| 400/413/422 | `INVALID_INPUT` / `INPUT_TOO_LARGE` / `VALIDATION_FAILED` | 2    | Bad input, oversized body (256 KiB cap), schema validation |
+| 401         | `INVALID_TOKEN`                                           | 3    | Missing/invalid/revoked/expired token                      |
+| 403         | `INSUFFICIENT_SCOPE` / `MODULE_DISABLED`                  | 4    | Read-only token on a write; module toggled off in Settings |
+| 404         | `RESOURCE_UNKNOWN` / `ACTION_UNKNOWN`                     | 2    | Unknown name; `hint` carries closest suggestions           |
+| 404         | `RECORD_NOT_FOUND`                                        | 5    | Missing id, wrong module, or missing parent                |
+| 409         | `CONFLICT`                                                | 6    | Observed version/settings are stale — re-read and retry    |
+| 422         | `MODULE_NOT_ELIGIBLE` / `ACTION_NOT_ELIGIBLE`             | 7    | Requires the browser; `hint` names the UI path             |
+| 501         | `ACTION_PLANNED`                                          | 7    | Not implemented yet; `hint` names the delivery wave        |
+| 404/426     | `CLI_DISABLED` / `INCOMPATIBLE_VERSION`                   | 8    | Feature off / client major mismatch                        |
+| 429/5xx     | `RATE_LIMITED` / `SERVICE_UNAVAILABLE` / `INTERNAL_ERROR` | 9    | Retry with backoff; `Retry-After` when known               |
+
+## Records, versions and concurrency
+
+- Records project as `{ id, version, is_public, created_at, updated_at,
+payload }`. `version` is an opaque `v1-<32 hex>` digest of the payload,
+  visibility and timestamps.
+- `update` and `delete` require the observed `version`. The mutation is
+  conditioned on the stored state, so a same-millisecond browser edit is
+  detected as 409 `CONFLICT` instead of being overwritten.
+- Undefined payload fields are stripped before storage so version digests
+  match after a Mongo round trip.
+
+## Pagination
+
+- Keyset by `(module_type, _id)` descending. `limit` default 50, max 100.
+- Cursor is opaque base64url encoding `{version, resource, lastKey, filter
+fingerprint}`. Reuse with different filters or across resources → 400.
+- Pages reflect live data; there is no snapshot guarantee.
+
+## Body limits
+
+- POST bodies are capped at 256 KiB (`INPUT_TOO_LARGE`, 413) and are streamed,
+  never fully buffered before the check.
+- Expenses `export` caps at 5,000 rows; narrow the filters to export more.
+
+## Module gating
+
+Actions check the owning module's admin enablement (missing config = enabled)
+before running, plus any declared dependencies (e.g. `lending` borrowers will
+require `people`). Disabled modules return 403 `MODULE_DISABLED`.
+
+## Personal access tokens
+
+Singleton credential in the Mongo `cli_credentials` collection
+(`_id: "admin"`), stored outside `system`/`content`/`metrics` so ordinary
+backups never contain token material.
+
+- Token: `lifeos_pat_` + 43 base64url chars (32 random bytes); only the
+  SHA-256 digest is stored.
+- `POST /api/admin/cli-token` with `expectedGeneration: null` issues the first
+  token (409 if one exists); with the observed generation it rotates. The
+  plaintext token appears exactly once, in the 201 response.
+- `DELETE` revokes by generation and keeps a tombstone; repeated revokes of
+  the same generation succeed; a stale generation against an active
+  credential returns 409.
+- Modes: `read` or `read/write` (write implies read). Lifetime: 30 or 90 days.

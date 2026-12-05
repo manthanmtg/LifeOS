@@ -146,6 +146,35 @@ Every data-fetching component must show a rich skeleton/shimmer loading state �
 
 When adding a new module, ensure both its `Widget.tsx` and `AdminView.tsx` follow this pattern. If a new page route is added, create a corresponding `loading.tsx`.
 
+### CLI (lifeoscli)
+
+The repo ships a Python CLI (`cli/`, package `lifeoscli`) backed by first-party server routes (`/api/cli/v1/*`). Full agent-facing usage guide: `cli/README.md` ("Using the CLI as an automation or agent"). Wire contract as implemented: `docs/cli-api.md` — that document and `cli/README.md` are authoritative; `cli_plan/` is the original design plan and is stale where noted.
+
+**File map**
+
+- `src/lib/cli/catalog.ts` — every module/action classified (`available` / `planned` / `ineligible` with reasons + waves). Registry parity with `src/registry.ts` is test-enforced in both directions.
+- `src/lib/cli/dispatch.ts` — guarded dispatcher: feature flag → client-version check → bearer auth → catalog resolution → module enablement → token mode → handler. Emits structured rollout logs (`logCliAccess`).
+- `src/lib/cli/token.ts` — PAT lifecycle (`cli_credentials` singleton, digest-only, generation-conditional rotation/revocation).
+- `src/lib/cli/version.ts` — version digests, keyset cursors, `stripUndefinedDeep` (BSON writes `undefined` as null; stripping keeps digests stable across round trips).
+- `src/lib/cli/adapters/expenses.ts` / `adapters/content.ts` — wave-A expenses actions and generic wave-B content CRUD.
+- `src/app/api/cli/v1/*`, `src/app/api/admin/cli-token/route.ts`, `src/app/api/cli/{wheel,install-info}/route.ts` — routes; `src/proxy.ts` routes the two boundaries before dev-bypass/CSRF handling.
+- `src/components/settings/CliAccessSettings.tsx` — Settings → CLI panel; hidden when the feature is disabled.
+- `public/cli/` — committed wheel + sdist served by the app; `cli/` — the Python client.
+
+**Test commands**
+
+- Server: `NODE_ENV=test pnpm vitest run src/lib/cli` (mock-Mongo based; helper in `src/lib/cli/__tests__/mongo-mock.ts`).
+- Client: `cd cli && python -m pytest && python -m ruff check .` (dev install: `pip install -e '.[dev]'`).
+- End-to-end: use a disposable Mongo database, never a developer's configured one.
+
+**Extension rules (enforced by tests — do not bypass)**
+
+1. Moving an action from `planned` to `available` requires, in the same change: the adapter handler, the catalog descriptor (input schema, filters, requirements), and tests covering happy path + failure modes. `available` actions must resolve to exactly one handler and vice versa.
+2. New registry modules must get a catalog entry in the same PR (registry-parity test fails otherwise).
+3. `planned`/`ineligible` actions always carry a concrete `reason`; ineligible ones also carry a browser `uiHint`.
+4. The client version in `src/lib/cli/release.ts` must match `cli/pyproject.toml` **and** the committed artifacts in `public/cli/` — after a version bump run `cd cli && python -m build && cp dist/* ../public/cli/` or the release test fails.
+5. Never log or echo record values, Authorization headers or token responses; rollout logs carry only ids, codes, status and duration.
+
 ## Code Style
 
 - `"use client"` directive on all interactive components
