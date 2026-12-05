@@ -650,13 +650,32 @@ export function CliAccessSettings() {
               </button>
             </div>
             <div className="rounded-xl bg-zinc-950/50 border border-zinc-800/60 p-3 font-mono text-xs text-zinc-400 space-y-1 overflow-x-auto">
-              <p className="flex items-center gap-1.5 text-zinc-500">
-                <Terminal className="w-3 h-3" />
-                Login example (token stays out of your shell history):
+              <p className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-zinc-500">
+                  <Terminal className="w-3 h-3" />
+                  Login example (token stays out of your shell history):
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void copyText(
+                      "login-example",
+                      `lifeoscli auth login --server ${window.location.origin} --token-stdin <<'EOF'\n${revealed}\nEOF`,
+                    )
+                  }
+                  aria-label="Copy login example"
+                  className="p-1 rounded-md text-zinc-400 hover:text-accent shrink-0"
+                >
+                  {copiedKey === "login-example" ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-success" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </p>
               <p>
-                lifeoscli auth login --server &lt;your-server-url&gt;
-                --token-stdin &lt;&lt;&apos;EOF&apos;
+                lifeoscli auth login --server {window.location.origin}{" "}
+                --token-stdin {"<<'EOF'"}
               </p>
               <p className="select-text">{revealed}</p>
               <p>EOF</p>
