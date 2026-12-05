@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Copy,
+  Download,
   Eye,
   EyeOff,
   KeyRound,
@@ -34,6 +35,14 @@ interface TokenMetadata {
   createdAt: string | null;
   expiresAt: string | null;
   lastUsedAt: string | null;
+}
+
+interface InstallInfo {
+  version: string;
+  wheelUrl: string;
+  installCommand: string;
+  altInstallCommand: string;
+  checksumsUrl: string | null;
 }
 
 type Phase = "loading" | "ready" | "disabled" | "error";
@@ -66,6 +75,8 @@ export function CliAccessSettings() {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [reloadHint, setReloadHint] = useState(false);
+  const [installInfo, setInstallInfo] = useState<InstallInfo | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const mountedRef = useRef(true);
 
   const load = useCallback(async () => {
@@ -102,6 +113,16 @@ export function CliAccessSettings() {
   useEffect(() => {
     mountedRef.current = true;
     void load();
+    // Install metadata lives on a public endpoint; load it alongside the
+    // credential state and hide the install section if unavailable.
+    fetch("/api/cli/install-info", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (mountedRef.current && d?.success && d.data) {
+          setInstallInfo(d.data as InstallInfo);
+        }
+      })
+      .catch(() => undefined);
     return () => {
       mountedRef.current = false;
       // Clear any revealed plaintext on unmount.
@@ -200,6 +221,16 @@ export function CliAccessSettings() {
     }
   };
 
+  const copyText = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      setCopiedKey(null);
+    }
+  };
+
   if (phase === "loading") {
     return (
       <section className="space-y-4" aria-busy="true">
@@ -251,6 +282,61 @@ export function CliAccessSettings() {
       )}
 
       <div className="bg-zinc-900/60 border border-zinc-400/20 rounded-3xl p-6 space-y-6">
+        {/* Install */}
+        {installInfo && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Download className="w-4 h-4 text-zinc-400" />
+              <h3 className="text-sm font-semibold text-zinc-200">
+                Install the CLI (v{installInfo.version})
+              </h3>
+            </div>
+            {(
+              [
+                {
+                  key: "install",
+                  text: installInfo.installCommand,
+                  alt: installInfo.altInstallCommand,
+                },
+                {
+                  key: "login",
+                  text: `lifeoscli auth login --server ${window.location.origin}`,
+                  alt: null,
+                },
+              ] as const
+            ).map((cmd) => (
+              <div
+                key={cmd.key}
+                className="flex items-center gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-3"
+              >
+                <code className="flex-1 font-mono text-xs text-zinc-300 overflow-x-auto no-scrollbar whitespace-nowrap">
+                  {cmd.text}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void copyText(cmd.key, cmd.text)}
+                  aria-label={`Copy ${cmd.key} command`}
+                  className="p-2 rounded-lg text-zinc-400 hover:text-accent shrink-0"
+                >
+                  {copiedKey === cmd.key ? (
+                    <CheckCircle2 className="w-4 h-4 text-success" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            ))}
+            <p className="text-xs text-zinc-500">
+              pipx isolates the client;{" "}
+              <code className="text-zinc-400">
+                {installInfo.altInstallCommand.split(" ").slice(0, 4).join(" ")}
+              </code>{" "}
+              works too. The wheel is a tagged repository release — the server
+              only redirects to it, so it can never drift from what CI verified.
+            </p>
+          </div>
+        )}
+
         {/* Current credential state */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           <div>

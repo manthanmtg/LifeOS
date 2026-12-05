@@ -4,6 +4,15 @@ Command line client for the [LifeOS](https://github.com/superset-sh/superset) pe
 
 ## Install
 
+**From a running server** (Settings → CLI also shows these commands):
+
+```sh
+pipx install https://lifeos.example/api/cli/wheel   # redirects to the release wheel
+```
+
+The server only redirects to the tagged release artifact — it never serves the
+wheel bytes, so installation can't drift from what CI built and verified.
+
 **Development** (from the repository):
 
 ```sh
