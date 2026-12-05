@@ -53,3 +53,4 @@ deno.lock
 
 # local git worktrees
 .worktrees/
+.superpowers/
