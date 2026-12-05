@@ -1,0 +1,551 @@
+"""Command implementations: capability lookup, typed flags, generic JSON.
+
+Grammar owned by ``main.py``:
+    lifeoscli auth login|status|logout
+    lifeoscli modules
+    lifeoscli describe RESOURCE [ACTION]
+    lifeoscli list|get|create|update|delete RESOURCE [ID]
+    lifeoscli run RESOURCE ACTION [ID]
+
+Business rules and persistence stay in TypeScript on the server; this
+module maps typed flags (for the Expenses adapter) and generic
+``--input FILE|-`` JSON onto the wire contract. Arbitrary resource names are
+parsed as data so a newer server's generic JSON actions work with this
+client. Catalog values are never turned into executable shell commands.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from typing import Any
+
+from . import output
+from .auth import Credentials
+from .errors import LocalError, ServerError
+
+# ---------------------------------------------------------------------------
+# Typed Expenses flags -> wire field names (ExpenseSchema).
+# ---------------------------------------------------------------------------
+
+EXPENSE_FLAGS: dict[str, tuple[str, str]] = {
+    "--amount": ("amount", "number"),
+    "--currency": ("currency", "string"),
+    "--description": ("description", "string"),
+    "--category": ("category", "string"),
+    "--date": ("date", "string"),
+    "--account": ("account", "string"),
+    "--merchant": ("merchant", "string"),
+    "--subcategory": ("subcategory", "string"),
+    "--type": ("type", "string"),
+    "--receipt-url": ("receipt_url", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
+    "expenses": EXPENSE_FLAGS,
+}
+
+# Destructive grammar verbs.
+DESTRUCTIVE_VERBS = {"delete"}
+
+# Actions that need the observed version (validated against the catalog).
+VERSIONED_ACTIONS = {"update", "delete"}
+
+
+def parse_decimal_amount(text: str) -> float:
+    """Parse CLI amount text with Decimal and validate finite positivity."""
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        value = Decimal(text.strip())
+    except InvalidOperation as error:
+        raise LocalError(2, f"Invalid amount: {text!r}") from error
+    if not value.is_finite():
+        raise LocalError(2, f"Amount must be finite: {text!r}")
+    if value <= 0:
+        raise LocalError(2, "Amount must be greater than 0.")
+    result = float(value)
+    if result <= 0 or result in (float("inf"), float("-inf")):
+        raise LocalError(2, "Amount must be a positive finite number.")
+    return result
+
+
+def load_input_object(spec: str | None) -> dict[str, Any] | None:
+    """Load ``--input FILE`` or ``--input -`` as a JSON object."""
+    if spec is None:
+        return None
+    if spec == "-":
+        raw = sys.stdin.read()
+    else:
+        try:
+            with open(spec, encoding="utf-8") as handle:
+                raw = handle.read()
+        except OSError as error:
+            raise LocalError(2, f"Cannot read input file: {error}") from error
+    return _parse_json_object(raw, spec)
+
+
+def _parse_json_object(raw: str, source: str) -> dict[str, Any]:
+    try:
+        parsed = json.loads(raw, object_pairs_hook=_reject_duplicate_keys)
+    except json.JSONDecodeError as error:
+        raise LocalError(2, f"{source}: invalid JSON: {error}") from error
+    if not isinstance(parsed, dict):
+        raise LocalError(2, f"{source}: input must be a JSON object.")
+    return parsed
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise LocalError(2, f"Duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def build_input(
+    resource: str,
+    action: str,
+    flags: dict[str, list[str]],
+    input_spec: str | None,
+) -> dict[str, Any] | None:
+    """Merge typed flags and generic JSON input; reject mixed modes."""
+    typed = None
+    flag_map = RESOURCE_FLAG_MAP.get(resource)
+    if flag_map:
+        unmapped = [flag for flag in flags if flag not in flag_map]
+        if unmapped:
+            raise LocalError(
+                2,
+                f"Unknown option(s): {', '.join(unmapped)}. "
+                "Run `lifeoscli describe " + resource + "` for the typed flags.",
+            )
+        typed = {}
+        for flag, values in flags.items():
+            mapping = flag_map.get(flag)
+            if mapping is None:
+                continue
+            field, kind = mapping
+            if kind == "repeat-string":
+                typed[field] = values
+            elif kind == "number":
+                if len(values) != 1:
+                    raise LocalError(2, f"{flag} must be given exactly once.")
+                typed[field] = parse_decimal_amount(values[0])
+            else:
+                if len(values) != 1:
+                    raise LocalError(2, f"{flag} must be given exactly once.")
+                typed[field] = values[0]
+
+    generic = load_input_object(input_spec)
+
+    if flag_map is None and flags:
+        raise LocalError(
+            2,
+            "Unknown options for a generic JSON action; use --input only.",
+        )
+    if typed and generic is not None:
+        raise LocalError(
+            2,
+            "Mixed input modes: use typed flags or --input, not both.",
+        )
+    if typed is not None and action == "update" and not typed:
+        raise LocalError(2, "Provide at least one field to update.")
+    return generic if generic is not None else typed
+
+
+def filters_from_args(
+    declared: list[str],
+    pairs: list[tuple[str, str]],
+) -> dict[str, str]:
+    """Validate repeatable --filter key=value against the descriptor."""
+    result: dict[str, str] = {}
+    for key, value in pairs:
+        if declared and key not in declared:
+            raise LocalError(
+                2,
+                f"Unknown filter {key!r}; declared filters: {', '.join(declared)}",
+            )
+        if key in result:
+            raise LocalError(2, f"Filter {key!r} repeated.")
+        result[key] = value
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Catalog access
+# ---------------------------------------------------------------------------
+
+
+def fetch_capabilities(client) -> dict[str, Any]:
+    envelope = client.request("GET", "/capabilities")
+    if not isinstance(envelope, dict) or envelope.get("success") is not True:
+        raise ServerError(
+            code="INTERNAL_ERROR",
+            message="Capabilities request failed.",
+            status=500,
+        )
+    output.require_envelope_success(envelope)
+    return envelope["data"]
+
+
+def find_resource(catalog: dict[str, Any], resource: str) -> dict[str, Any] | None:
+    for entry in catalog.get("resources", []):
+        if entry.get("name") == resource:
+            return entry
+    return None
+
+
+def find_action(resource_entry: dict[str, Any], action: str) -> dict[str, Any] | None:
+    for entry in resource_entry.get("actions", []):
+        if entry.get("name") == action:
+            return entry
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Headless / interactive guards
+# ---------------------------------------------------------------------------
+
+
+def is_headless() -> bool:
+    return not sys.stdin.isatty() or not sys.stdout.isatty()
+
+
+def require_yes(args: Any, destructive: bool) -> None:
+    """--yes is required for destructive commands when redirected."""
+    if not destructive:
+        return
+    if getattr(args, "yes", False):
+        return
+    if is_headless():
+        raise LocalError(
+            2,
+            "Refusing a destructive command without --yes while input or "
+            "output is redirected.",
+        )
+    answer = input("Proceed? Type 'yes' to confirm: ")
+    if answer.strip().lower() != "yes":
+        raise LocalError(2, "Aborted by the user.")
+
+
+def resolve_version_for_mutation(
+    client,
+    resource: str,
+    resource_entry: dict[str, Any],
+    action: str,
+    record_id: str | None,
+    args: Any,
+) -> str | None:
+    """Use the observed version; interactive users may fetch and confirm."""
+    action_entry = find_action(resource_entry, action)
+    requires = bool(action_entry and action_entry.get("requiresVersion"))
+    if not requires:
+        return getattr(args, "version", None)
+
+    explicit = getattr(args, "version", None)
+    if explicit:
+        return explicit
+    if is_headless():
+        raise LocalError(
+            2,
+            f"`{action}` requires an explicit --version in headless mode.",
+            hint="Run `lifeoscli get " + resource + " ID` to obtain the version.",
+        )
+    if not record_id:
+        raise LocalError(2, f"`{action}` requires a record id.")
+    envelope = client.request("GET", f"/resources/{resource}/get", query={"id": record_id})
+    data = (envelope.get("data") or {}) if isinstance(envelope, dict) else {}
+    observed = data.get("version")
+    if not observed:
+        raise LocalError(2, "The server did not return a version token.")
+    _confirm(
+        f"{action} {resource} {record_id} at version {observed[:12]}...",
+    )
+    return observed
+
+
+def _confirm(message: str) -> None:
+    if is_headless():
+        # Confirmation alone never grants write access; headless requires --yes.
+        raise LocalError(
+            2,
+            "Confirmation requires a terminal or explicit --yes.",
+        )
+    answer = input(f"{message} Proceed? Type 'yes' to confirm: ")
+    if answer.strip().lower() != "yes":
+        raise LocalError(2, "Aborted by the user.")
+
+
+# ---------------------------------------------------------------------------
+# Command handlers
+# ---------------------------------------------------------------------------
+
+
+def cmd_modules(args, client) -> int:
+    catalog = fetch_capabilities(client)
+    if output.is_machine_output(getattr(args, "format", None)):
+        modules = catalog.get("modules", [])
+        output.emit_json_success({"success": True, "data": modules})
+        return 0
+    rows = [
+        {
+            "slug": module.get("slug"),
+            "status": module.get("status"),
+            "reason": module.get("reason"),
+        }
+        for module in catalog.get("modules", [])
+    ]
+    output.render_table(rows, ["slug", "status", "reason"])
+    return 0
+
+
+def cmd_describe(args, client) -> int:
+    catalog = fetch_capabilities(client)
+    resource_name = args.resource
+    entry = find_resource(catalog, resource_name)
+    if entry is None:
+        names = [r.get("name") for r in catalog.get("resources", [])]
+        raise LocalError(
+            2,
+            f"Unknown resource {resource_name!r}.",
+            hint=f"Known resources: {', '.join(str(n) for n in names)}",
+        )
+    actions = entry.get("actions", [])
+    if getattr(args, "action", None):
+        action = find_action(entry, args.action)
+        if action is None:
+            raise LocalError(
+                2,
+                f"Unknown action {args.action!r} for {resource_name!r}.",
+                hint=f"Actions: {', '.join(a.get('name', '') for a in actions)}",
+            )
+        actions = [action]
+
+    if output.is_machine_output(getattr(args, "format", None)):
+        output.emit_json_success(
+            {"success": True, "data": {"resource": entry["name"], "actions": actions}}
+        )
+        return 0
+
+    sys.stdout.write(f"{entry['name']} — {entry.get('summary', '')}\n")
+    sys.stdout.write(f"owner: {entry.get('owner')}\n\n")
+    for action in actions:
+        state = action.get("state", "available")
+        sys.stdout.write(f"  {action.get('name')}  [{state}]  {action.get('method')}\n")
+        if state != "available":
+            sys.stdout.write(f"    reason: {action.get('reason')}\n")
+        if action.get("uiHint"):
+            sys.stdout.write(f"    ui: {action['uiHint']}\n")
+        requires = []
+        if action.get("requiresId"):
+            requires.append("ID")
+        if action.get("requiresParentId"):
+            requires.append("--parent-id ID")
+        if action.get("requiresVersion"):
+            requires.append("--version VERSION")
+        if requires:
+            sys.stdout.write(f"    requires: {', '.join(requires)}\n")
+        filters = action.get("filters") or []
+        if filters:
+            sys.stdout.write(
+                "    filters: "
+                + ", ".join(f.get("name", "") for f in filters)
+                + "\n"
+            )
+        if action.get("inputSchema"):
+            sys.stdout.write("    input: JSON object (see --input FILE)\n")
+        for example in action.get("examples") or []:
+            sys.stdout.write(f"    example: {example.get('command')}\n")
+    return 0
+
+
+def cmd_list(args, client) -> int:
+    resource = args.resource
+    catalog = fetch_capabilities(client)
+    entry = find_resource(catalog, resource)
+    action_entry = find_action(entry, "list") if entry else None
+    # Unknown resources fall through to the server so its catalog can
+    # answer with RESOURCE_UNKNOWN and the closest names.
+    if entry is not None and (
+        action_entry is None or action_entry.get("state") != "available"
+    ):
+        state = (action_entry or {}).get("state", "unknown")
+        raise ServerError(
+            code="ACTION_PLANNED" if state == "planned" else "ACTION_NOT_ELIGIBLE",
+            message=(action_entry or {}).get("reason")
+            or f"{resource} list is not available.",
+            status=501 if state == "planned" else 422,
+            resource=resource,
+            action="list",
+            hint=(action_entry or {}).get("uiHint"),
+        )
+    declared = (
+        [f.get("name", "") for f in action_entry.get("filters", [])]
+        if action_entry
+        else []
+    )
+    filters = filters_from_args(declared, list(getattr(args, "filter", []) or []))
+    query: dict[str, str] = {**filters}
+    if getattr(args, "limit", None):
+        query["limit"] = str(args.limit)
+    if getattr(args, "cursor", None):
+        query["cursor"] = args.cursor
+    envelope = client.request("GET", f"/resources/{resource}/list", query=query)
+    columns = (
+        action_entry.get("tableColumns") or ["id"]
+        if action_entry
+        else ["id"]
+    )
+    output.print_list_result(envelope, columns, getattr(args, "format", None))
+    return 0
+
+
+def cmd_get(args, client) -> int:
+    resource = args.resource
+    envelope = client.request(
+        "GET", f"/resources/{resource}/get", query={"id": args.id}
+    )
+    output.print_record_result(envelope, getattr(args, "format", None))
+    return 0
+
+
+def _build_body(
+    args,
+    resource: str,
+    action: str,
+    record_id: str | None,
+    version: str | None,
+    input_obj: dict[str, Any] | None,
+) -> dict[str, Any]:
+    body: dict[str, Any] = {}
+    if record_id:
+        body["id"] = record_id
+    if getattr(args, "parent_id", None):
+        body["parentId"] = args.parent_id
+    if version:
+        body["version"] = version
+    if input_obj is not None:
+        body["input"] = input_obj
+    return body
+
+
+def cmd_mutate(args, client, verb: str) -> int:
+    """create / update / delete."""
+    resource = args.resource
+    catalog = fetch_capabilities(client)
+    entry = find_resource(catalog, resource)
+    action_entry = find_action(entry, verb) if entry else None
+    if entry is not None and (
+        action_entry is None or action_entry.get("state") != "available"
+    ):
+        state = (action_entry or {}).get("state", "unknown")
+        raise ServerError(
+            code="ACTION_PLANNED" if state == "planned" else "ACTION_NOT_ELIGIBLE",
+            message=(action_entry or {}).get("reason")
+            or f"{resource} {verb} is not available.",
+            status=501 if state == "planned" else 422,
+            resource=resource,
+            action=verb,
+            hint=(action_entry or {}).get("uiHint"),
+        )
+    # Unknown resources fall through to the server (RESOURCE_UNKNOWN).
+
+    record_id = getattr(args, "id", None)
+    if action_entry.get("requiresId") and not record_id:
+        raise LocalError(2, f"`{verb}` requires a record id.")
+    if action_entry.get("requiresParentId") and not getattr(args, "parent_id", None):
+        raise LocalError(2, f"`{verb}` requires --parent-id.")
+
+    version = resolve_version_for_mutation(client, resource, entry, verb, record_id, args)
+    require_yes(args, verb in DESTRUCTIVE_VERBS)
+
+    input_obj = None
+    if verb in ("create", "update"):
+        input_obj = build_input(
+            resource, verb, dict(getattr(args, "flags", {}) or {}), getattr(args, "input", None)
+        )
+        if action_entry.get("inputSchema") and not input_obj:
+            raise LocalError(2, f"`{verb}` requires input: typed flags or --input FILE|-.")
+
+    body = _build_body(args, resource, verb, record_id, version, input_obj)
+    envelope = client.request(
+        "POST", f"/resources/{resource}/{verb}", json_body=body
+    )
+    output.print_record_result(envelope, getattr(args, "format", None))
+    return 0
+
+
+def cmd_run(args, client) -> int:
+    resource = args.resource
+    action = args.action
+    catalog = fetch_capabilities(client)
+    entry = find_resource(catalog, resource)
+    action_entry = find_action(entry, action) if entry else None
+    if entry is not None and (
+        action_entry is None or action_entry.get("state") != "available"
+    ):
+        state = (action_entry or {}).get("state", "unknown")
+        raise ServerError(
+            code="ACTION_PLANNED" if state == "planned" else "ACTION_NOT_ELIGIBLE",
+            message=(action_entry or {}).get("reason")
+            or "This action is not available from the CLI.",
+            status=501 if state == "planned" else 422,
+            resource=resource,
+            action=action,
+            hint=(action_entry or {}).get("uiHint"),
+        )
+    # Unknown resources fall through to the server (RESOURCE_UNKNOWN).
+
+    record_id = getattr(args, "id", None)
+    if action_entry.get("requiresId") and not record_id:
+        raise LocalError(2, f"`{action}` requires a record id.")
+    if action_entry.get("requiresParentId") and not getattr(args, "parent_id", None):
+        raise LocalError(2, f"`{action}` requires --parent-id.")
+
+    version = resolve_version_for_mutation(client, resource, entry, action, record_id, args)
+    declared = [f.get("name", "") for f in action_entry.get("filters", [])]
+    filters = filters_from_args(declared, list(getattr(args, "filter", []) or []))
+
+    input_obj = load_input_object(getattr(args, "input", None))
+    if action_entry.get("inputSchema") and input_obj is None and getattr(args, "input", None):
+        raise LocalError(2, "--input must contain a JSON object.")
+
+    body = _build_body(args, resource, action, record_id, version, input_obj)
+    query = dict(filters)
+    path = f"/resources/{resource}/{action}"
+    method = action_entry.get("method", "POST")
+    envelope = client.request(
+        method, path, json_body=body if method == "POST" else None, query=query
+    )
+    output.print_record_result(envelope, getattr(args, "format", None))
+    return 0
+
+
+def cmd_auth_status(args, client, credentials: Credentials, generation: str | None, mode: str | None, expires: str | None) -> int:
+    rows = [
+        {"profile": credentials.profile, "server": str(credentials.origin), "source": credentials.source,
+         "mode": mode or "-", "generation": generation or "-", "expires": expires or "-"},
+    ]
+    if output.is_machine_output(getattr(args, "format", None)):
+        output.emit_json_success({"success": True, "data": rows[0]})
+        return 0
+    output.render_table(rows, ["profile", "server", "source", "mode", "generation", "expires"])
+    return 0
+
+
+def cmd_auth_logout(args, store, credentials: Credentials | None) -> int:
+    if credentials is None:
+        sys.stderr.write("No stored credential for this profile.\n")
+        return 3
+    store.delete(credentials.profile, credentials.origin)
+    saved = os.environ.get("LIFEOS_TOKEN")
+    sys.stderr.write("Stored credential removed.\n")
+    if saved:
+        sys.stderr.write(
+            "Note: LIFEOS_TOKEN is still set in this environment and will be used again.\n"
+        )
+    return 0

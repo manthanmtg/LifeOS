@@ -1,0 +1,451 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createExpensesAdapter, normalizeExpenseDate } from "../adapters/expenses";
+import { recordVersion } from "../version";
+import { MockCollection, mockDb, matches } from "./mongo-mock";
+import { CliApiError } from "../errors";
+
+vi.mock("@/lib/mongodb", () => ({
+  getDb: vi.fn(),
+  default: vi.fn(),
+}));
+
+import { getDb } from "@/lib/mongodb";
+
+const DEFAULT_SETTINGS = {
+  _id: "global",
+  expenseSettings: {
+    defaultCurrency: "INR",
+    defaultAccount: "Cash",
+    monthlyBudget: 20000,
+    monthStartDay: 1,
+    categories: [{ name: "Food", subcategories: ["Cafe"] }],
+  },
+};
+
+function seedExpense(overrides: Record<string, unknown> = {}) {
+  const now = "2026-04-01T10:00:00.000Z";
+  const payload = {
+    amount: 250,
+    currency: "INR",
+    description: "Auto fare",
+    account: "Cash",
+    category: "Transport",
+    tags: [],
+    date: "2026-04-01T00:00:00.000Z",
+    type: "expense",
+    is_recurring: false,
+    ...overrides,
+  };
+  const record = {
+    module_type: "expense",
+    is_public: false,
+    created_at: now,
+    updated_at: now,
+    payload,
+  };
+  return { record, version: recordVersion(record) };
+}
+
+describe("expenses adapter", () => {
+  let content: MockCollection;
+  let system: MockCollection;
+  let db: any;
+  let adapter: ReturnType<typeof createExpensesAdapter>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    content = new MockCollection();
+    system = new MockCollection([structuredClone(DEFAULT_SETTINGS)]);
+    vi.mocked(getDb).mockResolvedValue(
+      mockDb({ content, system }) as any,
+    );
+    db = mockDb({ content, system }) as any;
+    adapter = createExpensesAdapter();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe("list", () => {
+    it("builds exact filters and an inclusive/exclusive UTC date interval", async () => {
+      const { record } = seedExpense();
+      content.docs.push({ ...record, _id: "6933a2f4c1b2e8f9a0b3c4d5" });
+
+      const query = new URLSearchParams(
+        "category=Transport&type=expense&currency=INR&from=2026-04-01&to=2026-05-01",
+      );
+      const result = await adapter.list({ db, query, body: null });
+      expect(result.data).toHaveLength(1);
+
+      // The query the adapter builds treats `from` inclusive and `to` exclusive.
+      const filter = {
+        module_type: "expense",
+        "payload.category": "Transport",
+        "payload.type": "expense",
+        "payload.currency": "INR",
+        "payload.date": {
+          $gte: "2026-04-01T00:00:00.000Z",
+          $lt: "2026-05-01T00:00:00.000Z",
+        },
+      };
+      expect(matches(filter, content.docs[0])).toBe(true);
+
+      // A one-sided filter is allowed.
+      const oneSided = await adapter.list({
+        db,
+        query: new URLSearchParams("from=2026-04-02"),
+        body: null,
+      });
+      expect(oneSided.data).toHaveLength(0);
+    });
+
+    it("rejects an inverted interval and unknown filters", async () => {
+      await expect(
+        adapter.list({
+          db,
+          query: new URLSearchParams("from=2026-05-01&to=2026-04-01"),
+          body: null,
+        }),
+      ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
+
+      await expect(
+        adapter.list({
+          db,
+          query: new URLSearchParams("banana=yes"),
+          body: null,
+        }),
+      ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
+    });
+
+    it("returns distinct entries for an income and expense in different currencies", async () => {
+      const income = seedExpense({
+        type: "income",
+        currency: "USD",
+        amount: 1000,
+        description: "Consulting",
+        category: "Salary",
+        date: "2026-04-02T00:00:00.000Z",
+      });
+      content.docs.push({ ...income.record, _id: "6933a2f4c1b2e8f9a0b3c4d6" });
+      const result = await adapter.list({
+        db,
+        query: new URLSearchParams("type=income"),
+        body: null,
+      });
+      expect(result.data).toHaveLength(1);
+      expect((result.data as any[])[0].payload.currency).toBe("USD");
+    });
+  });
+
+  describe("create", () => {
+    it("applies normalized per-installation defaults and stores privately", async () => {
+      const result = await adapter.create({
+        db,
+        query: new URLSearchParams(),
+        body: {
+          input: {
+            amount: 180,
+            description: "Lunch",
+            category: "Food",
+            date: "2026-12-05",
+          },
+        },
+      });
+
+      expect(result.status).toBe(201);
+      const data = result.data as any;
+      expect(data.is_public).toBe(false);
+      expect(data.payload.currency).toBe("INR");
+      expect(data.payload.account).toBe("Cash");
+      expect(data.payload.date).toBe("2026-12-05T00:00:00.000Z");
+      expect(data.payload.type).toBe("expense");
+      expect(data.payload.is_recurring).toBe(false);
+      expect(data.version).toMatch(/^v1-[0-9a-f]{32}$/);
+      expect(content.docs).toHaveLength(1);
+    });
+
+    it("defaults the date to the current UTC day when omitted", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-12-05T23:30:00.000Z"));
+      const result = await adapter.create({
+        db,
+        query: new URLSearchParams(),
+        body: {
+          input: { amount: 10, description: "Tea", category: "Food" },
+        },
+      });
+      expect((result.data as any).payload.date).toBe("2026-12-05T00:00:00.000Z");
+    });
+
+    it("rejects server-owned provenance and invalid amounts", async () => {
+      await expect(
+        adapter.create({
+          db,
+          query: new URLSearchParams(),
+          body: {
+            input: {
+              amount: 5,
+              description: "Ok",
+              category: "Food",
+              recurring_source_id: "abc",
+            },
+          },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
+
+      await expect(
+        adapter.create({
+          db,
+          query: new URLSearchParams(),
+          body: {
+            input: { amount: -5, description: "No", category: "Food" },
+          },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "VALIDATION_FAILED" } });
+    });
+  });
+
+  describe("update", () => {
+    it("merges editable fields, keeps omitted ones and returns a new version", async () => {
+      const seeded = seedExpense({ merchant: "Old merchant" });
+      const id = "6933a2f4c1b2e8f9a0b3c4d5";
+      content.docs.push({ ...seeded.record, _id: id });
+
+      const result = await adapter.update({
+        db,
+        query: new URLSearchParams(),
+        id,
+        body: {
+          input: { category: "Dining", tags: ["dinner"] },
+          version: seeded.version,
+        },
+      });
+
+      const data = result.data as any;
+      expect(data.payload.category).toBe("Dining");
+      expect(data.payload.description).toBe("Auto fare");
+      expect(data.payload.merchant).toBe("Old merchant");
+      expect(data.payload.tags).toEqual(["dinner"]);
+      expect(data.version).not.toBe(seeded.version);
+    });
+
+    it("allows an explicit empty tags array to clear tags", async () => {
+      const seeded = seedExpense({ tags: ["work"] });
+      const id = "6933a2f4c1b2e8f9a0b3c4d5";
+      content.docs.push({ ...seeded.record, _id: id });
+
+      const result = await adapter.update({
+        db,
+        query: new URLSearchParams(),
+        id,
+        body: { input: { tags: [] }, version: seeded.version },
+      });
+      expect((result.data as any).payload.tags).toEqual([]);
+    });
+
+    it("rejects protected fields, unknown fields, nulls and version mismatches", async () => {
+      const seeded = seedExpense();
+      const id = "6933a2f4c1b2e8f9a0b3c4d5";
+      content.docs.push({ ...seeded.record, _id: id });
+
+      await expect(
+        adapter.update({
+          db,
+          query: new URLSearchParams(),
+          id,
+          body: {
+            input: { recurring_source_id: "x" },
+            version: seeded.version,
+          },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
+
+      await expect(
+        adapter.update({
+          db,
+          query: new URLSearchParams(),
+          id,
+          body: { input: { is_public: true } as any, version: seeded.version },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
+
+      await expect(
+        adapter.update({
+          db,
+          query: new URLSearchParams(),
+          id,
+          body: { input: { amount: null }, version: seeded.version },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "VALIDATION_FAILED" } });
+
+      await expect(
+        adapter.update({
+          db,
+          query: new URLSearchParams(),
+          id,
+          body: { input: { amount: 10 }, version: "v1-" + "0".repeat(32) },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "CONFLICT" } });
+
+      await expect(
+        adapter.update({
+          db,
+          query: new URLSearchParams(),
+          id,
+          body: { input: {}, version: seeded.version },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
+    });
+  });
+
+  describe("delete", () => {
+    it("returns the matched id and rejects wrong-module ids and stale versions", async () => {
+      const seeded = seedExpense();
+      const id = "6933a2f4c1b2e8f9a0b3c4d5";
+      content.docs.push({ ...seeded.record, _id: id });
+
+      // An id belonging to a different module produces the same response as a
+      // missing record.
+      await expect(
+        adapter.delete({
+          db,
+          query: new URLSearchParams(),
+          id: "6933a2f4c1b2e8f9a0b3c4d6",
+          body: { version: "v1-" + "a".repeat(32) },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "RECORD_NOT_FOUND" } });
+      expect(content.docs).toHaveLength(1);
+
+      const result = await adapter.delete({
+        db,
+        query: new URLSearchParams(),
+        id,
+        body: { version: seeded.version },
+      });
+      expect(result.data).toEqual({ id, deleted: true });
+      expect(content.docs).toHaveLength(0);
+    });
+  });
+
+  describe("defaults", () => {
+    it("reads normalized settings, handling legacy shapes", async () => {
+      system.docs[0].expenseSettings = { defaultCurrency: "eur", categories: "bad" };
+      const result = await adapter.defaults({
+        db,
+        query: new URLSearchParams(),
+        body: null,
+      });
+      const data = result.data as any;
+      expect(data.currency).toBe("USD"); // normalized fallback
+      expect(data.account).toBe("UPI");
+      expect(Array.isArray(data.categories)).toBe(true);
+      expect(data.monthStartDay).toBe(1);
+    });
+  });
+
+  describe("summary", () => {
+    it("groups by currency for a non-calendar budget month", async () => {
+      // monthStartDay = 5: April period spans 2026-04-05 .. 2026-05-04.
+      system.docs[0].expenseSettings.monthStartDay = 5;
+      const push = (payload: Record<string, unknown>, id: string) =>
+        content.docs.push({
+          _id: id,
+          module_type: "expense",
+          is_public: false,
+          created_at: "2026-04-10T00:00:00.000Z",
+          updated_at: "2026-04-10T00:00:00.000Z",
+          payload,
+        });
+
+      push(
+        {
+          amount: 500,
+          currency: "INR",
+          category: "Food",
+          type: "expense",
+          date: "2026-04-06T00:00:00.000Z",
+        },
+        "6933a2f4c1b2e8f9a0b3c4d1",
+      );
+      push(
+        {
+          amount: 200,
+          currency: "INR",
+          category: "Food",
+          type: "expense",
+          date: "2026-04-03T00:00:00.000Z", // belongs to March period
+        },
+        "6933a2f4c1b2e8f9a0b3c4d2",
+      );
+      push(
+        {
+          amount: 100,
+          currency: "USD",
+          category: "Salary",
+          type: "income",
+          date: "2026-04-07T00:00:00.000Z",
+        },
+        "6933a2f4c1b2e8f9a0b3c4d3",
+      );
+
+      const result = await adapter.summary({
+        db,
+        query: new URLSearchParams(),
+        body: { input: { month: "2026-04" } },
+      });
+      const data = result.data as any;
+      expect(data.monthStartDay).toBe(5);
+      expect(data.period.start).toBe("2026-04-05T00:00:00.000Z");
+      expect(data.period.end).toBe("2026-05-05T00:00:00.000Z");
+      expect(data.currencies).toHaveLength(2);
+
+      const inr = data.currencies.find((c: any) => c.currency === "INR");
+      expect(inr.income).toBe(0);
+      expect(inr.expense).toBe(500); // the 2026-04-03 entry belongs to March
+      expect(inr.categories[0]).toMatchObject({ name: "Food", value: 500 });
+
+      const usd = data.currencies.find((c: any) => c.currency === "USD");
+      expect(usd.net).toBe(100);
+
+      // Currency filter narrows to one group.
+      const filtered = await adapter.summary({
+        db,
+        query: new URLSearchParams(),
+        body: { input: { month: "2026-04", currency: "INR" } },
+      });
+      expect((filtered.data as any).currencies).toHaveLength(1);
+    });
+  });
+});
+
+describe("expense date normalization", () => {
+  it("converts calendar dates to midnight UTC and offsets to UTC ISO", () => {
+    expect(normalizeExpenseDate("2026-12-05")).toBe("2026-12-05T00:00:00.000Z");
+    expect(normalizeExpenseDate("2026-12-05T15:30:00+05:30")).toBe(
+      "2026-12-05T10:00:00.000Z",
+    );
+    expect(() => normalizeExpenseDate("2026-02-30")).toThrow(CliApiError);
+    expect(() => normalizeExpenseDate("12/05/2026")).toThrow(CliApiError);
+  });
+});
+
+describe("undefined stripping (BSON null parity)", () => {
+  it("strips undefined keys deeply so create→update versions match stored reads", async () => {
+    const { stripUndefinedDeep } = await import("../version");
+    const payload = {
+      amount: 5,
+      description: "Ok",
+      merchant: undefined,
+      receipt_url: undefined,
+      tags: [{ name: "a", note: undefined }],
+    };
+    const stripped = stripUndefinedDeep(payload) as Record<string, unknown>;
+    expect(stripped).toEqual({ amount: 5, description: "Ok", tags: [{ name: "a" }] });
+    // The stored payload equals the digest input after a Mongo round trip
+    // that would otherwise serialize undefined as null.
+    expect(Object.keys(stripped)).not.toContain("merchant");
+  });
+});

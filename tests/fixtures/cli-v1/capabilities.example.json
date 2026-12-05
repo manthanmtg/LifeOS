@@ -1,0 +1,130 @@
+{
+  "success": true,
+  "data": {
+    "apiVersion": 1,
+    "modules": [
+      { "slug": "expenses", "status": "available" },
+      { "slug": "reading", "status": "available" },
+      { "slug": "whiteboard", "status": "planned" },
+      { "slug": "warranty", "status": "planned" }
+    ],
+    "resources": [
+      {
+        "name": "expenses",
+        "owner": "expenses",
+        "summary": "Private spending ledger: income and expense entries.",
+        "contentType": "expense",
+        "actions": [
+          {
+            "name": "list",
+            "verb": "list",
+            "mode": "read",
+            "method": "GET",
+            "requiresId": false,
+            "requiresParentId": false,
+            "requiresVersion": false,
+            "filters": [
+              { "name": "category", "description": "Exact category match", "type": "string" },
+              { "name": "type", "description": "Entry direction", "type": "enum", "values": ["income", "expense"] },
+              { "name": "currency", "description": "Exact currency code", "type": "string" },
+              { "name": "from", "description": "Inclusive UTC date lower bound (YYYY-MM-DD)", "type": "date" },
+              { "name": "to", "description": "Exclusive UTC date upper bound (YYYY-MM-DD)", "type": "date" }
+            ],
+            "outputKind": "list",
+            "tableColumns": ["id", "date", "type", "category", "description", "amount", "currency"],
+            "state": "available",
+            "effectiveAccess": "allowed"
+          },
+          {
+            "name": "get",
+            "verb": "get",
+            "mode": "read",
+            "method": "GET",
+            "requiresId": true,
+            "requiresVersion": false,
+            "outputKind": "record",
+            "state": "available",
+            "effectiveAccess": "allowed"
+          },
+          {
+            "name": "create",
+            "verb": "create",
+            "mode": "write",
+            "method": "POST",
+            "requiresVersion": false,
+            "inputSchema": { "type": "object" },
+            "outputKind": "record",
+            "state": "available",
+            "effectiveAccess": "allowed"
+          },
+          {
+            "name": "update",
+            "verb": "update",
+            "mode": "write",
+            "method": "POST",
+            "requiresId": true,
+            "requiresVersion": true,
+            "inputSchema": { "type": "object" },
+            "outputKind": "record",
+            "state": "available",
+            "effectiveAccess": "allowed"
+          },
+          {
+            "name": "delete",
+            "verb": "delete",
+            "mode": "write",
+            "method": "POST",
+            "requiresId": true,
+            "requiresVersion": true,
+            "outputKind": "value",
+            "state": "available",
+            "effectiveAccess": "allowed"
+          },
+          {
+            "name": "export",
+            "verb": "run",
+            "mode": "read",
+            "method": "POST",
+            "outputKind": "record",
+            "state": "planned",
+            "reason": "Ledger CSV export ships in wave C.",
+            "wave": "C",
+            "effectiveAccess": "allowed"
+          }
+        ]
+      },
+      {
+        "name": "whiteboard",
+        "owner": "whiteboard",
+        "summary": "Freeform notes, sketches, and visual thinking space.",
+        "contentType": "whiteboard_note",
+        "actions": [
+          {
+            "name": "draw",
+            "verb": "run",
+            "mode": "write",
+            "method": "POST",
+            "outputKind": "none",
+            "state": "ineligible",
+            "reason": "Drawing on a whiteboard requires the browser canvas editor.",
+            "uiHint": "Open /admin/whiteboard.",
+            "effectiveAccess": "allowed"
+          }
+        ]
+      }
+    ],
+    "excludedSurfaces": [
+      {
+        "name": "backup-restore",
+        "summary": "Deployment-wide backup and restore.",
+        "reason": "Global import/restore is a deployment-wide destructive operation outside module-data access.",
+        "uiHint": "Open /admin/settings -> Data."
+      }
+    ],
+    "tokenMode": "read"
+  },
+  "meta": {
+    "apiVersion": 1,
+    "requestId": "req-fixture-capabilities"
+  }
+}

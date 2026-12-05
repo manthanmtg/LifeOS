@@ -33,10 +33,12 @@ import {
   Info,
   Link,
   Trash2,
+  KeyRound,
 } from "lucide-react";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { AboutSettingsTab } from "@/components/settings/AboutSettingsTab";
 import { NotificationSettingsTab } from "@/components/settings/NotificationSettingsTab";
+import { CliAccessSettings } from "@/components/settings/CliAccessSettings";
 import { cn } from "@/lib/utils";
 import { moduleRegistry } from "@/registry";
 import { motion, AnimatePresence, Reorder } from "framer-motion";
@@ -170,6 +172,7 @@ type SettingsTab =
   | "modules"
   | "branding"
   | "notifications"
+  | "cli"
   | "data"
   | "about";
 
@@ -182,6 +185,7 @@ const TABS: {
   { id: "modules", label: "Modules", icon: LayoutGrid },
   { id: "branding", label: "Branding", icon: Globe },
   { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "cli", label: "CLI", icon: KeyRound },
   { id: "data", label: "Data", icon: Database },
   { id: "about", label: "About", icon: Info },
 ];
@@ -1411,6 +1415,9 @@ export default function SettingsPage() {
 
           {/* ─── NOTIFICATIONS TAB ─── */}
           {activeTab === "notifications" && <NotificationSettingsTab />}
+
+          {/* ─── CLI TAB ─── */}
+          {activeTab === "cli" && <CliAccessSettings />}
 
           {/* ─── ABOUT TAB ─── */}
           {activeTab === "about" && <AboutSettingsTab />}

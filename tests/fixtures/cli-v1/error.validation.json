@@ -1,0 +1,13 @@
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "Expense failed validation.",
+    "resource": "expenses",
+    "action": "create",
+    "details": [
+      { "path": "description", "message": "Please provide a brief description" }
+    ]
+  },
+  "meta": { "apiVersion": 1, "requestId": "req-fixture-validation" }
+}

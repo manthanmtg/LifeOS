@@ -22,6 +22,28 @@ export default async function proxy(request: NextRequest) {
   const rawToken = request.cookies.get("lifeos_token")?.value;
   let verified = rawToken ? await verifyToken(rawToken) : null;
 
+  // CLI data endpoints: route the exact /api/cli/v1 path (and descendants)
+  // ahead of dev-cookie injection and browser CSRF checks. These endpoints
+  // accept only an explicit Authorization bearer PAT handled by their own
+  // routes, so no cookie synthesis or origin check applies here.
+  if (path === "/api/cli/v1" || path.startsWith("/api/cli/v1/")) {
+    const response = NextResponse.next();
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+
+  // CLI credential management: recognize the exact management path before
+  // dev bypass and require a real signed admin session for every method.
+  // The generic same-origin CSRF check below still applies to mutations.
+  if (path === "/api/admin/cli-token") {
+    if (!verified) {
+      return NextResponse.json(
+        { error: "An administrator session is required." },
+        { status: 401 },
+      );
+    }
+  }
+
   if (!verified && isDevBypass && process.env.JWT_SECRET) {
     try {
       bypassToken = await signToken({ role: "admin" });

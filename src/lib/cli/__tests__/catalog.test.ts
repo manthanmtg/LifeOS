@@ -1,0 +1,188 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { moduleRegistry } from "@/registry";
+import {
+  cliResources,
+  cliModuleDescriptors,
+  excludedSurfaces,
+  getCliAction,
+  listCliResourceNames,
+} from "../catalog";
+import { getHandlerIndex } from "../dispatch";
+
+describe("cli catalog", () => {
+  it("covers every registry module in both directions", () => {
+    const owners = new Set(cliResources.map((resource) => resource.owner));
+    const slugs = new Set(Object.keys(moduleRegistry));
+
+    expect([...owners].sort()).toEqual([...slugs].sort());
+    // Every resource belongs to a registered module.
+    for (const resource of cliResources) {
+      expect(slugs.has(resource.owner)).toBe(true);
+    }
+  });
+
+  it("keeps resource names and action keys unique", () => {
+    const names = cliResources.map((resource) => resource.name);
+    expect(new Set(names).size).toBe(names.length);
+
+    const keys = cliResources.flatMap((resource) =>
+      resource.actions.map((action) => `${resource.name}:${action.name}`),
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("gives every planned and ineligible action a concrete reason", () => {
+    for (const resource of cliResources) {
+      for (const action of resource.actions) {
+        if (action.state === "planned" || action.state === "ineligible") {
+          expect(
+            action.reason,
+            `${resource.name}:${action.name} lacks a reason`,
+          ).toBeTruthy();
+        }
+        if (action.state === "planned") {
+          expect(
+            action.wave,
+            `${resource.name}:${action.name} lacks a wave`,
+          ).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it("resolves every available action to exactly one handler", () => {
+    const handlers = getHandlerIndex();
+    for (const resource of cliResources) {
+      for (const action of resource.actions) {
+        if (action.state === "available") {
+          expect(
+            handlers.has(`${resource.name}:${action.name}`),
+            `missing handler for ${resource.name}:${action.name}`,
+          ).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("has no handler without an available descriptor", () => {
+    const handlers = getHandlerIndex();
+    for (const key of handlers.keys()) {
+      const [resourceName, actionName] = key.split(":");
+      const action = getCliAction(resourceName, actionName);
+      expect(action, `orphan handler ${key}`).toBeTruthy();
+      expect(action?.state).toBe("available");
+    }
+  });
+
+  it("classifies known exclusions as ineligible with reasons", () => {
+    const draw = getCliAction("whiteboard", "draw");
+    expect(draw?.state).toBe("ineligible");
+    expect(draw?.uiHint).toContain("/admin/whiteboard");
+
+    const warrantyDelete = getCliAction("warranty", "delete");
+    expect(warrantyDelete?.state).toBe("ineligible");
+
+    const calculatorsCreate = getCliAction("calculators", "create");
+    expect(calculatorsCreate?.state).toBe("ineligible");
+  });
+
+  it("keeps the expenses alpha surface complete", () => {
+    const available = new Set(
+      cliResources
+        .find((resource) => resource.name === "expenses")
+        ?.actions.filter((action) => action.state === "available")
+        .map((action) => action.name),
+    );
+    expect(available).toEqual(
+      new Set([
+        "list",
+        "get",
+        "create",
+        "update",
+        "delete",
+        "defaults",
+        "summary",
+      ]),
+    );
+
+    // Wave C additions stay planned with their wave recorded.
+    const exportAction = getCliAction("expenses", "export");
+    expect(exportAction?.state).toBe("planned");
+    expect(exportAction?.wave).toBe("C");
+  });
+
+  it("marks wave-B resources as available CRUD", () => {
+    for (const name of [
+      "reading",
+      "bookshelf",
+      "ideas",
+      "snippets",
+      "todo",
+      "binge",
+      "crop-history",
+    ]) {
+      const resource = cliResources.find((entry) => entry.name === name);
+      expect(resource, name).toBeTruthy();
+      for (const action of resource!.actions) {
+        expect(action.state).toBe("available");
+      }
+    }
+  });
+
+  it("binds child resources to their owning module", () => {
+    const entries = cliResources.find(
+      (resource) => resource.name === "rain-tracker.entries",
+    );
+    expect(entries?.owner).toBe("rain-tracker");
+
+    const spaceEntries = cliResources.find(
+      (resource) => resource.name === "expense-spaces.entries",
+    );
+    expect(spaceEntries?.owner).toBe("expense-spaces");
+  });
+
+  it("publishes input schemas for typed create/update actions", () => {
+    const create = getCliAction("expenses", "create");
+    expect(create?.inputSchema).toBeTruthy();
+    expect((create?.inputSchema as Record<string, unknown>).type).toBe("object");
+
+    const update = getCliAction("expenses", "update");
+    expect(update?.inputSchema).toBeTruthy();
+  });
+
+  it("declares version requirements on mutating actions", () => {
+    expect(getCliAction("expenses", "update")?.requiresVersion).toBe(true);
+    expect(getCliAction("expenses", "delete")?.requiresVersion).toBe(true);
+    expect(getCliAction("todo", "update")?.requiresVersion).toBe(true);
+    expect(getCliAction("expenses", "list")?.requiresVersion).toBeFalsy();
+  });
+
+  it("lists recognizable non-registry exclusions", () => {
+    const names = excludedSurfaces.map((surface) => surface.name);
+    expect(names).toContain("browser-login");
+    expect(names).toContain("backup-restore");
+    expect(names).toContain("system-settings");
+    for (const surface of excludedSurfaces) {
+      expect(surface.reason).toBeTruthy();
+      expect(surface.uiHint).toBeTruthy();
+    }
+  });
+
+  it("keeps module classification aligned with resource availability", () => {
+    const modules = cliModuleDescriptors();
+    const slugs = modules.map((module) => module.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    for (const entry of modules) {
+      expect(["available", "planned"]).toContain(entry.status);
+    }
+    const expenses = modules.find((entry) => entry.slug === "expenses");
+    expect(expenses?.status).toBe("available");
+  });
+
+  it("resolves unknown resources without throwing", () => {
+    expect(listCliResourceNames()).toContain("expenses");
+    expect(getCliAction("expenses", "nonexistent")).toBeUndefined();
+    expect(getCliAction("no-such-resource", "list")).toBeUndefined();
+  });
+});

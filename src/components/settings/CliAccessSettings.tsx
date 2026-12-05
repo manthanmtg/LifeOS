@@ -1,0 +1,532 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  ShieldOff,
+  Terminal,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
+
+/**
+ * CLI Access settings panel.
+ *
+ * Fetches credential metadata separately from global Settings with no-store,
+ * shows the single-token state (zero or one), issues and revokes tokens, and
+ * reveals the one-time plaintext exactly once. The revealed token is cleared
+ * on dismissal and unmount and is never persisted to localStorage, URLs,
+ * analytics, logs or server-rendered markup. The whole panel hides when the
+ * server reports the CLI feature as disabled.
+ */
+
+interface TokenMetadata {
+  state: "absent" | "active" | "expired" | "revoked";
+  generationId: string | null;
+  mode: "read" | "write" | null;
+  createdAt: string | null;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+}
+
+type Phase = "loading" | "ready" | "disabled" | "error";
+
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+function formatDate(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : dateFormat.format(date);
+}
+
+function shortGeneration(value: string | null): string {
+  if (!value) return "—";
+  return value.slice(0, 8);
+}
+
+export function CliAccessSettings() {
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [metadata, setMetadata] = useState<TokenMetadata | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"read" | "write">("read");
+  const [lifetimeDays, setLifetimeDays] = useState<30 | 90>(90);
+  const [confirmRotate, setConfirmRotate] = useState(false);
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [reloadHint, setReloadHint] = useState(false);
+  const mountedRef = useRef(true);
+
+  const load = useCallback(async () => {
+    setError(null);
+    setReloadHint(false);
+    try {
+      const response = await fetch("/api/admin/cli-token", { cache: "no-store" });
+      if (response.status === 404) {
+        // Feature disabled on this deployment.
+        if (mountedRef.current) setPhase("disabled");
+        return;
+      }
+      const payload = (await response.json()) as {
+        success: boolean;
+        data?: TokenMetadata;
+        error?: unknown;
+      };
+      if (!mountedRef.current) return;
+      if (response.ok && payload.success && payload.data) {
+        setMetadata(payload.data);
+        setPhase("ready");
+      } else {
+        setPhase("error");
+        setError("Could not load CLI credential state.");
+      }
+    } catch {
+      if (mountedRef.current) {
+        setPhase("error");
+        setError("Network error while loading CLI credential state.");
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void load();
+    return () => {
+      mountedRef.current = false;
+      // Clear any revealed plaintext on unmount.
+      setRevealed(null);
+    };
+  }, [load]);
+
+  const clearRevealed = useCallback(() => {
+    setRevealed(null);
+    setCopied(false);
+    setConfirmRotate(false);
+  }, []);
+
+  const issueToken = async (replacement: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/cli-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode,
+          lifetimeDays,
+          expectedGeneration: replacement ? metadata?.generationId ?? null : null,
+        }),
+      });
+      const payload = (await response.json()) as {
+        success: boolean;
+        data?: { metadata: TokenMetadata; token: string };
+        error?: { message?: string };
+      };
+      if (response.status === 409) {
+        // Stale tab: reload server-truth and ask the user to retry.
+        setConfirmRotate(false);
+        setReloadHint(true);
+        await load();
+        return;
+      }
+      if (response.status === 201 && payload.success && payload.data) {
+        setMetadata(payload.data.metadata);
+        setRevealed(payload.data.token);
+        setConfirmRotate(false);
+      } else {
+        setError(payload.error?.message ?? "Issuance failed.");
+      }
+    } catch {
+      setError("Network error during issuance.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const revokeToken = async () => {
+    if (!metadata?.generationId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/cli-token", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expectedGeneration: metadata.generationId }),
+      });
+      const payload = (await response.json()) as {
+        success: boolean;
+        data?: TokenMetadata;
+        error?: { message?: string };
+      };
+      if (response.status === 409) {
+        setConfirmRevoke(false);
+        setReloadHint(true);
+        await load();
+        return;
+      }
+      if (response.ok && payload.success && payload.data) {
+        setMetadata(payload.data);
+        setConfirmRevoke(false);
+        clearRevealed();
+      } else {
+        setError(payload.error?.message ?? "Revocation failed.");
+      }
+    } catch {
+      setError("Network error during revocation.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyToken = async () => {
+    if (!revealed) return;
+    try {
+      await navigator.clipboard.writeText(revealed);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  if (phase === "loading") {
+    return (
+      <section className="space-y-4" aria-busy="true">
+        <div className="bg-zinc-900/60 border border-zinc-400/20 rounded-3xl p-6 space-y-4">
+          <SkeletonBlock className="h-6 w-48 rounded" />
+          <SkeletonBlock className="h-4 w-2/3 rounded" />
+          <SkeletonBlock className="h-24 w-full rounded-2xl" />
+        </div>
+      </section>
+    );
+  }
+
+  if (phase === "disabled") {
+    // Feature flag off on this deployment: render nothing.
+    return null;
+  }
+
+  const isActive = metadata?.state === "active";
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-zinc-800/80 rounded-xl border border-zinc-700/50">
+          <KeyRound className="w-5 h-5 text-zinc-300" />
+        </div>
+        <div>
+          <h2 className="text-xl font-semibold text-zinc-50 tracking-tight">
+            CLI Access
+          </h2>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            One personal access token for the lifeoscli command line. Rotating
+            or revoking it immediately invalidates every copy.
+          </p>
+        </div>
+      </div>
+
+      {reloadHint && (
+        <p className="text-xs text-warning flex items-center gap-2">
+          <RefreshCw className="w-3.5 h-3.5" />
+          The credential changed in another tab. Review the state below and
+          retry.
+        </p>
+      )}
+      {error && (
+        <p className="text-xs text-danger flex items-center gap-2">
+          <AlertTriangle className="w-3.5 h-3.5" />
+          {error}
+        </p>
+      )}
+
+      <div className="bg-zinc-900/60 border border-zinc-400/20 rounded-3xl p-6 space-y-6">
+        {/* Current credential state */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+          <div>
+            <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+              State
+            </p>
+            <p
+              className={cn(
+                "font-medium",
+                isActive && "text-success",
+                metadata?.state === "absent" && "text-zinc-400",
+                (metadata?.state === "revoked" || metadata?.state === "expired") &&
+                  "text-danger",
+              )}
+            >
+              {metadata?.state ?? "—"}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+              Active tokens
+            </p>
+            <p className="font-medium text-zinc-300">{isActive ? 1 : 0}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+              Mode
+            </p>
+            <p className="font-medium text-zinc-300">
+              {metadata?.mode ? (metadata.mode === "write" ? "read/write" : "read-only") : "—"}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+              Generation
+            </p>
+            <p className="font-mono text-xs text-zinc-400">
+              {shortGeneration(metadata?.generationId ?? null)}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+              Created
+            </p>
+            <p className="text-xs text-zinc-400">
+              {formatDate(metadata?.createdAt ?? null)}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+              Expires
+            </p>
+            <p className="text-xs text-zinc-400">
+              {formatDate(metadata?.expiresAt ?? null)}
+            </p>
+          </div>
+          <div className="col-span-2">
+            <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+              Last used
+            </p>
+            <p className="text-xs text-zinc-400">
+              {formatDate(metadata?.lastUsedAt ?? null)}
+            </p>
+          </div>
+        </div>
+
+        {/* Issuance controls */}
+        <div className="space-y-4 border-t border-zinc-800/80 pt-6">
+          <div className="flex flex-wrap gap-2">
+            <div className="flex items-center gap-1 bg-zinc-950/60 border border-zinc-800/80 p-1 rounded-xl">
+              {(
+                [
+                  { id: "read", label: "Read-only" },
+                  { id: "write", label: "Read/write" },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setMode(option.id)}
+                  aria-pressed={mode === option.id}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
+                    mode === option.id
+                      ? "bg-accent/15 text-accent shadow-sm"
+                      : "text-zinc-500 hover:text-zinc-300",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1 bg-zinc-950/60 border border-zinc-800/80 p-1 rounded-xl">
+              {([30, 90] as const).map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  onClick={() => setLifetimeDays(days)}
+                  aria-pressed={lifetimeDays === days}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
+                    lifetimeDays === days
+                      ? "bg-accent/15 text-accent shadow-sm"
+                      : "text-zinc-500 hover:text-zinc-300",
+                  )}
+                >
+                  {days} days
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="text-xs text-zinc-500">
+            Write access also includes read access. The token is shown once;
+            keep it in your password manager or secret store.
+          </p>
+
+          {!isActive ? (
+            <button
+              type="button"
+              onClick={() => void issueToken(false)}
+              disabled={busy}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border",
+                "bg-accent/15 border-accent/30 text-accent hover:bg-accent/25",
+                busy && "opacity-60 cursor-not-allowed",
+              )}
+            >
+              {busy ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <KeyRound className="w-4 h-4" />
+              )}
+              Create token
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs text-warning flex items-start gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                Creating a new token replaces the current one immediately. Every
+                client using a copy of the old token stops working — including
+                any terminal or CI job holding it.
+              </p>
+              {!confirmRotate ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmRotate(true)}
+                  disabled={busy}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border bg-zinc-950/50 border-zinc-800/80 text-zinc-300 hover:text-zinc-50"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  Replace token
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void issueToken(true)}
+                    disabled={busy}
+                    className={cn(
+                      "flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border",
+                      "bg-danger/15 border-danger/30 text-danger hover:bg-danger/25",
+                      busy && "opacity-60 cursor-not-allowed",
+                    )}
+                  >
+                    {busy ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <KeyRound className="w-4 h-4" />
+                    )}
+                    Confirm replacement
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRotate(false)}
+                    disabled={busy}
+                    className="px-3 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-zinc-200"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+              {!confirmRevoke ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmRevoke(true)}
+                  disabled={busy}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border bg-zinc-950/50 border-zinc-800/80 text-zinc-400 hover:text-danger hover:border-danger/30"
+                >
+                  <ShieldOff className="w-4 h-4" />
+                  Revoke token
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void revokeToken()}
+                    disabled={busy}
+                    className={cn(
+                      "flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border",
+                      "bg-danger/15 border-danger/30 text-danger hover:bg-danger/25",
+                      busy && "opacity-60 cursor-not-allowed",
+                    )}
+                  >
+                    {busy ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <ShieldOff className="w-4 h-4" />
+                    )}
+                    Confirm revoke
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRevoke(false)}
+                    disabled={busy}
+                    className="px-3 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-zinc-200"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* One-time reveal */}
+        {revealed && (
+          <div className="border-t border-zinc-800/80 pt-6 space-y-3">
+            <p className="text-xs text-zinc-500 flex items-center gap-2">
+              <Eye className="w-3.5 h-3.5" />
+              Copy it now — it will not be shown again.
+            </p>
+            <div className="flex items-center gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-3">
+              <input
+                type="text"
+                readOnly
+                value={revealed}
+                aria-label="Personal access token"
+                onFocus={(event) => event.currentTarget.select()}
+                className="flex-1 bg-transparent font-mono text-xs text-zinc-200 outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => void copyToken()}
+                aria-label="Copy token"
+                className="p-2 rounded-lg text-zinc-400 hover:text-accent"
+              >
+                {copied ? (
+                  <CheckCircle2 className="w-4 h-4 text-success" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={clearRevealed}
+                aria-label="Hide token"
+                className="p-2 rounded-lg text-zinc-400 hover:text-zinc-200"
+              >
+                <EyeOff className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="rounded-xl bg-zinc-950/50 border border-zinc-800/60 p-3 font-mono text-xs text-zinc-400 space-y-1 overflow-x-auto">
+              <p className="flex items-center gap-1.5 text-zinc-500">
+                <Terminal className="w-3 h-3" />
+                Login example (token stays out of your shell history):
+              </p>
+              <p>
+                lifeoscli auth login --server &lt;your-server-url&gt;
+                --token-stdin &lt;&lt;&apos;EOF&apos;
+              </p>
+              <p className="select-text">{revealed}</p>
+              <p>EOF</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

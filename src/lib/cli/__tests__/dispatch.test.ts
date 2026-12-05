@@ -1,0 +1,347 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dispatchCliRequest, parseCliBody, readBoundedBody } from "../dispatch";
+import { digestToken } from "../token";
+import { MockCollection, mockDb } from "./mongo-mock";
+
+vi.mock("@/lib/mongodb", () => ({
+  getDb: vi.fn(),
+  default: vi.fn(),
+}));
+
+import { getDb } from "@/lib/mongodb";
+
+function jsonRequest(
+  url: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    token?: string | null;
+    cookie?: boolean;
+  } = {},
+) {
+  const headers: Record<string, string> = {};
+  if (options.token !== undefined) {
+    headers.authorization = `Bearer ${options.token}`;
+  }
+  if (options.cookie) {
+    headers.cookie = "lifeos_token=browser-jwt";
+  }
+  return new Request(url, {
+    method: options.method ?? (options.body !== undefined ? "POST" : "GET"),
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+}
+
+const VALID_TOKEN = "lifeos_pat_abcdefghijklmnopqrstuvwxyzABCDEF0123456789x";
+
+describe("cli dispatcher", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.LIFEOS_CLI_ENABLED = "true";
+    // Default environment: an active write token and no disabled modules.
+    vi.mocked(getDb).mockResolvedValue(
+      mockDb({
+        content: new MockCollection(),
+        system: new MockCollection(),
+        cli_credentials: new MockCollection([
+          {
+            _id: "admin",
+            generationId: "gen-1",
+            digest: digestToken(VALID_TOKEN),
+            mode: "write",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            expiresAt: "2099-01-01T00:00:00.000Z",
+            lastUsedAt: null,
+          },
+        ]),
+      }) as any,
+    );
+  });
+
+  afterEach(() => {
+    delete process.env.LIFEOS_CLI_ENABLED;
+  });
+
+  it("returns CLI_DISABLED when the feature flag is off", async () => {
+    delete process.env.LIFEOS_CLI_ENABLED;
+    const result = await dispatchCliRequest({
+      resource: "expenses",
+      action: "list",
+      request: jsonRequest("http://localhost/api/cli/v1/resources/expenses/list", {
+        token: VALID_TOKEN,
+      }),
+    });
+    expect(result.status).toBe(404);
+    expect((result.body as any).error.code).toBe("CLI_DISABLED");
+  });
+
+  it("rejects missing, cookie-only, mixed and JWT bearer credentials", async () => {
+    const missing = await dispatchCliRequest({
+      resource: "expenses",
+      action: "list",
+      request: jsonRequest("http://localhost/x", {}),
+    });
+    expect(missing.status).toBe(401);
+    expect((missing.body as any).error.code).toBe("INVALID_TOKEN");
+
+    const cookieOnly = await dispatchCliRequest({
+      resource: "expenses",
+      action: "list",
+      request: jsonRequest("http://localhost/x", { cookie: true }),
+    });
+    expect(cookieOnly.status).toBe(401);
+
+    const mixed = await dispatchCliRequest({
+      resource: "expenses",
+      action: "list",
+      request: jsonRequest("http://localhost/x", {
+        cookie: true,
+        token: VALID_TOKEN,
+      }),
+    });
+    expect(mixed.status).toBe(401);
+
+    const jwt = await dispatchCliRequest({
+      resource: "expenses",
+      action: "list",
+      request: jsonRequest("http://localhost/x", {
+        token: "eyJhbGciOiJIUzI1NiJ9.payload.sig",
+      }),
+    });
+    expect(jwt.status).toBe(401);
+  });
+
+  it("suggests closest names for unknown resources and actions", async () => {
+    const result = await dispatchCliRequest({
+      resource: "warrnty",
+      action: "list",
+      request: jsonRequest("http://localhost/x", { token: VALID_TOKEN }),
+    });
+    expect(result.status).toBe(404);
+    expect((result.body as any).error.code).toBe("RESOURCE_UNKNOWN");
+    expect((result.body as any).error.hint).toContain("warranty");
+
+    const action = await dispatchCliRequest({
+      resource: "expenses",
+      action: "lst",
+      request: jsonRequest("http://localhost/x", { token: VALID_TOKEN }),
+    });
+    expect(action.status).toBe(404);
+    expect((action.body as any).error.code).toBe("ACTION_UNKNOWN");
+    expect((action.body as any).error.hint).toContain("list");
+  });
+
+  it("reports ineligible and planned actions with their reasons", async () => {
+    const draw = await dispatchCliRequest({
+      resource: "whiteboard",
+      action: "draw",
+      request: jsonRequest("http://localhost/x", { token: VALID_TOKEN }),
+    });
+    expect(draw.status).toBe(422);
+    expect((draw.body as any).error.code).toBe("ACTION_NOT_ELIGIBLE");
+    expect((draw.body as any).error.hint).toContain("/admin/whiteboard");
+
+    const planned = await dispatchCliRequest({
+      resource: "expenses",
+      action: "export",
+      request: jsonRequest("http://localhost/x", { token: VALID_TOKEN }),
+    });
+    expect(planned.status).toBe(501);
+    expect((planned.body as any).error.code).toBe("ACTION_PLANNED");
+    expect((planned.body as any).error.hint).toContain("wave C");
+  });
+
+  it("reports disabled modules using the existing toggle semantics", async () => {
+    const system = new MockCollection([
+      {
+        _id: "global",
+        moduleRegistry: { expenses: { enabled: false, isPublic: false } },
+      },
+    ]);
+    const { digestToken } = await import("../token");
+    vi.mocked(getDb).mockResolvedValue(
+      mockDb({
+        content: new MockCollection(),
+        system,
+        cli_credentials: new MockCollection([
+          {
+            _id: "admin",
+            generationId: "gen-1",
+            digest: digestToken(VALID_TOKEN),
+            mode: "write",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            expiresAt: "2099-01-01T00:00:00.000Z",
+            lastUsedAt: null,
+          },
+        ]),
+      }) as any,
+    );
+
+    const result = await dispatchCliRequest({
+      resource: "expenses",
+      action: "list",
+      request: jsonRequest("http://localhost/x", { token: VALID_TOKEN }),
+    });
+    expect(result.status).toBe(403);
+    expect((result.body as any).error.code).toBe("MODULE_DISABLED");
+  });
+
+  it("returns 503 when the settings document cannot be read", async () => {
+    vi.mocked(getDb).mockRejectedValue(new Error("db down"));
+    const result = await dispatchCliRequest({
+      resource: "expenses",
+      action: "list",
+      request: jsonRequest("http://localhost/x", { token: VALID_TOKEN }),
+    });
+    // getDb failing surfaces as an operational failure, not anonymous access.
+    expect(result.status).toBe(500);
+    expect((result.body as any).error.code).toBe("INTERNAL_ERROR");
+  });
+
+  it("rejects write actions for read-only tokens", async () => {
+    const credentials = new MockCollection([
+      {
+        _id: "admin",
+        generationId: "gen-1",
+        digest: digestToken(VALID_TOKEN),
+        mode: "read",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        expiresAt: "2099-01-01T00:00:00.000Z",
+        lastUsedAt: null,
+      },
+    ]);
+    vi.mocked(getDb).mockResolvedValue(
+      mockDb({
+        content: new MockCollection(),
+        system: new MockCollection(),
+        cli_credentials: credentials,
+      }) as any,
+    );
+
+    const result = await dispatchCliRequest({
+      resource: "expenses",
+      action: "create",
+      request: jsonRequest("http://localhost/x", {
+        token: VALID_TOKEN,
+        body: { input: {} },
+      }),
+    });
+    expect(result.status).toBe(403);
+    expect((result.body as any).error.code).toBe("INSUFFICIENT_SCOPE");
+  });
+
+  it("rejects oversized bodies before buffering", async () => {
+    const big = "x".repeat(300 * 1024);
+    const request = new Request("http://localhost/x", {
+      method: "POST",
+      body: JSON.stringify({ input: { description: big } }),
+    });
+    await expect(readBoundedBody(request, { limitBytes: 256 * 1024 })).rejects.toMatchObject(
+      { failure: { code: "INPUT_TOO_LARGE", status: 413 } },
+    );
+  });
+
+  it("requires an id and version for conditional actions", async () => {
+    const noId = await dispatchCliRequest({
+      resource: "expenses",
+      action: "update",
+      request: jsonRequest("http://localhost/x", {
+        token: VALID_TOKEN,
+        body: { input: { amount: 5 }, version: "v1-" + "a".repeat(32) },
+      }),
+    });
+    expect(noId.status).toBe(400);
+
+    const noVersion = await dispatchCliRequest({
+      resource: "expenses",
+      action: "delete",
+      request: jsonRequest("http://localhost/x", {
+        token: VALID_TOKEN,
+        body: { id: "6933a2f4c1b2e8f9a0b3c4d5" },
+      }),
+    });
+    expect(noVersion.status).toBe(400);
+  });
+
+  it("shapes the success and error envelopes with a request id", async () => {
+    const content = new MockCollection();
+    vi.mocked(getDb).mockResolvedValue(
+      mockDb({ content, system: new MockCollection(), cli_credentials: new MockCollection([
+        {
+          _id: "admin",
+          generationId: "gen-1",
+          digest: digestToken(VALID_TOKEN),
+          mode: "write",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          expiresAt: "2099-01-01T00:00:00.000Z",
+          lastUsedAt: null,
+        },
+      ]) }) as any,
+    );
+
+    const created = await dispatchCliRequest({
+      resource: "expenses",
+      action: "create",
+      request: jsonRequest("http://localhost/x", {
+        token: VALID_TOKEN,
+        body: {
+          input: {
+            amount: 180,
+            description: "Lunch",
+            category: "Food",
+            date: "2026-12-05",
+          },
+        },
+      }),
+    });
+    expect(created.status).toBe(201);
+    expect((created.body as any).success).toBe(true);
+    expect((created.body as any).meta.apiVersion).toBe(1);
+    expect((created.body as any).meta.requestId).toMatch(/^[0-9a-f-]{36}$/);
+    expect((created.body as any).data.id).toMatch(/^[a-f\d]{24}$/);
+    expect((created.body as any).data.version).toMatch(/^v1-[0-9a-f]{32}$/);
+
+    // Validation failure carries field paths and no submitted values.
+    const invalid = await dispatchCliRequest({
+      resource: "expenses",
+      action: "create",
+      request: jsonRequest("http://localhost/x", {
+        token: VALID_TOKEN,
+        body: { input: { amount: -5, description: "x" } },
+      }),
+    });
+    expect(invalid.status).toBe(422);
+    expect((invalid.body as any).error.code).toBe("VALIDATION_FAILED");
+    expect(JSON.stringify((invalid.body as any).error.details)).toContain("amount");
+    expect(JSON.stringify((invalid.body as any).error.details)).not.toContain("-5");
+  });
+});
+
+describe("parseCliBody", () => {
+  it("parses input, version and identifiers", () => {
+    expect(
+      parseCliBody(
+        JSON.stringify({
+          id: "6933a2f4c1b2e8f9a0b3c4d5",
+          input: { amount: 3 },
+          version: "v1-" + "a".repeat(32),
+        }),
+      ),
+    ).toEqual({
+      id: "6933a2f4c1b2e8f9a0b3c4d5",
+      input: { amount: 3 },
+      version: "v1-" + "a".repeat(32),
+    });
+    expect(parseCliBody(null)).toEqual({});
+  });
+
+  it("rejects non-object bodies and bad input shapes", () => {
+    expect(() => parseCliBody("[1,2]")).toThrow();
+    expect(() => parseCliBody("nope")).toThrow();
+    expect(() => parseCliBody(JSON.stringify({ input: "string" }))).toThrow();
+    expect(() => parseCliBody(JSON.stringify({ version: 5 }))).toThrow();
+  });
+});

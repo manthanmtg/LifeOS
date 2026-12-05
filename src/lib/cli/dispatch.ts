@@ -1,0 +1,450 @@
+/**
+ * Guarded dispatcher for `/api/cli/v1` data operations.
+ *
+ * Order of checks (authenticate before catalog or id resolution):
+ *   1. Feature flag (`LIFEOS_CLI_ENABLED`, off by default) -> CLI_DISABLED
+ *   2. Bearer PAT verification (sole credential; cookies are rejected)
+ *   3. Catalog resolution (resource, action, eligibility)
+ *   4. Module enablement (existing admin module toggles, default enabled)
+ *   5. Token mode check (write actions need a write token)
+ *   6. Adapter execution with request-scoped envelopes
+ *
+ * Never forwards credentials internally, never synthesizes browser cookies,
+ * and never accepts client-supplied module_type, visibility, timestamps or
+ * other protected system fields through ordinary writes.
+ */
+
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import { getDb } from "@/lib/mongodb";
+import { getDisabledModules } from "@/lib/admin-modules";
+import { moduleRegistry } from "@/registry";
+import {
+  CliApiError,
+  CliErrors,
+  cliErrorBody,
+  cliSuccessBody,
+  closestNames,
+} from "./errors";
+import {
+  getCliAction,
+  getCliResource,
+  listCliResourceActions,
+  listCliResourceNames,
+} from "./catalog";
+import { verifyCliBearer, type VerifiedCliToken } from "./token";
+import { createContentAdapter } from "./adapters/content";
+import { createExpensesAdapter } from "./adapters/expenses";
+
+/** Default body cap before buffering oversized payloads (256 KiB). */
+const DEFAULT_BODY_LIMIT_BYTES = 256 * 1024;
+
+export const CLI_API_VERSION = 1 as const;
+export const CLI_API_PREFIX = "/api/cli/v1";
+
+export function isCliEnabled(): boolean {
+  return process.env.LIFEOS_CLI_ENABLED === "true";
+}
+
+/* ------------------------------------------------------------------ */
+/* Handler registry — every available action resolves to one handler. */
+/* ------------------------------------------------------------------ */
+
+type AdapterAction = (ctx: {
+  db: Awaited<ReturnType<typeof getDb>>;
+  query: URLSearchParams;
+  body: { input?: Record<string, unknown>; version?: string } | null;
+  id?: string;
+  parentId?: string;
+}) => Promise<{ data: unknown; nextCursor?: string | null; status?: number }>;
+
+const contentBackedResources = [
+  "reading",
+  "bookshelf",
+  "ideas",
+  "snippets",
+  "todo",
+  "binge",
+  "crop-history",
+] as const;
+
+function buildHandlerIndex(): Map<string, AdapterAction> {
+  const handlers = new Map<string, AdapterAction>();
+  const expenses = createExpensesAdapter();
+  for (const [actionName, implementation] of Object.entries(expenses)) {
+    handlers.set(`expenses:${actionName}`, implementation as AdapterAction);
+  }
+  for (const resource of contentBackedResources) {
+    const adapter = createContentAdapter({
+      resource,
+      contentType: moduleRegistry[resource].contentType,
+    });
+    for (const [actionName, implementation] of Object.entries(adapter)) {
+      handlers.set(`${resource}:${actionName}`, implementation as AdapterAction);
+    }
+  }
+  return handlers;
+}
+
+/** Lazily built per process; adapters are stateless. */
+let handlerIndex: Map<string, AdapterAction> | null = null;
+export function getHandlerIndex(): Map<string, AdapterAction> {
+  if (!handlerIndex) {
+    handlerIndex = buildHandlerIndex();
+  }
+  return handlerIndex;
+}
+
+/* ------------------------------------------------------------------ */
+/* Request plumbing                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Extract a CLI bearer credential. Cookie-based or mixed requests fail. */
+export function extractCliAuthorization(request: Request): string | null {
+  const header = request.headers.get("authorization");
+  const hasCookie = request.headers
+    .get("cookie")
+    ?.includes("lifeos_token=");
+
+  if (hasCookie && header) {
+    // A request carrying both credentials fails; CLI calls never receive a
+    // browser session.
+    throw CliErrors.invalidToken(
+      "Provide either a personal access token or a browser session, not both.",
+    );
+  }
+  if (hasCookie && !header) {
+    throw CliErrors.invalidToken(
+      "This endpoint accepts only an Authorization bearer token.",
+    );
+  }
+  if (!header || !header.startsWith("Bearer ")) {
+    throw CliErrors.invalidToken(
+      "Missing personal access token. Run `lifeoscli auth login` or set LIFEOS_TOKEN.",
+    );
+  }
+  const token = header.slice("Bearer ".length).trim();
+  if (token.startsWith("eyJ")) {
+    // A JWT in the bearer header fails.
+    throw CliErrors.invalidToken(
+      "Browser JWTs are not accepted; use a personal access token from Settings.",
+    );
+  }
+  if (token.includes(" ") || token.length === 0) {
+    throw CliErrors.invalidToken("Malformed Authorization header.");
+  }
+  return token;
+}
+
+interface CliBodyCap {
+  limitBytes: number;
+}
+
+/** Read a bounded request body; oversized payloads never fully buffer. */
+export async function readBoundedBody(
+  request: Request,
+  options: CliBodyCap = { limitBytes: DEFAULT_BODY_LIMIT_BYTES },
+): Promise<string | null> {
+  if (request.method === "GET" || request.method === "HEAD") return null;
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > options.limitBytes) {
+      try {
+        await reader.cancel();
+      } catch {
+        // Reader already closed.
+      }
+      throw CliErrors.inputTooLarge(
+        `Request body exceeds the ${Math.round(options.limitBytes / 1024)} KiB limit.`,
+      );
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+
+export interface ParsedCliBody {
+  input?: Record<string, unknown>;
+  version?: string;
+  id?: string;
+  parentId?: string;
+}
+
+/** Parse and shape-check a POST body (duplicate keys are a client error). */
+export function parseCliBody(text: string | null): ParsedCliBody {
+  if (text === null || text.trim() === "") return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw CliErrors.invalidInput("Request body must be valid JSON.");
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw CliErrors.invalidInput("Request body must be a JSON object.");
+  }
+  const body = parsed as Record<string, unknown>;
+  const result: ParsedCliBody = {};
+  if (body.input !== undefined) {
+    if (typeof body.input !== "object" || body.input === null || Array.isArray(body.input)) {
+      throw CliErrors.invalidInput("`input` must be a JSON object.");
+    }
+    result.input = body.input as Record<string, unknown>;
+  }
+  if (body.version !== undefined) {
+    if (typeof body.version !== "string") {
+      throw CliErrors.invalidInput("`version` must be a string.");
+    }
+    result.version = body.version;
+  }
+  if (body.id !== undefined) {
+    if (typeof body.id !== "string") {
+      throw CliErrors.invalidInput("`id` must be a string.");
+    }
+    result.id = body.id;
+  }
+  if (body.parentId !== undefined) {
+    if (typeof body.parentId !== "string") {
+      throw CliErrors.invalidInput("`parentId` must be a string.");
+    }
+    result.parentId = body.parentId;
+  }
+  return result;
+}
+
+/** Validate module enablement using the existing admin toggle semantics. */
+export async function assertModulesEnabled(
+  db: Awaited<ReturnType<typeof getDb>>,
+  slugs: string[],
+): Promise<void> {
+  let config: unknown;
+  try {
+    config = await db
+      .collection<{ _id?: string; moduleRegistry?: unknown }>("system")
+      .findOne({ _id: "global" });
+  } catch (error) {
+    console.error("CLI: settings read failed:", error);
+    throw CliErrors.serviceUnavailable(
+      "Module settings are temporarily unavailable.",
+    );
+  }
+  const disabled = getDisabledModules(
+    config as Parameters<typeof getDisabledModules>[0],
+  );
+  // Missing module config uses the registry default of enabled.
+  const blocked = slugs.filter((slug) => disabled.has(slug));
+  if (blocked.length > 0) {
+    const first = blocked[0];
+    throw CliErrors.moduleDisabled(first, {
+      resource: first,
+      hint: `Enable ${first} in Settings -> Modules, or ask the administrator.`,
+    });
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Dispatch                                                           */
+/* ------------------------------------------------------------------ */
+
+export interface CliDispatchResult {
+  status: number;
+  body: Record<string, unknown>;
+  requestId: string;
+}
+
+export interface DispatchOptions {
+  resource: string;
+  action: string;
+  request: Request;
+  bodyLimitBytes?: number;
+}
+
+/**
+ * Handle one CLI data request. Returns the envelope payload and status so
+ * route handlers can wrap it in a NextResponse with shared headers.
+ */
+export async function dispatchCliRequest(
+  options: DispatchOptions,
+): Promise<CliDispatchResult> {
+  const requestId = randomUUID();
+  const { resource, action } = options;
+
+  try {
+    // 1. Feature flag.
+    if (!isCliEnabled()) {
+      throw CliErrors.cliDisabled();
+    }
+
+    // 2. Authentication.
+    const token = extractCliAuthorization(options.request);
+    const verified: VerifiedCliToken | null = await verifyCliBearer(token);
+    if (!verified) {
+      throw CliErrors.invalidToken(
+        "This personal access token is invalid, expired or revoked. Create a new one in Settings -> CLI Access.",
+      );
+    }
+
+    const db = await getDb();
+
+    // 3. Catalog resolution.
+    const resourceDescriptor = getCliResource(resource);
+    if (!resourceDescriptor) {
+      throw CliErrors.resourceUnknown(
+        resource,
+        closestNames(resource, listCliResourceNames()),
+      );
+    }
+    const actionDescriptor = getCliAction(resource, action);
+    if (!actionDescriptor) {
+      throw CliErrors.actionUnknown(
+        resource,
+        action,
+        closestNames(action, listCliResourceActions(resource)),
+      );
+    }
+    if (actionDescriptor.state === "ineligible") {
+      throw CliErrors.actionNotEligible(
+        actionDescriptor.reason ?? "This action requires the browser.",
+        {
+          resource,
+          action,
+          hint: actionDescriptor.uiHint,
+        },
+      );
+    }
+    if (actionDescriptor.state === "planned") {
+      throw CliErrors.actionPlanned(
+        `${resource} ${action} is planned for delivery wave ${actionDescriptor.wave ?? "C"}.`,
+        {
+          resource,
+          action,
+          hint: actionDescriptor.reason,
+        },
+      );
+    }
+
+    // 4. Module enablement, including cross-module dependencies.
+    const requiredModules = [
+      resourceDescriptor.owner,
+      ...(actionDescriptor.requiredModules ?? []),
+    ];
+    await assertModulesEnabled(db, [...new Set(requiredModules)]);
+
+    // 5. Token mode.
+    if (
+      actionDescriptor.mode === "write" &&
+      verified.mode !== "write"
+    ) {
+      throw CliErrors.insufficientScope(
+        "This action requires a read/write token.",
+        {
+          resource,
+          action,
+          hint: "Issue a write-capable token in Settings -> CLI Access.",
+        },
+      );
+    }
+
+    // 6. Handler execution.
+    const handler = getHandlerIndex().get(`${resource}:${action}`);
+    if (!handler) {
+      // A descriptor without a handler is a server bug, not client input.
+      throw CliErrors.internalError(
+        `No handler is wired for ${resource} ${action}.`,
+      );
+    }
+
+    const text = await readBoundedBody(options.request, {
+      limitBytes: options.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
+    });
+    const body = parseCliBody(text);
+    const query = new URL(options.request.url).searchParams;
+
+    const id = options.request.method === "GET" ? query.get("id") ?? undefined : body.id ?? query.get("id") ?? undefined;
+    const parentId = options.request.method === "GET"
+      ? query.get("parentId") ?? undefined
+      : body.parentId ?? query.get("parentId") ?? undefined;
+
+    if (actionDescriptor.requiresId && !id) {
+      throw CliErrors.invalidInput("This action requires a record id.");
+    }
+    if (actionDescriptor.requiresParentId && !parentId) {
+      throw CliErrors.invalidInput("This action requires a parent id.");
+    }
+    if (actionDescriptor.requiresVersion && !body.version) {
+      throw CliErrors.invalidInput(
+        "This action requires the observed record version.",
+      );
+    }
+
+    const result = await handler({ db, query, body, id, parentId });
+
+    return {
+      status: result.status ?? 200,
+      requestId,
+      body: cliSuccessBody(
+        result.data,
+        requestId,
+        result.nextCursor !== undefined ? result.nextCursor : undefined,
+      ) as unknown as Record<string, unknown>,
+    };
+  } catch (error) {
+    return {
+      requestId,
+      status: errorStatus(error),
+      body: errorEnvelope(error, requestId, { resource, action }),
+    };
+  }
+}
+
+function errorStatus(error: unknown): number {
+  if (error instanceof CliApiError) return error.failure.status;
+  return 500;
+}
+
+function errorEnvelope(
+  error: unknown,
+  requestId: string,
+  context: { resource?: string; action?: string },
+): Record<string, unknown> {
+  let failure;
+  if (error instanceof CliApiError) {
+    failure = error.failure;
+  } else {
+    // Operational exceptions are logged server-side with sanitized context;
+    // the client only receives the opaque internal error.
+    console.error(
+      `CLI dispatch failed (${context.resource ?? "?"}/${context.action ?? "?"}):`,
+      error instanceof Error ? error.message : error,
+    );
+    failure = CliErrors.internalError();
+  }
+  const envelope = cliErrorBody(failure, requestId);
+  if (context.resource && envelope.error.resource === undefined) {
+    envelope.error.resource = context.resource;
+  }
+  if (context.action && envelope.error.action === undefined) {
+    envelope.error.action = context.action;
+  }
+  return envelope as unknown as Record<string, unknown>;
+}
+
+/** Shared response headers for every CLI response, including errors. */
+export function cliResponseHeaders(): Record<string, string> {
+  return {
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+  };
+}

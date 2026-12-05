@@ -1,0 +1,1180 @@
+/**
+ * CLI catalog (v1) — the machine-readable coverage table from `cli_plan/coverage.md`.
+ *
+ * Every module in the registry is classified here upfront, including planned
+ * and ineligible actions, so capability discovery is complete for the client.
+ * Catalog values are data only: never executable paths or code.
+ *
+ * Rules enforced by the catalog tests:
+ * - registry parity in both directions with `Object.keys(moduleRegistry)`
+ * - unique resource and action keys
+ * - every `planned` / `ineligible` action carries a concrete reason
+ * - every `available` action resolves to exactly one handler
+ */
+
+import { z } from "zod";
+import type {
+  CliActionDescriptor,
+  CliActionState,
+  CliExcludedSurface,
+  CliModuleDescriptor,
+  CliResourceDescriptor,
+} from "./types";
+import { SchemaRegistry } from "@/lib/schemas";
+
+/* ------------------------------------------------------------------ */
+/* Typed input schemas (JSON Schema is derived for the catalog).      */
+/* ------------------------------------------------------------------ */
+
+/** Dates accepted by direct API callers: calendar date or ISO datetime. */
+const ExpenseDateInputSchema = z
+  .string()
+  .trim()
+  .refine(
+    (value) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(value) ||
+      (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) &&
+        !Number.isNaN(new Date(value).getTime())),
+    "Use YYYY-MM-DD or an ISO datetime with an offset.",
+  );
+
+/** Expenses create input — mirrors the typed CLI flags. */
+export const ExpenseCreateInputSchema = z
+  .object({
+    amount: z.number().positive("Amount must be greater than 0").finite(),
+    currency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+    description: z.string().trim().min(2, "Please provide a brief description").max(200),
+    merchant: z.string().trim().min(1).max(100).optional(),
+    account: z
+      .enum(["Cash", "Debit Card", "Credit Card", "Bank Transfer", "UPI", "Other"])
+      .optional(),
+    category: z.string().trim().min(1, "Category is required").max(80),
+    subcategory: z.string().trim().min(1).max(80).optional(),
+    tags: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
+    date: ExpenseDateInputSchema.optional(),
+    type: z.enum(["income", "expense"]).optional(),
+    receipt_url: z.string().trim().url().max(2048).optional(),
+  })
+  .strict();
+
+/** Expenses update input — at least one editable field. */
+export const ExpenseUpdateInputSchema = ExpenseCreateInputSchema.partial()
+  .strict()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "Provide at least one field to update.",
+  );
+
+export const ExpenseSummaryInputSchema = z
+  .object({
+    month: z.string().regex(/^\d{4}-\d{2}$/, "Use YYYY-MM"),
+    currency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+  })
+  .strict();
+
+/* ------------------------------------------------------------------ */
+/* Builders                                                           */
+/* ------------------------------------------------------------------ */
+
+interface CrudOptions {
+  state: CliActionState;
+  reason?: string;
+  wave?: string;
+  requiresVersion?: boolean;
+  resource: string;
+}
+
+function crudActions(options: CrudOptions): CliActionDescriptor[] {
+  const { state, resource } = options;
+  const base = {
+    state,
+    reason: options.reason,
+    wave: options.wave,
+    uiHint: state === "ineligible" ? undefined : `Open /admin/${resource.split(".")[0]}.`,
+  };
+  return [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      tableColumns: ["id", "updated_at", "payload"],
+      ...base,
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      ...base,
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      ...base,
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: options.requiresVersion ?? true,
+      outputKind: "record",
+      ...base,
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: options.requiresVersion ?? true,
+      outputKind: "value",
+      ...base,
+    },
+  ];
+}
+
+function plannedAction(
+  name: string,
+  options: {
+    mode: "read" | "write";
+    resource: string;
+    reason: string;
+    wave: string;
+    requiresId?: boolean;
+    requiresVersion?: boolean;
+    uiHint?: string;
+    requiredModules?: string[];
+  },
+): CliActionDescriptor {
+  return {
+    name,
+    verb: "run",
+    mode: options.mode,
+    method: "POST",
+    requiresId: options.requiresId,
+    requiresVersion: options.requiresVersion,
+    outputKind: "record",
+    state: "planned",
+    reason: options.reason,
+    wave: options.wave,
+    uiHint: options.uiHint ?? `Open /admin/${options.resource.split(".")[0]}.`,
+    requiredModules: options.requiredModules,
+  };
+}
+
+function ineligibleAction(
+  name: string,
+  options: {
+    mode: "read" | "write";
+    resource: string;
+    reason: string;
+    uiHint: string;
+  },
+): CliActionDescriptor {
+  return {
+    name,
+    verb: "run",
+    mode: options.mode,
+    method: "POST",
+    outputKind: "none",
+    state: "ineligible",
+    reason: options.reason,
+    uiHint: options.uiHint,
+  };
+}
+
+/** Safely derive a JSON Schema from a Zod schema (catalog never crashes). */
+function toJsonSchemaSafe(schema: z.ZodTypeAny): Record<string, unknown> | undefined {
+  try {
+    return z.toJSONSchema(schema) as unknown as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Expenses (wave A)                                                  */
+/* ------------------------------------------------------------------ */
+
+const expensesResource: CliResourceDescriptor = {
+  name: "expenses",
+  owner: "expenses",
+  summary: "Private spending ledger: income and expense entries.",
+  contentType: "expense",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      tableColumns: ["id", "date", "type", "category", "description", "amount", "currency"],
+      state: "available",
+      filters: [
+        { name: "category", description: "Exact category match", type: "string" },
+        { name: "type", description: "Entry direction", type: "enum", values: ["income", "expense"] },
+        { name: "currency", description: "Exact currency code", type: "string" },
+        { name: "from", description: "Inclusive UTC date lower bound (YYYY-MM-DD)", type: "date" },
+        { name: "to", description: "Exclusive UTC date upper bound (YYYY-MM-DD)", type: "date" },
+      ],
+      examples: [
+        {
+          title: "List December entries",
+          command: "lifeoscli list expenses --from 2026-12-01 --to 2027-01-01 --format json",
+          response: {
+            success: true,
+            data: [
+              {
+                id: "6933a2f4c1b2e8f9a0b3c4d5",
+                version: "v1-5f8a…",
+                payload: {
+                  amount: 180,
+                  currency: "INR",
+                  description: "Lunch",
+                  category: "Food",
+                  date: "2026-12-05T00:00:00.000Z",
+                  type: "expense",
+                },
+              },
+            ],
+            meta: { apiVersion: 1, requestId: "req-example", nextCursor: null },
+          },
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one expense",
+          command: 'lifeoscli get expenses "$expense_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(ExpenseCreateInputSchema),
+      examples: [
+        {
+          title: "Create an expense",
+          command:
+            'lifeoscli create expenses --amount 180 --currency INR --description "Lunch" --category Food --date 2026-12-05',
+          request: {
+            input: {
+              amount: 180,
+              currency: "INR",
+              description: "Lunch",
+              category: "Food",
+              date: "2026-12-05",
+            },
+          },
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(ExpenseUpdateInputSchema),
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+    },
+    {
+      name: "defaults",
+      verb: "run",
+      mode: "read",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+    },
+    {
+      name: "summary",
+      verb: "run",
+      mode: "read",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(ExpenseSummaryInputSchema),
+    },
+    plannedAction("export", {
+      mode: "read",
+      resource: "expenses",
+      reason: "Ledger CSV export ships in wave C.",
+      wave: "C",
+    }),
+    plannedAction("import-preview", {
+      mode: "write",
+      resource: "expenses",
+      reason: "Restartable CSV import ships in wave C.",
+      wave: "C",
+    }),
+    plannedAction("import", {
+      mode: "write",
+      resource: "expenses",
+      reason: "Restartable CSV import ships in wave C.",
+      wave: "C",
+    }),
+    plannedAction("auto-post", {
+      mode: "write",
+      resource: "expenses",
+      reason: "Recurring auto-post needs the shared sweep service (wave C).",
+      wave: "C",
+    }),
+    plannedAction("settings-get", {
+      mode: "read",
+      resource: "expenses",
+      reason: "Field-scoped budget/settings actions ship in wave C.",
+      wave: "C",
+    }),
+    plannedAction("settings-update", {
+      mode: "write",
+      resource: "expenses",
+      reason: "Field-scoped budget/settings actions ship in wave C.",
+      wave: "C",
+    }),
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/* Wave B — schema-backed content records (available CRUD)            */
+/* ------------------------------------------------------------------ */
+
+const WAVE_B_RESOURCES: Array<{
+  resource: string;
+  contentType: string;
+  summary: string;
+}> = [
+  {
+    resource: "reading",
+    contentType: "reading_item",
+    summary: "Reading queue for articles, papers, videos, and podcasts.",
+  },
+  {
+    resource: "bookshelf",
+    contentType: "book",
+    summary: "Books read, reading progress, and future reading list.",
+  },
+  {
+    resource: "ideas",
+    contentType: "idea",
+    summary: "Capture ideas, concepts, and rough explorations.",
+  },
+  {
+    resource: "snippets",
+    contentType: "snippet",
+    summary: "Reusable code snippets and technical references.",
+  },
+  {
+    resource: "todo",
+    contentType: "todo",
+    summary: "Task capture, prioritization, and completion flow.",
+  },
+  {
+    resource: "binge",
+    contentType: "binge_item",
+    summary: "Track shows, movies, watchlists, and viewing progress.",
+  },
+  {
+    resource: "crop-history",
+    contentType: "crop_history",
+    summary: "Farm records, crop cycles, and seasonal history.",
+  },
+];
+
+function contentResource(entry: {
+  resource: string;
+  contentType: string;
+  summary: string;
+}): CliResourceDescriptor {
+  const schema = SchemaRegistry[entry.contentType];
+  const inputSchema = schema
+    ? toJsonSchemaSafe(schema)
+    : undefined;
+  const actions = crudActions({
+    state: "available",
+    resource: entry.resource,
+  });
+  return {
+    name: entry.resource,
+    owner: entry.resource,
+    summary: entry.summary,
+    contentType: entry.contentType,
+    actions: actions.map((action) =>
+      action.state === "available" &&
+      (action.verb === "create" || action.verb === "update")
+        ? { ...action, inputSchema }
+        : action,
+    ),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Waves C/D — planned resources                                      */
+/* ------------------------------------------------------------------ */
+
+function plannedResource(
+  resource: string,
+  owner: string,
+  contentType: string,
+  summary: string,
+  wave: string,
+  extraActions: CliActionDescriptor[] = [],
+): CliResourceDescriptor {
+  return {
+    name: resource,
+    owner,
+    summary,
+    contentType,
+    actions: [
+      ...crudActions({
+        state: "planned",
+        resource,
+        wave,
+        reason: `${resource} CRUD ships in wave ${wave}.`,
+      }),
+      ...extraActions,
+    ],
+  };
+}
+
+const whiteboardResource: CliResourceDescriptor = {
+  name: "whiteboard",
+  owner: "whiteboard",
+  summary: "Freeform notes, sketches, and visual thinking space.",
+  contentType: "whiteboard_note",
+  actions: [
+    ...crudActions({
+      state: "planned",
+      resource: "whiteboard",
+      wave: "C",
+      reason: "Whiteboard metadata CRUD ships in wave C.",
+    }),
+    ineligibleAction("draw", {
+      mode: "write",
+      resource: "whiteboard",
+      reason: "Drawing on a whiteboard requires the browser canvas editor.",
+      uiHint: "Open /admin/whiteboard.",
+    }),
+  ],
+};
+
+const calculatorsResource: CliResourceDescriptor = {
+  name: "calculators",
+  owner: "calculators",
+  summary: "Quick access to personal finance and utility calculators.",
+  contentType: "calculator_profile",
+  actions: [
+    plannedAction("list", {
+      mode: "read",
+      resource: "calculators",
+      reason: "Calculator definition discovery ships in wave C.",
+      wave: "C",
+    }),
+    plannedAction("get", {
+      mode: "read",
+      resource: "calculators",
+      reason: "Calculator definition discovery ships in wave C.",
+      wave: "C",
+    }),
+    plannedAction("calculate", {
+      mode: "read",
+      resource: "calculators",
+      reason: "Declared-input compute shipping ships in wave C.",
+      wave: "C",
+    }),
+    ineligibleAction("create", {
+      mode: "write",
+      resource: "calculators",
+      reason: "Calculator definitions ship as code; creating records is not supported.",
+      uiHint: "Calculator toggles live in /admin/calculators.",
+    }),
+    ineligibleAction("update", {
+      mode: "write",
+      resource: "calculators",
+      reason: "Calculator definitions ship as code; editing records is not supported.",
+      uiHint: "Calculator toggles live in /admin/calculators.",
+    }),
+    ineligibleAction("delete", {
+      mode: "write",
+      resource: "calculators",
+      reason: "Calculator definitions ship as code; deleting records is not supported.",
+      uiHint: "Calculator toggles live in /admin/calculators.",
+    }),
+  ],
+};
+
+const warrantyResource: CliResourceDescriptor = {
+  name: "warranty",
+  owner: "warranty",
+  summary: "Track product coverage, uploaded documents, and service history.",
+  contentType: "warranty_item",
+  actions: [
+    ...crudActions({
+      state: "planned",
+      resource: "warranty",
+      wave: "D",
+      reason: "Warranty CRUD ships in wave D.",
+    }).filter((action) => action.name !== "delete"),
+    ineligibleAction("delete", {
+      mode: "write",
+      resource: "warranty",
+      reason: "Permanent warranty deletes are not offered; archive instead.",
+      uiHint: "Use /admin/warranty or archive via the CLI once wave D ships.",
+    }),
+    plannedAction("archive", {
+      mode: "write",
+      resource: "warranty",
+      reason: "Archive transition ships in wave D.",
+      wave: "D",
+    }),
+    plannedAction("unarchive", {
+      mode: "write",
+      resource: "warranty",
+      reason: "Archive transition ships in wave D.",
+      wave: "D",
+    }),
+  ],
+};
+
+const childEntryResource = (
+  parent: string,
+  contentType: string,
+  summary: string,
+  wave: string,
+): CliResourceDescriptor => ({
+  name: `${parent}.entries`,
+  owner: parent,
+  summary,
+  contentType,
+  actions: crudActions({
+    state: "planned",
+    resource: `${parent}.entries`,
+    wave,
+    reason: `${parent} entry management ships in wave ${wave}.`,
+  }),
+});
+
+/* ------------------------------------------------------------------ */
+/* Resource table (mirrors coverage.md rows)                          */
+/* ------------------------------------------------------------------ */
+
+export const cliResources: CliResourceDescriptor[] = [
+  expensesResource,
+  ...WAVE_B_RESOURCES.map(contentResource),
+  plannedResource(
+    "recurring-expenses",
+    "recurring-expenses",
+    "recurring_expense",
+    "Subscriptions, bills, and repeating monthly charges.",
+    "C",
+    [
+      plannedAction("renew", {
+        mode: "write",
+        resource: "recurring-expenses",
+        reason: "Renewal arithmetic ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("undo-renew", {
+        mode: "write",
+        resource: "recurring-expenses",
+        reason: "Renewal reversal ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("shift-renewal", {
+        mode: "write",
+        resource: "recurring-expenses",
+        reason: "Renewal shifting ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("duplicate", {
+        mode: "write",
+        resource: "recurring-expenses",
+        reason: "Template duplication ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+      }),
+      plannedAction("reorder", {
+        mode: "write",
+        resource: "recurring-expenses",
+        reason: "Ordering rules ship with the wave C service.",
+        wave: "C",
+      }),
+    ],
+  ),
+  plannedResource(
+    "expense-spaces",
+    "expense-spaces",
+    "expense_space",
+    "Independent project and life-event expense trackers.",
+    "D",
+    [
+      plannedAction("analytics", {
+        mode: "read",
+        resource: "expense-spaces",
+        reason: "Space analytics ships in wave D.",
+        wave: "D",
+        requiresId: true,
+      }),
+      plannedAction("report-download", {
+        mode: "read",
+        resource: "expense-spaces",
+        reason: "Report PDF download ships in wave D.",
+        wave: "D",
+        requiresId: true,
+      }),
+    ],
+  ),
+  childEntryResource("expense-spaces", "expense_space_entry", "Entries inside an expense space.", "D"),
+  plannedResource(
+    "emi-tracker",
+    "emi-tracker",
+    "emi_loan",
+    "Manage loans, EMIs, payoff schedules, and balances.",
+    "C",
+    [
+      plannedAction("schedule", {
+        mode: "read",
+        resource: "emi-tracker",
+        reason: "Amortization schedule ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+      }),
+      plannedAction("simulate", {
+        mode: "read",
+        resource: "emi-tracker",
+        reason: "Rate/prepayment simulation ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+      }),
+      plannedAction("record-payment", {
+        mode: "write",
+        resource: "emi-tracker",
+        reason: "Payment history mutations ship with the wave C service.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("record-prepayment", {
+        mode: "write",
+        resource: "emi-tracker",
+        reason: "Payment history mutations ship with the wave C service.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("record-rate-change", {
+        mode: "write",
+        resource: "emi-tracker",
+        reason: "Payment history mutations ship with the wave C service.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("export-schedule", {
+        mode: "read",
+        resource: "emi-tracker",
+        reason: "Schedule export ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+      }),
+    ],
+  ),
+  plannedResource(
+    "lending",
+    "lending",
+    "lending_loan",
+    "Track money lent to People contacts and repayments.",
+    "D",
+    [
+      plannedAction("repay", {
+        mode: "write",
+        resource: "lending",
+        reason: "Repayment recording ships in wave D.",
+        wave: "D",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("borrowers", {
+        mode: "read",
+        resource: "lending",
+        reason: "Borrower listing (requires People enabled) ships in wave D.",
+        wave: "D",
+        requiredModules: ["people"],
+      }),
+    ],
+  ),
+  calculatorsResource,
+  plannedResource(
+    "habits",
+    "habits",
+    "habit",
+    "Track routines, streaks, and habit consistency.",
+    "C",
+    [
+      plannedAction("check-in", {
+        mode: "write",
+        resource: "habits",
+        reason: "Calendar check-in ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+      }),
+      plannedAction("undo-check-in", {
+        mode: "write",
+        resource: "habits",
+        reason: "Calendar check-in reversal ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+      }),
+    ],
+  ),
+  plannedResource(
+    "analytics",
+    "analytics",
+    "metric",
+    "Site metrics, usage patterns, and performance insights.",
+    "D",
+    [
+      plannedAction("summary", {
+        mode: "read",
+        resource: "analytics",
+        reason: "Aggregation summary ships in wave D.",
+        wave: "D",
+      }),
+    ],
+  ),
+  plannedResource(
+    "compass",
+    "compass",
+    "compass_task",
+    "Project navigation, current focus, and directional planning.",
+    "C",
+    [
+      plannedAction("move", {
+        mode: "write",
+        resource: "compass",
+        reason: "Board status/project transitions ship in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+    ],
+  ),
+  plannedResource(
+    "rain-tracker",
+    "rain-tracker",
+    "rain_area",
+    "Monitor rainfall across areas and precipitation patterns.",
+    "C",
+    [
+      plannedAction("analytics", {
+        mode: "read",
+        resource: "rain-tracker",
+        reason: "Area/date analytics ships in wave C.",
+        wave: "C",
+      }),
+    ],
+  ),
+  childEntryResource("rain-tracker", "rain_entry", "Rainfall readings tied to an area.", "C"),
+  plannedResource(
+    "shopping-list",
+    "shopping-list",
+    "shopping_list",
+    "Shared or personal purchase lists and item tracking.",
+    "C",
+    [
+      plannedAction("duplicate", {
+        mode: "write",
+        resource: "shopping-list",
+        reason: "List duplication ships in wave C.",
+        wave: "C",
+        requiresId: true,
+      }),
+      plannedAction("add-item", {
+        mode: "write",
+        resource: "shopping-list",
+        reason: "Item management ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("update-item", {
+        mode: "write",
+        resource: "shopping-list",
+        reason: "Item management ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("check-item", {
+        mode: "write",
+        resource: "shopping-list",
+        reason: "Item management ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("remove-item", {
+        mode: "write",
+        resource: "shopping-list",
+        reason: "Item management ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+    ],
+  ),
+  plannedResource(
+    "ai-usage",
+    "ai-usage",
+    "ai_usage",
+    "Track model usage, provider costs, and dashboard links.",
+    "D",
+    [
+      plannedAction("provider-summaries", {
+        mode: "read",
+        resource: "ai-usage",
+        reason: "Safe provider projection ships in wave D.",
+        wave: "D",
+      }),
+      plannedAction("limits", {
+        mode: "read",
+        resource: "ai-usage",
+        reason: "Usage limits read ships in wave D.",
+        wave: "D",
+      }),
+      plannedAction("sync", {
+        mode: "write",
+        resource: "ai-usage",
+        reason: "Provider sync ships in wave D.",
+        wave: "D",
+      }),
+    ],
+  ),
+  plannedResource(
+    "people",
+    "people",
+    "person",
+    "Personal CRM for contacts, relationships, and notes.",
+    "C",
+  ),
+  plannedResource(
+    "vehicle",
+    "vehicle",
+    "vehicle",
+    "Vehicle details, service tracking, and ownership records.",
+    "C",
+    [
+      plannedAction("add-entry", {
+        mode: "write",
+        resource: "vehicle",
+        reason: "Service/fuel/document entry management ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("update-entry", {
+        mode: "write",
+        resource: "vehicle",
+        reason: "Service/fuel/document entry management ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("remove-entry", {
+        mode: "write",
+        resource: "vehicle",
+        reason: "Service/fuel/document entry management ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+    ],
+  ),
+  plannedResource(
+    "maintenance",
+    "maintenance",
+    "maintenance_task",
+    "Maintenance schedules, repair tasks, and service reminders.",
+    "C",
+    [
+      plannedAction("log-completion", {
+        mode: "write",
+        resource: "maintenance",
+        reason: "Completion logging ships with the wave C service.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("due-schedule", {
+        mode: "read",
+        resource: "maintenance",
+        reason: "Due schedule read ships with the wave C service.",
+        wave: "C",
+      }),
+    ],
+  ),
+  plannedResource(
+    "health",
+    "health",
+    "health_profile",
+    "Health data, profiles, and wellness-related tracking.",
+    "C",
+    [
+      plannedAction("initialize", {
+        mode: "write",
+        resource: "health",
+        reason: "Singleton profile initialization ships in wave C.",
+        wave: "C",
+      }),
+    ],
+  ),
+  whiteboardResource,
+  plannedResource(
+    "slides",
+    "slides",
+    "deck",
+    "Create, preview, and manage presentation decks.",
+    "C",
+    [
+      plannedAction("link", {
+        mode: "write",
+        resource: "slides",
+        reason: "Deck link/upload/download ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("upload", {
+        mode: "write",
+        resource: "slides",
+        reason: "Deck link/upload/download ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("download", {
+        mode: "read",
+        resource: "slides",
+        reason: "Deck link/upload/download ships in wave C.",
+        wave: "C",
+        requiresId: true,
+      }),
+      plannedAction("set-visibility", {
+        mode: "write",
+        resource: "slides",
+        reason: "Explicit public transition ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+    ],
+  ),
+  plannedResource(
+    "bills",
+    "bills",
+    "bill",
+    "Store and organize bills with folders and file attachments.",
+    "D",
+    [
+      plannedAction("move", {
+        mode: "write",
+        resource: "bills",
+        reason: "Folder/bill moves ship in wave D.",
+        wave: "D",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("folders", {
+        mode: "read",
+        resource: "bills",
+        reason: "Folder management ships in wave D.",
+        wave: "D",
+      }),
+    ],
+  ),
+  warrantyResource,
+  plannedResource(
+    "blog",
+    "blog",
+    "blog_post",
+    "Posts, drafts, publishing, and long-form writing.",
+    "C",
+    [
+      plannedAction("publish", {
+        mode: "write",
+        resource: "blog",
+        reason: "Publish transition ships in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+      plannedAction("unpublish", {
+        mode: "write",
+        resource: "blog",
+        reason: "Unpublish/archive transitions ship in wave C.",
+        wave: "C",
+        requiresId: true,
+        requiresVersion: true,
+      }),
+    ],
+  ),
+  plannedResource(
+    "portfolio",
+    "portfolio",
+    "portfolio_profile",
+    "Profile, skills, bio, and public links.",
+    "C",
+    [
+      plannedAction("initialize", {
+        mode: "write",
+        resource: "portfolio",
+        reason: "Singleton profile initialization ships in wave C.",
+        wave: "C",
+      }),
+    ],
+  ),
+];
+
+/* ------------------------------------------------------------------ */
+/* Recognizable non-registry exclusions                               */
+/* ------------------------------------------------------------------ */
+
+export const excludedSurfaces: CliExcludedSurface[] = [
+  {
+    name: "browser-login",
+    summary: "Browser sign-in and session management.",
+    reason:
+      "Credential administration belongs to the browser session; use a personal access token for the CLI.",
+    uiHint: "Open /admin/login or /admin/settings.",
+  },
+  {
+    name: "backup-restore",
+    summary: "Deployment-wide backup and restore.",
+    reason:
+      "Global import/restore is a deployment-wide destructive operation outside module-data access.",
+    uiHint: "Open /admin/settings -> Data.",
+  },
+  {
+    name: "notification-keys",
+    summary: "Notification adapter credentials and encryption keys.",
+    reason: "Notification encryption keys and adapter credentials stay in the browser.",
+    uiHint: "Open /admin/settings -> Notifications.",
+  },
+  {
+    name: "db-diagnostics",
+    summary: "Raw database diagnostics.",
+    reason: "Raw database diagnostics are outside module-data access.",
+    uiHint: "Open /admin/settings -> Data.",
+  },
+  {
+    name: "system-settings",
+    summary: "System-wide configuration (themes, module toggles, branding).",
+    reason: "System-wide configuration is outside module-data access.",
+    uiHint: "Open /admin/settings.",
+  },
+  {
+    name: "expense-space-share-tokens",
+    summary: "Public share tokens for expense spaces.",
+    reason: "Creating share tokens grants third-party access and stays in the browser.",
+    uiHint: "Open /admin/expense-spaces.",
+  },
+];
+
+/* ------------------------------------------------------------------ */
+/* Lookups                                                            */
+/* ------------------------------------------------------------------ */
+
+const resourceIndex = new Map<string, CliResourceDescriptor>();
+for (const resource of cliResources) {
+  if (resourceIndex.has(resource.name)) {
+    throw new Error(`Duplicate CLI resource name: ${resource.name}`);
+  }
+  resourceIndex.set(resource.name, resource);
+}
+
+const actionIndex = new Map<string, CliActionDescriptor>();
+for (const resource of cliResources) {
+  for (const action of resource.actions) {
+    const key = `${resource.name}:${action.name}`;
+    if (actionIndex.has(key)) {
+      throw new Error(`Duplicate CLI action key: ${key}`);
+    }
+    actionIndex.set(key, action);
+  }
+}
+
+export function getCliResource(name: string): CliResourceDescriptor | undefined {
+  return resourceIndex.get(name);
+}
+
+export function getCliAction(
+  resource: string,
+  action: string,
+): CliActionDescriptor | undefined {
+  return actionIndex.get(`${resource}:${action}`);
+}
+
+export function listCliResourceNames(): string[] {
+  return cliResources.map((resource) => resource.name);
+}
+
+export function listCliResourceActions(resource: string): string[] {
+  return getCliResource(resource)?.actions.map((action) => action.name) ?? [];
+}
+
+/** Per-module classification for the capabilities document. */
+export function cliModuleDescriptors(): CliModuleDescriptor[] {
+  const byOwner = new Map<string, CliModuleDescriptor>();
+  for (const resource of cliResources) {
+    const existing = byOwner.get(resource.owner);
+    const status: CliModuleDescriptor["status"] = resource.actions.some(
+      (action) => action.state === "available",
+    )
+      ? "available"
+      : "planned";
+    if (!existing || (existing.status === "planned" && status === "available")) {
+      byOwner.set(resource.owner, { slug: resource.owner, status });
+    }
+  }
+  // Modules whose entire surface is intentionally ineligible keep a reason.
+  return [...byOwner.values()];
+}

@@ -134,6 +134,68 @@ describe("proxy middleware", () => {
     expect(vi.mocked(verifyToken)).toHaveBeenCalledWith("bad-token");
   });
 
+  it("passes CLI data endpoints through without cookie or CSRF handling", async () => {
+    const response = await proxy(
+      new NextRequest("http://localhost/api/cli/v1/resources/expenses/list", {
+        headers: { authorization: "Bearer lifeos_pat_x" },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(vi.mocked(verifyToken)).not.toHaveBeenCalled();
+  });
+
+  it("does not apply the browser CSRF origin check to CLI data endpoints", async () => {
+    const response = await proxy(
+      new NextRequest("http://localhost/api/cli/v1/resources/expenses/create", {
+        method: "POST",
+        headers: { authorization: "Bearer lifeos_pat_x" },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("requires a real session on the CLI management path before dev bypass", async () => {
+    vi.mocked(verifyToken).mockResolvedValue(null);
+    const response = await proxy(
+      new NextRequest("http://localhost/api/admin/cli-token"),
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it("allows a signed session on the CLI management path and keeps CSRF for mutations", async () => {
+    vi.mocked(verifyToken).mockResolvedValue({ role: "admin" });
+
+    const getResponse = await proxy(
+      new NextRequest("http://localhost/api/admin/cli-token", {
+        headers: { cookie: "lifeos_token=valid-token" },
+      }),
+    );
+    expect(getResponse.status).toBe(200);
+
+    const postResponse = await proxy(
+      new NextRequest("http://localhost/api/admin/cli-token", {
+        method: "POST",
+        headers: {
+          cookie: "lifeos_token=valid-token",
+          origin: "http://localhost",
+        },
+      }),
+    );
+    expect(postResponse.status).toBe(200);
+
+    const missingOrigin = await proxy(
+      new NextRequest("http://localhost/api/admin/cli-token", {
+        method: "POST",
+        headers: { cookie: "lifeos_token=valid-token" },
+      }),
+    );
+    expect(missingOrigin.status).toBe(403);
+  });
+
   it("does not protect GET requests to public content", async () => {
     const request = new NextRequest(
       "http://localhost/api/content?module_type=blog_post",

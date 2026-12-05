@@ -85,6 +85,7 @@ describe("SettingsPage", () => {
       "Modules",
       "Branding",
       "Notifications",
+      "CLI",
       "Data",
       "About",
     ]);

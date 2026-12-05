@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     // Local git worktrees and their build artifacts are not source files.
     ".worktrees/**",
     "**/.next/**",
+    // The Python client has its own toolchain (ruff/pytest).
+    "cli/**",
   ]),
 ]);
 

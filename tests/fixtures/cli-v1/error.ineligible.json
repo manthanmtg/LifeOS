@@ -1,0 +1,11 @@
+{
+  "success": false,
+  "error": {
+    "code": "ACTION_NOT_ELIGIBLE",
+    "message": "Drawing on a whiteboard requires the browser canvas editor.",
+    "resource": "whiteboard",
+    "action": "draw",
+    "hint": "Open /admin/whiteboard."
+  },
+  "meta": { "apiVersion": 1, "requestId": "req-fixture-ineligible" }
+}
