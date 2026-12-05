@@ -1,5 +1,5 @@
 """lifeos — command line client for the LifeOS CLI API (v1)."""
 
-__version__ = "1.2.0a1"
+__version__ = "1.3.0a1"
 
 SUPPORTED_API_MAJOR = 1

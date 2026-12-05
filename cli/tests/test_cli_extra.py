@@ -445,8 +445,9 @@ def test_auth_login_with_stdin_token(fake_keyring, monkeypatch) -> None:
             )
         raise AssertionError(request.url.path)
 
+    # The login validation path builds its client in lifeos.auth now.
     monkeypatch.setattr(
-        "lifeos.main.CliHttpClient",
+        "lifeos.http.CliHttpClient",
         lambda origin, token: CliHttpClient(
             origin, token, transport=httpx.MockTransport(handler)
         ),
@@ -480,7 +481,7 @@ def test_auth_login_rejects_bad_token(fake_keyring, monkeypatch) -> None:
         )
 
     monkeypatch.setattr(
-        "lifeos.main.CliHttpClient",
+        "lifeos.http.CliHttpClient",
         lambda origin, token: CliHttpClient(
             origin, token, transport=httpx.MockTransport(handler)
         ),
@@ -490,7 +491,7 @@ def test_auth_login_rejects_bad_token(fake_keyring, monkeypatch) -> None:
         stdin="bad-token\n",
     )
     assert code == 3
-    assert "INVALID_TOKEN" in err
+    assert "rejected this token" in err
     assert "bad-token" not in err  # the token is never echoed back
 
 

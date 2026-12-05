@@ -14,7 +14,7 @@ import sys
 from dataclasses import dataclass
 
 from . import config
-from .errors import LocalError
+from .errors import LocalError, ServerError
 
 KEYRING_SERVICE = "lifeos"
 TOKEN_ENV = "LIFEOS_TOKEN"
@@ -217,3 +217,30 @@ def read_token_from_stdin() -> str:
     if not line:
         raise LocalError(2, "No token was provided on stdin.")
     return _validate_token_shape(line)
+
+
+def validate_and_store(origin, profile: str, token: str) -> None:
+    """Validate a token against the server, then save it to the OS keyring.
+
+    Shared by the classic login and the --browser flow: the plaintext is
+    sent once to /session for validation and then stored; it is never
+    logged or echoed.
+    """
+    from .http import CliHttpClient
+    from .output import require_envelope_success
+
+    client = CliHttpClient(str(origin), token)
+    try:
+        envelope = client.request("GET", "/session")
+    except ServerError:
+        # The client raises typed errors for failed envelopes; the login
+        # flow's contract is a friendly refusal, nothing saved.
+        raise LocalError(3, "The server rejected this token; nothing was saved.") from None
+    finally:
+        client.close()
+    if not isinstance(envelope, dict) or envelope.get("success") is not True:
+        raise LocalError(3, "The server rejected this token; nothing was saved.")
+    require_envelope_success(envelope)
+
+    CredentialStore().set(profile, origin, token)
+    config.save_profile(profile, origin)

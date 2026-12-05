@@ -84,7 +84,7 @@ export LIFEOS_SERVER=https://lifeos.example
 export LIFEOS_TOKEN=lifeos_pat_...
 ```
 
-Never pass a token as a command-line argument. `auth login --token-stdin` accepts one line from an explicitly chosen pipe.
+Never pass a token as a command-line argument. `auth login --token-stdin` accepts one line from an explicitly chosen pipe. `auth login --browser` opens a one-time local page in your default browser: paste the token there, press Submit, and the credential is validated and saved for you — the page exists only on `127.0.0.1`, times out after five minutes, and disappears when the login finishes.
 
 ## Walkthrough
 

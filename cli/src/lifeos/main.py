@@ -20,7 +20,7 @@ from .auth import (
     resolve_credentials,
     select_profile,
 )
-from .config import canonical_origin, save_profile
+from .config import canonical_origin
 from .errors import (
     CompatibilityError,
     Interrupted,
@@ -130,6 +130,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--token-stdin",
         action="store_true",
         help="Read one token line from an explicitly chosen pipe.",
+    )
+    login.add_argument(
+        "--browser",
+        action="store_true",
+        help=(
+            "Open a local page in your default browser, paste the token "
+            "there, and submit it."
+        ),
     )
     auth_sub.add_parser("status", help="Show the current credential state.", parents=[common])
     auth_sub.add_parser("logout", help="Remove the stored credential.", parents=[common])
@@ -306,11 +314,27 @@ def collect_typed_flags(extra: list[str]) -> dict[str, list[str]]:
 
 
 def do_auth_login(args: argparse.Namespace) -> int:
+    if args.browser and args.token_stdin:
+        raise LocalError(
+            2,
+            "Use either --browser or --token-stdin, not both.",
+        )
+    if args.browser and commands.is_headless():
+        raise LocalError(
+            2,
+            "browser login is interactive and needs a terminal.",
+            hint="Run it in a terminal; scripts should use --token-stdin.",
+        )
     server = getattr(args, "server", None) or __import__("os").environ.get("LIFEOS_SERVER")
     if not server:
         raise LocalError(
             2, "auth login requires --server or LIFEOS_SERVER."
         )
+    if args.browser:
+        from . import browser_login
+
+        return browser_login.run_browser_login(args)
+
     origin = canonical_origin(server)
     profile = select_profile(getattr(args, "profile", None))
 
@@ -327,18 +351,9 @@ def do_auth_login(args: argparse.Namespace) -> int:
     token = token.strip()
 
     # Validate against the real server before saving anything.
-    client = CliHttpClient(str(origin), token)
-    try:
-        envelope = client.request("GET", "/session")
-    finally:
-        client.close()
-    if not isinstance(envelope, dict) or envelope.get("success") is not True:
-        raise LocalError(3, "The server rejected this token; nothing was saved.")
-    output.require_envelope_success(envelope)
+    from .auth import validate_and_store
 
-    store = CredentialStore()
-    store.set(profile, origin, token)
-    save_profile(profile, origin)
+    validate_and_store(origin, profile, token)
     sys.stderr.write(
         f"Saved credential for profile '{profile}' at {origin}.\n"
         "Server-side revocation lives in Settings -> CLI Access.\n"
