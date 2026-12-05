@@ -5,6 +5,7 @@ Prompt: test_coverage_adder.md
 Branch: auto/test-coverage-adder-20260521-0936
 
 ## Failure summary
+
 `pnpm check` and `pnpm format:check` were executed per repository prompt contract.
 Both fail on existing repository issues unrelated to this change:
 
@@ -13,7 +14,9 @@ Both fail on existing repository issues unrelated to this change:
 - `pnpm format:check` reports repository-wide formatting drift in many files.
 
 ## Scope / action taken
+
 Only scope added was:
+
 - `src/components/shell/__tests__/AdminHeader.test.tsx`
 - `prompts/prompts_metadata.json`
 

@@ -129,8 +129,7 @@ describe("ReadingListAdminView", () => {
               }
             : {
                 ok: false,
-                json: () =>
-                  Promise.resolve({ error: "Service unavailable" }),
+                json: () => Promise.resolve({ error: "Service unavailable" }),
               },
         );
       }

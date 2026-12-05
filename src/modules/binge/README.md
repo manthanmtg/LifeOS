@@ -19,14 +19,14 @@ Admin data is loaded from `/api/content?module_type=binge_item`, and widget data
 
 ## Local Components
 
-| File | Responsibility |
-| ---- | -------------- |
-| `AdminView.tsx` | Fetches `binge_item` documents, owns filtering state, opens the add/edit form, and refreshes data after saves or deletes. |
-| `Widget.tsx` | Fetches `/api/widgets/summary?module_type=binge_item` and renders the constrained dashboard tile. |
-| `components/BingeMetrics.tsx` | Computes header counts, average rating, type totals, and six-month sparklines from the loaded admin collection. |
-| `components/BingeFilters.tsx` | Renders the title/genre/platform search field plus status and type filter controls. |
-| `components/BingeCard.tsx` | Displays poster art, badges, rating, notes, relative creation date, optional series progress, and edit/delete controls. |
-| `components/BingeForm.tsx` | Creates and updates `binge_item` payloads through `/api/content`, including conditional series fields and rewatch metadata. |
+| File                          | Responsibility                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `AdminView.tsx`               | Fetches `binge_item` documents, owns filtering state, opens the add/edit form, and refreshes data after saves or deletes.   |
+| `Widget.tsx`                  | Fetches `/api/widgets/summary?module_type=binge_item` and renders the constrained dashboard tile.                           |
+| `components/BingeMetrics.tsx` | Computes header counts, average rating, type totals, and six-month sparklines from the loaded admin collection.             |
+| `components/BingeFilters.tsx` | Renders the title/genre/platform search field plus status and type filter controls.                                         |
+| `components/BingeCard.tsx`    | Displays poster art, badges, rating, notes, relative creation date, optional series progress, and edit/delete controls.     |
+| `components/BingeForm.tsx`    | Creates and updates `binge_item` payloads through `/api/content`, including conditional series fields and rewatch metadata. |
 
 ## Data Schema
 
@@ -54,12 +54,12 @@ The `payload` shape is represented by `BingeItem` in `src/modules/binge/types.ts
 
 The widget does not fetch the full admin collection. The `/api/widgets/summary` route projects only `title`, `status`, `rating`, `current_season`, and `current_episode` for private `binge_item` documents, then returns:
 
-| Field | Description |
-| ----- | ----------- |
-| `total` | Count of private Binge titles. |
-| `watchingCount` | Count of titles with `status: "watching"`. |
-| `avgRating` | Average of numeric ratings, or `0` when nothing is rated. |
-| `latest` | The newest active watch, including title and optional season/episode progress. |
+| Field           | Description                                                                    |
+| --------------- | ------------------------------------------------------------------------------ |
+| `total`         | Count of private Binge titles.                                                 |
+| `watchingCount` | Count of titles with `status: "watching"`.                                     |
+| `avgRating`     | Average of numeric ratings, or `0` when nothing is rated.                      |
+| `latest`        | The newest active watch, including title and optional season/episode progress. |
 
 ## Registration
 

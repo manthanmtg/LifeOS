@@ -11,16 +11,21 @@ describe("BlogAdminView", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
     // Default fetch mock returning empty data
-    global.fetch = vi.fn().mockImplementation((input: RequestInfo | URL | string) => {
-      const url = input.toString();
-      if (url.includes("/api/content?module_type=blog_post")) {
+    global.fetch = vi
+      .fn()
+      .mockImplementation((input: RequestInfo | URL | string) => {
+        const url = input.toString();
+        if (url.includes("/api/content?module_type=blog_post")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: [] }),
+          } as unknown as Response);
+        }
         return Promise.resolve({
           ok: true,
-          json: () => Promise.resolve({ data: [] }),
+          json: () => Promise.resolve({}),
         } as unknown as Response);
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as unknown as Response);
-    });
+      });
 
     // Mock localStorage
     const localStorageMock = (() => {
@@ -76,28 +81,37 @@ describe("BlogAdminView", () => {
       },
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    }
+    },
   ];
 
   it("renders loading state initially and then empty state", async () => {
     render(<BlogAdminView />);
     // The AdminModuleSkeleton isn't easily selected by text, but we can wait for fetch to complete
     await waitFor(() => {
-      expect(screen.queryByText(/Start with a draft and build your first post here/i)).toBeInTheDocument();
+      expect(
+        screen.queryByText(
+          /Start with a draft and build your first post here/i,
+        ),
+      ).toBeInTheDocument();
     });
   });
 
   it("fetches and displays blog posts", async () => {
-    vi.mocked(global.fetch).mockImplementation((input: RequestInfo | URL | string) => {
-      const url = input.toString();
-      if (url.includes("/api/content?module_type=blog_post")) {
+    vi.mocked(global.fetch).mockImplementation(
+      (input: RequestInfo | URL | string) => {
+        const url = input.toString();
+        if (url.includes("/api/content?module_type=blog_post")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: mockPosts }),
+          } as unknown as Response);
+        }
         return Promise.resolve({
           ok: true,
-          json: () => Promise.resolve({ data: mockPosts }),
+          json: () => Promise.resolve({}),
         } as unknown as Response);
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as unknown as Response);
-    });
+      },
+    );
 
     render(<BlogAdminView />);
 
@@ -174,20 +188,27 @@ describe("BlogAdminView", () => {
     fireEvent.click(newPostButton);
 
     // Editor should be open
-    expect(screen.getByPlaceholderText(/A clear, specific title/i)).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText(/A clear, specific title/i),
+    ).toBeInTheDocument();
   });
 
   it("filters posts by search text", async () => {
-    vi.mocked(global.fetch).mockImplementation((input: RequestInfo | URL | string) => {
-      const url = input.toString();
-      if (url.includes("/api/content?module_type=blog_post")) {
+    vi.mocked(global.fetch).mockImplementation(
+      (input: RequestInfo | URL | string) => {
+        const url = input.toString();
+        if (url.includes("/api/content?module_type=blog_post")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: mockPosts }),
+          } as unknown as Response);
+        }
         return Promise.resolve({
           ok: true,
-          json: () => Promise.resolve({ data: mockPosts }),
+          json: () => Promise.resolve({}),
         } as unknown as Response);
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as unknown as Response);
-    });
+      },
+    );
 
     render(<BlogAdminView />);
     await waitFor(() => {
@@ -202,16 +223,21 @@ describe("BlogAdminView", () => {
   });
 
   it("filters posts by status", async () => {
-    vi.mocked(global.fetch).mockImplementation((input: RequestInfo | URL | string) => {
-      const url = input.toString();
-      if (url.includes("/api/content?module_type=blog_post")) {
+    vi.mocked(global.fetch).mockImplementation(
+      (input: RequestInfo | URL | string) => {
+        const url = input.toString();
+        if (url.includes("/api/content?module_type=blog_post")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: mockPosts }),
+          } as unknown as Response);
+        }
         return Promise.resolve({
           ok: true,
-          json: () => Promise.resolve({ data: mockPosts }),
+          json: () => Promise.resolve({}),
         } as unknown as Response);
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as unknown as Response);
-    });
+      },
+    );
 
     render(<BlogAdminView />);
     await waitFor(() => {
@@ -234,7 +260,9 @@ describe("BlogAdminView", () => {
     const newPostButton = screen.getByRole("button", { name: /new post/i });
     fireEvent.click(newPostButton);
 
-    const saveButton = screen.getByRole("button", { name: /Publish new post/i });
+    const saveButton = screen.getByRole("button", {
+      name: /Publish new post/i,
+    });
     fireEvent.click(saveButton);
 
     // Title is required error should show up
@@ -256,43 +284,55 @@ describe("BlogAdminView", () => {
     fireEvent.change(titleInput, { target: { value: "My New Post" } });
 
     // Content is needed for strict validation
-    const contentTextarea = screen.getByPlaceholderText(/Write your post in Markdown/i);
+    const contentTextarea = screen.getByPlaceholderText(
+      /Write your post in Markdown/i,
+    );
     fireEvent.change(contentTextarea, { target: { value: "Some content" } });
 
-    vi.mocked(global.fetch).mockImplementationOnce(() => 
+    vi.mocked(global.fetch).mockImplementationOnce(() =>
       Promise.resolve({
         ok: true,
         json: () => Promise.resolve({ data: { _id: "new-id" } }),
-      } as unknown as Response)
+      } as unknown as Response),
     );
 
-    const saveButton = screen.getByRole("button", { name: /Publish new post/i });
+    const saveButton = screen.getByRole("button", {
+      name: /Publish new post/i,
+    });
     fireEvent.click(saveButton);
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith("/api/content", expect.objectContaining({
-        method: "POST",
-      }));
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/content",
+        expect.objectContaining({
+          method: "POST",
+        }),
+      );
     });
   });
 
   it("deletes a post successfully", async () => {
-    vi.mocked(global.fetch).mockImplementation((input: RequestInfo | URL | string) => {
-      const url = input.toString();
-      if (url.includes("/api/content?module_type=blog_post")) {
+    vi.mocked(global.fetch).mockImplementation(
+      (input: RequestInfo | URL | string) => {
+        const url = input.toString();
+        if (url.includes("/api/content?module_type=blog_post")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: [mockPosts[0]] }),
+          } as unknown as Response);
+        }
+        if (url.includes("/api/content/post1")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ success: true }),
+          } as unknown as Response);
+        }
         return Promise.resolve({
           ok: true,
-          json: () => Promise.resolve({ data: [mockPosts[0]] }),
+          json: () => Promise.resolve({}),
         } as unknown as Response);
-      }
-      if (url.includes("/api/content/post1")) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ success: true }),
-        } as unknown as Response);
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as unknown as Response);
-    });
+      },
+    );
 
     render(<BlogAdminView />);
 
@@ -308,26 +348,34 @@ describe("BlogAdminView", () => {
     fireEvent.click(deleteButton);
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith("/api/content/post1", expect.objectContaining({
-        method: "DELETE",
-      }));
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/content/post1",
+        expect.objectContaining({
+          method: "DELETE",
+        }),
+      );
     });
   });
 
   it("handles delete failure gracefully", async () => {
-    vi.mocked(global.fetch).mockImplementation((input: RequestInfo | URL | string) => {
-      const url = input.toString();
-      if (url.includes("/api/content?module_type=blog_post")) {
+    vi.mocked(global.fetch).mockImplementation(
+      (input: RequestInfo | URL | string) => {
+        const url = input.toString();
+        if (url.includes("/api/content?module_type=blog_post")) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ data: [mockPosts[0]] }),
+          } as unknown as Response);
+        }
+        if (url.includes("/api/content/post1")) {
+          return Promise.reject(new Error("Network failure"));
+        }
         return Promise.resolve({
           ok: true,
-          json: () => Promise.resolve({ data: [mockPosts[0]] }),
+          json: () => Promise.resolve({}),
         } as unknown as Response);
-      }
-      if (url.includes("/api/content/post1")) {
-        return Promise.reject(new Error("Network failure"));
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as unknown as Response);
-    });
+      },
+    );
 
     render(<BlogAdminView />);
 

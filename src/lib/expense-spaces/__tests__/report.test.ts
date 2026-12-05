@@ -17,15 +17,18 @@ const space = {
         id: "materials",
         name: "Materials",
         is_active: true,
-        subcategories: [
-          { id: "flooring", name: "Flooring", is_active: true },
-        ],
+        subcategories: [{ id: "flooring", name: "Flooring", is_active: true }],
       },
     ],
   },
 };
 
-const entry = (id: string, date: string, amount: number, categoryId = "materials") => ({
+const entry = (
+  id: string,
+  date: string,
+  amount: number,
+  categoryId = "materials",
+) => ({
   _id: id,
   payload: {
     space_key: "space-key",
@@ -44,7 +47,11 @@ const entry = (id: string, date: string, amount: number, categoryId = "materials
 describe("expense space report model", () => {
   it("includes the full ledger in newest-first order beyond a UI page", () => {
     const entries = Array.from({ length: 31 }, (_, index) =>
-      entry(`entry-${index}`, `2026-08-${String(index + 1).padStart(2, "0")}`, index + 1),
+      entry(
+        `entry-${index}`,
+        `2026-08-${String(index + 1).padStart(2, "0")}`,
+        index + 1,
+      ),
     );
 
     const report = buildExpenseSpaceReport({
@@ -77,7 +84,11 @@ describe("expense space report model", () => {
       subcategory: "Unknown subcategory",
     });
     expect(report.categoryBreakdown).toEqual([
-      expect.objectContaining({ name: "Unknown category", amount: 125, count: 1 }),
+      expect.objectContaining({
+        name: "Unknown category",
+        amount: 125,
+        count: 1,
+      }),
     ]);
   });
 
@@ -89,8 +100,11 @@ describe("expense space report model", () => {
     });
 
     expect(report.ledger[0].formattedAmount).toBe("₹1,23,457");
-    expect(createExpenseSpaceReportFilename("House / Renovation", new Date("2026-10-02"))).toBe(
-      "expense-space-house-renovation-2026-10-02.pdf",
-    );
+    expect(
+      createExpenseSpaceReportFilename(
+        "House / Renovation",
+        new Date("2026-10-02"),
+      ),
+    ).toBe("expense-space-house-renovation-2026-10-02.pdf");
   });
 });

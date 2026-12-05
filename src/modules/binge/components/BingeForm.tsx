@@ -218,7 +218,9 @@ export default function BingeForm({
             <select
               id="binge-type"
               value={type}
-              onChange={(e) => setType(e.target.value as (typeof TYPES)[number])}
+              onChange={(e) =>
+                setType(e.target.value as (typeof TYPES)[number])
+              }
               className={inputClassName}
               disabled={isSubmitting}
             >
@@ -241,9 +243,9 @@ export default function BingeForm({
             <select
               id="binge-status"
               value={status}
-              onChange={(e) => setStatus(
-                e.target.value as (typeof STATUSES)[number],
-              )}
+              onChange={(e) =>
+                setStatus(e.target.value as (typeof STATUSES)[number])
+              }
               className={inputClassName}
               disabled={isSubmitting}
             >

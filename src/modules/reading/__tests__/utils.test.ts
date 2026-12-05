@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { PRIORITY_ORDER, PRIORITY_STYLES, extractDomain, formatDate, parseIsoDate } from "../utils";
+import {
+  PRIORITY_ORDER,
+  PRIORITY_STYLES,
+  extractDomain,
+  formatDate,
+  parseIsoDate,
+} from "../utils";
 
 describe("reading utils", () => {
   describe("extractDomain", () => {

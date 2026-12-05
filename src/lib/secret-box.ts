@@ -37,7 +37,10 @@ const KEY_SOURCES: { env: string; label: string }[] = [
 function decodeKey(raw: string, keyName: string): Buffer {
   const key = Buffer.from(raw, "base64");
   if (key.length !== 32 || key.toString("base64") !== raw) {
-    throw new SecretBoxError("secret_box_key_invalid", `${keyName} must be a base64-encoded 32-byte key`);
+    throw new SecretBoxError(
+      "secret_box_key_invalid",
+      `${keyName} must be a base64-encoded 32-byte key`,
+    );
   }
   return key;
 }
@@ -82,7 +85,10 @@ export function sealSecret(
   const key = readKey(configKey);
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  const ciphertext = Buffer.concat([
+    cipher.update(plaintext, "utf8"),
+    cipher.final(),
+  ]);
   return {
     version: 1,
     algorithm: "aes-256-gcm",
@@ -97,7 +103,10 @@ export function openSecret(
   configKey?: string | null,
 ): string {
   if (envelope.version !== 1 || envelope.algorithm !== "aes-256-gcm") {
-    throw new SecretBoxError("secret_box_envelope_unsupported", "Unsupported secret box envelope");
+    throw new SecretBoxError(
+      "secret_box_envelope_unsupported",
+      "Unsupported secret box envelope",
+    );
   }
   try {
     const decipher = createDecipheriv(
@@ -111,6 +120,9 @@ export function openSecret(
       decipher.final(),
     ]).toString("utf8");
   } catch {
-    throw new SecretBoxError("secret_box_decrypt_failed", "Failed to decrypt the secret");
+    throw new SecretBoxError(
+      "secret_box_decrypt_failed",
+      "Failed to decrypt the secret",
+    );
   }
 }

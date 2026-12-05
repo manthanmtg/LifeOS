@@ -15,15 +15,9 @@ import {
   POST as createRoute,
   GET as listRoute,
 } from "@/app/api/admin/cli-token/route";
-import {
-  POST as rotateRoute,
-} from "@/app/api/admin/cli-token/[tokenId]/rotate/route";
-import {
-  POST as revokeRoute,
-} from "@/app/api/admin/cli-token/[tokenId]/revoke/route";
-import {
-  DELETE as deleteRoute,
-} from "@/app/api/admin/cli-token/[tokenId]/route";
+import { POST as rotateRoute } from "@/app/api/admin/cli-token/[tokenId]/rotate/route";
+import { POST as revokeRoute } from "@/app/api/admin/cli-token/[tokenId]/revoke/route";
+import { DELETE as deleteRoute } from "@/app/api/admin/cli-token/[tokenId]/route";
 
 describe("token manager routes: management boundary", () => {
   it("refuses bearer PATs on the collection route", async () => {

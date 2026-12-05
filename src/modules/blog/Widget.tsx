@@ -65,8 +65,16 @@ export default function BlogWidget() {
         ) : (
           <WidgetHighlight
             icon={FileText}
-            text={summary.archived > 0 ? `${summary.archived} archived post${summary.archived !== 1 ? "s" : ""}` : "No posts yet"}
-            subtext={summary.archived > 0 ? "Consider republishing from archive" : "Draft your first post"}
+            text={
+              summary.archived > 0
+                ? `${summary.archived} archived post${summary.archived !== 1 ? "s" : ""}`
+                : "No posts yet"
+            }
+            subtext={
+              summary.archived > 0
+                ? "Consider republishing from archive"
+                : "Draft your first post"
+            }
             variant="default"
           />
         )}

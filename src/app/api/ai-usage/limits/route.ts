@@ -201,7 +201,6 @@ export async function GET() {
 
     const results = await inFlightLimitsFetch;
     return ApiSuccess({ results });
-
   } catch (error) {
     console.error("GET /api/ai-usage/limits failed:", error);
     return ApiError("Failed to fetch limits", 500);

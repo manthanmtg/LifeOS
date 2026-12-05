@@ -105,10 +105,16 @@ export function encryptCredential(
     if (error instanceof NotificationError) throw error;
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("must be a base64-encoded 32-byte key")) {
-      throw new NotificationError("notification_encryption_key_invalid", message);
+      throw new NotificationError(
+        "notification_encryption_key_invalid",
+        message,
+      );
     }
     if (message.includes("No encryption key is configured")) {
-      throw new NotificationError("notification_encryption_key_missing", message);
+      throw new NotificationError(
+        "notification_encryption_key_missing",
+        message,
+      );
     }
     throw error;
   }

@@ -33,14 +33,20 @@ export async function POST(request: Request) {
     body = (await request.json()) as typeof body;
   } catch {
     return noStoreJson(
-      cliErrorBody(CliErrors.invalidInput("Request body must be JSON."), auth.requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("Request body must be JSON."),
+        auth.requestId,
+      ),
       400,
       auth.requestId,
     );
   }
   if (typeof body.userCode !== "string" || body.userCode.length === 0) {
     return noStoreJson(
-      cliErrorBody(CliErrors.invalidInput("userCode is required."), auth.requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("userCode is required."),
+        auth.requestId,
+      ),
       400,
       auth.requestId,
     );

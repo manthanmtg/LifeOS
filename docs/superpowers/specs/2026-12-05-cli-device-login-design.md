@@ -59,18 +59,18 @@ terminal connection, and the token is never displayed to anyone.
 
 ## Files
 
-| File | Action |
-| --- | --- |
-| `src/lib/secret-box.ts` | Create (generalized crypto) |
-| `src/lib/notifications/crypto.ts` | Modify (delegate to secret-box) |
-| `src/lib/cli/device.ts` + `__tests__/device.test.ts` | Create |
-| `src/app/api/cli/v1/device/start/route.ts`, `.../poll/route.ts` | Create |
-| `src/app/api/admin/cli-device/approve/route.ts`, `.../deny/route.ts` | Create |
-| `src/app/admin/cli/device/page.tsx` + component tests | Create |
-| `src/proxy.ts` | Modify (prefix guard for `/api/admin/cli-device`) |
-| `cli/src/lifeos/main.py` (parser), `cli/src/lifeos/device_login.py` | Create/Modify |
-| `cli/tests/test_device_login.py` | Create |
-| version bump + `public/cli/` artifacts + `cli/README.md` + `docs/cli-api.md` + `AGENTS.md` | Modify |
+| File                                                                                       | Action                                            |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `src/lib/secret-box.ts`                                                                    | Create (generalized crypto)                       |
+| `src/lib/notifications/crypto.ts`                                                          | Modify (delegate to secret-box)                   |
+| `src/lib/cli/device.ts` + `__tests__/device.test.ts`                                       | Create                                            |
+| `src/app/api/cli/v1/device/start/route.ts`, `.../poll/route.ts`                            | Create                                            |
+| `src/app/api/admin/cli-device/approve/route.ts`, `.../deny/route.ts`                       | Create                                            |
+| `src/app/admin/cli/device/page.tsx` + component tests                                      | Create                                            |
+| `src/proxy.ts`                                                                             | Modify (prefix guard for `/api/admin/cli-device`) |
+| `cli/src/lifeos/main.py` (parser), `cli/src/lifeos/device_login.py`                        | Create/Modify                                     |
+| `cli/tests/test_device_login.py`                                                           | Create                                            |
+| version bump + `public/cli/` artifacts + `cli/README.md` + `docs/cli-api.md` + `AGENTS.md` | Modify                                            |
 
 ## Testing
 

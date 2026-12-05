@@ -65,9 +65,13 @@ describe("CLI device login page", () => {
     setSearchParams("ABC-234", "cloud-box");
     const { default: Page } = await import("../page");
     render(<Page />);
-    const input = (await screen.findByLabelText("Device code")) as HTMLInputElement;
+    const input = (await screen.findByLabelText(
+      "Device code",
+    )) as HTMLInputElement;
     expect(input.value).toBe("ABC-234");
-    const name = (await screen.findByLabelText("Token name")) as HTMLInputElement;
+    const name = (await screen.findByLabelText(
+      "Token name",
+    )) as HTMLInputElement;
     expect(name.value).toBe("cloud-box");
   });
 
@@ -75,10 +79,14 @@ describe("CLI device login page", () => {
     setSearchParams("ABC-234", "cloud-box");
     const { default: Page } = await import("../page");
     render(<Page />);
-    fireEvent.click(await screen.findByRole("button", { name: /approve & mint/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /approve & mint/i }),
+    );
 
     await waitFor(() => {
-      expect(screen.getByText(/Approved. The CLI picks up its token/i)).toBeTruthy();
+      expect(
+        screen.getByText(/Approved. The CLI picks up its token/i),
+      ).toBeTruthy();
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
@@ -103,7 +111,9 @@ describe("CLI device login page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Deny" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Denied. The CLI has been told to stop/i)).toBeTruthy();
+      expect(
+        screen.getByText(/Denied. The CLI has been told to stop/i),
+      ).toBeTruthy();
     });
     expect(calls[0]).toMatchObject({
       url: "/api/admin/cli-device/deny",

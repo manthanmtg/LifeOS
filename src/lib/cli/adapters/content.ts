@@ -76,7 +76,8 @@ export function parseDeclaredFilters(
   }
   const unknown = [...query.keys()].filter(
     (key) =>
-      !allowed.includes(key) && !["id", "parentId", "cursor", "limit"].includes(key),
+      !allowed.includes(key) &&
+      !["id", "parentId", "cursor", "limit"].includes(key),
   );
   if (unknown.length > 0) {
     throw CliErrors.invalidInput(
@@ -87,11 +88,7 @@ export function parseDeclaredFilters(
   return filters;
 }
 
-async function loadRecord(
-  db: Db,
-  config: ContentAdapterConfig,
-  id: string,
-) {
+async function loadRecord(db: Db, config: ContentAdapterConfig, id: string) {
   const collection = db.collection("content");
   const { ObjectId } = await import("mongodb");
   const record = await collection.findOne({
@@ -118,7 +115,11 @@ export function createContentAdapter(config: ContentAdapterConfig) {
       const filters = parseDeclaredFilters(ctx.query, []);
       const fingerprint = filterFingerprint(filters);
       const cursor = ctx.query.get("cursor")
-        ? decodeCursor(ctx.query.get("cursor") as string, config.resource, fingerprint)
+        ? decodeCursor(
+            ctx.query.get("cursor") as string,
+            config.resource,
+            fingerprint,
+          )
         : undefined;
       const { records, nextCursor } = await fetchContentPage(ctx.db, {
         resource: config.resource,
@@ -134,9 +135,7 @@ export function createContentAdapter(config: ContentAdapterConfig) {
       if (!ctx.id || !contentIdValid(ctx.id)) {
         throw CliErrors.invalidInput("A 24-hex record id is required.");
       }
-      const record = requireRecord(
-        await loadRecord(ctx.db, config, ctx.id),
-      );
+      const record = requireRecord(await loadRecord(ctx.db, config, ctx.id));
       return { data: projectRecord(record) };
     },
 
@@ -150,9 +149,9 @@ export function createContentAdapter(config: ContentAdapterConfig) {
       const parsed = schema.safeParse(input);
       if (!parsed.success) {
         throw CliErrors.validationFailed(
-            "Payload failed schema validation.",
-            zodDetails(parsed.error),
-            );
+          "Payload failed schema validation.",
+          zodDetails(parsed.error),
+        );
       }
       const now = new Date().toISOString();
       const storedPayload = stripUndefinedDeep(parsed.data);
@@ -163,9 +162,7 @@ export function createContentAdapter(config: ContentAdapterConfig) {
         updated_at: now,
         payload: storedPayload,
       };
-      const result = await ctx.db
-        .collection("content")
-        .insertOne(doc as never);
+      const result = await ctx.db.collection("content").insertOne(doc as never);
       const version = recordVersion({
         payload: storedPayload,
         is_public: false,
@@ -202,9 +199,7 @@ export function createContentAdapter(config: ContentAdapterConfig) {
         );
       }
 
-      const record = requireRecord(
-        await loadRecord(ctx.db, config, ctx.id),
-      );
+      const record = requireRecord(await loadRecord(ctx.db, config, ctx.id));
 
       if (recordVersion(record) !== submittedVersion) {
         throw CliErrors.conflict(
@@ -215,9 +210,7 @@ export function createContentAdapter(config: ContentAdapterConfig) {
       // Reject protected fields and validate the merged payload.
       const touched = Object.keys(input);
       if (touched.length === 0) {
-        throw CliErrors.invalidInput(
-          "Provide at least one field to update.",
-        );
+        throw CliErrors.invalidInput("Provide at least one field to update.");
       }
       for (const field of touched) {
         if (PROTECTED_RECORD_FIELDS.has(field)) {
@@ -234,19 +227,19 @@ export function createContentAdapter(config: ContentAdapterConfig) {
       const parsed = schema.safeParse(merged);
       if (!parsed.success) {
         throw CliErrors.validationFailed(
-            "Merged payload failed schema validation.",
-            zodDetails(parsed.error),
-            );
+          "Merged payload failed schema validation.",
+          zodDetails(parsed.error),
+        );
       }
 
       const now = new Date().toISOString();
-      const updated = await ctx.db
-        .collection("content")
-        .findOneAndUpdate(
-          conditionFilter(record),
-          { $set: { updated_at: now, payload: stripUndefinedDeep(parsed.data) } },
-          { returnDocument: "after" },
-        );
+      const updated = await ctx.db.collection("content").findOneAndUpdate(
+        conditionFilter(record),
+        {
+          $set: { updated_at: now, payload: stripUndefinedDeep(parsed.data) },
+        },
+        { returnDocument: "after" },
+      );
       if (!updated) {
         throw CliErrors.conflict(
           "The record changed since it was observed. Get the current record and retry.",
@@ -267,9 +260,7 @@ export function createContentAdapter(config: ContentAdapterConfig) {
           "An observed `version` token is required for deletes.",
         );
       }
-      const record = requireRecord(
-        await loadRecord(ctx.db, config, ctx.id),
-      );
+      const record = requireRecord(await loadRecord(ctx.db, config, ctx.id));
       if (recordVersion(record) !== submittedVersion) {
         throw CliErrors.conflict(
           "The record changed since it was observed. Get the current record and retry.",

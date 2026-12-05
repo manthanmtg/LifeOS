@@ -4,27 +4,27 @@ Todo is the private quick-capture workspace for short tasks and recurring person
 
 ## Registry
 
-| Field | Value |
-| --- | --- |
-| Slug | `todo` |
-| Content type | `todo` |
-| Module icon | `CheckSquare` |
-| Public by default | `false` |
-| Tags | `productivity`, `tasks`, `planning` |
+| Field             | Value                               |
+| ----------------- | ----------------------------------- |
+| Slug              | `todo`                              |
+| Content type      | `todo`                              |
+| Module icon       | `CheckSquare`                       |
+| Public by default | `false`                             |
+| Tags              | `productivity`, `tasks`, `planning` |
 
 ## Data Schema
 
 The module payload uses `TodoSchema` from `src/lib/schemas.ts`.
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `title` | `string` | Required, trimmed, 1-200 chars |
-| `notes` | `string` | Optional, max 2000 chars |
-| `due_date` | ISO datetime string | Optional deadline (`YYYY-MM-DD` input is converted to ISO in UI) |
-| `priority` | `"low"  "medium"  "high"` | Optional, defaults to `medium` |
-| `completed` | `boolean` | Defaults to `false` |
-| `completed_at` | ISO datetime string | Set when marking complete |
-| `order` | `number` | Optional ordering hint for client sort/state |
+| Field          | Type                        | Notes                                                            |
+| -------------- | --------------------------- | ---------------------------------------------------------------- |
+| `title`        | `string`                    | Required, trimmed, 1-200 chars                                   |
+| `notes`        | `string`                    | Optional, max 2000 chars                                         |
+| `due_date`     | ISO datetime string         | Optional deadline (`YYYY-MM-DD` input is converted to ISO in UI) |
+| `priority`     | `"low"  "medium"  "high"` | Optional, defaults to `medium`                                   |
+| `completed`    | `boolean`                   | Defaults to `false`                                              |
+| `completed_at` | ISO datetime string         | Set when marking complete                                        |
+| `order`        | `number`                    | Optional ordering hint for client sort/state                     |
 
 Example create payload:
 
@@ -55,7 +55,7 @@ await fetch("/api/content/:id", {
   body: JSON.stringify({
     payload: {
       title: "Review architecture notes",
-      notes: "Prioritized by impact", 
+      notes: "Prioritized by impact",
       completed: true,
       completed_at: new Date().toISOString(),
       priority: "medium",

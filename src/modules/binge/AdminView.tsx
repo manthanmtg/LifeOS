@@ -18,7 +18,9 @@ export default function BingeAdminView() {
   const [editingItem, setEditingItem] = useState<BingeItem | null>(null);
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [currentTimeMs, setCurrentTimeMs] = useState<number | null>(null);
-  const [currentMonthAnchor, setCurrentMonthAnchor] = useState<Date | null>(null);
+  const [currentMonthAnchor, setCurrentMonthAnchor] = useState<Date | null>(
+    null,
+  );
 
   // Filters
   const [statusFilter, setStatusFilter] = useState("all");
@@ -95,8 +97,7 @@ export default function BingeAdminView() {
 
   const sortedItems = useMemo(() => {
     return [...items].sort(
-      (a, b) =>
-        Date.parse(b.created_at) - Date.parse(a.created_at),
+      (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
     );
   }, [items]);
 
@@ -142,10 +143,7 @@ export default function BingeAdminView() {
           </div>
 
           {/* Metrics */}
-          <BingeMetrics
-            items={items}
-            monthAnchor={currentMonthAnchor}
-          />
+          <BingeMetrics items={items} monthAnchor={currentMonthAnchor} />
         </div>
       </div>
 

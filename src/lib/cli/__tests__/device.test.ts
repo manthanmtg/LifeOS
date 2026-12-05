@@ -78,7 +78,9 @@ describe("cli device login lifecycle", () => {
       lifetimeDays: 90,
     });
 
-    expect(await getDeviceLoginByUserCode(started.metadata.userCode)).toMatchObject({
+    expect(
+      await getDeviceLoginByUserCode(started.metadata.userCode),
+    ).toMatchObject({
       state: "approved",
     });
 
@@ -156,9 +158,9 @@ describe("cli device login lifecycle", () => {
   });
 
   it("rejects malformed device codes and unknown user codes", async () => {
-    await expect(pollDeviceLogin({ deviceCode: "short" })).rejects.toBeInstanceOf(
-      DeviceLoginError,
-    );
+    await expect(
+      pollDeviceLogin({ deviceCode: "short" }),
+    ).rejects.toBeInstanceOf(DeviceLoginError);
     await expect(
       approveDeviceLogin({
         userCode: "ZZZ-999",
@@ -172,7 +174,9 @@ describe("cli device login lifecycle", () => {
   it("expired logins vanish from the admin view and poll as pending", async () => {
     const started = await startDeviceLogin({ deviceCode: DEVICE_CODE });
     vi.setSystemTime(new Date("2026-04-01T12:20:00.000Z")); // past the TTL
-    expect(await getDeviceLoginByUserCode(started.metadata.userCode)).toBeNull();
+    expect(
+      await getDeviceLoginByUserCode(started.metadata.userCode),
+    ).toBeNull();
     // An expired device poll is indistinguishable from pending (no leak).
     expect(await pollDeviceLogin({ deviceCode: DEVICE_CODE })).toEqual({
       status: "pending",

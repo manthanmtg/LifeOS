@@ -162,20 +162,20 @@ surface only catalog verbs/actions — never a second machine-callable grammar.
 
 ## Files To Change
 
-| File | Action | Change |
-| --- | --- | --- |
-| `cli/pyproject.toml` | Modify | Add `textual`, `rich` deps; version `1.0.0a8 → 1.1.0a1` |
-| `cli/src/lifeos/main.py` | Modify | Add `tui` subcommand; build `AppContext` |
-| `cli/src/lifeos/render.py` | Create | tty-aware Rich renderers for classic commands |
-| `cli/src/lifeos/output.py` | Modify | Route table/status rendering through `render.py` when tty |
-| `cli/src/lifeos/ui/` (new pkg) | Create | `app.py`, `theme.py`, `context.py`, `screens/*`, `widgets/*` |
-| `cli/src/lifeos/fuzzy.py` | Modify | Rebuild on Textual widgets; behavior unchanged |
-| `cli/src/lifeos/commands.py` | Modify | Minimal: expose reusable parsing helpers for the TUI |
-| `cli/tests/` | Modify/Add | Pilot E2E suites, golden piped-output tests, render tests, coverage config |
-| `public/cli/` | Modify | Refreshed wheel + sdist artifacts |
-| `cli/README.md` | Modify | "Interactive TUI" section, keybindings, screenshots |
-| `docs/cli-api.md` | Modify | Note table output is tty-adaptive; JSON contract unchanged |
-| `AGENTS.md` | Modify | File-map additions (`render.py`, `ui/`) |
+| File                           | Action     | Change                                                                     |
+| ------------------------------ | ---------- | -------------------------------------------------------------------------- |
+| `cli/pyproject.toml`           | Modify     | Add `textual`, `rich` deps; version `1.0.0a8 → 1.1.0a1`                    |
+| `cli/src/lifeos/main.py`       | Modify     | Add `tui` subcommand; build `AppContext`                                   |
+| `cli/src/lifeos/render.py`     | Create     | tty-aware Rich renderers for classic commands                              |
+| `cli/src/lifeos/output.py`     | Modify     | Route table/status rendering through `render.py` when tty                  |
+| `cli/src/lifeos/ui/` (new pkg) | Create     | `app.py`, `theme.py`, `context.py`, `screens/*`, `widgets/*`               |
+| `cli/src/lifeos/fuzzy.py`      | Modify     | Rebuild on Textual widgets; behavior unchanged                             |
+| `cli/src/lifeos/commands.py`   | Modify     | Minimal: expose reusable parsing helpers for the TUI                       |
+| `cli/tests/`                   | Modify/Add | Pilot E2E suites, golden piped-output tests, render tests, coverage config |
+| `public/cli/`                  | Modify     | Refreshed wheel + sdist artifacts                                          |
+| `cli/README.md`                | Modify     | "Interactive TUI" section, keybindings, screenshots                        |
+| `docs/cli-api.md`              | Modify     | Note table output is tty-adaptive; JSON contract unchanged                 |
+| `AGENTS.md`                    | Modify     | File-map additions (`render.py`, `ui/`)                                    |
 
 ## Implementation Phases (summary — detailed plan follows separately)
 

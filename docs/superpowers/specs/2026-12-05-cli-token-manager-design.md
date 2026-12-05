@@ -9,7 +9,7 @@ additive CLI client touch, docs, and tests.
 ## Goal
 
 Replace the single-token CLI credential model with a **token manager**:
-multiple *named* personal access tokens that can be created, rotated,
+multiple _named_ personal access tokens that can be created, rotated,
 revoked, and deleted from Settings → CLI. Naming lets the admin tell which
 cron job or terminal a token belongs to.
 
@@ -22,7 +22,7 @@ cron job or terminal a token belongs to.
 - `/api/admin/cli-token` (GET metadata / POST issue / DELETE-by-body revoke)
   guarded by admin JWT + CSRF in `src/proxy.ts` (exact path match).
 - Settings panel (`CliAccessSettings.tsx`) shows zero-or-one token.
-- CLI `lifeos auth status` supports multiple local *profiles*, but the
+- CLI `lifeos auth status` supports multiple local _profiles_, but the
   server only ever accepts one token, so profiles are unused.
 
 ## Key Decisions
@@ -86,13 +86,13 @@ revocation is immediate, throttled `lastUsedAt` per token (conditional on
 
 ### API routes (admin JWT + CSRF, `no-store`)
 
-| Route | Behavior |
-| --- | --- |
-| `GET /api/admin/cli-token` | `{tokens: [{tokenId, name, state, mode, createdAt, expiresAt, revokedAt, lastUsedAt}]}` |
-| `POST /api/admin/cli-token` | Create `{name, mode, lifetimeDays}`; conflict on duplicate name / cap |
-| `POST /api/admin/cli-token/[tokenId]/rotate` | Rotate; conflict on stale tokenId |
-| `POST /api/admin/cli-token/[tokenId]/revoke` | Revoke, keep row; idempotent |
-| `DELETE /api/admin/cli-token/[tokenId]` | Remove row; refused while active |
+| Route                                        | Behavior                                                                                |
+| -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `GET /api/admin/cli-token`                   | `{tokens: [{tokenId, name, state, mode, createdAt, expiresAt, revokedAt, lastUsedAt}]}` |
+| `POST /api/admin/cli-token`                  | Create `{name, mode, lifetimeDays}`; conflict on duplicate name / cap                   |
+| `POST /api/admin/cli-token/[tokenId]/rotate` | Rotate; conflict on stale tokenId                                                       |
+| `POST /api/admin/cli-token/[tokenId]/revoke` | Revoke, keep row; idempotent                                                            |
+| `DELETE /api/admin/cli-token/[tokenId]`      | Remove row; refused while active                                                        |
 
 `src/proxy.ts` extends its exact-path guard to the `/api/admin/cli-token`
 prefix so all subroutes are auth/CSRF-checked identically.
@@ -119,22 +119,22 @@ prefix so all subroutes are auth/CSRF-checked identically.
 
 ## Files To Change
 
-| File | Action | Change |
-| --- | --- | --- |
-| `src/lib/cli/token.ts` | Modify | Multi-token docs, create/rotate/revoke/delete/list, lazy migration |
-| `src/app/api/admin/cli-token/route.ts` | Modify | GET list / POST create |
-| `src/app/api/admin/cli-token/[tokenId]/rotate/route.ts` | Create | Rotate |
-| `src/app/api/admin/cli-token/[tokenId]/revoke/route.ts` | Create | Revoke |
-| `src/app/api/admin/cli-token/[tokenId]/route.ts` | Create | DELETE row |
-| `src/lib/cli/dispatch.ts` | Modify | Session payload `tokenName`; log `tokenName` |
-| `src/app/api/cli/v1/session/route.ts` | Modify | Return `tokenName` |
-| `src/proxy.ts` | Modify | Prefix guard for `/api/admin/cli-token/*` |
-| `src/components/settings/CliAccessSettings.tsx` | Modify | Token manager UI |
-| `src/lib/cli/__tests__/` | Modify/Add | token, dispatch, route, migration tests |
-| `cli/src/lifeos/commands.py` | Modify | `auth status` token column |
-| `cli/tests/` | Modify | session fixture `tokenName`; auth status assertions |
-| `cli/pyproject.toml`, `cli/src/lifeos/__init__.py`, `src/lib/cli/release.ts`, `public/cli/*` | Modify | Version bump + refreshed artifacts |
-| `cli/README.md`, `docs/cli-api.md`, `AGENTS.md` | Modify | Token manager docs |
+| File                                                                                         | Action     | Change                                                             |
+| -------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------ |
+| `src/lib/cli/token.ts`                                                                       | Modify     | Multi-token docs, create/rotate/revoke/delete/list, lazy migration |
+| `src/app/api/admin/cli-token/route.ts`                                                       | Modify     | GET list / POST create                                             |
+| `src/app/api/admin/cli-token/[tokenId]/rotate/route.ts`                                      | Create     | Rotate                                                             |
+| `src/app/api/admin/cli-token/[tokenId]/revoke/route.ts`                                      | Create     | Revoke                                                             |
+| `src/app/api/admin/cli-token/[tokenId]/route.ts`                                             | Create     | DELETE row                                                         |
+| `src/lib/cli/dispatch.ts`                                                                    | Modify     | Session payload `tokenName`; log `tokenName`                       |
+| `src/app/api/cli/v1/session/route.ts`                                                        | Modify     | Return `tokenName`                                                 |
+| `src/proxy.ts`                                                                               | Modify     | Prefix guard for `/api/admin/cli-token/*`                          |
+| `src/components/settings/CliAccessSettings.tsx`                                              | Modify     | Token manager UI                                                   |
+| `src/lib/cli/__tests__/`                                                                     | Modify/Add | token, dispatch, route, migration tests                            |
+| `cli/src/lifeos/commands.py`                                                                 | Modify     | `auth status` token column                                         |
+| `cli/tests/`                                                                                 | Modify     | session fixture `tokenName`; auth status assertions                |
+| `cli/pyproject.toml`, `cli/src/lifeos/__init__.py`, `src/lib/cli/release.ts`, `public/cli/*` | Modify     | Version bump + refreshed artifacts                                 |
+| `cli/README.md`, `docs/cli-api.md`, `AGENTS.md`                                              | Modify     | Token manager docs                                                 |
 
 ## Testing
 

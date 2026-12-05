@@ -29,7 +29,10 @@ export async function GET(request: Request) {
   try {
     assertCompatibleClient(request);
   } catch (error) {
-    const failure = error instanceof CliApiError ? error : CliErrors.incompatibleVersion(String(error));
+    const failure =
+      error instanceof CliApiError
+        ? error
+        : CliErrors.incompatibleVersion(String(error));
     return json(cliErrorBody(failure, requestId), failure.failure.status);
   }
 
@@ -68,7 +71,10 @@ export async function GET(request: Request) {
       200,
     );
   } catch (error) {
-    console.error("CLI session failed:", error instanceof Error ? error.message : error);
+    console.error(
+      "CLI session failed:",
+      error instanceof Error ? error.message : error,
+    );
     const failure = CliErrors.serviceUnavailable(
       "Credential storage is temporarily unavailable.",
     );

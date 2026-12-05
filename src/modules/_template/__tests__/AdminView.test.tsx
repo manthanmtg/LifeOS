@@ -41,7 +41,8 @@ const createFetchMock = (
 
   return vi.fn(async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = input instanceof URL ? input.toString() : `${input}`;
-    const method = ((init?.method ?? "GET").toUpperCase() as RequestMethod) || "GET";
+    const method =
+      ((init?.method ?? "GET").toUpperCase() as RequestMethod) || "GET";
 
     if (url === "/api/system") {
       return jsonResponse({ data: {} });
@@ -123,8 +124,12 @@ describe("TemplateAdminView", () => {
     global.fetch = fetchMock;
 
     render(<TemplateAdminView />);
-    await waitFor(() => expect(screen.getByText("Alpha Template")).toBeInTheDocument());
-    await waitFor(() => expect(screen.getByText("Beta Template")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Alpha Template")).toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.getByText("Beta Template")).toBeInTheDocument(),
+    );
 
     const searchInput = screen.getByLabelText("Search items");
     fireEvent.change(searchInput, { target: { value: "beta" } });
@@ -209,7 +214,9 @@ describe("TemplateAdminView", () => {
     global.fetch = fetchMock;
 
     render(<TemplateAdminView />);
-    await waitFor(() => expect(screen.getByText("Keep me")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Keep me")).toBeInTheDocument(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Delete item/i }));
 
@@ -228,11 +235,15 @@ describe("TemplateAdminView", () => {
     global.fetch = fetchMock;
 
     render(<TemplateAdminView />);
-    await waitFor(() => expect(screen.getByText("Delete Me")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Delete Me")).toBeInTheDocument(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Delete item/i }));
 
-    await waitFor(() => expect(screen.queryByText("Delete Me")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByText("Delete Me")).not.toBeInTheDocument(),
+    );
     const deleteAttempt = fetchMock.mock.calls.some(
       ([calledUrl, init]) =>
         calledUrl === "/api/content/1" &&

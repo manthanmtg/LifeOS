@@ -58,7 +58,12 @@ function DeviceApproval() {
       const response = await fetch(`/api/admin/cli-device/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userCode: code.trim().toUpperCase(), name: name.trim(), mode, lifetimeDays }),
+        body: JSON.stringify({
+          userCode: code.trim().toUpperCase(),
+          name: name.trim(),
+          mode,
+          lifetimeDays,
+        }),
       });
       const payload = (await response.json()) as {
         success: boolean;
@@ -67,7 +72,10 @@ function DeviceApproval() {
       };
       if (!response.ok || !payload.success) {
         setPhase("failed");
-        setFailure(payload.error?.message ?? "The request failed. Check the code and retry.");
+        setFailure(
+          payload.error?.message ??
+            "The request failed. Check the code and retry.",
+        );
         return;
       }
       if (action === "deny") {
@@ -86,11 +94,13 @@ function DeviceApproval() {
       <Shell>
         <p className="text-sm text-success flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" />
-          Approved. The CLI picks up its token on the next poll — check its terminal.
+          Approved. The CLI picks up its token on the next poll — check its
+          terminal.
         </p>
         <p className="text-xs text-zinc-500">
-          Token <span className="font-mono text-zinc-400">{name.trim()}</span> was
-          created in Settings &rarr; CLI Access, where you can revoke it any time.
+          Token <span className="font-mono text-zinc-400">{name.trim()}</span>{" "}
+          was created in Settings &rarr; CLI Access, where you can revoke it any
+          time.
         </p>
       </Shell>
     );

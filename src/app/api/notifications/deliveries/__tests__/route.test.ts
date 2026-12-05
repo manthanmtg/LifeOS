@@ -28,10 +28,9 @@ vi.mock("@/lib/notifications/repositories", () => ({
 }));
 
 function request(query: string = "") {
-  return new Request(
-    `http://localhost/api/notifications/deliveries${query}`,
-    { method: "GET" },
-  );
+  return new Request(`http://localhost/api/notifications/deliveries${query}`, {
+    method: "GET",
+  });
 }
 
 describe("GET /api/notifications/deliveries", () => {

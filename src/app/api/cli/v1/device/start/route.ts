@@ -5,11 +5,13 @@ import {
   cliResponseHeaders,
   isCliEnabled,
 } from "@/lib/cli/dispatch";
+import { startDeviceLogin, DeviceLoginError } from "@/lib/cli/device";
 import {
-  startDeviceLogin,
-  DeviceLoginError,
-} from "@/lib/cli/device";
-import { CliApiError, CliErrors, cliErrorBody, cliSuccessBody } from "@/lib/cli/errors";
+  CliApiError,
+  CliErrors,
+  cliErrorBody,
+  cliSuccessBody,
+} from "@/lib/cli/errors";
 import { secretBoxReady } from "@/lib/secret-box";
 
 /**
@@ -52,13 +54,19 @@ export async function POST(request: Request) {
     body = (await request.json()) as typeof body;
   } catch {
     return json(
-      cliErrorBody(CliErrors.invalidInput("Request body must be JSON."), requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("Request body must be JSON."),
+        requestId,
+      ),
       400,
     );
   }
   if (typeof body.deviceCode !== "string" || body.deviceCode.length === 0) {
     return json(
-      cliErrorBody(CliErrors.invalidInput("deviceCode is required."), requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("deviceCode is required."),
+        requestId,
+      ),
       400,
     );
   }
@@ -95,7 +103,9 @@ export async function POST(request: Request) {
     );
     return json(
       cliErrorBody(
-        CliErrors.serviceUnavailable("Credential storage is temporarily unavailable."),
+        CliErrors.serviceUnavailable(
+          "Credential storage is temporarily unavailable.",
+        ),
         requestId,
       ),
       503,

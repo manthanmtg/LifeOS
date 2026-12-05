@@ -64,10 +64,7 @@ export default function BillsWidget() {
           transition={{ duration: 0.25, ease: "easeOut" }}
           className="space-y-3"
         >
-          <WidgetStat
-            value={stats?.total ?? 0}
-            label="bills archived"
-          />
+          <WidgetStat value={stats?.total ?? 0} label="bills archived" />
           {error ? (
             <WidgetHighlight
               icon={AlertTriangle}
@@ -79,9 +76,7 @@ export default function BillsWidget() {
             <WidgetHighlight
               icon={Receipt}
               text={stats.recentBill.payload.name || "Latest bill"}
-              subtext={
-                `Folders: ${stats.folderCount} · Files: ${stats.totalAttachments}`
-              }
+              subtext={`Folders: ${stats.folderCount} · Files: ${stats.totalAttachments}`}
             />
           ) : (
             <WidgetHighlight
@@ -93,9 +88,7 @@ export default function BillsWidget() {
         </motion.div>
       )}
 
-      {!stats && !error && (
-        <div className="hidden" aria-hidden="true" />
-      )}
+      {!stats && !error && <div className="hidden" aria-hidden="true" />}
     </WidgetCard>
   );
 }

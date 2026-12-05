@@ -16,7 +16,9 @@ import BookCard from "./components/BookCard";
 import dynamic from "next/dynamic";
 
 const BookForm = dynamic(() => import("./components/BookForm"));
-const BookshelfSettingsPanel = dynamic(() => import("./components/BookshelfSettings"));
+const BookshelfSettingsPanel = dynamic(
+  () => import("./components/BookshelfSettings"),
+);
 import BookSkeleton from "./components/BookSkeleton";
 
 export default function BookshelfAdminView() {
@@ -310,7 +312,9 @@ export default function BookshelfAdminView() {
           <div className="absolute inset-0 bg-zinc-950/20 backdrop-blur-[2px] z-10 flex items-center justify-center rounded-2xl">
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-2xl flex items-center gap-3">
               <Plus className="w-5 h-5 text-accent animate-spin" />
-              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest">Updating Library</span>
+              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest">
+                Updating Library
+              </span>
             </div>
           </div>
         )}

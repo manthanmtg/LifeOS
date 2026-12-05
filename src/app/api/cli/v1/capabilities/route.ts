@@ -6,7 +6,12 @@ import {
   isCliEnabled,
 } from "@/lib/cli/dispatch";
 import { verifyCliBearer } from "@/lib/cli/token";
-import { CliApiError, CliErrors, cliErrorBody, cliSuccessBody } from "@/lib/cli/errors";
+import {
+  CliApiError,
+  CliErrors,
+  cliErrorBody,
+  cliSuccessBody,
+} from "@/lib/cli/errors";
 import {
   cliModuleDescriptors,
   cliResources,
@@ -36,7 +41,10 @@ export async function GET(request: Request) {
   try {
     assertCompatibleClient(request);
   } catch (error) {
-    const failure = error instanceof CliApiError ? error : CliErrors.incompatibleVersion(String(error));
+    const failure =
+      error instanceof CliApiError
+        ? error
+        : CliErrors.incompatibleVersion(String(error));
     return json(cliErrorBody(failure, requestId), failure.failure.status);
   }
 
@@ -61,7 +69,11 @@ export async function GET(request: Request) {
 
     const tokenMode = verified.mode;
     const effectiveAccess = (mode: "read" | "write") =>
-      mode === "read" ? "allowed" : tokenMode === "write" ? "allowed" : "insufficient_scope";
+      mode === "read"
+        ? "allowed"
+        : tokenMode === "write"
+          ? "allowed"
+          : "insufficient_scope";
 
     const resources = cliResources.map((resource) => ({
       name: resource.name,

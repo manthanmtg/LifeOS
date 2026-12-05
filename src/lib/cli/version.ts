@@ -49,7 +49,9 @@ export function stripUndefinedDeep<T>(value: T): T {
   }
   if (value !== null && typeof value === "object") {
     const out: Record<string, unknown> = {};
-    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    for (const [key, item] of Object.entries(
+      value as Record<string, unknown>,
+    )) {
       if (item === undefined) continue;
       out[key] = stripUndefinedDeep(item);
     }

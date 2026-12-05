@@ -6,14 +6,14 @@ A centralized vault for medical history, prescriptions, vaccinations, and health
 
 The Health module manages private `health_profile` records through the shared LifeOS content API. Each profile represents one person or pet and keeps medical history, current care items, lab readings, body measurements, and related documents in one payload.
 
-| Contract | Value |
-| --- | --- |
-| Module ID | `health` |
-| Content Type | `health_profile` |
-| Registry Icon | `HeartPulse` |
-| Public Visibility | Private by default |
-| Primary API | `/api/content?module_type=health_profile` |
-| Widget API | `/api/widgets/summary?module_type=health_profile` |
+| Contract          | Value                                             |
+| ----------------- | ------------------------------------------------- |
+| Module ID         | `health`                                          |
+| Content Type      | `health_profile`                                  |
+| Registry Icon     | `HeartPulse`                                      |
+| Public Visibility | Private by default                                |
+| Primary API       | `/api/content?module_type=health_profile`         |
+| Widget API        | `/api/widgets/summary?module_type=health_profile` |
 
 ## Data Schema (HealthProfile)
 
@@ -44,10 +44,12 @@ Date fields are stored as ISO date-time strings. Currency defaults to `INR` for 
 ## Components
 
 ### Main Views
+
 - **AdminView.tsx**: The primary interface for managing all health profiles, featuring a searchable list and detailed tabbed view.
 - **Widget.tsx**: A compact Bento-style dashboard component for quick status updates.
 
 ### Core Components
+
 - **ProfileCard.tsx**: Visual summary card for a health profile in the main list.
 - **AlertsBanner.tsx**: Contextual warning system for overdue items or critical health alerts.
 - **HealthMetrics.tsx**: Quick-look statistics (Total profiles, Alert counts, etc.).
@@ -55,6 +57,7 @@ Date fields are stored as ISO date-time strings. Currency defaults to `INR` for 
 - **ProfileFormModal.tsx**: Comprehensive form for creating or editing health profiles, including image cropping for avatars.
 
 ### Tabbed Detail Views
+
 - **OverviewTab.tsx**: Dashboard-style overview of a single profile with insights and summary grids.
 - **MedicationsTab.tsx**: Management interface for current and historical medications.
 - **VaccinationsTab.tsx**: Vaccination schedule and history log.

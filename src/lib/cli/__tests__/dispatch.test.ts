@@ -70,9 +70,12 @@ describe("cli dispatcher", () => {
     const result = await dispatchCliRequest({
       resource: "expenses",
       action: "list",
-      request: jsonRequest("http://localhost/api/cli/v1/resources/expenses/list", {
-        token: VALID_TOKEN,
-      }),
+      request: jsonRequest(
+        "http://localhost/api/cli/v1/resources/expenses/list",
+        {
+          token: VALID_TOKEN,
+        },
+      ),
     });
     expect(result.status).toBe(404);
     expect((result.body as any).error.code).toBe("CLI_DISABLED");
@@ -83,9 +86,12 @@ describe("cli dispatcher", () => {
     const result = await dispatchCliRequest({
       resource: "expenses",
       action: "list",
-      request: jsonRequest("http://localhost/api/cli/v1/resources/expenses/list", {
-        token: VALID_TOKEN,
-      }),
+      request: jsonRequest(
+        "http://localhost/api/cli/v1/resources/expenses/list",
+        {
+          token: VALID_TOKEN,
+        },
+      ),
     });
     // Not CLI_DISABLED — the default is on; this request proceeds to the
     // adapter (empty store → success).
@@ -344,9 +350,11 @@ describe("cli dispatcher", () => {
       method: "POST",
       body: JSON.stringify({ input: { description: big } }),
     });
-    await expect(readBoundedBody(request, { limitBytes: 256 * 1024 })).rejects.toMatchObject(
-      { failure: { code: "INPUT_TOO_LARGE", status: 413 } },
-    );
+    await expect(
+      readBoundedBody(request, { limitBytes: 256 * 1024 }),
+    ).rejects.toMatchObject({
+      failure: { code: "INPUT_TOO_LARGE", status: 413 },
+    });
   });
 
   it("requires an id and version for conditional actions", async () => {
@@ -374,17 +382,21 @@ describe("cli dispatcher", () => {
   it("shapes the success and error envelopes with a request id", async () => {
     const content = new MockCollection();
     vi.mocked(getDb).mockResolvedValue(
-      mockDb({ content, system: new MockCollection(), cli_credentials: new MockCollection([
-        {
-          _id: "admin",
-          generationId: "gen-1",
-          digest: digestToken(VALID_TOKEN),
-          mode: "write",
-          createdAt: "2026-01-01T00:00:00.000Z",
-          expiresAt: "2099-01-01T00:00:00.000Z",
-          lastUsedAt: null,
-        },
-      ]) }) as any,
+      mockDb({
+        content,
+        system: new MockCollection(),
+        cli_credentials: new MockCollection([
+          {
+            _id: "admin",
+            generationId: "gen-1",
+            digest: digestToken(VALID_TOKEN),
+            mode: "write",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            expiresAt: "2099-01-01T00:00:00.000Z",
+            lastUsedAt: null,
+          },
+        ]),
+      }) as any,
     );
 
     const created = await dispatchCliRequest({
@@ -420,8 +432,12 @@ describe("cli dispatcher", () => {
     });
     expect(invalid.status).toBe(422);
     expect((invalid.body as any).error.code).toBe("VALIDATION_FAILED");
-    expect(JSON.stringify((invalid.body as any).error.details)).toContain("amount");
-    expect(JSON.stringify((invalid.body as any).error.details)).not.toContain("-5");
+    expect(JSON.stringify((invalid.body as any).error.details)).toContain(
+      "amount",
+    );
+    expect(JSON.stringify((invalid.body as any).error.details)).not.toContain(
+      "-5",
+    );
   });
 });
 

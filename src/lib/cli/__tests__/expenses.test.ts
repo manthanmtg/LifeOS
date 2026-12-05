@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createExpensesAdapter, normalizeExpenseDate } from "../adapters/expenses";
+import {
+  createExpensesAdapter,
+  normalizeExpenseDate,
+} from "../adapters/expenses";
 import { recordVersion } from "../version";
 import { MockCollection, mockDb, matches } from "./mongo-mock";
 import { CliApiError } from "../errors";
@@ -58,9 +61,7 @@ describe("expenses adapter", () => {
     vi.clearAllMocks();
     content = new MockCollection();
     system = new MockCollection([structuredClone(DEFAULT_SETTINGS)]);
-    vi.mocked(getDb).mockResolvedValue(
-      mockDb({ content, system }) as any,
-    );
+    vi.mocked(getDb).mockResolvedValue(mockDb({ content, system }) as any);
     db = mockDb({ content, system }) as any;
     adapter = createExpensesAdapter();
   });
@@ -177,7 +178,9 @@ describe("expenses adapter", () => {
           input: { amount: 10, description: "Tea", category: "Food" },
         },
       });
-      expect((result.data as any).payload.date).toBe("2026-12-05T00:00:00.000Z");
+      expect((result.data as any).payload.date).toBe(
+        "2026-12-05T00:00:00.000Z",
+      );
     });
 
     it("rejects server-owned provenance and invalid amounts", async () => {
@@ -332,7 +335,10 @@ describe("expenses adapter", () => {
 
   describe("defaults", () => {
     it("reads normalized settings, handling legacy shapes", async () => {
-      system.docs[0].expenseSettings = { defaultCurrency: "eur", categories: "bad" };
+      system.docs[0].expenseSettings = {
+        defaultCurrency: "eur",
+        categories: "bad",
+      };
       const result = await adapter.defaults({
         db,
         query: new URLSearchParams(),
@@ -473,7 +479,11 @@ describe("expenses adapter", () => {
     });
 
     it("updates an allowed field via compare-and-set and returns a new version", async () => {
-      const before = await adapter["settings-get"]({ db, query: new URLSearchParams(), body: null });
+      const before = await adapter["settings-get"]({
+        db,
+        query: new URLSearchParams(),
+        body: null,
+      });
       const version = (before.data as any).version;
 
       const result = await adapter["settings-update"]({
@@ -490,14 +500,21 @@ describe("expenses adapter", () => {
     });
 
     it("rejects stale versions, unknown fields and invalid values", async () => {
-      const before = await adapter["settings-get"]({ db, query: new URLSearchParams(), body: null });
+      const before = await adapter["settings-get"]({
+        db,
+        query: new URLSearchParams(),
+        body: null,
+      });
       const version = (before.data as any).version;
 
       await expect(
         adapter["settings-update"]({
           db,
           query: new URLSearchParams(),
-          body: { input: { monthlyBudget: 1 }, version: "v1-" + "0".repeat(32) },
+          body: {
+            input: { monthlyBudget: 1 },
+            version: "v1-" + "0".repeat(32),
+          },
         }),
       ).rejects.toMatchObject({ failure: { code: "CONFLICT" } });
 
@@ -542,7 +559,11 @@ describe("undefined stripping (BSON null parity)", () => {
       tags: [{ name: "a", note: undefined }],
     };
     const stripped = stripUndefinedDeep(payload) as Record<string, unknown>;
-    expect(stripped).toEqual({ amount: 5, description: "Ok", tags: [{ name: "a" }] });
+    expect(stripped).toEqual({
+      amount: 5,
+      description: "Ok",
+      tags: [{ name: "a" }],
+    });
     // The stored payload equals the digest input after a Mongo round trip
     // that would otherwise serialize undefined as null.
     expect(Object.keys(stripped)).not.toContain("merchant");

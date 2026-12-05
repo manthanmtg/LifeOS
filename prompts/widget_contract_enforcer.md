@@ -5,6 +5,7 @@ category: feature-quality
 enabled: true
 autonomousSafe: true
 ---
+
 # Widget Contract Enforcer Prompt
 
 ## Objective

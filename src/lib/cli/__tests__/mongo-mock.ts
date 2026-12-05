@@ -49,19 +49,24 @@ export function matches(query: Doc, doc: Doc): boolean {
       condition !== null &&
       typeof condition === "object" &&
       !Array.isArray(condition) &&
-      !((condition as any)._bsontype) &&
+      !(condition as any)._bsontype &&
       !Array.isArray(value)
     ) {
       const ops = condition as Record<string, any>;
       const isOperator = Object.keys(ops).some((k) => k.startsWith("$"));
       if (isOperator) {
         for (const [op, operand] of Object.entries(ops)) {
-          if (op === "$lt" && !(normalize(value) < normalize(operand))) return false;
-          if (op === "$lte" && !(normalize(value) <= normalize(operand))) return false;
-          if (op === "$gt" && !(normalize(value) > normalize(operand))) return false;
-          if (op === "$gte" && !(normalize(value) >= normalize(operand))) return false;
+          if (op === "$lt" && !(normalize(value) < normalize(operand)))
+            return false;
+          if (op === "$lte" && !(normalize(value) <= normalize(operand)))
+            return false;
+          if (op === "$gt" && !(normalize(value) > normalize(operand)))
+            return false;
+          if (op === "$gte" && !(normalize(value) >= normalize(operand)))
+            return false;
           if (op === "$ne" && eq(value, operand)) return false;
-          if (op === "$in" && !(operand as any[]).some((v) => eq(value, v))) return false;
+          if (op === "$in" && !(operand as any[]).some((v) => eq(value, v)))
+            return false;
         }
         continue;
       }

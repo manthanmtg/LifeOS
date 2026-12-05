@@ -631,7 +631,7 @@ export default function IdeasAdminView() {
   );
   const activeIdea = useMemo(
     () => (activeId ? ideas.find((idea) => idea._id === activeId) : null),
-    [activeId, ideas]
+    [activeId, ideas],
   );
   const sortedFiltered = useMemo(
     () => sortIdeasForReview(filtered),

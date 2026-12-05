@@ -5,6 +5,7 @@ category: testing
 enabled: true
 autonomousSafe: true
 ---
+
 # Test Coverage Adder Prompt
 
 ## Objective
@@ -36,8 +37,8 @@ Coverage grows like a garden. Each run plants a few seeds. Over many runs, the e
   - Error handling (invalid inputs, network failures via mocks)
 - Use vi.mock() for external dependencies (MongoDB, fetch, next/navigation).
 - Use vi.useFakeTimers() for time-dependent logic.
-- Keep local fixtures small and explicit within the test file or a nearby '__tests__/fixtures' directory if needed.
-- Use async testing helpers such as waitFor or findBy* for components that fetch data.
+- Keep local fixtures small and explicit within the test file or a nearby '**tests**/fixtures' directory if needed.
+- Use async testing helpers such as waitFor or findBy\* for components that fetch data.
 - For polymorphic content behavior, cover relevant `module_type` scenarios instead of only one happy-path payload.
 
 ### 3. No-Op Conditions

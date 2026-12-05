@@ -79,6 +79,7 @@ expenses/
 ```
 
 Rules:
+
 - Themes never fetch or compute. Each renders a view model provided by the
   hooks; a theme receives `month`, `stats`, `budgets`, `entries`, `recurring`,
   and callbacks.
@@ -89,11 +90,11 @@ Rules:
 
 ### Data model changes (all backward-compatible, optional/defaulted)
 
-| Schema | Change |
-|---|---|
-| `ExpenseSchema` | + `recurring_source_id: string` optional — set on auto-posted entries |
-| `RecurringExpenseSchema` | + `auto_post: boolean` default `false`; + `last_auto_post: { period_key: string, posted_at: string }` optional |
-| `ExpenseSettings` | + `theme: "calm" \| "ledger" \| "ops"` default `"calm"`; + `categoryBudgets: Record<string, number>` default `{}`; + `monthStartDay: number` default `1`; + `categories: Array<{ name: string; subcategories: string[] }>` (migrated from flat strings) |
+| Schema                   | Change                                                                                                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ExpenseSchema`          | + `recurring_source_id: string` optional — set on auto-posted entries                                                                                                                                                                                   |
+| `RecurringExpenseSchema` | + `auto_post: boolean` default `false`; + `last_auto_post: { period_key: string, posted_at: string }` optional                                                                                                                                          |
+| `ExpenseSettings`        | + `theme: "calm" \| "ledger" \| "ops"` default `"calm"`; + `categoryBudgets: Record<string, number>` default `{}`; + `monthStartDay: number` default `1`; + `categories: Array<{ name: string; subcategories: string[] }>` (migrated from flat strings) |
 
 `settings-migration.ts` normalizes old shapes (flat `string[]` categories →
 objects with empty subcategory lists) on read; unknown fields preserved.
@@ -124,6 +125,7 @@ category, tags) refactored onto `lib/stats.ts`, plus subcategory drill-down
 on the category chart and a month-over-month comparison.
 
 **Settings** (grouped sections):
+
 - Theme: picker with three live previews, persisted.
 - Categories & Subcategories: hierarchical editor; deleting a category warns
   when entries use it; entries are never deleted — they show as orphaned and
@@ -151,10 +153,10 @@ on the category chart and a month-over-month comparison.
 
 ### API routes
 
-| Route | Method | Purpose |
-|---|---|---|
-| `/api/expenses/auto-post` | POST | Lazy recurring sweep; returns created/skipped counts |
-| `/api/content` (existing) | GET/POST/PUT/DELETE | All expense CRUD, ledger import rows |
+| Route                     | Method              | Purpose                                              |
+| ------------------------- | ------------------- | ---------------------------------------------------- |
+| `/api/expenses/auto-post` | POST                | Lazy recurring sweep; returns created/skipped counts |
+| `/api/content` (existing) | GET/POST/PUT/DELETE | All expense CRUD, ledger import rows                 |
 
 `/api/expenses` added to the middleware's admin-only API family list
 (`src/proxy.ts`) with same-origin CSRF validation (already generic for
@@ -170,29 +172,30 @@ non-GET).
 
 ## Files To Change
 
-| File | Action | Change |
-|---|---|---|
-| `src/lib/schemas.ts` | Modify | Add optional fields to `ExpenseSchema` and `RecurringExpenseSchema` |
-| `src/proxy.ts` | Modify | Protect `/api/expenses` family |
-| `src/app/api/expenses/auto-post/route.ts` | Create | Lazy sweep route |
-| `src/modules/expenses/AdminView.tsx` | Modify | 4 tabs, hook wiring, theme selection |
-| `src/modules/expenses/hooks/*` | Create | Data, filters, stats, sweep hooks |
-| `src/modules/expenses/lib/*` | Create | stats, recurring, csv, format, settings-migration |
-| `src/modules/expenses/themes/*` | Create | Registry + calm/ledger/ops dashboards |
-| `src/modules/expenses/tabs/LedgerTab.tsx` | Create | Ledger + filters + import/export |
-| `src/modules/expenses/tabs/DashboardTab.tsx` | Modify | Becomes theme host / view-model builder |
-| `src/modules/expenses/tabs/AnalyticsTab.tsx` | Modify | Refactor onto lib/stats.ts, subcategory drill-down |
-| `src/modules/expenses/tabs/SettingsTab.tsx` | Modify | Theme picker, categories/subcats, budgets, general |
-| `src/modules/expenses/components/*` | Modify | Form (subcat + recurring fields), rows, filter bar; extract format helpers |
-| `src/modules/expenses/components/types.ts` | Modify | Types updated; move helpers into lib/ |
-| `src/modules/expenses/Widget.tsx` | Modify | Light polish, contract unchanged |
-| `src/modules/expenses/PublicView.tsx` | Modify | Light polish |
-| `src/modules/expenses/README.md` | Modify | Update docs |
-| Tests under `src/modules/expenses/__tests__/`, `lib/__tests__/`, `hooks/__tests__/` | Create/Modify | Unit + component coverage |
+| File                                                                                | Action        | Change                                                                     |
+| ----------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------- |
+| `src/lib/schemas.ts`                                                                | Modify        | Add optional fields to `ExpenseSchema` and `RecurringExpenseSchema`        |
+| `src/proxy.ts`                                                                      | Modify        | Protect `/api/expenses` family                                             |
+| `src/app/api/expenses/auto-post/route.ts`                                           | Create        | Lazy sweep route                                                           |
+| `src/modules/expenses/AdminView.tsx`                                                | Modify        | 4 tabs, hook wiring, theme selection                                       |
+| `src/modules/expenses/hooks/*`                                                      | Create        | Data, filters, stats, sweep hooks                                          |
+| `src/modules/expenses/lib/*`                                                        | Create        | stats, recurring, csv, format, settings-migration                          |
+| `src/modules/expenses/themes/*`                                                     | Create        | Registry + calm/ledger/ops dashboards                                      |
+| `src/modules/expenses/tabs/LedgerTab.tsx`                                           | Create        | Ledger + filters + import/export                                           |
+| `src/modules/expenses/tabs/DashboardTab.tsx`                                        | Modify        | Becomes theme host / view-model builder                                    |
+| `src/modules/expenses/tabs/AnalyticsTab.tsx`                                        | Modify        | Refactor onto lib/stats.ts, subcategory drill-down                         |
+| `src/modules/expenses/tabs/SettingsTab.tsx`                                         | Modify        | Theme picker, categories/subcats, budgets, general                         |
+| `src/modules/expenses/components/*`                                                 | Modify        | Form (subcat + recurring fields), rows, filter bar; extract format helpers |
+| `src/modules/expenses/components/types.ts`                                          | Modify        | Types updated; move helpers into lib/                                      |
+| `src/modules/expenses/Widget.tsx`                                                   | Modify        | Light polish, contract unchanged                                           |
+| `src/modules/expenses/PublicView.tsx`                                               | Modify        | Light polish                                                               |
+| `src/modules/expenses/README.md`                                                    | Modify        | Update docs                                                                |
+| Tests under `src/modules/expenses/__tests__/`, `lib/__tests__/`, `hooks/__tests__/` | Create/Modify | Unit + component coverage                                                  |
 
 ## Implementation Phases
 
 ### Phase 1 — Foundation (lib + hooks + schema)
+
 1. Add schema fields (`recurring_source_id`, `auto_post`, `last_auto_post`).
 2. Create `lib/` (stats, recurring, csv, format, settings-migration) with unit
    tests; move helpers out of `components/types.ts`.
@@ -200,33 +203,37 @@ non-GET).
    and rewire current tabs onto them (no visual change yet).
 
 ### Phase 2 — Theme system + Dashboard
+
 4. Build theme registry and the three dashboards consuming the shared view
    model; add theme picker to Settings; default `calm`.
 5. Month navigation, category budget bars, quick add bar.
 
 ### Phase 3 — Recurring auto-posting
+
 6. `/api/expenses/auto-post` route + `useRecurringSweep` + recurring-due strip
-   + middleware protection + settings toggle per template.
+   - middleware protection + settings toggle per template.
 
 ### Phase 4 — Ledger tab
+
 7. Ledger tab: filters, pagination, inline edit/delete, CSV import/export.
 
 ### Phase 5 — Analytics + Settings + polish
+
 8. Analytics refactor + subcategory drill-down + MoM comparison.
 9. Categories/subcategories editor, budgets section, general section.
 10. Widget/PublicView polish; README update; full `pnpm check`.
 
 ## Testing Plan
 
-| Test | File | Purpose |
-|---|---|---|
-| Unit | `src/modules/expenses/lib/__tests__/stats.test.ts` | totals, trends, zero-division, month boundaries |
-| Unit | `src/modules/expenses/lib/__tests__/recurring.test.ts` | all cycles, period-key idempotency, 3-period cap |
-| Unit | `src/modules/expenses/lib/__tests__/csv.test.ts` | export/import round-trip, malformed rows |
-| Unit | `src/modules/expenses/lib/__tests__/settings-migration.test.ts` | old → new settings shapes |
-| Component | `src/modules/expenses/__tests__/` | themes render same view model; ledger filters; quick add payload |
-| Regression | existing tests | AdminView, Widget, ExpenseForm a11y updated & passing |
-| Gate | `pnpm check` | lint, typecheck, build, test |
+| Test       | File                                                            | Purpose                                                          |
+| ---------- | --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Unit       | `src/modules/expenses/lib/__tests__/stats.test.ts`              | totals, trends, zero-division, month boundaries                  |
+| Unit       | `src/modules/expenses/lib/__tests__/recurring.test.ts`          | all cycles, period-key idempotency, 3-period cap                 |
+| Unit       | `src/modules/expenses/lib/__tests__/csv.test.ts`                | export/import round-trip, malformed rows                         |
+| Unit       | `src/modules/expenses/lib/__tests__/settings-migration.test.ts` | old → new settings shapes                                        |
+| Component  | `src/modules/expenses/__tests__/`                               | themes render same view model; ledger filters; quick add payload |
+| Regression | existing tests                                                  | AdminView, Widget, ExpenseForm a11y updated & passing            |
+| Gate       | `pnpm check`                                                    | lint, typecheck, build, test                                     |
 
 ## Edge Cases
 

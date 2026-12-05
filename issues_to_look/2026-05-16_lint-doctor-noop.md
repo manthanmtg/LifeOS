@@ -4,7 +4,9 @@
 **Prompt**: `lint_and_purity_doctor_prompt.md`
 
 ## Observation
+
 I audited the `src/modules/recurring-expenses` directory for lint issues, type safety issues, and React purity violations.
+
 - `eslint` passed with zero warnings or errors.
 - No instances of `any` types were found.
 - No `eslint-disable` or `@ts-ignore` comments were found.

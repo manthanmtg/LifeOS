@@ -7,30 +7,30 @@ diagrams, and hand-drawn notes as `whiteboard_note` documents in the shared
 
 ## Overview
 
-| Property | Value |
-| --- | --- |
-| Registry slug | `whiteboard` |
-| Content type | `whiteboard_note` |
-| Icon | `PenLine` |
-| Default visibility | Private (`defaultPublic: false`) |
-| Admin route | `/admin/whiteboard` |
-| Public route | `/whiteboard` for public documents |
+| Property           | Value                              |
+| ------------------ | ---------------------------------- |
+| Registry slug      | `whiteboard`                       |
+| Content type       | `whiteboard_note`                  |
+| Icon               | `PenLine`                          |
+| Default visibility | Private (`defaultPublic: false`)   |
+| Admin route        | `/admin/whiteboard`                |
+| Public route       | `/whiteboard` for public documents |
 
 ## Data Schema
 
 The module payload is validated by `WhiteboardNoteSchema` in
 `src/lib/schemas.ts`.
 
-| Field | Type | Rules |
-| --- | --- | --- |
-| `name` | `string` | The title of the whiteboard. |
-| `description` | `string` | Optional, trimmed, max 1000 characters. |
-| `tags` | `string[]` | Trimmed tags, max 20 entries, max 50 characters each. |
-| `is_favorite` | `boolean` | Defaults to `false`. |
-| `color_label` | enum | One of `none`, `red`, `blue`, `green`, `yellow`, `purple`, or `orange`; defaults to `none`. |
-| `elements` | `unknown` | Excalidraw scene elements; defaults to an empty array. |
-| `app_state` | `unknown` | Persisted Excalidraw view and tool state; defaults to an empty object. |
-| `files` | `unknown` | Excalidraw binary file map for embedded images; defaults to an empty object. |
+| Field         | Type       | Rules                                                                                       |
+| ------------- | ---------- | ------------------------------------------------------------------------------------------- |
+| `name`        | `string`   | The title of the whiteboard.                                                                |
+| `description` | `string`   | Optional, trimmed, max 1000 characters.                                                     |
+| `tags`        | `string[]` | Trimmed tags, max 20 entries, max 50 characters each.                                       |
+| `is_favorite` | `boolean`  | Defaults to `false`.                                                                        |
+| `color_label` | enum       | One of `none`, `red`, `blue`, `green`, `yellow`, `purple`, or `orange`; defaults to `none`. |
+| `elements`    | `unknown`  | Excalidraw scene elements; defaults to an empty array.                                      |
+| `app_state`   | `unknown`  | Persisted Excalidraw view and tool state; defaults to an empty object.                      |
+| `files`       | `unknown`  | Excalidraw binary file map for embedded images; defaults to an empty object.                |
 
 ## Features
 
@@ -57,15 +57,15 @@ The module payload is validated by `WhiteboardNoteSchema` in
 
 ## File Map
 
-| File | Responsibility |
-| --- | --- |
-| `AdminView.tsx` | Admin list, filters, CRUD helpers, editor view, autosave, and tag editing. |
-| `Widget.tsx` | Bento Grid summary tile using `WidgetCard`, `WidgetStat`, and `WidgetHighlight`. |
-| `PublicView.tsx` | Public board gallery, filters, and read-only Excalidraw overlay. |
-| `WhiteboardCard.tsx` | Admin card presentation and card-level actions. |
-| `WhiteboardPreview.tsx` | SVG preview export and sanitization for board cards. |
-| `types.ts` | Excalidraw type aliases and conversion helpers. |
-| `utils.ts` | Color-label metadata, sort option types, document shape, and date helpers. |
+| File                    | Responsibility                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `AdminView.tsx`         | Admin list, filters, CRUD helpers, editor view, autosave, and tag editing.       |
+| `Widget.tsx`            | Bento Grid summary tile using `WidgetCard`, `WidgetStat`, and `WidgetHighlight`. |
+| `PublicView.tsx`        | Public board gallery, filters, and read-only Excalidraw overlay.                 |
+| `WhiteboardCard.tsx`    | Admin card presentation and card-level actions.                                  |
+| `WhiteboardPreview.tsx` | SVG preview export and sanitization for board cards.                             |
+| `types.ts`              | Excalidraw type aliases and conversion helpers.                                  |
+| `utils.ts`              | Color-label metadata, sort option types, document shape, and date helpers.       |
 
 ## Usage
 

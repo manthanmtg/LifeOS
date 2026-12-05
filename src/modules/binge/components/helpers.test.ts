@@ -26,7 +26,9 @@ describe("formatRelativeDate", () => {
 
   it("returns Yesterday for one day ago", () => {
     const now = Date.UTC(2026, 5, 15);
-    expect(formatRelativeDate("2026-06-14T00:00:00.000Z", now)).toBe("Yesterday");
+    expect(formatRelativeDate("2026-06-14T00:00:00.000Z", now)).toBe(
+      "Yesterday",
+    );
   });
 
   it("returns week label for 3 days ago", () => {

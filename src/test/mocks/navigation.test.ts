@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { navigationState, resetNavigationMocks, routerMocks } from "./navigation";
+import {
+  navigationState,
+  resetNavigationMocks,
+  routerMocks,
+} from "./navigation";
 
 describe("navigation mocks", () => {
   afterEach(() => {
@@ -31,7 +35,9 @@ describe("navigation mocks", () => {
     expect(navigationState.searchParams.get("view")).toBe("grid");
     expect(navigationState.searchParams.get("sort")).toBe("date");
     expect(navigationState.searchParams.get("filter")).toBe("open");
-    expect(navigationState.searchParams.toString()).toBe("view=grid&sort=date&filter=open");
+    expect(navigationState.searchParams.toString()).toBe(
+      "view=grid&sort=date&filter=open",
+    );
   });
 
   it("records and resets router mock invocations", () => {

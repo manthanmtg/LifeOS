@@ -65,7 +65,11 @@ export async function requireBrowserSession(
   return { ok: true, requestId };
 }
 
-export function noStoreJson(payload: unknown, status: number, requestId: string) {
+export function noStoreJson(
+  payload: unknown,
+  status: number,
+  requestId: string,
+) {
   return NextResponse.json(payload, {
     status,
     headers: { ...cliResponseHeaders(), "X-Request-Id": requestId },

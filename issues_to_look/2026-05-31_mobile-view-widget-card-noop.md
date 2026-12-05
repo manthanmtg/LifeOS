@@ -4,6 +4,7 @@
 **Status:** Mobile-safe (No changes needed)
 
 ## Audit Notes
+
 - The target component `WidgetCard.tsx` correctly handles overflow using `WIDGET_MAX_HEIGHT`.
 - Text elements use `min-w-0` and `truncate` to prevent horizontal overflow on smaller screens.
 - Outer container padding and layout structures are flexible and responsive.

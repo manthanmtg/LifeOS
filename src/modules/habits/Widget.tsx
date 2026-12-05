@@ -49,10 +49,10 @@ export default function HabitsWidget() {
     summary.totalHabits === 0
       ? "warning"
       : summary.weeklyCompletionRate >= 70
-      ? "success"
-      : summary.weeklyTrend < 0
-        ? "warning"
-        : "accent";
+        ? "success"
+        : summary.weeklyTrend < 0
+          ? "warning"
+          : "accent";
   const emptyState = summary.totalHabits === 0;
   const heroValue = emptyState
     ? "No habits"
@@ -65,7 +65,7 @@ export default function HabitsWidget() {
     ? "Add your first habit to start building streaks"
     : `${streakText} · ${trendLabel}`;
 
-    return (
+  return (
     <WidgetCard
       title="Habits"
       icon={Target}

@@ -1,7 +1,5 @@
 import { rotateCliToken, type IssuedCliToken } from "@/lib/cli/token";
-import {
-  noStoreJson,
-} from "@/lib/cli/admin-auth";
+import { noStoreJson } from "@/lib/cli/admin-auth";
 import { cliSuccessBody } from "@/lib/cli/errors";
 import {
   requireTokenContext,

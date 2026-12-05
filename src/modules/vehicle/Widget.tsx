@@ -39,9 +39,12 @@ export default function VehicleWidget() {
       setLoading(true);
       setHasError(false);
       try {
-        const response = await fetch("/api/widgets/summary?module_type=vehicle", {
-          signal: controller.signal,
-        });
+        const response = await fetch(
+          "/api/widgets/summary?module_type=vehicle",
+          {
+            signal: controller.signal,
+          },
+        );
         const data = await response.json();
         setSummary(response.ok === false ? null : data.data || null);
         if (response.ok === false) {

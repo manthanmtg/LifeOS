@@ -4,35 +4,35 @@ The AI Usage module allows you to track your API usage, token consumption, and a
 
 ## Overview
 
-| Property | Value |
-| --- | --- |
-| Registry slug | `ai-usage` |
-| Content type | `ai_usage` |
-| Icon | `Bot` |
+| Property           | Value                            |
+| ------------------ | -------------------------------- |
+| Registry slug      | `ai-usage`                       |
+| Content type       | `ai_usage`                       |
+| Icon               | `Bot`                            |
 | Default visibility | Private (`defaultPublic: false`) |
 
 ## Data Schema
 
 The module payload is validated by `AiUsageSchema` in `src/lib/schemas.ts`.
 
-| Field | Type | Rules |
-| --- | --- | --- |
-| `provider` | enum | `"openai"`, `"anthropic"`, `"google"`, `"mistral"`, `"cohere"`, `"perplexity"`, `"groq"`, `"together"`, `"fireworks"`, `"deepseek"`, `"xai"`, `"other"`. |
-| `provider_config_id` | `string` | Optional string linking to a specific provider configuration. |
-| `model` | `string` | Trimmed, required, max 100 characters. |
-| `input_tokens` | `number` | Defaults to 0. |
-| `output_tokens` | `number` | Defaults to 0. |
-| `cache_read_tokens` | `number` | Defaults to 0. |
-| `cache_write_tokens` | `number` | Defaults to 0. |
-| `num_requests` | `number` | Defaults to 0. |
-| `cost` | `number` | Required, non-negative. |
-| `currency` | `string` | ISO currency code, defaults to `"USD"`. |
-| `date` | `string` | Required ISO date-time of the usage. |
-| `bucket_width` | enum | Either `"1d"` or `"1h"`; defaults to `"1d"`. |
-| `api_key_label` | `string` | Optional context string, max 100 chars. |
-| `session_label` | `string` | Optional context string, max 100 chars. |
-| `notes` | `string` | Optional text, max 2000 chars. |
-| `synced` | `boolean` | Defaults to `false`. Tracks external sync state. |
+| Field                | Type      | Rules                                                                                                                                                    |
+| -------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provider`           | enum      | `"openai"`, `"anthropic"`, `"google"`, `"mistral"`, `"cohere"`, `"perplexity"`, `"groq"`, `"together"`, `"fireworks"`, `"deepseek"`, `"xai"`, `"other"`. |
+| `provider_config_id` | `string`  | Optional string linking to a specific provider configuration.                                                                                            |
+| `model`              | `string`  | Trimmed, required, max 100 characters.                                                                                                                   |
+| `input_tokens`       | `number`  | Defaults to 0.                                                                                                                                           |
+| `output_tokens`      | `number`  | Defaults to 0.                                                                                                                                           |
+| `cache_read_tokens`  | `number`  | Defaults to 0.                                                                                                                                           |
+| `cache_write_tokens` | `number`  | Defaults to 0.                                                                                                                                           |
+| `num_requests`       | `number`  | Defaults to 0.                                                                                                                                           |
+| `cost`               | `number`  | Required, non-negative.                                                                                                                                  |
+| `currency`           | `string`  | ISO currency code, defaults to `"USD"`.                                                                                                                  |
+| `date`               | `string`  | Required ISO date-time of the usage.                                                                                                                     |
+| `bucket_width`       | enum      | Either `"1d"` or `"1h"`; defaults to `"1d"`.                                                                                                             |
+| `api_key_label`      | `string`  | Optional context string, max 100 chars.                                                                                                                  |
+| `session_label`      | `string`  | Optional context string, max 100 chars.                                                                                                                  |
+| `notes`              | `string`  | Optional text, max 2000 chars.                                                                                                                           |
+| `synced`             | `boolean` | Defaults to `false`. Tracks external sync state.                                                                                                         |
 
 ## Features
 
@@ -50,6 +50,7 @@ The module payload is validated by `AiUsageSchema` in `src/lib/schemas.ts`.
 ## API Example
 
 ### Adding an AI Usage Entry
+
 You can programmatically add a usage entry by POSTing to `/api/content` using the shared Discriminator Pattern API:
 
 ```json

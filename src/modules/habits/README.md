@@ -19,16 +19,16 @@ The Habits module tracks recurring routines and supports consistency tracking wi
 
 A habit item payload contains:
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `name` | `string` | Habit title, required, max length 100.
-| `description` | `string?` | Optional plain-text description, max length 500.
-| `frequency` | `"daily" \\| "weekly"` | Defaults to `"daily"`.
-| `target_count` | `number` | Integer, positive, defaults to `1`.
-| `color` | `string` | Hex color code (`#RGB` or `#RRGGBB`), defaults to `"#10b981"`.
-| `completions` | `Array<{ date, count }>` | Defaults to `[]`.
-| `completions[].date` | `string` | Must match `YYYY-MM-DD`.
-| `completions[].count` | `number` | Integer `>= 0`, defaults to `1`.
+| Field                 | Type                     | Notes                                                          |
+| --------------------- | ------------------------ | -------------------------------------------------------------- | ---------------------- |
+| `name`                | `string`                 | Habit title, required, max length 100.                         |
+| `description`         | `string?`                | Optional plain-text description, max length 500.               |
+| `frequency`           | `"daily" \\              | "weekly"`                                                      | Defaults to `"daily"`. |
+| `target_count`        | `number`                 | Integer, positive, defaults to `1`.                            |
+| `color`               | `string`                 | Hex color code (`#RGB` or `#RRGGBB`), defaults to `"#10b981"`. |
+| `completions`         | `Array<{ date, count }>` | Defaults to `[]`.                                              |
+| `completions[].date`  | `string`                 | Must match `YYYY-MM-DD`.                                       |
+| `completions[].count` | `number`                 | Integer `>= 0`, defaults to `1`.                               |
 
 In `ContentDocument`, payload is persisted under `payload` and registered as `habit` in `SchemaRegistry`.
 

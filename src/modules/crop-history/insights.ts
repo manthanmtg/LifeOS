@@ -13,7 +13,7 @@ export interface CropHistorySummary {
 
 export function getCropHistorySummary(
   records: CropRecord[],
-  settings: ModuleSettings
+  settings: ModuleSettings,
 ): CropHistorySummary {
   if (!settings.crops.length || !settings.sources.length) {
     return {
@@ -55,9 +55,7 @@ export function getCropHistorySummary(
     const prev = periods.length >= 2 ? periods[periods.length - 2] : null;
 
     const calcRevenue = (period: string) => {
-      const rec = cropRecords.find(
-        (r) => r.payload.schedule_period === period,
-      );
+      const rec = cropRecords.find((r) => r.payload.schedule_period === period);
       if (!rec) return 0;
 
       const areaValues: Record<string, Record<string, number>> = {};

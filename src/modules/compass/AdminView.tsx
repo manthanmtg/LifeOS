@@ -235,9 +235,7 @@ export default function CompassAdminView() {
       }
     }
 
-    for (const status of Object.keys(buckets) as Array<
-      keyof typeof buckets
-    >) {
+    for (const status of Object.keys(buckets) as Array<keyof typeof buckets>) {
       buckets[status] = buckets[status].sort((a, b) =>
         b.created_at.localeCompare(a.created_at),
       );

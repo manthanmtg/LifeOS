@@ -5,6 +5,7 @@ category: documentation
 enabled: true
 autonomousSafe: true
 ---
+
 # Agent Docs Sync Prompt
 
 ## Objective

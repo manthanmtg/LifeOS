@@ -11,12 +11,14 @@
 
 import "server-only";
 
-import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypto";
-import { getDb } from "@/lib/mongodb";
 import {
-  createCliToken,
-  type CliCredentialMetadata,
-} from "@/lib/cli/token";
+  randomBytes,
+  randomUUID,
+  createHash,
+  timingSafeEqual,
+} from "node:crypto";
+import { getDb } from "@/lib/mongodb";
+import { createCliToken, type CliCredentialMetadata } from "@/lib/cli/token";
 import {
   sealSecret,
   openSecret,
@@ -85,7 +87,9 @@ function nowIso(): string {
 
 export function generateUserCode(): string {
   const pick = () =>
-    USER_CODE_ALPHABET[Math.floor(randomBytes(1)[0] % USER_CODE_ALPHABET.length)];
+    USER_CODE_ALPHABET[
+      Math.floor(randomBytes(1)[0] % USER_CODE_ALPHABET.length)
+    ];
   const letters = `${pick()}${pick()}${pick()}`;
   const digits = `${pick()}${pick()}${pick()}`;
   return `${letters}-${digits}`;
@@ -149,9 +153,7 @@ export async function startDeviceLogin(options: {
   await cleanupExpiredLogins(collection);
 
   const now = nowIso();
-  const expiresAt = new Date(
-    Date.now() + DEVICE_LOGIN_TTL_MS,
-  ).toISOString();
+  const expiresAt = new Date(Date.now() + DEVICE_LOGIN_TTL_MS).toISOString();
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
@@ -198,11 +200,15 @@ async function cleanupExpiredLogins(collection: {
   if (typeof collection.deleteMany !== "function") {
     return; // mock collections in tests may not implement it
   }
-  await collection.deleteMany({ expiresAt: { $lt: nowIso() } }).catch(() => undefined);
+  await collection
+    .deleteMany({ expiresAt: { $lt: nowIso() } })
+    .catch(() => undefined);
 }
 
 async function findActiveByDigest(
-  collection: { findOne: (query: Record<string, unknown>) => Promise<DeviceLoginDoc | null> },
+  collection: {
+    findOne: (query: Record<string, unknown>) => Promise<DeviceLoginDoc | null>;
+  },
   deviceCode: string,
 ): Promise<DeviceLoginDoc | null> {
   const provided = Buffer.from(digestCode(deviceCode), "utf8");
@@ -213,10 +219,7 @@ async function findActiveByDigest(
     return null;
   }
   const stored = Buffer.from(doc.deviceDigest, "utf8");
-  if (
-    provided.length !== stored.length ||
-    !timingSafeEqual(provided, stored)
-  ) {
+  if (provided.length !== stored.length || !timingSafeEqual(provided, stored)) {
     return null;
   }
   if (expired(doc)) {
@@ -285,10 +288,9 @@ export async function approveDeviceLogin(options: {
   lifetimeDays: 30 | 90;
 }): Promise<DeviceLoginMetadata> {
   if (!userCodeFormatValid(options.userCode)) {
-    throw new DeviceLoginError(
-      "userCode must look like ABC-123.",
-      { notFound: true },
-    );
+    throw new DeviceLoginError("userCode must look like ABC-123.", {
+      notFound: true,
+    });
   }
   const collection = await deviceCollection();
   await ensureDeviceLoginIndexes();
@@ -349,7 +351,9 @@ export async function approveDeviceLogin(options: {
     // A concurrent approval or denial raced us; the token we minted is
     // unused — revoke it so it does not linger as an active credential.
     const { revokeCliToken } = await import("@/lib/cli/token");
-    await revokeCliToken(issued.metadata.tokenId as string).catch(() => undefined);
+    await revokeCliToken(issued.metadata.tokenId as string).catch(
+      () => undefined,
+    );
     throw new DeviceLoginError(
       "The device login changed while approving. Retry.",
       { conflict: true },
@@ -359,7 +363,9 @@ export async function approveDeviceLogin(options: {
 }
 
 /** Admin denial: the CLI's next poll sees denied and exits cleanly. */
-export async function denyDeviceLogin(userCode: string): Promise<DeviceLoginMetadata> {
+export async function denyDeviceLogin(
+  userCode: string,
+): Promise<DeviceLoginMetadata> {
   if (!userCodeFormatValid(userCode)) {
     throw new DeviceLoginError("userCode must look like ABC-123.", {
       notFound: true,
@@ -379,10 +385,9 @@ export async function denyDeviceLogin(userCode: string): Promise<DeviceLoginMeta
       { $set: { state: "denied", tokenEnvelope: null, tokenMetadata: null } },
     );
     if (!updated) {
-      throw new DeviceLoginError(
-        "The device login changed. Retry.",
-        { conflict: true },
-      );
+      throw new DeviceLoginError("The device login changed. Retry.", {
+        conflict: true,
+      });
     }
     return metadataFromDoc(updated as DeviceLoginDoc);
   }

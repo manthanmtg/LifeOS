@@ -4,34 +4,34 @@ The Bookshelf module tracks your book collection, reading progress, ratings, and
 
 ## Overview
 
-| Property | Value |
-| --- | --- |
-| Registry slug | `bookshelf` |
-| Content type | `book` |
-| Icon | `Library` |
+| Property           | Value                            |
+| ------------------ | -------------------------------- |
+| Registry slug      | `bookshelf`                      |
+| Content type       | `book`                           |
+| Icon               | `Library`                        |
 | Default visibility | Private (`defaultPublic: false`) |
-| Admin route | `/admin/bookshelf` |
-| Public route | `/bookshelf` |
+| Admin route        | `/admin/bookshelf`               |
+| Public route       | `/bookshelf`                     |
 
 ## Data Schema
 
 The module payload is validated by `BookSchema` in `src/lib/schemas.ts`.
 
-| Field | Type | Rules |
-| --- | --- | --- |
-| `title` | `string` | The title of the book. Required. |
-| `author` | `string` | The author of the book. Required. |
-| `isbn` | `string` | Optional ISBN number. |
-| `cover_url` | `string` | Optional URL to the book's cover image. |
-| `status` | `enum` | One of `want_to_read`, `reading`, `completed`, or `abandoned`. Defaults to `want_to_read`. |
-| `total_pages` | `number` | Optional total pages in the book. |
-| `current_page` | `number` | Current reading progress. Defaults to `0`. |
-| `rating` | `number` | Optional 1-5 star rating. |
-| `started_at` | `string` | Optional ISO Date for when reading began. |
-| `finished_at` | `string` | Optional ISO Date for when reading ended. |
-| `summary` | `string` | Optional summary of the book. |
-| `notes` | `string` | Optional personal thoughts and reviews. |
-| `tags` | `string[]` | Optional genre or categorization tags. |
+| Field          | Type       | Rules                                                                                      |
+| -------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `title`        | `string`   | The title of the book. Required.                                                           |
+| `author`       | `string`   | The author of the book. Required.                                                          |
+| `isbn`         | `string`   | Optional ISBN number.                                                                      |
+| `cover_url`    | `string`   | Optional URL to the book's cover image.                                                    |
+| `status`       | `enum`     | One of `want_to_read`, `reading`, `completed`, or `abandoned`. Defaults to `want_to_read`. |
+| `total_pages`  | `number`   | Optional total pages in the book.                                                          |
+| `current_page` | `number`   | Current reading progress. Defaults to `0`.                                                 |
+| `rating`       | `number`   | Optional 1-5 star rating.                                                                  |
+| `started_at`   | `string`   | Optional ISO Date for when reading began.                                                  |
+| `finished_at`  | `string`   | Optional ISO Date for when reading ended.                                                  |
+| `summary`      | `string`   | Optional summary of the book.                                                              |
+| `notes`        | `string`   | Optional personal thoughts and reviews.                                                    |
+| `tags`         | `string[]` | Optional genre or categorization tags.                                                     |
 
 ## Features
 
@@ -44,14 +44,14 @@ The module payload is validated by `BookSchema` in `src/lib/schemas.ts`.
 
 ## File Map
 
-| File | Responsibility |
-| --- | --- |
-| `AdminView.tsx` | Admin list, filters, CRUD helpers, module settings (yearly goal), and metrics sparklines. |
-| `Widget.tsx` | Dashboard summary tile displaying total library count and current reading spotlight. |
-| `PublicView.tsx` | Public board gallery grouped by status, with search and status filters. |
-| `components/types.ts` | Book status types, styles, and bookshelf stats interfaces. |
-| `components/BookshelfMetrics.tsx` | Stats display including yearly goal progress and completion rate. |
-| `components/BookshelfSettings.tsx` | Admin panel to configure `yearlyGoal` and `defaultStatus`. |
+| File                               | Responsibility                                                                            |
+| ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| `AdminView.tsx`                    | Admin list, filters, CRUD helpers, module settings (yearly goal), and metrics sparklines. |
+| `Widget.tsx`                       | Dashboard summary tile displaying total library count and current reading spotlight.      |
+| `PublicView.tsx`                   | Public board gallery grouped by status, with search and status filters.                   |
+| `components/types.ts`              | Book status types, styles, and bookshelf stats interfaces.                                |
+| `components/BookshelfMetrics.tsx`  | Stats display including yearly goal progress and completion rate.                         |
+| `components/BookshelfSettings.tsx` | Admin panel to configure `yearlyGoal` and `defaultStatus`.                                |
 
 ## Example Usage
 

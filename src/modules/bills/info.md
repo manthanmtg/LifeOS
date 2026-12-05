@@ -21,21 +21,21 @@ The Bills module lets users upload, store, and organize bills with a flexible fo
 
 ## API Routes
 
-| Method | Path                                       | Description                         |
-| ------ | ------------------------------------------ | ----------------------------------- |
-| GET    | `/api/bills`                               | List all bills                      |
-| POST   | `/api/bills`                               | Create a bill                       |
-| GET    | `/api/bills/:id`                           | Get a single bill                   |
-| PUT    | `/api/bills/:id`                           | Update a bill                       |
-| DELETE | `/api/bills/:id`                           | Delete a bill                       |
-| GET    | `/api/bills/folders`                       | List all folders                    |
-| POST   | `/api/bills/folders`                       | Create a folder                     |
-| PUT    | `/api/bills/folders/:id`                   | Rename/update a folder              |
-| DELETE | `/api/bills/folders/:id`                   | Delete folder (moves bills to root) |
-| POST   | `/api/bills/:id/attachments`               | Upload a file attachment            |
-| PUT    | `/api/bills/:id/move`                      | Move a bill into a folder or root                     |
-| DELETE | `/api/bills/:id/attachments/:attachmentId` | Remove an attachment                                  |
-| PUT    | `/api/bills/folders/:id/move`              | Move a folder under another folder or to root          |
+| Method | Path                                       | Description                                   |
+| ------ | ------------------------------------------ | --------------------------------------------- |
+| GET    | `/api/bills`                               | List all bills                                |
+| POST   | `/api/bills`                               | Create a bill                                 |
+| GET    | `/api/bills/:id`                           | Get a single bill                             |
+| PUT    | `/api/bills/:id`                           | Update a bill                                 |
+| DELETE | `/api/bills/:id`                           | Delete a bill                                 |
+| GET    | `/api/bills/folders`                       | List all folders                              |
+| POST   | `/api/bills/folders`                       | Create a folder                               |
+| PUT    | `/api/bills/folders/:id`                   | Rename/update a folder                        |
+| DELETE | `/api/bills/folders/:id`                   | Delete folder (moves bills to root)           |
+| POST   | `/api/bills/:id/attachments`               | Upload a file attachment                      |
+| PUT    | `/api/bills/:id/move`                      | Move a bill into a folder or root             |
+| DELETE | `/api/bills/:id/attachments/:attachmentId` | Remove an attachment                          |
+| PUT    | `/api/bills/folders/:id/move`              | Move a folder under another folder or to root |
 
 ## File Storage
 

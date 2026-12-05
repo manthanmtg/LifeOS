@@ -27,15 +27,16 @@ export interface ContentDoc {
   updated_at: string;
 }
 
-export const COLOR_LABELS: { value: ColorLabel; dot: string; label: string }[] = [
-  { value: "none", dot: "bg-zinc-600", label: "None" },
-  { value: "red", dot: "bg-danger", label: "Red" },
-  { value: "blue", dot: "bg-accent", label: "Blue" },
-  { value: "green", dot: "bg-success", label: "Green" },
-  { value: "yellow", dot: "bg-warning", label: "Yellow" },
-  { value: "purple", dot: "bg-zinc-500", label: "Purple" },
-  { value: "orange", dot: "bg-zinc-400", label: "Orange" },
-];
+export const COLOR_LABELS: { value: ColorLabel; dot: string; label: string }[] =
+  [
+    { value: "none", dot: "bg-zinc-600", label: "None" },
+    { value: "red", dot: "bg-danger", label: "Red" },
+    { value: "blue", dot: "bg-accent", label: "Blue" },
+    { value: "green", dot: "bg-success", label: "Green" },
+    { value: "yellow", dot: "bg-warning", label: "Yellow" },
+    { value: "purple", dot: "bg-zinc-500", label: "Purple" },
+    { value: "orange", dot: "bg-zinc-400", label: "Orange" },
+  ];
 
 export const COLOR_BORDER: Record<string, string> = {
   none: "",

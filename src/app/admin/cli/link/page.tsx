@@ -2,7 +2,13 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,7 +31,10 @@ const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
 function parseCallback(raw: string | null): CallbackTarget | { error: string } {
   if (!raw) {
-    return { error: "Missing callback parameter. Launch this page from `lifeos auth login --browser`." };
+    return {
+      error:
+        "Missing callback parameter. Launch this page from `lifeos auth login --browser`.",
+    };
   }
   let url: URL;
   try {
@@ -34,7 +43,9 @@ function parseCallback(raw: string | null): CallbackTarget | { error: string } {
     return { error: "The callback parameter is not a valid URL." };
   }
   if (url.protocol !== "http:") {
-    return { error: "Refused: the callback must be a plain loopback HTTP address." };
+    return {
+      error: "Refused: the callback must be a plain loopback HTTP address.",
+    };
   }
   if (!LOOPBACK_HOSTS.has(url.hostname)) {
     return {
@@ -101,7 +112,9 @@ function LinkApproval() {
       });
       if (!delivery.ok) {
         setPhase("failed");
-        setFailure("The CLI did not accept the token. Close this page and run `lifeos auth login --browser` again.");
+        setFailure(
+          "The CLI did not accept the token. Close this page and run `lifeos auth login --browser` again.",
+        );
         return;
       }
       setPhase("delivered");
@@ -152,8 +165,8 @@ function LinkApproval() {
             </p>
             <p className="text-xs text-zinc-500">
               The token was created in Settings &rarr; CLI Access ({" "}
-              <span className="font-mono text-zinc-400">{name.trim()}</span>), where
-              you can revoke it any time.
+              <span className="font-mono text-zinc-400">{name.trim()}</span>),
+              where you can revoke it any time.
             </p>
           </div>
         ) : phase === "failed" ? (

@@ -68,7 +68,7 @@ Bills use `module_type: "bill"` and are validated by `BillSchema` in `src/lib/sc
 | `GET`    | `/api/bills/folders`                       | List folders sorted oldest first.                                                                               |
 | `POST`   | `/api/bills/folders`                       | Create a private folder document after `BillFolderSchema` validation.                                           |
 | `PUT`    | `/api/bills/folders/:id`                   | Rename or update folder payload fields.                                                                         |
-| `DELETE` | `/api/bills/folders/:id`                   | Delete a folder and move its bills (including direct child folder bills) to root.                                |
+| `DELETE` | `/api/bills/folders/:id`                   | Delete a folder and move its bills (including direct child folder bills) to root.                               |
 | `PUT`    | `/api/bills/folders/:id/move`              | Move a folder with `{ "parent_id": "..." }` or `{ "parent_id": null }`; self and descendant moves are rejected. |
 
 ## Registration

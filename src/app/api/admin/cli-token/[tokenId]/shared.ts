@@ -41,7 +41,10 @@ export async function requireTokenContext(
     return {
       ok: false,
       response: noStoreJson(
-        cliErrorBody(CliErrors.invalidInput("tokenId is required."), auth.requestId),
+        cliErrorBody(
+          CliErrors.invalidInput("tokenId is required."),
+          auth.requestId,
+        ),
         400,
         auth.requestId,
       ),

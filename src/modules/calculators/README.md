@@ -26,11 +26,11 @@ The calculator catalog itself is defined in `src/modules/calculators/catalog.ts`
 - **Route (read/write)**: `/api/system` (admin-protected)
 - **Schema intent**: `CalculatorProfileSchema` in `src/lib/schemas.ts`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `enabledCategories` | `Record<string, boolean>` | Optional map of calculator category IDs (`core`, `debt`, `tax`, `returns`, `conversion`, `utilities`) to visibility flags. |
-| `enabledCalculators` | `Record<string, boolean>` | Optional map of individual calculator IDs to visibility flags (e.g., `sip`, `emi`, `cagr`, etc.). |
-| Additional keys | `unknown()` | Additional keys are currently tolerated for forward compatibility. |
+| Field                | Type                      | Notes                                                                                                                      |
+| -------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `enabledCategories`  | `Record<string, boolean>` | Optional map of calculator category IDs (`core`, `debt`, `tax`, `returns`, `conversion`, `utilities`) to visibility flags. |
+| `enabledCalculators` | `Record<string, boolean>` | Optional map of individual calculator IDs to visibility flags (e.g., `sip`, `emi`, `cagr`, etc.).                          |
+| Additional keys      | `unknown()`               | Additional keys are currently tolerated for forward compatibility.                                                         |
 
 ### Static Catalog (Non-persistent)
 

@@ -5,6 +5,7 @@ category: feature-quality
 enabled: true
 autonomousSafe: true
 ---
+
 # Dashboard Widget Enhancer Prompt
 
 ## Objective

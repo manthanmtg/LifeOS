@@ -53,7 +53,7 @@ describe("Export API Route", () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get("Content-Type")).toBe("application/json");
-      
+
       const body = await response.json();
       expect(body.version).toBe("1.0");
       expect(body.exported_at).toBe("2026-05-05T12:00:00.000Z");
@@ -69,7 +69,7 @@ describe("Export API Route", () => {
     it("sets the correct Content-Disposition filename based on current date", async () => {
       const response = await GET();
       expect(response.headers.get("Content-Disposition")).toBe(
-        "attachment; filename=\"lifeos-backup-2026-05-05.json\""
+        'attachment; filename="lifeos-backup-2026-05-05.json"',
       );
     });
 
@@ -80,7 +80,7 @@ describe("Export API Route", () => {
 
       const response = await GET();
       const body = await response.json();
-      
+
       expect(body.data.system).toEqual([]);
       expect(body.data.content).toEqual([]);
       expect(body.data.metrics).toEqual([]);
@@ -88,23 +88,29 @@ describe("Export API Route", () => {
 
     it("returns 500 when database connection fails", async () => {
       vi.mocked(getDb).mockRejectedValue(new Error("DB Connection Error"));
-      
-      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      
+
+      const consoleSpy = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+
       const response = await GET();
 
       expect(response.status).toBe(500);
       const body = await response.json();
       expect(body.error).toBe("Export failed");
       expect(consoleSpy).toHaveBeenCalled();
-      
+
       consoleSpy.mockRestore();
     });
 
     it("returns 500 when fetching system collection fails", async () => {
-      mockCollections.system.find().toArray.mockRejectedValue(new Error("Fetch Error"));
-      
-      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockCollections.system
+        .find()
+        .toArray.mockRejectedValue(new Error("Fetch Error"));
+
+      const consoleSpy = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
       const response = await GET();
 
       expect(response.status).toBe(500);
@@ -113,9 +119,13 @@ describe("Export API Route", () => {
     });
 
     it("returns 500 when fetching content collection fails", async () => {
-      mockCollections.content.find().toArray.mockRejectedValue(new Error("Fetch Error"));
-      
-      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockCollections.content
+        .find()
+        .toArray.mockRejectedValue(new Error("Fetch Error"));
+
+      const consoleSpy = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
       const response = await GET();
 
       expect(response.status).toBe(500);
@@ -125,9 +135,13 @@ describe("Export API Route", () => {
 
     it("returns 500 when fetching metrics collection fails", async () => {
       mockCollections.metrics.find().toArray.mockResolvedValue([]); // system ok
-      mockCollections.metrics.find().toArray.mockRejectedValue(new Error("Fetch Error"));
-      
-      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockCollections.metrics
+        .find()
+        .toArray.mockRejectedValue(new Error("Fetch Error"));
+
+      const consoleSpy = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
       const response = await GET();
 
       expect(response.status).toBe(500);

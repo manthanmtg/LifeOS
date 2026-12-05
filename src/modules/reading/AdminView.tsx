@@ -17,7 +17,10 @@ import { ReadingItemCard } from "./components/ReadingItemCard";
 import { ReadingFilters } from "./components/ReadingFilters";
 import { PRIORITY_ORDER, parseIsoDate } from "./utils";
 import { AnimatePresence, motion } from "framer-motion";
-import { AdminModuleSkeleton, ContentListSkeleton } from "@/components/ui/Skeletons";
+import {
+  AdminModuleSkeleton,
+  ContentListSkeleton,
+} from "@/components/ui/Skeletons";
 
 export default function ReadingAdminView() {
   const {
@@ -352,7 +355,9 @@ export default function ReadingAdminView() {
           <div className="absolute inset-0 bg-zinc-950/20 backdrop-blur-[2px] z-10 flex items-center justify-center rounded-2xl">
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-2xl flex items-center gap-3">
               <Sparkles className="w-5 h-5 text-accent animate-spin" />
-              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest text-zinc-200">Refining Queue</span>
+              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest text-zinc-200">
+                Refining Queue
+              </span>
             </div>
           </div>
         )}

@@ -24,14 +24,43 @@
             "requiresParentId": false,
             "requiresVersion": false,
             "filters": [
-              { "name": "category", "description": "Exact category match", "type": "string" },
-              { "name": "type", "description": "Entry direction", "type": "enum", "values": ["income", "expense"] },
-              { "name": "currency", "description": "Exact currency code", "type": "string" },
-              { "name": "from", "description": "Inclusive UTC date lower bound (YYYY-MM-DD)", "type": "date" },
-              { "name": "to", "description": "Exclusive UTC date upper bound (YYYY-MM-DD)", "type": "date" }
+              {
+                "name": "category",
+                "description": "Exact category match",
+                "type": "string"
+              },
+              {
+                "name": "type",
+                "description": "Entry direction",
+                "type": "enum",
+                "values": ["income", "expense"]
+              },
+              {
+                "name": "currency",
+                "description": "Exact currency code",
+                "type": "string"
+              },
+              {
+                "name": "from",
+                "description": "Inclusive UTC date lower bound (YYYY-MM-DD)",
+                "type": "date"
+              },
+              {
+                "name": "to",
+                "description": "Exclusive UTC date upper bound (YYYY-MM-DD)",
+                "type": "date"
+              }
             ],
             "outputKind": "list",
-            "tableColumns": ["id", "date", "type", "category", "description", "amount", "currency"],
+            "tableColumns": [
+              "id",
+              "date",
+              "type",
+              "category",
+              "description",
+              "amount",
+              "currency"
+            ],
             "state": "available",
             "effectiveAccess": "allowed"
           },

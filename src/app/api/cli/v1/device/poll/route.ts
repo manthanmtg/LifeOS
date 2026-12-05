@@ -6,7 +6,12 @@ import {
   isCliEnabled,
 } from "@/lib/cli/dispatch";
 import { pollDeviceLogin, DeviceLoginError } from "@/lib/cli/device";
-import { CliApiError, CliErrors, cliErrorBody, cliSuccessBody } from "@/lib/cli/errors";
+import {
+  CliApiError,
+  CliErrors,
+  cliErrorBody,
+  cliSuccessBody,
+} from "@/lib/cli/errors";
 
 /**
  * POST /api/cli/v1/device/poll — one poll by the private deviceCode.
@@ -41,13 +46,19 @@ export async function POST(request: Request) {
     body = (await request.json()) as typeof body;
   } catch {
     return json(
-      cliErrorBody(CliErrors.invalidInput("Request body must be JSON."), requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("Request body must be JSON."),
+        requestId,
+      ),
       400,
     );
   }
   if (typeof body.deviceCode !== "string" || body.deviceCode.length === 0) {
     return json(
-      cliErrorBody(CliErrors.invalidInput("deviceCode is required."), requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("deviceCode is required."),
+        requestId,
+      ),
       400,
     );
   }
@@ -90,7 +101,9 @@ export async function POST(request: Request) {
     );
     return json(
       cliErrorBody(
-        CliErrors.serviceUnavailable("Credential storage is temporarily unavailable."),
+        CliErrors.serviceUnavailable(
+          "Credential storage is temporarily unavailable.",
+        ),
         requestId,
       ),
       503,

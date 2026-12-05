@@ -136,7 +136,7 @@ legacy singleton (`_id: "admin"`) migrates lazily into a token named
 - Token: `lifeos_pat_` + 43 base64url chars (32 random bytes); only the
   SHA-256 digest is stored.
 - `POST /api/admin/cli-token` creates a named token (`{name, mode,
-  lifetimeDays}`; 409 on duplicate name or the 10-token cap). The plaintext
+lifetimeDays}`; 409 on duplicate name or the 10-token cap). The plaintext
   token appears exactly once, in the 201 response.
 - Device approval (same machine): the `/admin/cli/link` app page (admin
   session) mints a token on the admin's click and delivers the plaintext to

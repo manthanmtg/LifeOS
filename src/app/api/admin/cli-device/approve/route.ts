@@ -42,28 +42,40 @@ export async function POST(request: Request) {
     body = (await request.json()) as typeof body;
   } catch {
     return noStoreJson(
-      cliErrorBody(CliErrors.invalidInput("Request body must be JSON."), auth.requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("Request body must be JSON."),
+        auth.requestId,
+      ),
       400,
       auth.requestId,
     );
   }
   if (typeof body.userCode !== "string" || body.userCode.length === 0) {
     return noStoreJson(
-      cliErrorBody(CliErrors.invalidInput("userCode is required."), auth.requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("userCode is required."),
+        auth.requestId,
+      ),
       400,
       auth.requestId,
     );
   }
   if (body.mode !== "read" && body.mode !== "write") {
     return noStoreJson(
-      cliErrorBody(CliErrors.invalidInput("mode must be 'read' or 'write'."), auth.requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("mode must be 'read' or 'write'."),
+        auth.requestId,
+      ),
       400,
       auth.requestId,
     );
   }
   if (body.lifetimeDays !== 30 && body.lifetimeDays !== 90) {
     return noStoreJson(
-      cliErrorBody(CliErrors.invalidInput("lifetimeDays must be 30 or 90."), auth.requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("lifetimeDays must be 30 or 90."),
+        auth.requestId,
+      ),
       400,
       auth.requestId,
     );

@@ -7,31 +7,31 @@ authoring, tag filtering, SEO metadata, and a public reading surface under
 
 ## Registration
 
-| Field              | Value                                  |
-| ------------------ | -------------------------------------- |
-| Registry slug      | `blog`                                 |
-| Content type       | `blog_post`                            |
-| Default visibility | Public                                 |
-| Admin route        | `/admin/blog`                          |
-| Public route       | `/blog`                                |
-| Public item route   | `/blog/[slug]`                         |
+| Field              | Value                                        |
+| ------------------ | -------------------------------------------- |
+| Registry slug      | `blog`                                       |
+| Content type       | `blog_post`                                  |
+| Default visibility | Public                                       |
+| Admin route        | `/admin/blog`                                |
+| Public route       | `/blog`                                      |
+| Public item route  | `/blog/[slug]`                               |
 | Widget summary     | `/api/widgets/summary?module_type=blog_post` |
 
 ## Data Schema
 
 `src/lib/schemas.ts` validates `blog_post` payloads with `BlogPostSchema`.
 
-| Payload field        | Type                | Notes |
-| -------------------- | ------------------- | ----- |
-| `title`              | string              | Required. 3-200 characters. |
-| `slug`               | string              | URL-safe slug (`[a-z0-9]+(?:-[a-z0-9]+)*`), max 200 chars. |
-| `content`            | string              | Required markdown content, max 1,000,000 chars. |
-| `status`             | enum                | `draft` (default), `published`, `archived`. |
-| `published_at`       | datetime string     | Optional ISO 8601 publication timestamp. |
-| `tags`               | string array         | Optional up to 20 tags, defaults to `[]`. |
-| `estimated_reading_time` | number         | Optional integer read-time override (minutes). |
-| `seo_description`    | string              | Optional SEO text, max 160 chars. |
-| `cover_image_url`    | URL string          | Optional hero image link. |
+| Payload field            | Type            | Notes                                                      |
+| ------------------------ | --------------- | ---------------------------------------------------------- |
+| `title`                  | string          | Required. 3-200 characters.                                |
+| `slug`                   | string          | URL-safe slug (`[a-z0-9]+(?:-[a-z0-9]+)*`), max 200 chars. |
+| `content`                | string          | Required markdown content, max 1,000,000 chars.            |
+| `status`                 | enum            | `draft` (default), `published`, `archived`.                |
+| `published_at`           | datetime string | Optional ISO 8601 publication timestamp.                   |
+| `tags`                   | string array    | Optional up to 20 tags, defaults to `[]`.                  |
+| `estimated_reading_time` | number          | Optional integer read-time override (minutes).             |
+| `seo_description`        | string          | Optional SEO text, max 160 chars.                          |
+| `cover_image_url`        | URL string      | Optional hero image link.                                  |
 
 ### Runtime DTOs in `src/modules/blog/types.ts`
 

@@ -17,24 +17,24 @@ Maintenance records are stored in the shared `content` collection with
 `module_type: "maintenance_task"`. The payload is validated by
 `MaintenanceTaskSchema` in `src/lib/schemas.ts`.
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `name` | `string` | Required task name. |
-| `description` | `string` | Optional short description shown in task cards. |
-| `category` | enum | `home`, `appliance`, `vehicle`, `electronics`, `plumbing`, `electrical`, `hvac`, `garden`, `cleaning`, `insurance`, `subscription`, or `other`. |
-| `service_type` | enum | `self` or `managed`; self-service tasks clear `estimated_cost` before save. |
-| `frequency_months` | `number` | Optional positive integer recurrence interval. |
-| `last_completed` | `string` | Optional ISO date for the most recent completion. |
-| `next_due` | `string` | Optional ISO date; recurring tasks calculate this from `last_completed` and `frequency_months`. |
-| `estimated_cost` | `number` | Optional non-negative cost, used for managed service tasks. |
-| `currency` | `string` | Three-letter currency code, defaulting to `INR`. |
-| `priority` | enum | `high`, `medium`, or `low`. |
-| `status` | enum | `upcoming`, `overdue`, `completed`, or `skipped`. |
-| `is_recurring` | `boolean` | Defaults to `true`; controls whether completion advances `next_due`. |
-| `reminder_enabled` | `boolean` | Stored reminder preference, defaulting to `true`. |
-| `history` | array | Completion entries with `id`, `completed_at`, optional `cost`, `notes`, and `vendor`. |
-| `tags` | `string[]` | Searchable labels entered as comma-separated text in the admin form. |
-| `notes` | `string` | Optional long-form notes. |
+| Field              | Type       | Notes                                                                                                                                           |
+| ------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`             | `string`   | Required task name.                                                                                                                             |
+| `description`      | `string`   | Optional short description shown in task cards.                                                                                                 |
+| `category`         | enum       | `home`, `appliance`, `vehicle`, `electronics`, `plumbing`, `electrical`, `hvac`, `garden`, `cleaning`, `insurance`, `subscription`, or `other`. |
+| `service_type`     | enum       | `self` or `managed`; self-service tasks clear `estimated_cost` before save.                                                                     |
+| `frequency_months` | `number`   | Optional positive integer recurrence interval.                                                                                                  |
+| `last_completed`   | `string`   | Optional ISO date for the most recent completion.                                                                                               |
+| `next_due`         | `string`   | Optional ISO date; recurring tasks calculate this from `last_completed` and `frequency_months`.                                                 |
+| `estimated_cost`   | `number`   | Optional non-negative cost, used for managed service tasks.                                                                                     |
+| `currency`         | `string`   | Three-letter currency code, defaulting to `INR`.                                                                                                |
+| `priority`         | enum       | `high`, `medium`, or `low`.                                                                                                                     |
+| `status`           | enum       | `upcoming`, `overdue`, `completed`, or `skipped`.                                                                                               |
+| `is_recurring`     | `boolean`  | Defaults to `true`; controls whether completion advances `next_due`.                                                                            |
+| `reminder_enabled` | `boolean`  | Stored reminder preference, defaulting to `true`.                                                                                               |
+| `history`          | array      | Completion entries with `id`, `completed_at`, optional `cost`, `notes`, and `vendor`.                                                           |
+| `tags`             | `string[]` | Searchable labels entered as comma-separated text in the admin form.                                                                            |
+| `notes`            | `string`   | Optional long-form notes.                                                                                                                       |
 
 ## Admin Features
 
@@ -103,4 +103,3 @@ Fetch maintenance tasks:
 const response = await fetch("/api/content?module_type=maintenance_task");
 const { data } = await response.json();
 ```
-

@@ -67,7 +67,8 @@ describe("CliAccessSettings token manager", () => {
       }),
     );
     // Default server truth: one active and one revoked token.
-    responses = () => json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
+    responses = () =>
+      json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
   });
 
   it("renders every named token with its status", async () => {
@@ -95,7 +96,10 @@ describe("CliAccessSettings token manager", () => {
           201,
         );
       }
-      return json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
+      return json({
+        success: true,
+        data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] },
+      });
     };
 
     render(<CliAccessSettings />);
@@ -134,7 +138,10 @@ describe("CliAccessSettings token manager", () => {
           409,
         );
       }
-      return json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
+      return json({
+        success: true,
+        data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] },
+      });
     };
 
     render(<CliAccessSettings />);
@@ -162,7 +169,10 @@ describe("CliAccessSettings token manager", () => {
           201,
         );
       }
-      return json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
+      return json({
+        success: true,
+        data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] },
+      });
     };
 
     render(<CliAccessSettings />);
@@ -200,8 +210,9 @@ describe("CliAccessSettings token manager", () => {
     // The list reloaded (a second GET happened after the revoke).
     await waitFor(() => {
       expect(
-        calls.filter((c) => c.url === "/api/admin/cli-token" && c.method === "GET")
-          .length,
+        calls.filter(
+          (c) => c.url === "/api/admin/cli-token" && c.method === "GET",
+        ).length,
       ).toBeGreaterThanOrEqual(2);
     });
   });
@@ -228,7 +239,9 @@ describe("CliAccessSettings token manager", () => {
 
   it("links to the device approval page for cloud logins", async () => {
     render(<CliAccessSettings />);
-    const link = await screen.findByRole("link", { name: /approve a device login/i });
+    const link = await screen.findByRole("link", {
+      name: /approve a device login/i,
+    });
     expect(link.getAttribute("href")).toBe("/admin/cli/device");
   });
 });

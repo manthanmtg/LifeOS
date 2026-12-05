@@ -103,7 +103,10 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
       contentType: moduleRegistry[resource].contentType,
     });
     for (const [actionName, implementation] of Object.entries(adapter)) {
-      handlers.set(`${resource}:${actionName}`, implementation as AdapterAction);
+      handlers.set(
+        `${resource}:${actionName}`,
+        implementation as AdapterAction,
+      );
     }
   }
   return handlers;
@@ -125,9 +128,7 @@ export function getHandlerIndex(): Map<string, AdapterAction> {
 /** Extract a CLI bearer credential. Cookie-based or mixed requests fail. */
 export function extractCliAuthorization(request: Request): string | null {
   const header = request.headers.get("authorization");
-  const hasCookie = request.headers
-    .get("cookie")
-    ?.includes("lifeos_token=");
+  const hasCookie = request.headers.get("cookie")?.includes("lifeos_token=");
 
   if (hasCookie && header) {
     // A request carrying both credentials fails; CLI calls never receive a
@@ -220,7 +221,11 @@ export function parseCliBody(text: string | null): ParsedCliBody {
   const body = parsed as Record<string, unknown>;
   const result: ParsedCliBody = {};
   if (body.input !== undefined) {
-    if (typeof body.input !== "object" || body.input === null || Array.isArray(body.input)) {
+    if (
+      typeof body.input !== "object" ||
+      body.input === null ||
+      Array.isArray(body.input)
+    ) {
       throw CliErrors.invalidInput("`input` must be a JSON object.");
     }
     result.input = body.input as Record<string, unknown>;
@@ -401,10 +406,7 @@ export async function dispatchCliRequest(
     await assertModulesEnabled(db, [...new Set(requiredModules)]);
 
     // 5. Token mode.
-    if (
-      actionDescriptor.mode === "write" &&
-      verified.mode !== "write"
-    ) {
+    if (actionDescriptor.mode === "write" && verified.mode !== "write") {
       throw CliErrors.insufficientScope(
         "This action requires a read/write token.",
         {
@@ -430,10 +432,14 @@ export async function dispatchCliRequest(
     const body = parseCliBody(text);
     const query = new URL(options.request.url).searchParams;
 
-    const id = options.request.method === "GET" ? query.get("id") ?? undefined : body.id ?? query.get("id") ?? undefined;
-    const parentId = options.request.method === "GET"
-      ? query.get("parentId") ?? undefined
-      : body.parentId ?? query.get("parentId") ?? undefined;
+    const id =
+      options.request.method === "GET"
+        ? (query.get("id") ?? undefined)
+        : (body.id ?? query.get("id") ?? undefined);
+    const parentId =
+      options.request.method === "GET"
+        ? (query.get("parentId") ?? undefined)
+        : (body.parentId ?? query.get("parentId") ?? undefined);
 
     if (actionDescriptor.requiresId && !id) {
       throw CliErrors.invalidInput("This action requires a record id.");

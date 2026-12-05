@@ -6,7 +6,7 @@
 
 ### Observation
 
-Loading states across the LifeOS codebase are exceptionally well-implemented. 
+Loading states across the LifeOS codebase are exceptionally well-implemented.
 
 - **Widgets**: All widgets wrap their fetch logic in `loading` states and leverage `WidgetCard`'s built-in skeleton handling.
 - **Admin Views**: Most `AdminView.tsx` components use `AdminModuleSkeleton` or matched `SkeletonBlock` grids that accurately reflect the final UI structure (e.g., `Binge`, `Slides`, `Habits`).

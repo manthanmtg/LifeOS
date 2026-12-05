@@ -41,6 +41,8 @@ describe("expense space report PDF", () => {
   });
 
   it("creates a valid PDF for an empty ledger", () => {
-    expect(() => renderExpenseSpaceReportPdf({ ...report, ledger: [] })).not.toThrow();
+    expect(() =>
+      renderExpenseSpaceReportPdf({ ...report, ledger: [] }),
+    ).not.toThrow();
   });
 });

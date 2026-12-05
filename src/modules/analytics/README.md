@@ -17,20 +17,20 @@ The module does not expose a public module view.
 
 Analytics events are stored in MongoDB in the shared `metrics` collection and validated with `MetricEventSchema` in `src/lib/schemas.ts`.
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `path` | `string` | Full request path used for event context, defaulting to `/`. |
-| `module` | `string` | Route module label, e.g. `blog`, `analytics`, `core`, etc. |
-| `action` | `string` | Event type such as `page_view`, `session_start`, `session_end`, or module-specific action names. |
-| `label` | `string \| null` | Optional free-text event label; commonly mirrors `pathname`. |
-| `value` | `number \| null` | Optional numeric value, used for `session_end` duration in milliseconds. |
-| `metadata` | `Record<string, unknown>` | Optional structured metadata bag. |
-| `referrer` | `string \| null` | Referrer URL when available. |
-| `device_type` | `enum` | One of `mobile`, `tablet`, `desktop`, or `unknown`. |
-| `is_admin` | `boolean` | Client-supplied hint; server recalculates to prevent spoofing. |
-| `_id` | `ObjectId` | Internal document identifier. |
-| `timestamp` | `ISO datetime` | Server-generated ingest time. |
-| `session_id` | `string` | Deterministic server-generated 12-char SHA-256 digest for the request day and device context. |
+| Field         | Type                      | Notes                                                                                            |
+| ------------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `path`        | `string`                  | Full request path used for event context, defaulting to `/`.                                     |
+| `module`      | `string`                  | Route module label, e.g. `blog`, `analytics`, `core`, etc.                                       |
+| `action`      | `string`                  | Event type such as `page_view`, `session_start`, `session_end`, or module-specific action names. |
+| `label`       | `string \| null`          | Optional free-text event label; commonly mirrors `pathname`.                                     |
+| `value`       | `number \| null`          | Optional numeric value, used for `session_end` duration in milliseconds.                         |
+| `metadata`    | `Record<string, unknown>` | Optional structured metadata bag.                                                                |
+| `referrer`    | `string \| null`          | Referrer URL when available.                                                                     |
+| `device_type` | `enum`                    | One of `mobile`, `tablet`, `desktop`, or `unknown`.                                              |
+| `is_admin`    | `boolean`                 | Client-supplied hint; server recalculates to prevent spoofing.                                   |
+| `_id`         | `ObjectId`                | Internal document identifier.                                                                    |
+| `timestamp`   | `ISO datetime`            | Server-generated ingest time.                                                                    |
+| `session_id`  | `string`                  | Deterministic server-generated 12-char SHA-256 digest for the request day and device context.    |
 
 The API may store additional fields that are derived server-side (`is_admin`, `session_id`, `timestamp`).
 

@@ -55,7 +55,10 @@ interface InstallInfo {
 }
 
 type Phase = "loading" | "ready" | "disabled" | "error";
-type PendingAction = { tokenId: string; kind: "rotate" | "revoke" | "delete" } | null;
+type PendingAction = {
+  tokenId: string;
+  kind: "rotate" | "revoke" | "delete";
+} | null;
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -89,7 +92,10 @@ export function CliAccessSettings() {
 
   // One pending confirm per row; one reveal at a time.
   const [pending, setPending] = useState<PendingAction>(null);
-  const [revealed, setRevealed] = useState<{ token: string; name: string } | null>(null);
+  const [revealed, setRevealed] = useState<{
+    token: string;
+    name: string;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
@@ -569,7 +575,11 @@ export function CliAccessSettings() {
             type="button"
             onClick={() => void createToken()}
             disabled={busy || name.trim().length === 0 || capReached}
-            title={capReached ? "Token limit reached (10). Delete a token first." : undefined}
+            title={
+              capReached
+                ? "Token limit reached (10). Delete a token first."
+                : undefined
+            }
             className={cn(
               "flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border",
               "bg-accent/15 border-accent/30 text-accent hover:bg-accent/25",
@@ -690,7 +700,11 @@ function TokenRow({
   const isActive = token.state === "active";
   const isPending = pending?.tokenId === tokenId;
   const modeLabel =
-    token.mode === "write" ? "read/write" : token.mode === "read" ? "read-only" : "—";
+    token.mode === "write"
+      ? "read/write"
+      : token.mode === "read"
+        ? "read-only"
+        : "—";
 
   return (
     <div
@@ -892,8 +906,8 @@ function CliHelpModal({
               CLI lifecycle
             </h3>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Install, update, verify, or remove the lifeos client. The wheel
-              is served by this app; nothing external is involved.
+              Install, update, verify, or remove the lifeos client. The wheel is
+              served by this app; nothing external is involved.
             </p>
           </div>
           <button

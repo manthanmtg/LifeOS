@@ -56,8 +56,9 @@ describe("CLI device approval page", () => {
   it("approves: mints the named token and delivers it to loopback", async () => {
     setupSearchParam(LOOPBACK);
     const { default: Page } = await import("../page");
-    const fetchSpy = vi
-      .stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const fetchSpy = vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = input.toString();
         const call = {
           url,
@@ -84,7 +85,8 @@ describe("CLI device approval page", () => {
           });
         }
         return Promise.resolve({ status: 200, ok: true, json: async () => "" });
-      }));
+      }),
+    );
 
     render(<Page />);
     const input = await screen.findByLabelText("Token name");
@@ -92,11 +94,17 @@ describe("CLI device approval page", () => {
     fireEvent.click(screen.getByRole("button", { name: /approve & deliver/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Token delivered to the CLI and verified/i)).toBeTruthy();
+      expect(
+        screen.getByText(/Token delivered to the CLI and verified/i),
+      ).toBeTruthy();
     });
     // The named token was created through the admin API…
     const create = calls.find((c) => c.url === "/api/admin/cli-token");
-    expect(create?.body).toEqual({ name: "cron", mode: "read", lifetimeDays: 90 });
+    expect(create?.body).toEqual({
+      name: "cron",
+      mode: "read",
+      lifetimeDays: 90,
+    });
     // …and delivered to the exact loopback callback.
     const delivery = calls.find((c) => c.url === LOOPBACK);
     expect(delivery?.body).toBe(`token=${encodeURIComponent(TOKEN)}`);
@@ -123,12 +131,18 @@ describe("CLI device approval page", () => {
           });
         }
         // Loopback receiver gone (CLI exited).
-        return Promise.resolve({ status: 404, ok: false, json: async () => "" });
+        return Promise.resolve({
+          status: 404,
+          ok: false,
+          json: async () => "",
+        });
       }),
     );
 
     render(<Page />);
-    fireEvent.click(await screen.findByRole("button", { name: /approve & deliver/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /approve & deliver/i }),
+    );
 
     await waitFor(() => {
       expect(screen.getByText(/did not accept the token/i)).toBeTruthy();
@@ -147,14 +161,19 @@ describe("CLI device approval page", () => {
           ok: false,
           json: async () => ({
             success: false,
-            error: { code: "CONFLICT", message: 'A token named "cron" already exists.' },
+            error: {
+              code: "CONFLICT",
+              message: 'A token named "cron" already exists.',
+            },
           }),
         }),
       ),
     );
 
     render(<Page />);
-    fireEvent.click(await screen.findByRole("button", { name: /approve & deliver/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /approve & deliver/i }),
+    );
 
     await waitFor(() => {
       expect(screen.getByText(/already exists/i)).toBeTruthy();

@@ -24,11 +24,7 @@ const bill = (id: string, folderId?: string): Bill => ({
   updated_at: "2026-05-01T00:00:00.000Z",
 });
 
-const folder = (
-  id: string,
-  name: string,
-  parentId?: string,
-): BillFolder => ({
+const folder = (id: string, name: string, parentId?: string): BillFolder => ({
   _id: id,
   module_type: "bill_folder",
   is_public: false,

@@ -6,11 +6,7 @@
  * private values through these helpers.
  */
 
-import type {
-  CliErrorCode,
-  CliErrorEnvelope,
-  CliErrorBody,
-} from "./types";
+import type { CliErrorCode, CliErrorEnvelope, CliErrorBody } from "./types";
 
 export interface CliFailure {
   status: number;
@@ -63,7 +59,9 @@ export class CliApiError extends Error {
 export function cliFailure(
   code: CliErrorCode,
   message: string,
-  options: Partial<Omit<CliFailure, "status" | "code" | "exit" | "message">> = {},
+  options: Partial<
+    Omit<CliFailure, "status" | "code" | "exit" | "message">
+  > = {},
 ): CliFailure {
   const { status, exit } = CLI_FAILURE_TABLE[code];
   return {
@@ -88,7 +86,10 @@ export const CliErrors = {
     message: string,
     details: unknown,
     options: Partial<CliFailure> = {},
-  ) => new CliApiError(cliFailure("VALIDATION_FAILED", message, { ...options, details })),
+  ) =>
+    new CliApiError(
+      cliFailure("VALIDATION_FAILED", message, { ...options, details }),
+    ),
   invalidToken: (message: string, options: Partial<CliFailure> = {}) =>
     new CliApiError(cliFailure("INVALID_TOKEN", message, options)),
   insufficientScope: (message: string, options: Partial<CliFailure> = {}) =>
@@ -133,7 +134,10 @@ export const CliErrors = {
     resource: string,
     message = "Record not found.",
     options: Partial<CliFailure> = {},
-  ) => new CliApiError(cliFailure("RECORD_NOT_FOUND", message, { resource, ...options })),
+  ) =>
+    new CliApiError(
+      cliFailure("RECORD_NOT_FOUND", message, { resource, ...options }),
+    ),
   conflict: (message: string, options: Partial<CliFailure> = {}) =>
     new CliApiError(cliFailure("CONFLICT", message, options)),
   actionNotEligible: (message: string, options: Partial<CliFailure> = {}) =>
@@ -142,16 +146,22 @@ export const CliErrors = {
     new CliApiError(cliFailure("ACTION_PLANNED", message, options)),
   cliDisabled: () =>
     new CliApiError(
-      cliFailure("CLI_DISABLED", "The CLI feature is disabled on this server.", {
-        hint: "Set LIFEOS_CLI_ENABLED=false to disable it; remove the variable (or set it to any other value) to re-enable.",
-      }),
+      cliFailure(
+        "CLI_DISABLED",
+        "The CLI feature is disabled on this server.",
+        {
+          hint: "Set LIFEOS_CLI_ENABLED=false to disable it; remove the variable (or set it to any other value) to re-enable.",
+        },
+      ),
     ),
   incompatibleVersion: (message: string, options: Partial<CliFailure> = {}) =>
     new CliApiError(cliFailure("INCOMPATIBLE_VERSION", message, options)),
   serviceUnavailable: (message: string, options: Partial<CliFailure> = {}) =>
     new CliApiError(cliFailure("SERVICE_UNAVAILABLE", message, options)),
-  internalError: (message = "Internal server error.", options: Partial<CliFailure> = {}) =>
-    new CliApiError(cliFailure("INTERNAL_ERROR", message, options)),
+  internalError: (
+    message = "Internal server error.",
+    options: Partial<CliFailure> = {},
+  ) => new CliApiError(cliFailure("INTERNAL_ERROR", message, options)),
 };
 
 export interface CliMeta {
@@ -209,7 +219,10 @@ export function zodDetails(error: {
 export function closestNames(input: string, candidates: string[]): string[] {
   const needle = input.toLowerCase();
   const distance = (a: string, b: string): number => {
-    const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array<number>(b.length).fill(0)]);
+    const rows = Array.from({ length: a.length + 1 }, (_, i) => [
+      i,
+      ...new Array<number>(b.length).fill(0),
+    ]);
     for (let j = 0; j <= b.length; j += 1) rows[0][j] = j;
     for (let i = 1; i <= a.length; i += 1) {
       for (let j = 1; j <= b.length; j += 1) {
@@ -228,7 +241,8 @@ export function closestNames(input: string, candidates: string[]): string[] {
       const haystack = candidate.toLowerCase();
       let score: number;
       if (haystack === needle) score = 100;
-      else if (haystack.startsWith(needle) || needle.startsWith(haystack)) score = 90;
+      else if (haystack.startsWith(needle) || needle.startsWith(haystack))
+        score = 90;
       else {
         const max = Math.max(haystack.length, needle.length);
         score = Math.round(((max - distance(needle, haystack)) / max) * 100);

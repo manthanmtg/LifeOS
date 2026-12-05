@@ -22,63 +22,63 @@ stored in the document `payload` field.
 
 ### Top-level payload fields
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `name` | `string` | Required vehicle label. |
-| `make` | `string` | Optional manufacturer/brand. |
-| `model` | `string` | Optional model name. |
-| `year` | `number` | Optional year, min `1886`, max next year. |
-| `registration_number` | `string` | Optional registration / plate value. |
-| `color` | `string` | Optional color value. |
-| `fuel_type` | enum | `petrol`, `diesel`, `electric`, `hybrid`, `cng`, `lpg`, `other` (default `petrol`). |
-| `odometer_reading` | `number` | Current odometer value; must be >= 0. |
-| `odometer_unit` | enum | `km` or `mi` (default `km`). |
-| `insurance_expiry` | `string` | Optional ISO datetime. |
-| `pollution_certificate_expiry` | `string` | Optional ISO datetime. |
-| `next_service_due` | `string` | Optional ISO datetime. |
-| `next_service_odometer` | `number` | Optional odometer target for next service. |
-| `notes` | `string` | Optional free-text notes. |
-| `service_records` | `ServiceRecord[]` | See table below. Defaults to `[]`. |
-| `fuel_logs` | `FuelLog[]` | See table below. Defaults to `[]`. |
-| `documents` | `VehicleDocument[]` | See table below. Defaults to `[]`. |
+| Field                          | Type                | Notes                                                                               |
+| ------------------------------ | ------------------- | ----------------------------------------------------------------------------------- |
+| `name`                         | `string`            | Required vehicle label.                                                             |
+| `make`                         | `string`            | Optional manufacturer/brand.                                                        |
+| `model`                        | `string`            | Optional model name.                                                                |
+| `year`                         | `number`            | Optional year, min `1886`, max next year.                                           |
+| `registration_number`          | `string`            | Optional registration / plate value.                                                |
+| `color`                        | `string`            | Optional color value.                                                               |
+| `fuel_type`                    | enum                | `petrol`, `diesel`, `electric`, `hybrid`, `cng`, `lpg`, `other` (default `petrol`). |
+| `odometer_reading`             | `number`            | Current odometer value; must be >= 0.                                               |
+| `odometer_unit`                | enum                | `km` or `mi` (default `km`).                                                        |
+| `insurance_expiry`             | `string`            | Optional ISO datetime.                                                              |
+| `pollution_certificate_expiry` | `string`            | Optional ISO datetime.                                                              |
+| `next_service_due`             | `string`            | Optional ISO datetime.                                                              |
+| `next_service_odometer`        | `number`            | Optional odometer target for next service.                                          |
+| `notes`                        | `string`            | Optional free-text notes.                                                           |
+| `service_records`              | `ServiceRecord[]`   | See table below. Defaults to `[]`.                                                  |
+| `fuel_logs`                    | `FuelLog[]`         | See table below. Defaults to `[]`.                                                  |
+| `documents`                    | `VehicleDocument[]` | See table below. Defaults to `[]`.                                                  |
 
 ### `ServiceRecord`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `id` | `string` | Auto-generated UUID-like string by default. |
-| `date` | `string` | ISO datetime. |
-| `type` | enum | `routine`, `repair`, `inspection`, `tire`, `oil_change`, `brake`, `battery`, `wash`, `other` (default `routine`). |
-| `description` | `string` | Required description. |
-| `odometer` | `number` | Optional odometer snapshot. |
-| `cost` | `number` | Optional service cost (>= 0). |
-| `currency` | `string` | ISO 4217 code, default `INR`. |
-| `garage` | `string` | Optional garage/vendor name. |
-| `notes` | `string` | Optional notes. |
+| Field         | Type     | Notes                                                                                                             |
+| ------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `id`          | `string` | Auto-generated UUID-like string by default.                                                                       |
+| `date`        | `string` | ISO datetime.                                                                                                     |
+| `type`        | enum     | `routine`, `repair`, `inspection`, `tire`, `oil_change`, `brake`, `battery`, `wash`, `other` (default `routine`). |
+| `description` | `string` | Required description.                                                                                             |
+| `odometer`    | `number` | Optional odometer snapshot.                                                                                       |
+| `cost`        | `number` | Optional service cost (>= 0).                                                                                     |
+| `currency`    | `string` | ISO 4217 code, default `INR`.                                                                                     |
+| `garage`      | `string` | Optional garage/vendor name.                                                                                      |
+| `notes`       | `string` | Optional notes.                                                                                                   |
 
 ### `FuelLog`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `id` | `string` | Auto-generated UUID-like string by default. |
-| `date` | `string` | ISO datetime. |
-| `quantity` | `number` | Fuel quantity, must be > 0. |
-| `fuel_unit` | enum | `liters` or `gallons` (default `liters`). |
-| `cost` | `number` | Total fill cost. |
-| `currency` | `string` | ISO 4217 code, default `INR`. |
-| `odometer` | `number` | Optional odometer at fill. |
-| `full_tank` | `boolean` | Is this a full tank fill. |
-| `station` | `string` | Optional station/source. |
+| Field       | Type      | Notes                                       |
+| ----------- | --------- | ------------------------------------------- |
+| `id`        | `string`  | Auto-generated UUID-like string by default. |
+| `date`      | `string`  | ISO datetime.                               |
+| `quantity`  | `number`  | Fuel quantity, must be > 0.                 |
+| `fuel_unit` | enum      | `liters` or `gallons` (default `liters`).   |
+| `cost`      | `number`  | Total fill cost.                            |
+| `currency`  | `string`  | ISO 4217 code, default `INR`.               |
+| `odometer`  | `number`  | Optional odometer at fill.                  |
+| `full_tank` | `boolean` | Is this a full tank fill.                   |
+| `station`   | `string`  | Optional station/source.                    |
 
 ### `VehicleDocument`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `id` | `string` | Auto-generated UUID-like string by default. |
-| `type` | enum | `insurance`, `registration`, `pollution`, `license`, `warranty`, `other` (default `other`). |
-| `title` | `string` | Document title. |
-| `expiry_date` | `string` | Optional ISO datetime. |
-| `notes` | `string` | Optional notes. |
+| Field         | Type     | Notes                                                                                       |
+| ------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `id`          | `string` | Auto-generated UUID-like string by default.                                                 |
+| `type`        | enum     | `insurance`, `registration`, `pollution`, `license`, `warranty`, `other` (default `other`). |
+| `title`       | `string` | Document title.                                                                             |
+| `expiry_date` | `string` | Optional ISO datetime.                                                                      |
+| `notes`       | `string` | Optional notes.                                                                             |
 
 ## Admin Features
 
@@ -149,9 +149,7 @@ const { data } = await response.json();
 Fetch vehicle widget summary:
 
 ```ts
-const response = await fetch(
-  "/api/widgets/summary?module_type=vehicle",
-);
+const response = await fetch("/api/widgets/summary?module_type=vehicle");
 const { data } = await response.json();
 ```
 
@@ -159,4 +157,3 @@ const { data } = await response.json();
 
 There is no public module view for vehicle data; the module is currently private and
 admin-only.
-

@@ -15,7 +15,12 @@
 
 import "server-only";
 
-import { randomUUID, randomBytes, createHash, timingSafeEqual } from "node:crypto";
+import {
+  randomUUID,
+  randomBytes,
+  createHash,
+  timingSafeEqual,
+} from "node:crypto";
 import { getDb } from "@/lib/mongodb";
 
 export const CLI_CREDENTIALS_COLLECTION = "cli_credentials";
@@ -168,7 +173,10 @@ export async function ensureCliTokenIndexes(): Promise<void> {
  * and the digest never changes.
  */
 async function migrateLegacyCredential(collection: {
-  updateOne: (query: Record<string, unknown>, update: { $set: Record<string, unknown> }) => Promise<unknown>;
+  updateOne: (
+    query: Record<string, unknown>,
+    update: { $set: Record<string, unknown> },
+  ) => Promise<unknown>;
 }): Promise<void> {
   await collection
     .updateOne(
@@ -195,7 +203,9 @@ function nameKeyOf(name: string): string {
 }
 
 async function tokenCount(collection: {
-  find: (query?: Record<string, unknown>) => { toArray: () => Promise<unknown[]> };
+  find: (query?: Record<string, unknown>) => {
+    toArray: () => Promise<unknown[]>;
+  };
 }): Promise<number> {
   const all = await collection.find({}).toArray();
   return all.length;
@@ -352,10 +362,10 @@ export async function rotateCliToken(options: {
         { conflict: true, metadata: metadataFromDoc(existing as CliTokenDoc) },
       );
     }
-    throw new CliTokenError(
-      "Only an active token can be rotated.",
-      { conflict: true, metadata: metadataFromDoc(existing as CliTokenDoc) },
-    );
+    throw new CliTokenError("Only an active token can be rotated.", {
+      conflict: true,
+      metadata: metadataFromDoc(existing as CliTokenDoc),
+    });
   }
   return { metadata: metadataFromDoc(updated as CliTokenDoc), token };
 }
@@ -364,7 +374,9 @@ export async function rotateCliToken(options: {
  * Revoke a token by id: the digest dies, the row stays for audit.
  * Repeated revokes succeed; an unknown id is an error.
  */
-export async function revokeCliToken(tokenId: string): Promise<CliCredentialMetadata> {
+export async function revokeCliToken(
+  tokenId: string,
+): Promise<CliCredentialMetadata> {
   if (typeof tokenId !== "string" || tokenId.length === 0) {
     throw new CliTokenError("tokenId is required.");
   }
@@ -423,9 +435,9 @@ export async function verifyCliBearer(
   }
 
   const collection = await credentialsCollection();
-  const doc = (await collection.findOne({ digest: digestToken(token) })) as
-    | CliTokenDoc
-    | null;
+  const doc = (await collection.findOne({
+    digest: digestToken(token),
+  })) as CliTokenDoc | null;
   if (!doc || doc.digest === null) {
     return null;
   }
@@ -446,10 +458,7 @@ export async function verifyCliBearer(
     .updateOne(
       {
         _id: doc._id,
-        $or: [
-          { lastUsedAt: { $lt: fiveMinutesAgo } },
-          { lastUsedAt: null },
-        ],
+        $or: [{ lastUsedAt: { $lt: fiveMinutesAgo } }, { lastUsedAt: null }],
       },
       { $set: { lastUsedAt: nowIso() } },
     )

@@ -68,8 +68,7 @@ export default function TrendChart({ data }: { data: AnalyticsTrendPoint[] }) {
             fontWeight: "bold",
           }}
           cursor={{
-            stroke:
-              "color-mix(in srgb, var(--color-zinc-50) 5%, transparent)",
+            stroke: "color-mix(in srgb, var(--color-zinc-50) 5%, transparent)",
             strokeWidth: 2,
           }}
         />

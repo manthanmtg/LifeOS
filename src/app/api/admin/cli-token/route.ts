@@ -76,7 +76,10 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return noStoreJson(
-      cliErrorBody(CliErrors.invalidInput("Request body must be JSON."), auth.requestId),
+      cliErrorBody(
+        CliErrors.invalidInput("Request body must be JSON."),
+        auth.requestId,
+      ),
       400,
       auth.requestId,
     );

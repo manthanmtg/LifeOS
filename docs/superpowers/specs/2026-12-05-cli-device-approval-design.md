@@ -48,18 +48,18 @@ instead of being printed in a shell command.
 
 ## Changes
 
-| File | Action | Change |
-| --- | --- | --- |
-| `cli/src/lifeos/filestore.py` | Create | JSON credential file store (save/load/delete, 0600/0700 perms) |
-| `cli/src/lifeos/auth.py` | Modify | `CredentialStore` keyring→file fallback; `source: "file"`; remove `StorageGuidanceError` usage |
-| `cli/src/lifeos/errors.py` | Modify | Drop `StorageGuidanceError` (replaced by the file fallback) |
-| `cli/src/lifeos/browser_login.py` | Modify | Device-approval flow; receiver for `{token}` POSTs; status page; CORS; no token ever displayed |
-| `cli/src/lifeos/main.py` | Modify | Remove guidance printing block |
-| `src/app/admin/cli/link/page.tsx` | Create | Approval page (client): validate callback, approval card, mint + deliver |
-| `cli/tests/` | Modify/Add | filestore, fallback resolution, device-flow e2e |
-| `src/components/settings/__tests__/` | — | link page component tests |
-| docs: `cli/README.md`, `AGENTS.md`, `docs/cli-api.md` | Modify | Contract revision + flow docs |
-| version + `public/cli/` artifacts | Modify | Lockstep bump |
+| File                                                  | Action     | Change                                                                                         |
+| ----------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
+| `cli/src/lifeos/filestore.py`                         | Create     | JSON credential file store (save/load/delete, 0600/0700 perms)                                 |
+| `cli/src/lifeos/auth.py`                              | Modify     | `CredentialStore` keyring→file fallback; `source: "file"`; remove `StorageGuidanceError` usage |
+| `cli/src/lifeos/errors.py`                            | Modify     | Drop `StorageGuidanceError` (replaced by the file fallback)                                    |
+| `cli/src/lifeos/browser_login.py`                     | Modify     | Device-approval flow; receiver for `{token}` POSTs; status page; CORS; no token ever displayed |
+| `cli/src/lifeos/main.py`                              | Modify     | Remove guidance printing block                                                                 |
+| `src/app/admin/cli/link/page.tsx`                     | Create     | Approval page (client): validate callback, approval card, mint + deliver                       |
+| `cli/tests/`                                          | Modify/Add | filestore, fallback resolution, device-flow e2e                                                |
+| `src/components/settings/__tests__/`                  | —          | link page component tests                                                                      |
+| docs: `cli/README.md`, `AGENTS.md`, `docs/cli-api.md` | Modify     | Contract revision + flow docs                                                                  |
+| version + `public/cli/` artifacts                     | Modify     | Lockstep bump                                                                                  |
 
 ## Flows
 

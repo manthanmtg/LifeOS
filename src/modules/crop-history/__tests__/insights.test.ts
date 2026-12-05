@@ -30,7 +30,10 @@ describe("getCropHistorySummary", () => {
   });
 
   it("returns default summary when sources are empty", () => {
-    const settings = { crops: [{ id: "crop1", name: "Crop 1" }], sources: [] } as never;
+    const settings = {
+      crops: [{ id: "crop1", name: "Crop 1" }],
+      sources: [],
+    } as never;
     const result = getCropHistorySummary([], settings);
     expect(result).toEqual({
       bestCropName: "",
@@ -48,7 +51,9 @@ describe("getCropHistorySummary", () => {
       crops: [{ id: "crop1", name: "Crop 1", calculatedFields: [] }],
       sources: [{ id: "area1" }],
     } as never;
-    const records = [{ payload: { crop_id: "other", schedule_period: "2023 Q1" } }] as never;
+    const records = [
+      { payload: { crop_id: "other", schedule_period: "2023 Q1" } },
+    ] as never;
 
     const result = getCropHistorySummary(records, settings);
     expect(result.bestCropName).toBe("");
@@ -74,7 +79,7 @@ describe("getCropHistorySummary", () => {
           calculatedFields: [{ id: "rev2", format: "currency" }],
           sourceFields: [],
           summaryFields: [],
-        }
+        },
       ],
       sources: [{ id: "area1" }],
     } as never;
@@ -114,9 +119,13 @@ describe("getCropHistorySummary", () => {
       sources: [{ id: "area1" }],
     } as never;
 
-    const records = [{ payload: { crop_id: "crop1", schedule_period: "2023 Q1" } }] as never;
+    const records = [
+      { payload: { crop_id: "crop1", schedule_period: "2023 Q1" } },
+    ] as never;
 
-    (evaluateAllCalculatedFields as import("vitest").Mock).mockReturnValue({ fallbackRev: 500 });
+    (evaluateAllCalculatedFields as import("vitest").Mock).mockReturnValue({
+      fallbackRev: 500,
+    });
 
     const result = getCropHistorySummary(records, settings);
 
@@ -138,7 +147,9 @@ describe("getCropHistorySummary", () => {
       sources: [{ id: "area1" }],
     } as never;
 
-    const records = [{ payload: { crop_id: "crop1", schedule_period: "2023 Q1" } }] as never;
+    const records = [
+      { payload: { crop_id: "crop1", schedule_period: "2023 Q1" } },
+    ] as never;
 
     const result = getCropHistorySummary(records, settings);
     expect(result.bestCropName).toBe(""); // Skipped
@@ -198,7 +209,9 @@ describe("getCropHistorySummary", () => {
       { payload: { crop_id: "crop1", schedule_period: "2023 Q1" } },
     ] as never;
 
-    (evaluateAllCalculatedFields as import("vitest").Mock).mockReturnValue({ rev1: 150 });
+    (evaluateAllCalculatedFields as import("vitest").Mock).mockReturnValue({
+      rev1: 150,
+    });
 
     const result = getCropHistorySummary(records, settings);
 

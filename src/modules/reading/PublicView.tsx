@@ -83,13 +83,15 @@ export default function ReadingPublicView({
 
         <div className="relative space-y-6">
           <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-zinc-50 leading-tight max-w-2xl">
-            My reading queue and <span className="text-accent underline decoration-accent/30 decoration-4 underline-offset-4">curated references.</span>
+            My reading queue and{" "}
+            <span className="text-accent underline decoration-accent/30 decoration-4 underline-offset-4">
+              curated references.
+            </span>
           </h2>
 
           <ReadingMetrics items={readings} />
         </div>
       </div>
-
 
       <ReadingFilters
         searchQuery={searchQuery}

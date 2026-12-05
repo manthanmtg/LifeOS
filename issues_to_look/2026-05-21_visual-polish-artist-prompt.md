@@ -6,6 +6,7 @@
 - Outcome: verification failed during `pnpm check` (TypeScript).
 
 ## Failure
+
 `pnpm check` currently fails in unrelated files with existing type errors:
 
 - `src/modules/_template/__tests__/AdminView.test.tsx`

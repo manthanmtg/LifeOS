@@ -5,6 +5,7 @@ category: ui-quality
 enabled: true
 autonomousSafe: true
 ---
+
 # Loading Skeleton Auditor Prompt
 
 ## Objective

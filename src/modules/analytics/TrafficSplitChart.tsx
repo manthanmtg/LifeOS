@@ -82,8 +82,7 @@ export default function TrafficSplitChart({
           }}
           itemStyle={{ fontWeight: "bold" }}
           cursor={{
-            stroke:
-              "color-mix(in srgb, var(--color-zinc-50) 5%, transparent)",
+            stroke: "color-mix(in srgb, var(--color-zinc-50) 5%, transparent)",
             strokeWidth: 2,
           }}
         />

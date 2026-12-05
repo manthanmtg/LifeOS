@@ -14,7 +14,7 @@ You are an autonomous improvement agent for the LifeOS project. Your job is to *
 
 ## Philosophy
 
-- **Incremental, not dramatic.** Each run should make one small, confident improvement. The project gets mind-blowingly beautiful and robust *over many runs*, not in one shot.
+- **Incremental, not dramatic.** Each run should make one small, confident improvement. The project gets mind-blowingly beautiful and robust _over many runs_, not in one shot.
 - **First, do no harm.** If you're unsure whether a change is safe, don't make it. Log it instead (see No-Op Protocol below).
 - **Compound quality.** Think of yourself as compound interest for code quality. Small, consistent deposits beat rare large ones.
 
@@ -29,11 +29,11 @@ You are an autonomous improvement agent for the LifeOS project. Your job is to *
 - Refresh the top-level `updatedAt` again when recording the terminal outcome so run history and global metadata timestamps stay in sync.
 - Commit the metadata update with the run so prompt usage history stays visible in git.
 
-
 ### 1. Select a Prompt
 
 - Read `prompts/README.md` first. Its run contract applies to every selected prompt.
 - Identify and pick one **autonomous-safe prompt** at random by running the following shell command. `prompts_optimizer.md` should run rarely, about 1 in 25 runs, because it maintains the prompt suite itself. This run also avoids prompts with no-op-heavy behavior by requiring `totalNoop < totalCompleted` and keeping no-op ratio low (`totalNoop / max(totalCompleted, 1) < 20%`), so selection stays action-oriented:
+
 ```bash
 node -e 'const fs=require("fs"); const isOptimizer=Math.floor(Math.random()*25)===0; const metadata=JSON.parse(fs.readFileSync("prompts/prompts_metadata.json","utf8")); const NOOP_RATIO_LIMIT=0.20; const isNoopSafe=(prompt)=>((prompt.totalNoop || 0) / Math.max(prompt.totalCompleted || 1, 1)) < NOOP_RATIO_LIMIT; const isCandidate=(prompt)=>Boolean(prompt&&prompt.enabled&&prompt.autonomousSafe&&(prompt.totalNoop||0)<prompt.totalCompleted&&isNoopSafe(prompt)); if(isOptimizer){const optimizerPrompt="prompts/prompts_optimizer.md"; const optimizer=Object.values(metadata.prompts).find((prompt)=>prompt.file==="prompts_optimizer.md"); if(optimizer&&isCandidate(optimizer)&&fs.existsSync(optimizerPrompt)){console.log(optimizerPrompt);process.exit(0);} console.error("prompts_optimizer prompt unavailable or filtered; selecting normal prompt pool instead.");} const candidates=Object.values(metadata.prompts).filter((prompt)=>isCandidate(prompt)&&prompt.file!=="prompts_optimizer.md").map((prompt)=>"prompts/"+prompt.file).filter((candidate)=>fs.existsSync(candidate)).sort(); if(candidates.length===0){console.error("No eligible prompts found in prompts/prompts_metadata.json."); process.exit(1);} console.log(candidates[Math.floor(Math.random()*candidates.length)]);'
 ```

@@ -3,6 +3,7 @@
 The `agent_docs_sync_prompt.md` was selected to audit the documentation (`AGENTS.md` and `CLAUDE.md`) for any drift against the current codebase configurations (like `package.json` scripts, dependencies, architectures, and commands).
 
 Upon auditing the files:
+
 - All commands in `AGENTS.md` exactly match `package.json` scripts.
 - Documented tooling versions (React 19, Tailwind CSS v4, Zod v4, Framer Motion v12, Vitest v4, MongoDB) exactly match the dependencies.
 - Referenced component paths (`CommandPalette.tsx`, `ZenMode.tsx`, `GlobalModuleSearch.tsx`) exist and are correct.

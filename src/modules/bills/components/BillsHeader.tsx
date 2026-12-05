@@ -36,7 +36,10 @@ export default function BillsHeader({
     <div className="flex flex-col gap-6 mb-8">
       {/* Top Bar: Breadcrumb + Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar py-1">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar py-1"
+        >
           {breadcrumb.map((crumb, i) => (
             <div
               key={crumb.id ?? "root"}
@@ -52,7 +55,9 @@ export default function BillsHeader({
               ) : (
                 <button
                   onClick={() => onNavigate(crumb.id)}
-                  aria-label={crumb.id === null ? "Portal Home" : `Go to ${crumb.name}`}
+                  aria-label={
+                    crumb.id === null ? "Portal Home" : `Go to ${crumb.name}`
+                  }
                   className="text-sm font-bold text-zinc-500 hover:text-accent px-2 py-1 rounded-lg hover:bg-accent/5 transition-all flex items-center gap-1.5"
                 >
                   {crumb.id === null ? (

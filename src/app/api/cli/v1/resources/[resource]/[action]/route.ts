@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  dispatchCliRequest,
-  cliResponseHeaders,
-} from "@/lib/cli/dispatch";
+import { dispatchCliRequest, cliResponseHeaders } from "@/lib/cli/dispatch";
 
 /**
  * Resource action endpoint: `/api/cli/v1/resources/{resource}/{action}`.

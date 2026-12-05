@@ -214,7 +214,9 @@ describe("cli token manager", () => {
     expect(await verifyCliBearer(null)).toBeNull();
     expect(await verifyCliBearer("not-a-token")).toBeNull();
     expect(await verifyCliBearer(`${CLI_TOKEN_PREFIX}short`)).toBeNull();
-    expect(await verifyCliBearer("eyJhbGciOiJIUzI1NiJ9.payload.sig")).toBeNull();
+    expect(
+      await verifyCliBearer("eyJhbGciOiJIUzI1NiJ9.payload.sig"),
+    ).toBeNull();
 
     const issued = await createCliToken({
       name: "temp",
@@ -246,7 +248,9 @@ describe("cli token manager", () => {
     await revokeCliToken(first.metadata.tokenId as string);
 
     expect(await verifyCliBearer(first.token)).toBeNull();
-    expect(await verifyCliBearer(second.token)).toMatchObject({ mode: "write" });
+    expect(await verifyCliBearer(second.token)).toMatchObject({
+      mode: "write",
+    });
   });
 
   // ------------------------------------------------------------------
@@ -394,7 +398,11 @@ describe("cli token manager", () => {
     void expiring;
 
     const tokens = await listCliTokenMetadata();
-    expect(tokens.map((t) => t.state)).toEqual(["active", "expired", "revoked"]);
+    expect(tokens.map((t) => t.state)).toEqual([
+      "active",
+      "expired",
+      "revoked",
+    ]);
     expect(tokens[0].name).toBe("active-row");
     void active;
   });

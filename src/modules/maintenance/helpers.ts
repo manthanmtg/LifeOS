@@ -41,7 +41,10 @@ export function computeStatus(task: MaintenancePayload, now: Date): Status {
   return "upcoming";
 }
 
-export function daysUntilDue(next_due: string | undefined, now: Date): number | null {
+export function daysUntilDue(
+  next_due: string | undefined,
+  now: Date,
+): number | null {
   const dueTime = parsedTime(next_due);
   if (dueTime === null) return null;
   const today = new Date(now);
