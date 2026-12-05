@@ -152,9 +152,13 @@ export function CliAccessSettings() {
         body: JSON.stringify({
           mode,
           lifetimeDays,
-          expectedGeneration: replacement
-            ? (metadata?.generationId ?? null)
-            : null,
+          // A credential record in any state (active, revoked, expired)
+          // requires the observed generation; `null` is first-issuance
+          // semantics and the server answers 409 while a tombstone exists.
+          expectedGeneration:
+            replacement || (metadata && metadata.state !== "absent")
+              ? (metadata?.generationId ?? null)
+              : null,
         }),
       });
       const payload = (await response.json()) as {
@@ -163,10 +167,16 @@ export function CliAccessSettings() {
         error?: { message?: string };
       };
       if (response.status === 409) {
-        // Stale tab: reload server-truth and ask the user to retry.
+        // Stale tab or conflicting state: reload server-truth first (load()
+        // clears errors), then surface the server's reason so the click is
+        // never silent.
         setConfirmRotate(false);
         setReloadHint(true);
         await load();
+        setError(
+          payload.error?.message ??
+            "The credential changed. Review the state below and retry.",
+        );
         return;
       }
       if (response.status === 201 && payload.success && payload.data) {
@@ -202,6 +212,10 @@ export function CliAccessSettings() {
         setConfirmRevoke(false);
         setReloadHint(true);
         await load();
+        setError(
+          payload.error?.message ??
+            "The credential changed. Review the state below and retry.",
+        );
         return;
       }
       if (response.ok && payload.success && payload.data) {
