@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -12,6 +13,7 @@ import {
   Info,
   KeyRound,
   Loader2,
+  MonitorSmartphone,
   Plus,
   RefreshCw,
   ShieldOff,
@@ -443,6 +445,23 @@ export function CliAccessSettings() {
                 ? ` (sha256 ${installInfo.wheelSha256.slice(0, 16)}…)`
                 : ""}
               .
+            </p>
+            <Link
+              href="/admin/cli/device"
+              className={cn(
+                "flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border w-fit",
+                "bg-zinc-950/50 border-zinc-800/80 text-zinc-300 hover:text-accent hover:border-accent/30 transition-colors",
+              )}
+              title="Approve a `lifeos auth login --device` request from a cloud machine"
+            >
+              <MonitorSmartphone className="w-4 h-4" />
+              Approve a device login
+            </Link>
+            <p className="text-xs text-zinc-500">
+              For machines where the browser runs elsewhere:{" "}
+              <code className="text-zinc-400">lifeos auth login --device</code>{" "}
+              shows a short code — enter it on the approval page and the CLI
+              picks up its own credential. No token is ever displayed.
             </p>
           </div>
         )}

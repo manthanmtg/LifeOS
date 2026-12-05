@@ -225,4 +225,10 @@ describe("CliAccessSettings token manager", () => {
     const button = await screen.findByRole("button", { name: "Create token" });
     expect((button as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it("links to the device approval page for cloud logins", async () => {
+    render(<CliAccessSettings />);
+    const link = await screen.findByRole("link", { name: /approve a device login/i });
+    expect(link.getAttribute("href")).toBe("/admin/cli/device");
+  });
 });
