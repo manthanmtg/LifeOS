@@ -8,12 +8,13 @@ involved; a missing or mismatched checksum is a hard refusal.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlparse
 
 import httpx
 
@@ -70,30 +71,44 @@ def fetch_install_info(
 def download_verified(
     url: str, sha256: str | None, transport: httpx.BaseTransport | None = None
 ) -> str:
-    """Stream the wheel into a temp file, verifying the published digest."""
+    """Stream the wheel into a temp dir, keeping the server's wheel filename.
+
+    pip validates wheel filenames strictly (`name-version-pytag-abitag-plattag
+    .whl`), so a random `mkstemp` name would be rejected on install. The
+    caller removes the returned temp directory after installing.
+    """
     if not sha256:
         raise LocalError(
             8,
             "The server did not publish a checksum for this wheel; "
             "refusing to install unverified bytes.",
         )
+    wheel_name = os.path.basename(urlparse(url).path)
+    if not wheel_name.endswith(".whl"):
+        raise LocalError(
+            8,
+            "The server does not publish a .whl artifact; refusing to install.",
+            hint=f"wheelUrl points at {wheel_name!r}",
+        )
+    tmpdir = tempfile.mkdtemp(prefix="lifeos-update-")
+    path = os.path.join(tmpdir, wheel_name)
     digest = hashlib.sha256()
     try:
         with httpx.Client(
             timeout=DOWNLOAD_TIMEOUT, follow_redirects=True, transport=transport
         ) as client, client.stream("GET", url) as response:
             response.raise_for_status()
-            fd, path = tempfile.mkstemp(suffix=".whl")
-            with os.fdopen(fd, "wb") as handle:
+            with open(path, "wb") as handle:
                 for chunk in response.iter_bytes():
                     digest.update(chunk)
                     handle.write(chunk)
     except httpx.HTTPError as error:
+        shutil.rmtree(tmpdir, ignore_errors=True)
         raise TransportError(f"Wheel download failed: {error}") from error
 
     actual = digest.hexdigest()
     if actual != sha256:
-        os.unlink(path)
+        shutil.rmtree(tmpdir, ignore_errors=True)
         raise LocalError(
             8,
             "Wheel checksum mismatch; refusing to install.",
@@ -102,10 +117,39 @@ def download_verified(
     return path
 
 
+def ensure_pip_available() -> None:
+    """Bootstrap pip with ensurepip when the running environment lacks it.
+
+    Modern pipx creates venvs without pip, so `sys.executable -m pip` may
+    not exist; ensurepip restores it without touching anything external.
+    """
+    probe = subprocess.run(
+        [sys.executable, "-m", "pip", "--version"],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if probe.returncode == 0:
+        return
+    bootstrapped = subprocess.run(
+        [sys.executable, "-m", "ensurepip", "--upgrade"],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if bootstrapped.returncode != 0:
+        raise LocalError(
+            10,
+            "No pip is available in this environment and ensurepip failed.",
+            hint="Reinstall manually: pipx reinstall lifeos",
+        )
+
+
 def installer_command(wheel_path: str) -> list[str]:
     """Reinstall in place using the running interpreter's pip.
 
-    Works under pipx (its venvs ship pip) and plain venv/pip installs alike.
+    Works under pipx (after `ensure_pip_available()`) and plain venv/pip
+    installs alike.
     """
     return [sys.executable, "-m", "pip", "install", "--force-reinstall", "--no-deps", wheel_path]
 
@@ -117,7 +161,7 @@ def run_installer(command: list[str], runner=None) -> None:
         raise LocalError(
             9,
             "The installer command failed; your previous install is intact.",
-            hint="Run the printed command manually to see the full error.",
+            hint="Re-run manually to see the full error: " + " ".join(command),
         )
 
 
@@ -175,11 +219,11 @@ def cmd_update_self(args) -> int:
 
     wheel = download_verified(str(info["wheelUrl"]), info.get("wheelSha256"))
     try:
+        ensure_pip_available()
         command = installer_command(wheel)
         run_installer(command)
     finally:
-        with contextlib.suppress(OSError):
-            os.unlink(wheel)
+        shutil.rmtree(os.path.dirname(wheel), ignore_errors=True)
 
     if machine:
         from . import output

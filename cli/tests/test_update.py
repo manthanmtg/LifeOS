@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import shutil
 
 import httpx
 import pytest
@@ -57,16 +59,16 @@ def test_check_reports_without_installing(capsys, monkeypatch):
 
 
 def test_update_downloads_verifies_and_installs(monkeypatch, tmp_path):
-    wheel = b"new wheel bytes"
-    info = install_info("9.9.9", wheel)
+    info = install_info("9.9.9", b"new wheel bytes")
     monkeypatch.setattr(update, "fetch_install_info", lambda origin: info)
 
     downloads = []
     monkeypatch.setattr(
         update,
         "download_verified",
-        lambda url, sha256, transport=None: downloads.append((url, sha256)) or "/tmp/fake.whl",
+        lambda url, sha256, transport=None: downloads.append((url, sha256)) or "/tmp/fake/lifeos-9.9.9-py3-none-any.whl",
     )
+    monkeypatch.setattr(update, "ensure_pip_available", lambda: None)
     commands_run = []
     monkeypatch.setattr(update, "run_installer", lambda command: commands_run.append(command))
 
@@ -76,8 +78,70 @@ def test_update_downloads_verifies_and_installs(monkeypatch, tmp_path):
     assert downloads == [(info["wheelUrl"], info["wheelSha256"])]
     # Reinstalls in place with the running interpreter's pip.
     assert commands_run == [
-        [update.sys.executable, "-m", "pip", "install", "--force-reinstall", "--no-deps", "/tmp/fake.whl"]
+        [update.sys.executable, "-m", "pip", "install", "--force-reinstall", "--no-deps", "/tmp/fake/lifeos-9.9.9-py3-none-any.whl"]
     ]
+
+
+def test_download_keeps_server_wheel_filename():
+    """pip rejects wheels whose filename is not `name-version-...-.whl`."""
+    wheel_bytes = b"real wheel bytes"
+    url = f"{ORIGIN}/cli/lifeos-9.9.9-py3-none-any.whl"
+    digest = hashlib.sha256(wheel_bytes).hexdigest()
+    transport = make_transport(lambda request: httpx.Response(200, content=wheel_bytes))
+
+    path = update.download_verified(url, digest, transport)
+
+    try:
+        assert os.path.basename(path) == "lifeos-9.9.9-py3-none-any.whl"
+        with open(path, "rb") as handle:
+            assert handle.read() == wheel_bytes
+    finally:
+        shutil.rmtree(os.path.dirname(path), ignore_errors=True)
+
+
+def test_download_refuses_non_wheel_url():
+    with pytest.raises(LocalError) as excinfo:
+        update.download_verified(f"{ORIGIN}/cli/lifeos-9.9.9.tar.gz", "0" * 64)
+    assert excinfo.value.exit_code == 8
+    assert ".whl" in str(excinfo.value)
+
+
+def test_ensure_pip_available_skips_bootstrap_when_pip_exists(monkeypatch):
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        result = type("R", (), {"returncode": 0})()
+        return result
+
+    monkeypatch.setattr(update.subprocess, "run", fake_run)
+    update.ensure_pip_available()
+    assert calls == [[update.sys.executable, "-m", "pip", "--version"]]
+
+
+def test_ensure_pip_available_bootstraps_missing_pip(monkeypatch):
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        # pip probe fails; ensurepip succeeds.
+        returncode = 1 if command[1:3] == ["-m", "pip"] else 0
+        return type("R", (), {"returncode": returncode})()
+
+    monkeypatch.setattr(update.subprocess, "run", fake_run)
+    update.ensure_pip_available()
+    assert [update.sys.executable, "-m", "ensurepip", "--upgrade"] in calls
+
+
+def test_ensure_pip_available_refuses_when_bootstrap_fails(monkeypatch):
+    monkeypatch.setattr(
+        update.subprocess,
+        "run",
+        lambda command, **kwargs: type("R", (), {"returncode": 1})(),
+    )
+    with pytest.raises(LocalError) as excinfo:
+        update.ensure_pip_available()
+    assert excinfo.value.exit_code == 10
 
 
 def test_missing_checksum_refuses_hard(monkeypatch):
