@@ -3,9 +3,11 @@
  *
  * The wheel and sdist are committed under `public/cli/` and served as static
  * assets by the Next server itself. There is no package index and no external
- * release host: installation is `pipx install https://<server>/api/cli/wheel`,
- * which redirects to the asset. `LIFEOS_CLI_WHEEL_URL` still wins if set
- * (e.g. for an internal mirror), but nothing external is required.
+ * release host: installation is `pipx install https://<server>/cli/<wheel>.whl`
+ * (pipx requires the URL to end in `.whl`, so it targets the asset directly;
+ * `/api/cli/wheel` remains a redirect entrypoint for curl-based flows).
+ * `LIFEOS_CLI_WHEEL_URL` may still point elsewhere (e.g. an internal mirror),
+ * but nothing external is required.
  *
  * A test pins the committed artifacts against `cli/pyproject.toml` so a
  * version bump cannot silently serve a stale wheel. Rebuild and refresh with:
@@ -84,7 +86,9 @@ export interface CliReleaseInfo {
 
 async function fileSha256(relativePath: string): Promise<string | null> {
   try {
-    const bytes = await readFile(path.join(process.cwd(), "public", relativePath));
+    const bytes = await readFile(
+      path.join(process.cwd(), "public", relativePath),
+    );
     return createHash("sha256").update(bytes).digest("hex");
   } catch {
     // Artifact missing from this deployment (e.g. serverless bundle without
@@ -94,7 +98,9 @@ async function fileSha256(relativePath: string): Promise<string | null> {
 }
 
 /** Everything a client needs to install and verify the matching CLI build. */
-export async function getCliReleaseInfo(origin: string): Promise<CliReleaseInfo> {
+export async function getCliReleaseInfo(
+  origin: string,
+): Promise<CliReleaseInfo> {
   const [wheelSha256, sdistSha256] = await Promise.all([
     fileSha256(wheelPath()),
     fileSha256(sdistPath()),
@@ -109,7 +115,7 @@ export async function getCliReleaseInfo(origin: string): Promise<CliReleaseInfo>
     sdistUrl,
     wheelSha256,
     sdistSha256,
-    installCommand: `pipx install ${origin}/api/cli/wheel`,
+    installCommand: `pipx install ${wheelUrl}`,
     altInstallCommand: `python -m pip install ${wheelUrl}`,
     verifyCommand: wheelSha256
       ? `python -m hashlib sha256 ${wheelFilename()} # expect ${wheelSha256}`

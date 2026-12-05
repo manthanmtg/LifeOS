@@ -5,8 +5,10 @@ import { requestOrigin, wheelPath } from "@/lib/cli/release";
 /**
  * GET /api/cli/wheel — install entrypoint.
  *
- * Returns HTTP 302 to the wheel asset committed under `public/cli/`, so
- * `pipx install https://<server>/api/cli/wheel` works with nothing external.
+ * Returns HTTP 302 to the wheel asset committed under `public/cli/`.
+ * pipx cannot follow redirects (it requires the URL to end in `.whl`), so
+ * scripted installs target the asset URL directly; this endpoint exists for
+ * humans and `curl -fsSL <server>/api/cli/wheel -o cli.whl` flows.
  * `LIFEOS_CLI_WHEEL_URL` may still point elsewhere (e.g. an internal
  * mirror). Gated by the CLI feature flag.
  */
@@ -19,7 +21,8 @@ export async function GET(request: Request) {
   }
 
   const override = process.env.LIFEOS_CLI_WHEEL_URL?.trim();
-  const target = override ?? `${requestOrigin(request.url, request.headers)}${wheelPath()}`;
+  const target =
+    override ?? `${requestOrigin(request.url, request.headers)}${wheelPath()}`;
 
   return NextResponse.redirect(target, {
     status: 302,

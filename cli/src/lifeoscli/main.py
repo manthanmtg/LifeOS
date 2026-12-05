@@ -99,6 +99,17 @@ def build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--yes", action="store_true")
     run_p.set_defaults(flags={})
 
+    update_p = sub.add_parser(
+        "update-self",
+        help="Update lifeoscli itself from the server (verified wheel).",
+        parents=[common],
+    )
+    update_p.add_argument(
+        "--check",
+        action="store_true",
+        help="Report availability without installing.",
+    )
+
     return parser
 
 
@@ -219,6 +230,12 @@ def main(argv: list[str] | None = None) -> int:
             if args.auth_command == "status":
                 return do_auth_status(args, store)
             return commands.cmd_auth_logout(args, store, credentials)
+
+        # Self-update needs no credential: /api/cli/install-info is public.
+        if args.command == "update-self":
+            from . import update
+
+            return update.cmd_update_self(args)
 
         credentials = resolve_credentials(
             select_profile(getattr(args, "profile", None)), getattr(args, "server", None)

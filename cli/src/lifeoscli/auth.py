@@ -85,28 +85,18 @@ def _validate_token_shape(token: str) -> str:
     return token
 
 
-def resolve_credentials(
-    profile: str,
-    explicit_server: str | None,
-    store: CredentialStore | None = None,
-) -> Credentials:
-    """Resolve the credential for this invocation.
+def resolve_origin(
+    profile: str, explicit_server: str | None
+) -> config.Origin:
+    """Resolve just the server origin (no token required).
 
-    Precedence:
-      1. Explicit ``--server`` (overrides the saved origin for this call)
-      2. Saved profile origin
-      3. ``LIFEOS_SERVER`` + ``LIFEOS_TOKEN`` (headless; both required and
-         the origin must not conflict with an explicit one)
+    Precedence: explicit --server, then LIFEOS_SERVER, then the saved
+    profile server. Explicit and env origins must not conflict.
     """
-    store = store or CredentialStore()
-
     profile_meta = config.load_profile(profile)
     saved_server = profile_meta.get("server") if profile_meta else None
-
     env_server = os.environ.get(SERVER_ENV)
-    env_token = os.environ.get(TOKEN_ENV)
 
-    origin: config.Origin | None = None
     if explicit_server:
         origin = config.canonical_origin(explicit_server)
         if env_server:
@@ -117,25 +107,38 @@ def resolve_credentials(
                     "The explicit --server conflicts with LIFEOS_SERVER; "
                     "remove one of them.",
                 )
-    elif env_server:
+        return origin
+    if env_server:
         origin = config.canonical_origin(env_server)
-    elif saved_server:
-        origin = config.canonical_origin(saved_server)
-    else:
-        raise LocalError(
-            3,
-            "No server is configured for this profile.",
-            hint="Run `lifeoscli auth login --server <url>` or set LIFEOS_SERVER.",
-        )
-
-    if env_token:
-        if explicit_server is None and saved_server and origin:
+        if saved_server:
             saved_origin = config.canonical_origin(saved_server)
             if saved_origin != origin:
                 raise LocalError(
                     2,
                     "LIFEOS_SERVER conflicts with the profile's saved server.",
                 )
+        return origin
+    if saved_server:
+        return config.canonical_origin(saved_server)
+    raise LocalError(
+        3,
+        "No server is configured for this profile.",
+        hint="Run `lifeoscli auth login --server <url>` or set LIFEOS_SERVER.",
+    )
+
+
+def resolve_credentials(
+    profile: str,
+    explicit_server: str | None,
+    store: CredentialStore | None = None,
+) -> Credentials:
+    """Resolve the credential for this invocation."""
+    store = store or CredentialStore()
+
+    origin = resolve_origin(profile, explicit_server)
+
+    env_token = os.environ.get(TOKEN_ENV)
+    if env_token:
         token = _validate_token_shape(env_token)
         return Credentials(
             profile=profile, origin=origin, token=token, source="env"

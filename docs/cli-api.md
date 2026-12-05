@@ -10,15 +10,15 @@ schema, filter and state.
 
 ## Endpoints
 
-| Endpoint                                         | Auth                   | Purpose                                                                                |
-| ------------------------------------------------ | ---------------------- | -------------------------------------------------------------------------------------- |
-| `GET /api/cli/v1/session`                        | Bearer PAT             | Validate a token; returns `apiMajor`, `generationId`, `mode`, `expiresAt`              |
-| `GET /api/cli/v1/capabilities`                   | Bearer PAT             | Discovery: modules, resources, actions, schemas, filters, states                       |
-| `GET /api/cli/v1/resources/{resource}/{action}`  | Bearer PAT             | Read actions (query parameters)                                                        |
-| `POST /api/cli/v1/resources/{resource}/{action}` | Bearer PAT             | Writes and read-mode computations (JSON body)                                          |
-| `GET /api/cli/wheel`                             | none                   | 302 to the app-served wheel (`public/cli/…`) for `pipx install <server>/api/cli/wheel` |
-| `GET /api/cli/install-info`                      | none                   | `{version, wheelUrl, sha256, installCommand, …}`                                       |
-| `GET/POST/DELETE /api/admin/cli-token`           | Browser cookie session | PAT management (Settings panel); bearer tokens rejected                                |
+| Endpoint                                         | Auth                   | Purpose                                                                                                   |
+| ------------------------------------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET /api/cli/v1/session`                        | Bearer PAT             | Validate a token; returns `apiMajor`, `generationId`, `mode`, `expiresAt`                                 |
+| `GET /api/cli/v1/capabilities`                   | Bearer PAT             | Discovery: modules, resources, actions, schemas, filters, states                                          |
+| `GET /api/cli/v1/resources/{resource}/{action}`  | Bearer PAT             | Read actions (query parameters)                                                                           |
+| `POST /api/cli/v1/resources/{resource}/{action}` | Bearer PAT             | Writes and read-mode computations (JSON body)                                                             |
+| `GET /api/cli/wheel`                             | none                   | 302 to the app-served wheel (`public/cli/…`); curl-friendly entrypoint (pipx needs the direct `.whl` URL) |
+| `GET /api/cli/install-info`                      | none                   | `{version, wheelUrl, sha256, installCommand, …}`                                                          |
+| `GET/POST/DELETE /api/admin/cli-token`           | Browser cookie session | PAT management (Settings panel); bearer tokens rejected                                                   |
 
 Feature gate: `LIFEOS_CLI_ENABLED` is **on by default**; set `false` to disable.
 Disabled deployments return 404 `CLI_DISABLED` on CLI routes and hide the

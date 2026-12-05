@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -8,11 +9,13 @@ import {
   Download,
   Eye,
   EyeOff,
+  Info,
   KeyRound,
   Loader2,
   RefreshCw,
   ShieldOff,
   Terminal,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
@@ -77,13 +80,16 @@ export function CliAccessSettings() {
   const [reloadHint, setReloadHint] = useState(false);
   const [installInfo, setInstallInfo] = useState<InstallInfo | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
   const mountedRef = useRef(true);
 
   const load = useCallback(async () => {
     setError(null);
     setReloadHint(false);
     try {
-      const response = await fetch("/api/admin/cli-token", { cache: "no-store" });
+      const response = await fetch("/api/admin/cli-token", {
+        cache: "no-store",
+      });
       if (response.status === 404) {
         // Feature disabled on this deployment.
         if (mountedRef.current) setPhase("disabled");
@@ -146,7 +152,9 @@ export function CliAccessSettings() {
         body: JSON.stringify({
           mode,
           lifetimeDays,
-          expectedGeneration: replacement ? metadata?.generationId ?? null : null,
+          expectedGeneration: replacement
+            ? (metadata?.generationId ?? null)
+            : null,
         }),
       });
       const payload = (await response.json()) as {
@@ -290,6 +298,15 @@ export function CliAccessSettings() {
               <h3 className="text-sm font-semibold text-zinc-200">
                 Install the CLI (v{installInfo.version})
               </h3>
+              <button
+                type="button"
+                onClick={() => setShowHelp(true)}
+                aria-label="How to install, update, verify or uninstall the CLI"
+                title="How to install, update, verify or uninstall the CLI"
+                className="ml-auto p-1.5 rounded-lg text-zinc-400 hover:text-accent hover:bg-accent/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+              >
+                <Info className="w-4 h-4" />
+              </button>
             </div>
             {(
               [
@@ -341,6 +358,17 @@ export function CliAccessSettings() {
           </div>
         )}
 
+        {showHelp &&
+          installInfo &&
+          createPortal(
+            <CliHelpModal
+              info={installInfo}
+              serverOrigin={window.location.origin}
+              onClose={() => setShowHelp(false)}
+            />,
+            document.body,
+          )}
+
         {/* Current credential state */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           <div>
@@ -352,7 +380,8 @@ export function CliAccessSettings() {
                 "font-medium",
                 isActive && "text-success",
                 metadata?.state === "absent" && "text-zinc-400",
-                (metadata?.state === "revoked" || metadata?.state === "expired") &&
+                (metadata?.state === "revoked" ||
+                  metadata?.state === "expired") &&
                   "text-danger",
               )}
             >
@@ -370,7 +399,11 @@ export function CliAccessSettings() {
               Mode
             </p>
             <p className="font-medium text-zinc-300">
-              {metadata?.mode ? (metadata.mode === "write" ? "read/write" : "read-only") : "—"}
+              {metadata?.mode
+                ? metadata.mode === "write"
+                  ? "read/write"
+                  : "read-only"
+                : "—"}
             </p>
           </div>
           <div>
@@ -618,5 +651,145 @@ export function CliAccessSettings() {
         )}
       </div>
     </section>
+  );
+}
+
+/** Steps for install / update / verify / uninstall, shown on demand. */
+function CliHelpModal({
+  info,
+  serverOrigin,
+  onClose,
+}: {
+  info: InstallInfo;
+  serverOrigin: string;
+  onClose: () => void;
+}) {
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const copy = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      setCopiedKey(null);
+    }
+  };
+
+  const sections: {
+    title: string;
+    steps: string[];
+  }[] = [
+    {
+      title: "Install (first time)",
+      steps: [
+        info.installCommand,
+        `lifeoscli auth login --server ${serverOrigin}`,
+        "lifeoscli auth status",
+      ],
+    },
+    {
+      title: "Update an existing install",
+      steps: [
+        "lifeoscli update-self",
+        // Fallback for installs the CLI cannot touch in place.
+        `pipx install --force ${info.wheelUrl}`,
+      ],
+    },
+    {
+      title: "Check what you have",
+      steps: ["lifeoscli --version", "lifeoscli auth status"],
+    },
+    {
+      title: "Uninstall",
+      steps: ["pipx uninstall lifeoscli"],
+    },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80 backdrop-blur-sm"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cli-help-title"
+        onClick={(event) => event.stopPropagation()}
+        className="relative w-full max-w-lg max-h-[85vh] overflow-y-auto no-scrollbar bg-zinc-900 border border-zinc-400/20 rounded-3xl p-6 space-y-5 shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3
+              id="cli-help-title"
+              className="text-lg font-semibold text-zinc-50 tracking-tight"
+            >
+              CLI lifecycle
+            </h3>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Install, update, verify, or remove the lifeoscli client. The wheel
+              is served by this app; nothing external is involved.
+            </p>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="p-2 rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {sections.map((section) => (
+          <div key={section.title} className="space-y-2">
+            <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+              {section.title}
+            </p>
+            {section.steps.map((step, index) => (
+              <div
+                key={`${section.title}-${index}`}
+                className="flex items-center gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-2.5"
+              >
+                <code className="flex-1 font-mono text-xs text-zinc-300 overflow-x-auto no-scrollbar whitespace-nowrap">
+                  {step}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void copy(`${section.title}-${index}`, step)}
+                  aria-label={`Copy command: ${step}`}
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-accent shrink-0"
+                >
+                  {copiedKey === `${section.title}-${index}` ? (
+                    <CheckCircle2 className="w-4 h-4 text-success" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            ))}
+          </div>
+        ))}
+
+        <p className="text-xs text-zinc-500 border-t border-zinc-800/80 pt-4">
+          Updating never touches your credentials — tokens live in the OS
+          keyring and on this server. Rotation and revocation always happen here
+          in Settings. pipx requires the <code>.whl</code> URL (the redirect
+          endpoint is for curl-based flows).
+        </p>
+      </div>
+    </div>
   );
 }

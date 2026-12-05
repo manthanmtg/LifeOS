@@ -25,7 +25,10 @@ describe("cli release artifacts", () => {
   it("ships the wheel and sdist as committed app assets", () => {
     const wheel = path.resolve(process.cwd(), "public", "cli", wheelFilename());
     const sdist = path.resolve(process.cwd(), "public", "cli", sdistFilename());
-    expect(existsSync(wheel), `missing ${wheel} — run: cd cli && python -m build && cp dist/* ../public/cli/`).toBe(true);
+    expect(
+      existsSync(wheel),
+      `missing ${wheel} — run: cd cli && python -m build && cp dist/* ../public/cli/`,
+    ).toBe(true);
     expect(existsSync(sdist), `missing ${sdist}`).toBe(true);
     // The wheel must declare the same version as the release constant.
     // (Filename pins the version; content identity is checked by checksums.)
@@ -51,7 +54,11 @@ describe("cli release artifacts", () => {
     expect(info.wheelUrl).toBe(`https://lifeos.example/cli/${wheelFilename()}`);
     expect(info.wheelSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(info.sdistSha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(info.installCommand).toBe("pipx install https://lifeos.example/api/cli/wheel");
+    // pipx requires the URL to end in .whl — never advertise the redirect.
+    expect(info.installCommand).toBe(
+      `pipx install https://lifeos.example/cli/${wheelFilename()}`,
+    );
+    expect(info.installCommand).toMatch(/\.whl$/);
     expect(info.altInstallCommand).toBe(
       `python -m pip install https://lifeos.example/cli/${wheelFilename()}`,
     );
@@ -82,13 +89,19 @@ describe("GET /api/cli/wheel", () => {
 
   it("prefers an explicit override", async () => {
     process.env.LIFEOS_CLI_WHEEL_URL = "https://mirror.example/lifeoscli.whl";
-    const response = await getWheel(new Request("http://localhost:3091/api/cli/wheel"));
-    expect(response.headers.get("location")).toBe("https://mirror.example/lifeoscli.whl");
+    const response = await getWheel(
+      new Request("http://localhost:3091/api/cli/wheel"),
+    );
+    expect(response.headers.get("location")).toBe(
+      "https://mirror.example/lifeoscli.whl",
+    );
   });
 
   it("returns 404 when the feature is explicitly disabled", async () => {
     process.env.LIFEOS_CLI_ENABLED = "false";
-    const response = await getWheel(new Request("http://localhost:3091/api/cli/wheel"));
+    const response = await getWheel(
+      new Request("http://localhost:3091/api/cli/wheel"),
+    );
     expect(response.status).toBe(404);
   });
 });
@@ -113,7 +126,9 @@ describe("GET /api/cli/install-info", () => {
     expect(body.data.version).toBe(CLI_CLIENT_VERSION);
     expect(body.data.wheelPath).toBe(`/cli/${wheelFilename()}`);
     expect(body.data.wheelSha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(body.data.installCommand).toBe("pipx install http://localhost:3091/api/cli/wheel");
+    expect(body.data.installCommand).toBe(
+      `pipx install http://localhost:3091/cli/${wheelFilename()}`,
+    );
     expect(body.meta.requestId).toMatch(/^[0-9a-f-]{36}$/);
   });
 

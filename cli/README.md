@@ -5,10 +5,18 @@ Command line client for the [LifeOS](https://github.com/superset-sh/superset) pe
 ## Install
 
 **From a running server** (Settings → CLI also shows these commands) — the
-wheel ships with the app, so nothing external is involved:
+wheel ships with the app, so nothing external is involved. Note pipx requires
+the URL to end in `.whl`, so it targets the served asset directly:
 
 ```sh
-pipx install https://lifeos.example/api/cli/wheel   # serves the wheel from this deployment
+pipx install https://lifeos.example/cli/lifeoscli-1.0.0a1-py3-none-any.whl
+```
+
+`/api/cli/wheel` is a redirect entrypoint for curl-based flows (it always
+points at the current build):
+
+```sh
+curl -fsSL https://lifeos.example/api/cli/wheel -o lifeoscli.whl
 ```
 
 Check it against the published checksum first, if you like:
@@ -83,7 +91,8 @@ lifeoscli delete expenses "$expense_id" --version "$version" --yes
 The CLI is designed to be driven by scripts and AI agents, not just humans.
 Follow this order and nothing requires reading source code:
 
-1. **Install** — `pipx install https://<server>/api/cli/wheel`, or read
+1. **Install** — `pipx install https://<server>/cli/lifeoscli-<version>-py3-none-any.whl`
+   (pipx requires the `.whl` extension, so target the asset directly), or read
    `GET /api/cli/install-info` for the version, checksum and exact commands.
 2. **Discover before acting** — `lifeoscli modules` shows every module's
    status (`available` / `planned`) and `lifeoscli describe RESOURCE [ACTION]`
@@ -124,6 +133,21 @@ Follow this order and nothing requires reading source code:
 - `lifeoscli run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 
 Updates and deletes use the observed `version` token. Interactive sessions fetch and confirm it; headless scripts must pass `--version` explicitly. Destructive commands require `--yes` when input or output is redirected.
+
+## Updating
+
+The client can update itself from the same server:
+
+```sh
+lifeoscli update-self            # verified download + in-place reinstall
+lifeoscli update-self --check    # report only
+```
+
+It compares your version against the server's, streams the wheel, verifies
+the server-published SHA-256, and reinstalls with the running interpreter's
+pip (works under pipx and plain venv installs). Tokens are untouched.
+Fallback: `pipx install --force <wheel-url>`.
+(`update-self` is named that way because `update` is a data verb.)
 
 ## Output
 
