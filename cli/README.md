@@ -48,7 +48,10 @@ Wheels are built in CI from a release tag, verified in an empty environment and 
 
 - Python 3.11+
 - A LifeOS server with the CLI feature enabled (on by default; set `LIFEOS_CLI_ENABLED=false` to disable)
-- An OS credential store (keyring). There is no plaintext fallback; headless machines use environment variables instead.
+- An OS credential store (keyring) where available. Machines without one
+  fall back to a `chmod 600` local credential file automatically; there is
+  no scenario that requires printing a token to save it. Headless CI can
+  also use environment variables directly.
 
 ## Create a token
 
@@ -84,9 +87,11 @@ export LIFEOS_SERVER=https://lifeos.example
 export LIFEOS_TOKEN=lifeos_pat_...
 ```
 
-Never pass a token as a command-line argument. `auth login --token-stdin` accepts one line from an explicitly chosen pipe. `auth login --browser` opens a one-time local page in your default browser: paste the token there, press Submit, and the credential is validated and saved for you — the page exists only on `127.0.0.1`, times out after five minutes, and disappears when the login finishes.
+Never pass a token as a command-line argument. `auth login --token-stdin` accepts one line from an explicitly chosen pipe.
 
-Machines without a working OS keyring (many cloud/headless boxes) are handled, not blocked: the validated token is returned as ready-to-paste `export LIFEOS_SERVER=… LIFEOS_TOKEN=…` lines — on the terminal and on the local page — so you can finish the login by setting the environment instead.
+**Browser device approval** (recommended, `auth login --browser`): the CLI opens `<server>/admin/cli/link` in your default browser. You pick the token name, mode and lifetime, click **Approve**, and a fresh named token is minted and delivered straight to the CLI over loopback — you never see or copy the token. Requires the browser and the CLI on the same machine; the page refuses any delivery target that is not that machine's loopback interface.
+
+**Where the credential is stored:** the OS keyring when available. Machines without a working keyring (many cloud/headless boxes) fall back to a permissions-restricted local file (`credentials.json`, `chmod 600`, under the lifeos config directory) — `auth status` shows the layer in use (`source: keyring` or `file`), and `lifeos auth logout` removes from both. The token is never displayed on screen in either path.
 
 ## Walkthrough
 

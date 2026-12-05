@@ -43,6 +43,11 @@ class _Store:
     def delete(self, profile, origin):
         self._backend.delete_password("lifeos", f"{profile}@{origin}")
 
+    def layer_of(self, profile, origin):
+        if self._backend.get_password("lifeos", f"{profile}@{origin}"):
+            return "keyring"
+        return "none"
+
 
 @pytest.fixture()
 def fake_keyring(monkeypatch) -> tuple[FakeKeyring, _Store]:
@@ -62,6 +67,16 @@ def isolated_config(monkeypatch, tmp_path: Path):
     monkeypatch.delenv("LIFEOS_SERVER", raising=False)
     monkeypatch.delenv("LIFEOS_PROFILE", raising=False)
     return tmp_path
+
+
+@pytest.fixture()
+def isolated_filestore(monkeypatch, tmp_path: Path):
+    """Point the file credential store at a temp path for the test."""
+    import lifeos.filestore as filestore
+
+    path = tmp_path / "lifeos-credentials.json"
+    monkeypatch.setattr(filestore, "file_store_path", lambda: str(path))
+    return path
 
 
 def load_fixture(name: str):

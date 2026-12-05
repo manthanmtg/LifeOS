@@ -127,13 +127,41 @@ def test_unresponsive_keyring_fails_fast_with_hint():
     HangingKeyring.event.set()
 
 
-def test_keyring_exception_on_set_is_user_facing():
+def test_keyring_exception_on_set_falls_back_to_file(isolated_filestore):
+    class BrokenKeyring:
+        def set_password(self, service, account, password):
+            raise RuntimeError("backend exploded")
+
+        def get_password(self, service, account):
+            return None
+
+    store = auth.CredentialStore(backend=BrokenKeyring())
+    origin = config.canonical_origin("https://lifeos.example")
+    token = "lifeos_pat_" + "a" * 43
+    layer = store.set("default", origin, token)
+    assert layer == "file"
+    # The fallback is transparent for resolution and deletion.
+    assert store.get("default", origin) == token
+    assert store.delete("default", origin) == "file"
+    assert store.get("default", origin) is None
+
+
+def test_keyring_and_file_both_failing_is_user_facing(
+    isolated_filestore, monkeypatch
+):
     class BrokenKeyring:
         def set_password(self, service, account, password):
             raise RuntimeError("backend exploded")
 
     store = auth.CredentialStore(backend=BrokenKeyring())
     origin = config.canonical_origin("https://lifeos.example")
+
+    # Make the file layer unwritable too.
+    import lifeos.filestore as filestore
+
+    monkeypatch.setattr(
+        filestore, "file_set", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full"))
+    )
     with pytest.raises(LocalError) as exc:
         store.set("default", origin, "lifeos_pat_" + "a" * 43)
     assert exc.value.exit_code == 3

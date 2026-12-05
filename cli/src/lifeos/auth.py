@@ -37,12 +37,12 @@ class Credentials:
 
 
 class CredentialStore:
-    """Thin wrapper over keyring with an injectable backend for tests.
+    """Credential storage with a keyring→file fallback.
 
-    Keyring calls run in a daemon thread with a bounded timeout so a locked
-    or unacknowledged OS credential store (e.g. a macOS Keychain prompt that
-    can never be answered) fails fast with a clear message instead of
-    hanging the CLI forever.
+    The OS-backed credential store (keyring) is preferred; machines
+    without a working keyring (many cloud/headless boxes) fall back to a
+    permissions-restricted local file (see ``filestore``). Both layers
+    share the `profile@origin` addressing; tokens never reach logs.
     """
 
     timeout_seconds: float = 10.0
@@ -94,25 +94,80 @@ class CredentialStore:
             # The bounded timeout must surface, not look like "no token".
             raise
         except Exception:  # noqa: BLE001 - keyring can raise on locked stores
-            return None
-        return value or None
+            value = None
+        if value:
+            return value
+        # Keyring answered nothing (or is broken): check the file fallback.
+        try:
+            from . import filestore
 
-    def set(self, profile: str, origin: config.Origin, token: str) -> None:
+            return filestore.file_get(f"{profile}@{origin}")
+        except OSError:
+            return None
+
+    def layer_of(self, profile: str, origin: config.Origin) -> str:
+        """Which layer holds a credential for this address ("file", "keyring" or "none")."""
+        try:
+            if self._call("get_password", KEYRING_SERVICE, f"{profile}@{origin}"):
+                return "keyring"
+        except Exception:  # noqa: BLE001 - a broken keyring never means "present"
+            pass
+        try:
+            from . import filestore
+
+            if filestore.file_get(f"{profile}@{origin}"):
+                return "file"
+        except OSError:
+            pass
+        return "none"
+
+    def set(self, profile: str, origin: config.Origin, token: str) -> str:
+        """Store the token; returns the layer used ("keyring" or "file").
+
+        Raises LocalError only when BOTH layers fail, so a validated token
+        is never thrown away on a keyring-less machine.
+        """
+        keyring_error: Exception | None = None
         try:
             self._call("set_password", KEYRING_SERVICE, f"{profile}@{origin}", token)
-        except Exception as error:  # noqa: BLE001 - any backend failure is user-facing
+            return "keyring"
+        except LocalError:
+            raise
+        except Exception as error:  # noqa: BLE001 - fall back to the file store
+            keyring_error = error
+
+        try:
+            from . import filestore
+
+            filestore.file_set(f"{profile}@{origin}", token)
+            return "file"
+        except OSError as error:
+            detail = str(keyring_error or error)
             raise LocalError(
                 3,
-                f"Could not store the credential in the OS keyring: {error}",
+                f"Could not store the credential: {detail}",
                 hint=(
-                    "Enable/authorize an OS credential store, or run headless "
-                    "with LIFEOS_SERVER + LIFEOS_TOKEN instead."
+                    "The OS keyring failed and the credential file could not "
+                    "be written; use LIFEOS_SERVER + LIFEOS_TOKEN instead."
                 ),
             ) from error
 
-    def delete(self, profile: str, origin: config.Origin) -> None:
+    def delete(self, profile: str, origin: config.Origin) -> str:
+        """Remove from both layers; returns the layer that had the token."""
+        removed = "none"
         with contextlib.suppress(Exception):
             self._call("delete_password", KEYRING_SERVICE, f"{profile}@{origin}")
+            removed = "keyring"
+        try:
+            from . import filestore
+
+            filestore.file_delete(f"{profile}@{origin}")
+            # The file layer is authoritative when the keyring never worked.
+            if filestore.file_get(f"{profile}@{origin}") is None:
+                removed = "file" if removed == "none" else "both"
+        except OSError:
+            pass
+        return removed
 
 
 def select_profile(explicit: str | None) -> str:
@@ -195,8 +250,12 @@ def resolve_credentials(
 
     saved_token = store.get(profile, origin) if origin else None
     if saved_token:
+        layer = store.layer_of(profile, origin)
         return Credentials(
-            profile=profile, origin=origin, token=saved_token, source="keyring"
+            profile=profile,
+            origin=origin,
+            token=saved_token,
+            source=layer if layer in ("keyring", "file") else "keyring",
         )
 
     raise LocalError(
@@ -219,12 +278,13 @@ def read_token_from_stdin() -> str:
     return _validate_token_shape(line)
 
 
-def validate_and_store(origin, profile: str, token: str) -> None:
+def validate_and_store(origin, profile: str, token: str) -> str:
     """Validate a token against the server, then save it to the OS keyring.
 
-    Shared by the classic login and the --browser flow: the plaintext is
-    sent once to /session for validation and then stored; it is never
-    logged or echoed.
+    Shared by the classic login and the device-approval flow: the
+    plaintext is sent once to /session for validation and then stored;
+    it is never logged or echoed. Returns the storage layer used
+    ("keyring" or "file") so the flow can tell the user where it lives.
     """
     from .http import CliHttpClient
     from .output import require_envelope_success
@@ -242,24 +302,6 @@ def validate_and_store(origin, profile: str, token: str) -> None:
         raise LocalError(3, "The server rejected this token; nothing was saved.")
     require_envelope_success(envelope)
 
-    try:
-        CredentialStore().set(profile, origin, token)
-        config.save_profile(profile, origin)
-    except LocalError as error:
-        # A validated token must not be thrown away on a keyring-less
-        # machine: hand back exact export lines instead. The guidance
-        # carries the token and is only rendered on interactive surfaces.
-        from .errors import StorageGuidanceError
-
-        raise StorageGuidanceError(
-            exit_code=3,
-            message=str(error),
-            hint="This machine has no working OS keyring; set the environment instead.",
-            guidance=(
-                f'export LIFEOS_SERVER="{origin}"\n'
-                f'export LIFEOS_TOKEN="{token}"\n'
-                "LifeOS reads these on every run — paste them into your shell "
-                "profile (or a secrets file your jobs source) to keep the "
-                "login permanent."
-            ),
-        ) from error
+    layer = CredentialStore().set(profile, origin, token)
+    config.save_profile(profile, origin)
+    return layer

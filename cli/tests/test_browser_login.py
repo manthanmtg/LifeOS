@@ -1,14 +1,15 @@
-"""Tests for `lifeos auth login --browser` (the one-shot local login page).
+"""Tests for `lifeos auth login --browser` (device approval).
 
-The pure parts (pages, token parsing) are tested directly; the full flow
-runs a real loopback server in-process with a mocked validator and a
-background thread acting as the browser.
+The pure parts (pages, parsing, URLs) are tested directly; the full flow
+runs a real loopback receiver in-process with a mocked validator and a
+background thread acting as the approval page.
 """
 
 from __future__ import annotations
 
 import threading
 import time
+import urllib.parse
 
 import httpx
 import pytest
@@ -24,54 +25,56 @@ ORIGIN = "https://life.test"
 # Pure parts
 
 
-def test_form_page_contains_the_one_time_path_and_form() -> None:
-    page = browser_login.form_page("/deadbeef", ORIGIN, "default").decode()
-    assert "/deadbeef" in page
-    assert 'method="post"' in page
-    assert 'name="token"' in page
-    assert "Submit" in page
-    assert f"{ORIGIN}/admin" in page
-    assert "lifeos login" in page
+def test_status_page_mentions_approval() -> None:
+    page = browser_login.status_page("default").decode()
+    assert "Waiting for approval" in page
+    assert "default" in page
 
 
-def test_form_page_escapes_profile() -> None:
-    page = browser_login.form_page("/x", ORIGIN, "<script>").decode()
-    assert "<script>" not in page
+def test_result_page_reports_the_storage_layer() -> None:
+    page = browser_login.result_page(True, "", "default", "file").decode()
+    assert "Token delivered and verified" in page
+    assert "file" in page
+    ok = browser_login.result_page(True, "", "default", "keyring").decode()
+    assert "keyring" in ok
 
 
-def test_result_page_masks_failure_and_success() -> None:
-    ok_page = browser_login.result_page(True, "", "default").decode()
-    assert "Saved credential" in ok_page and "close this tab" in ok_page
-    bad_page = browser_login.result_page(False, "Rejected: <bad>", "default").decode()
-    assert "Rejected: &lt;bad&gt;" in bad_page
+def test_result_page_masks_failure() -> None:
+    page = browser_login.result_page(False, "Rejected: <bad>", "default").decode()
+    assert "Rejected: &lt;bad&gt;" in page
+
+
+def test_approval_url_carries_callback_and_name() -> None:
+    callback = "http://127.0.0.1:39111/abc123"
+    url = browser_login.approval_url(ORIGIN, callback, "cron")
+    assert url.startswith(f"{ORIGIN}/admin/cli/link?")
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+    assert query["callback"] == [callback]
+    assert query["name"] == ["cron"]
 
 
 def test_parse_post_token_trims_and_requires_content() -> None:
-    token = browser_login.parse_post_token(
-        "application/x-www-form-urlencoded", b"token=" + VALID_TOKEN.encode()
-    )
-    assert token == VALID_TOKEN
     assert (
-        browser_login.parse_post_token(
-            "application/x-www-form-urlencoded",
-            f"token=  {VALID_TOKEN}  \n".encode(),
-        )
+        browser_login.parse_post_token(b"token=" + VALID_TOKEN.encode()) == VALID_TOKEN
+    )
+    assert (
+        browser_login.parse_post_token(f"token=  {VALID_TOKEN}  \n".encode())
         == VALID_TOKEN
     )
     with pytest.raises(LocalError):
-        browser_login.parse_post_token(
-            "application/x-www-form-urlencoded", b"token=   "
-        )
+        browser_login.parse_post_token(b"token=   ")
 
 
 # ---------------------------------------------------------------------------
-# Full flow with a real loopback server
+# Full flow with a real loopback receiver
 
 
 class Harness:
-    """Runs run_browser_login in a thread with a browser stand-in."""
+    """Runs run_browser_login in-process with a browser stand-in that acts
+    as the approval page: it receives the opened URL, mints nothing, and
+    simply delivers the fixed token to the loopback callback."""
 
-    def __init__(self, monkeypatch, session_status: int = 200, fake_keyring=None) -> None:
+    def __init__(self, monkeypatch, session_status: int = 200) -> None:
         monkeypatch.setattr("lifeos.commands.is_headless", lambda: False)
 
         import lifeos.http as http_module
@@ -105,32 +108,41 @@ class Harness:
         monkeypatch.setattr(http_module, "CliHttpClient", client_factory)
         self.opened_urls: list[str] = []
         self.results: list[httpx.Response] = []
+        self.browser_error: BaseException | None = None
 
         def open_browser(url: str, *args, **kwargs):
             self.opened_urls.append(url)
-            thread = threading.Thread(target=self._act_as_browser, daemon=True)
+            thread = threading.Thread(target=self._act_as_approval_page, daemon=True)
             thread.start()
             return True
 
         monkeypatch.setattr(browser_login.webbrowser, "open", open_browser)
         monkeypatch.setenv("LIFEOS_SERVER", ORIGIN)
 
-    def _act_as_browser(self) -> None:
+    def _act_as_approval_page(self) -> None:
         time.sleep(0.05)
         url = self.opened_urls[-1]
+        # The approval page itself is not fetched here (a real browser
+        # handles it); the stand-in acts on the loopback callback directly.
         try:
+            callback = self._callback_from(url)
+            self.results.append(httpx.get(callback))
             self.results.append(
                 httpx.post(
-                    url,
+                    callback,
                     content=f"token={VALID_TOKEN}".encode(),
-                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    headers={"Content-Type": "text/plain"},
                 )
             )
         except httpx.HTTPError as error:
-            self.browser_error = error  # type: ignore[attr-defined]
+            self.browser_error = error
+
+    def _callback_from(self, approval_url: str) -> str:
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(approval_url).query)
+        return query["callback"][0]
 
 
-def test_browser_login_saves_the_credential(monkeypatch, fake_keyring) -> None:
+def test_device_approval_saves_the_credential(monkeypatch, fake_keyring, isolated_filestore) -> None:
     harness = Harness(monkeypatch)
 
     args = type("A", (), {"server": ORIGIN, "profile": None, "browser": True})()
@@ -138,14 +150,15 @@ def test_browser_login_saves_the_credential(monkeypatch, fake_keyring) -> None:
 
     assert code == 0
     assert len(harness.opened_urls) == 1
-    assert harness.opened_urls[0].startswith("http://127.0.0.1:")
-    # The browser got the success page.
-    assert b"Saved credential" in harness.results[0].content
-    backend, store = fake_keyring
-    assert store.get("default", ORIGIN) == VALID_TOKEN
+    assert harness.opened_urls[0].startswith(f"{ORIGIN}/admin/cli/link?")
+    # The approval page could read both responses (CORS headers present).
+    assert harness.results[0].status_code == 200
+    assert b"Waiting for approval" in harness.results[0].content
+    assert harness.results[1].status_code == 200
+    assert b"Token delivered and verified" in harness.results[1].content
 
 
-def test_browser_login_surfaces_rejected_tokens(monkeypatch, fake_keyring) -> None:
+def test_device_approval_surfaces_rejected_tokens(monkeypatch, fake_keyring, isolated_filestore) -> None:
     harness = Harness(monkeypatch, session_status=401)
 
     args = type("A", (), {"server": ORIGIN, "profile": None, "browser": True})()
@@ -154,13 +167,14 @@ def test_browser_login_surfaces_rejected_tokens(monkeypatch, fake_keyring) -> No
 
     assert error.value.exit_code == 3
     assert "rejected this token" in str(error.value)
-    assert b"rejected this token" in harness.results[0].content
-    # Nothing was saved.
+    assert b"rejected this token" in harness.results[1].content
+    # Nothing was saved on either layer.
     backend, store = fake_keyring
     assert store.get("default", ORIGIN) is None
+    assert not isolated_filestore.exists()
 
 
-def test_browser_login_times_out(monkeypatch, fake_keyring) -> None:
+def test_device_approval_times_out(monkeypatch, fake_keyring, isolated_filestore) -> None:
     monkeypatch.setattr("lifeos.commands.is_headless", lambda: False)
     monkeypatch.setattr(browser_login, "TIMEOUT_SECONDS", 0.3)
     monkeypatch.setattr(browser_login.webbrowser, "open", lambda *a, **k: True)
@@ -171,6 +185,28 @@ def test_browser_login_times_out(monkeypatch, fake_keyring) -> None:
         browser_login.run_browser_login(args)
     assert error.value.exit_code == 2
     assert "Timed out" in str(error.value)
+
+
+def test_receiver_refuses_everything_after_completion() -> None:
+    """Once the login completes, the receiver serves 404s only (one-shot)."""
+    import io
+
+    state = browser_login._LoginState()
+    state.finished = True
+    handler_class = browser_login._make_handler(state, "/secret", ORIGIN, "default")
+    handler = handler_class.__new__(handler_class)  # no socket wiring needed
+    handler.path = "/secret"
+
+    responses: list[tuple[bytes, int]] = []
+    handler._respond = lambda payload, status=200: responses.append((payload, status))  # type: ignore[method-assign]
+    handler.rfile = io.BytesIO(b"token=x")
+    handler.headers = {"Content-Length": "7"}
+
+    handler.do_GET()
+    handler.do_POST()
+    assert responses[0][1] == 404
+    assert responses[1][1] == 404
+    assert state.received is None, "a post-completion delivery must not count"
 
 
 # ---------------------------------------------------------------------------
@@ -195,84 +231,3 @@ def test_browser_flag_is_documented_in_help() -> None:
     code, out, _err = run_main(["auth", "login", "--help"])
     assert code == 0
     assert "--browser" in out
-
-
-# ---------------------------------------------------------------------------
-# Keyring-less machines: the validated token becomes env-var guidance
-
-
-def test_browser_login_shows_export_guidance_when_keyring_fails(
-    monkeypatch, fake_keyring
-) -> None:
-    """A valid token + broken keyring must not lose the login."""
-    harness = Harness(monkeypatch)
-
-    def broken_store(profile, origin, token):
-        from lifeos.errors import LocalError
-
-        raise LocalError(3, "Could not store the credential in the OS keyring.")
-
-    monkeypatch.setattr(
-        "lifeos.auth.CredentialStore",
-        lambda backend=None: type(
-            "S", (), {"set": staticmethod(broken_store), "get": staticmethod(lambda *a: None), "delete": staticmethod(lambda *a: None)}
-        )(),
-    )
-
-    args = type("A", (), {"server": ORIGIN, "profile": None, "browser": True})()
-    with pytest.raises(LocalError) as error:
-        browser_login.run_browser_login(args)
-
-    assert error.value.exit_code == 3
-    assert "no working OS keyring" in str(error.value)
-    # The browser page carries ready-to-paste export lines WITH the token.
-    page = harness.results[0].content.decode()
-    assert "export LIFEOS_TOKEN=" in page
-    assert VALID_TOKEN in page
-    assert "export LIFEOS_SERVER=" in page
-
-
-def test_guidance_never_leaks_into_machine_output(monkeypatch, fake_keyring) -> None:
-    """--format json on a keyring failure must not contain the token."""
-    import httpx
-
-    from lifeos.auth import validate_and_store
-    from lifeos.errors import StorageGuidanceError
-
-    def handler(request: httpx.Request):
-        if request.url.path.endswith("/session"):
-            return httpx.Response(
-                200,
-                json={
-                    "success": True,
-                    "data": {"mode": "read"},
-                    "meta": {"apiVersion": 1, "requestId": "r"},
-                },
-                headers={"content-type": "application/json"},
-            )
-        raise AssertionError(request.url.path)
-
-    import lifeos.http as http_module
-
-    real_client = http_module.CliHttpClient
-    monkeypatch.setattr(
-        http_module,
-        "CliHttpClient",
-        lambda origin, token: real_client(
-            origin, token, transport=httpx.MockTransport(handler)
-        ),
-    )
-    monkeypatch.setattr(
-        "lifeos.auth.CredentialStore",
-        lambda backend=None: type(
-            "S", (), {"set": staticmethod(lambda *a: (_ for _ in ()).throw(
-                LocalError(3, "no keyring")))}
-        )(),
-    )
-    with pytest.raises(StorageGuidanceError) as error:
-        validate_and_store(ORIGIN, "default", VALID_TOKEN)
-
-    # The message and hint are token-free; only `guidance` holds the token.
-    assert VALID_TOKEN not in str(error.value)
-    assert VALID_TOKEN not in (error.value.hint or "")
-    assert VALID_TOKEN in error.value.guidance

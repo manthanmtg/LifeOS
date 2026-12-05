@@ -358,10 +358,15 @@ def do_auth_login(args: argparse.Namespace) -> int:
     # Validate against the real server before saving anything.
     from .auth import validate_and_store
 
-    validate_and_store(origin, profile, token)
+    layer = validate_and_store(origin, profile, token)
+    where = (
+        "the OS keyring"
+        if layer == "keyring"
+        else "the local credential file (keyring unavailable on this machine)"
+    )
     sys.stderr.write(
-        f"Saved credential for profile '{profile}' at {origin}.\n"
-        "Server-side revocation lives in Settings -> CLI Access.\n"
+        f"Saved credential for profile '{profile}' at {origin} in {where}.\n"
+        "Server-side management lives in Settings -> CLI Access.\n"
     )
     return 0
 
@@ -499,12 +504,6 @@ def _emit_local_error(error: LocalError, args: argparse.Namespace) -> None:
         )
         return
     print(f"error: {error}", file=sys.stderr)
-    # Storage guidance carries the validated token; it is only for the
-    # human's own terminal, never for machine mode.
-    guidance = getattr(error, "guidance", "")
-    if guidance:
-        print("\nThis machine has no working OS keyring. To use this token:", file=sys.stderr)
-        print(guidance, file=sys.stderr)
 
 
 def _emit_server_error(error: ServerError, args: argparse.Namespace) -> None:

@@ -138,6 +138,10 @@ legacy singleton (`_id: "admin"`) migrates lazily into a token named
 - `POST /api/admin/cli-token` creates a named token (`{name, mode,
   lifetimeDays}`; 409 on duplicate name or the 10-token cap). The plaintext
   token appears exactly once, in the 201 response.
+- Device approval: the `/admin/cli/link` app page (admin session) mints a
+  token on the admin's click and delivers the plaintext to the CLI's
+  loopback receiver — the token is never displayed, and only loopback
+  callbacks are accepted.
 - `POST /api/admin/cli-token/[tokenId]/rotate` replaces the secret in place
   (same name/mode, fresh expiry); stale ids return 409.
 - `POST /api/admin/cli-token/[tokenId]/revoke` revokes by token id and keeps
