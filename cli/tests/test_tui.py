@@ -223,6 +223,8 @@ async def test_delete_requires_typed_confirmation_and_sends_version() -> None:
         assert body["id"] == "r1"
         assert body["version"] == "v1"
         assert "r1" not in server.records
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen))
+        await wait_until(lambda: all(row["id"] != "r1" for row in app.screen.shown))
 
 
 async def test_create_flow_posts_input() -> None:
@@ -299,3 +301,99 @@ async def test_validation_error_toasts_rather_than_crashing() -> None:
         # The form stays open and shows the conflict; nothing crashes.
         assert isinstance(app.screen, FormScreen)
         assert "CONFLICT" in str(app.screen.query_one("#form-error").render())
+
+async def test_expense_ledger_summarizes_visible_rows_and_detail() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test(size=(100, 35)) as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.pause()
+        assert "INR 360.00" in str(app.screen.query_one("#expense-summary").render())
+        app.screen.query_one("#search").value = "food"
+        await pilot.pause()
+        assert "INR 180.00" in str(app.screen.query_one("#expense-summary").render())
+        app.screen.query_one("#records-table").focus()
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, DetailScreen))
+        await pilot.pause()
+        assert "INR 180.00" in str(app.screen.query_one("#expense-hero").render())
+        assert "Food" in str(app.screen.query_one("#expense-hero").render())
+
+
+async def test_expense_form_has_persistent_field_labels() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test(size=(100, 35)) as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.press("c")
+        await wait_until(lambda: isinstance(app.screen, FormScreen))
+        assert "Amount" in str(app.screen.query_one("#label-amount").render())
+
+
+def test_expense_summary_keeps_income_and_currencies_separate() -> None:
+    from lifeos.ui.screens.records import _expense_summary
+
+    rows = [
+        {"payload": {"amount": "10.25", "currency": "INR", "type": "expense"}},
+        {"payload": {"amount": "3", "currency": "USD", "type": "expense"}},
+        {"payload": {"amount": "8", "currency": "INR", "type": "income"}},
+    ]
+    summary = str(_expense_summary(rows))
+    assert "Spent  INR 10.25" in summary
+    assert "Spent  USD 3.00" in summary
+    assert "Income  INR 8.00" in summary
+
+
+async def test_expense_summary_shows_empty_state_when_nothing_matches() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test(size=(100, 35)) as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        app.screen.query_one("#search").value = "zzz-no-match"
+        await pilot.pause()
+        rendered = str(app.screen.query_one("#expense-summary").render())
+        assert "No matching transactions" in rendered
+        assert "360.00" not in rendered
+
+
+def test_expense_hero_formats_date_kind_and_scheduled_badge() -> None:
+    from lifeos.ui.screens.detail import _expense_hero
+
+    hero = str(
+        _expense_hero(
+            {
+                "id": "r9",
+                "payload": {
+                    "amount": "12.5",
+                    "currency": "USD",
+                    "type": "income",
+                    "description": "Refund",
+                    "category": "Other",
+                    "date": "2026-12-05",
+                    "recurring_source_id": "src1",
+                },
+            }
+        )
+    )
+    assert "USD 12.50" in hero
+    assert "Income" in hero
+    assert "Scheduled" in hero
+    assert "5 Dec 2026" in hero
+    assert "Refund" in hero
+
+
+def test_expense_hero_falls_back_on_bad_amount_and_missing_payload() -> None:
+    from lifeos.ui.screens.detail import _expense_hero
+
+    hero = str(
+        _expense_hero({"payload": {"amount": "abc", "currency": "INR", "date": ""}})
+    )
+    assert "INR abc" in hero
+    assert "No date" in hero
+    assert "No transaction payload" in str(_expense_hero({"id": "r9"}))

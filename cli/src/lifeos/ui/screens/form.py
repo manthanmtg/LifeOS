@@ -15,7 +15,7 @@ from typing import Any
 from rich.text import Text
 from textual import work
 from textual.app import ComposeResult
-from textual.containers import Vertical
+from textual.containers import VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Footer, Header, Input, Label, Static, TextArea
 
@@ -26,9 +26,14 @@ from ..data import mutate, run_action
 
 FORM_CSS = """
 #form-fields {
-    height: auto;
-    max-height: 70%;
+    height: 1fr;
+    max-width: 80;
+    width: 100%;
     padding: 1 2;
+}
+#form-fields Label {
+    color: $text-muted;
+    text-style: bold;
 }
 #form-title {
     text-style: bold;
@@ -93,13 +98,15 @@ class FormScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        title = f" {self.resource} · {self.mode} "
+        title = (f" EXPENSES  /  {'New transaction' if self.mode == 'create' else 'Edit transaction'} "
+                 if self.resource == "expenses" and self.mode in ("create", "update")
+                 else f" {self.resource} · {self.mode} ")
         if self.record and self.record.get("id"):
             title += f"· {self.record['id']}"
         yield Label(Text(title, style="bold"), id="form-title")
         yield Label("", id="form-error")
         if self.flag_map:
-            with Vertical(id="form-fields"):
+            with VerticalScroll(id="form-fields"):
                 for spec_flag, (field, kind) in self.flag_map.items():
                     placeholder = spec_flag
                     if kind == "number":
@@ -108,6 +115,7 @@ class FormScreen(Screen):
                         placeholder += " (comma separated)"
                     elif spec_flag == "--date":
                         placeholder += " (YYYY-MM-DD)"
+                    yield Label(field.replace("_", " ").capitalize(), id=f"label-{field}")
                     yield Input(id=f"field-{field}", placeholder=placeholder)
         else:
             yield TextArea(id="form-json")

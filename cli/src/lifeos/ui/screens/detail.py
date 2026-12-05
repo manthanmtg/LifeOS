@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from rich.text import Text
@@ -16,6 +18,12 @@ DETAIL_CSS = """
 #resourcetitle {
     text-style: bold;
     padding: 0 1;
+}
+#expense-hero {
+    height: auto;
+    min-height: 5;
+    padding: 1 2;
+    background: $panel;
 }
 #fields {
     height: 1fr;
@@ -42,13 +50,17 @@ class DetailScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header()
+        record_id = str(self.record.get("id", ""))
+        if self.resource == "expenses":
+            title = f"EXPENSES  /  {record_id or 'detail'}"
+        else:
+            title = f" {self.resource} · {record_id} "
         yield Label(
-            Text(
-                f" {self.resource} · {self.record.get('id', '')} ",
-                style="bold",
-            ),
+            Text(title, style="bold"),
             id="resourcetitle",
         )
+        if self.resource == "expenses":
+            yield Label("", id="expense-hero")
         yield DataTable(id="fields", cursor_type="row")
         yield StatusBar(self.app.ctx)  # type: ignore[attr-defined]
         yield Footer()
@@ -63,6 +75,14 @@ class DetailScreen(Screen):
 
         table = self.query_one("#fields", DataTable)
         table.clear()
+        if self.resource == "expenses":
+            self.query_one("#expense-hero", Label).update(_expense_hero(record))
+            payload = record.get("payload")
+            if isinstance(payload, dict):
+                record = {
+                    **payload,
+                    **{k: v for k, v in record.items() if k != "payload"},
+                }
         for key, value in record.items():
             if isinstance(value, (dict, list)):
                 value = json.dumps(value, default=str)
@@ -158,3 +178,42 @@ class DetailScreen(Screen):
     def _delete_done(self) -> None:
         self.app.notify("Record deleted.", title="delete", timeout=6)
         self.app.pop_screen()
+        reload = getattr(self.app.screen, "reload", None)
+        if callable(reload):
+            reload()
+
+
+def _format_date(value: Any) -> str:
+    """`2026-12-05` → `5 Dec 2026`; anything else passes through verbatim."""
+    try:
+        parsed = datetime.strptime(str(value), "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return str(value or "No date")
+    return parsed.strftime("%d %b %Y").lstrip("0")
+
+
+def _expense_hero(record: dict[str, Any]) -> Text:
+    """Human summary card for an expense record: amount, kind, meta, date."""
+    payload = record.get("payload")
+    if not isinstance(payload, dict):
+        return Text("No transaction payload.", style="dim")
+    try:
+        amount = f"{Decimal(str(payload.get('amount'))):,.2f}"
+    except (InvalidOperation, ValueError):
+        amount = str(payload.get("amount") or "—")
+    kind = str(payload.get("type") or "expense")
+    hero = Text(f"{payload.get('currency') or '—'} {amount}", style="bold")
+    hero.append(
+        f"  ·  {kind.title()}",
+        style="green" if kind == "income" else "",
+    )
+    if payload.get("recurring_source_id"):
+        hero.append("  ·  Scheduled", style="cyan")
+    hero.append("\n")
+    hero.append(
+        f"{payload.get('description') or 'Untitled transaction'}"
+        f"  ·  {payload.get('category') or 'Uncategorized'}",
+        style="bold",
+    )
+    hero.append(f"\n{_format_date(payload.get('date'))}", style="dim")
+    return hero

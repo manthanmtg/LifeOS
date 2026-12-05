@@ -9,6 +9,7 @@ the server's keyset ``nextCursor``.
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from rich.text import Text
@@ -24,17 +25,32 @@ from ..data import get_record, list_records
 from ..widgets import StatusBar
 
 RECORDS_CSS = """
-#toolbar {
+#resourcetitle {
+    padding: 1 2;
     height: 3;
-    padding: 0 1;
+    text-style: bold;
+    color: $primary;
+}
+#expense-summary {
+    height: auto;
+    min-height: 3;
+    padding: 1 2;
+    background: $panel;
+    color: $text;
 }
 #search {
+    margin: 0 2;
     width: 1fr;
 }
 #pageinfo {
+    padding: 0 2;
+    height: 1;
     width: auto;
-    padding: 0 1;
     color: $text-muted;
+}
+#toolbar {
+    height: 3;
+    padding: 0 1;
 }
 #records-table {
     height: 1fr;
@@ -96,7 +112,9 @@ class RecordsScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        yield Label(Text(f" {self.resource} ", style="bold"), id="resourcetitle")
+        yield Label(Text("EXPENSES  /  Ledger" if self.resource == "expenses" else f" {self.resource} ", style="bold"), id="resourcetitle")
+        if self.resource == "expenses":
+            yield Label("Loading transactions…", id="expense-summary")
         yield Input(placeholder="search loaded rows…", id="search")
         yield Label("", id="pageinfo")
         yield RecordTable(id="records-table", cursor_type="row")
@@ -167,6 +185,8 @@ class RecordsScreen(Screen):
                 ).lower()
             ]
         self._populate_table()
+        if self.resource == "expenses":
+            self.query_one("#expense-summary", Label).update(_expense_summary(self.shown))
 
     def _populate_table(self) -> None:
         table = self.query_one("#records-table", RecordTable)
@@ -536,3 +556,32 @@ def _is_token_error(error: BaseException) -> bool:
         "INCOMPATIBLE_VERSION",
         "CLI_DISABLED",
     }
+
+
+def _expense_summary(records: list[dict[str, Any]]) -> Text:
+    """Summarize only visible rows, keeping currencies and income separate."""
+    if not records:
+        return Text("No matching transactions on this page.", style="dim")
+    totals: dict[tuple[str, str], Decimal] = {}
+    for record in records:
+        payload = record.get("payload")
+        if not isinstance(payload, dict):
+            payload = record
+        try:
+            amount = Decimal(str(payload.get("amount")))
+            if not amount.is_finite():
+                continue
+        except (InvalidOperation, ValueError):
+            continue
+        currency = str(payload.get("currency") or "—")
+        kind = "Income" if payload.get("type") == "income" else "Spent"
+        totals[(kind, currency)] = totals.get((kind, currency), Decimal(0)) + amount
+    result = Text("VISIBLE TRANSACTIONS  ", style="bold")
+    result.append(f"{len(records)}", style="bold")
+    for (kind, currency), amount in sorted(totals.items()):
+        if kind == "Income":
+            result.append(f"    {kind}  {currency} {amount:,.2f}", style="green")
+        else:
+            result.append(f"    {kind}  {currency} {amount:,.2f}")
+    result.append("\nCurrent page · search narrows these totals", style="dim")
+    return result
