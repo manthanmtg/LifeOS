@@ -110,40 +110,6 @@ def test_tab_on_empty_candidates_resets() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Line editor.
-
-
-def test_editor_insert_and_cursor_movement() -> None:
-    editor = fuzzy.LineEditor()
-    for char in "lifeos get exp":
-        editor.insert(char)
-    editor.left()
-    editor.insert("X")
-    assert editor.text == "lifeos get exXp"
-    assert editor.cursor == 14
-    editor.home()
-    assert editor.cursor == 0
-    editor.end()
-    assert editor.cursor == len(editor.text)
-
-
-def test_editor_backspace_delete_and_clear() -> None:
-    editor = fuzzy.LineEditor(text="lifeos", cursor=3)
-    editor.backspace()
-    assert editor.text == "lieos" and editor.cursor == 2
-    editor.delete()
-    assert editor.text == "lios" and editor.cursor == 2
-    editor.clear()
-    assert editor.text == "" and editor.cursor == 0
-
-
-def test_editor_delete_word_back() -> None:
-    editor = fuzzy.LineEditor(text="lifeos get expenses", cursor=19)
-    editor.delete_word_back()
-    assert editor.text == "lifeos get "
-
-
-# ---------------------------------------------------------------------------
 # Execution path.
 
 
@@ -173,24 +139,7 @@ def test_unresolved_placeholders_deduplicated() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Rendering (pure).
-
-
-def test_render_truncates_to_terminal_width(monkeypatch) -> None:
-    import os
-
-    monkeypatch.setattr(
-        fuzzy.shutil, "get_terminal_size", lambda: os.terminal_size((20, 24))
-    )
-    lines = fuzzy.render("> x", fuzzy.rank_commands("x"), 0, fuzzy.DEFAULT_FOOTER)
-    assert all(len(line) <= 19 for line in lines)
-
-
-def test_render_marks_selected_row() -> None:
-    ranked = fuzzy.rank_commands("get exp")
-    lines = fuzzy.render("> get exp", ranked, 0, fuzzy.DEFAULT_FOOTER)
-    assert lines[2].startswith("> ")
-    assert lines[3].startswith("  ")
+# The picker's rendering now lives in the Textual app (tests/test_fuzzy_tui.py).
 
 
 # ---------------------------------------------------------------------------
@@ -209,22 +158,14 @@ def test_fuzzy_help_registers_in_parser() -> None:
     assert "fuzzy" in out
 
 
-def test_draw_uses_terminal_carriage_returns() -> None:
-    import io
-
-    out = io.StringIO()
-    fuzzy.draw(out, ["first", "second"])
-    import re
-
-    plain = re.sub(r"\x1b\[[0-9;]*m", "", out.getvalue())
-    assert "first\r\nsecond" in plain
+def test_tui_subcommand_registers() -> None:
+    code, out, _err = run_main(["tui", "--help"])
+    assert code == 0
+    assert "dashboard -> modules" in out
+    assert "agents and scripts: keep using the classic grammar" in out
 
 
-def test_render_limits_results_and_keeps_selection_visible(monkeypatch) -> None:
-    import os
-
-    monkeypatch.setattr(fuzzy.shutil, "get_terminal_size", lambda: os.terminal_size((80, 24)))
-    ranked = fuzzy.rank_commands("")
-    lines = fuzzy.render("> ", ranked, 11, fuzzy.DEFAULT_FOOTER)
-    assert len(lines) <= fuzzy.MAX_RESULTS + 4
-    assert any(ranked[11][1].text in line for line in lines)
+def test_tui_requires_a_tty() -> None:
+    code, _out, err = run_main(["tui"])
+    assert code == 2
+    assert "interactive" in err

@@ -1,0 +1,325 @@
+"""Create / edit / run forms and the delete confirmation modal.
+
+Field layouts come from the client's typed-flag map for known resources
+(the same mapping the classic grammar uses); everything else is a JSON
+editor, matching the generic ``--input FILE|-`` path. Mutations send the
+same bodies ``cmd_mutate`` builds — including the observed ``version``
+for update/delete — so the wire contract has exactly one producer.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from rich.text import Text
+from textual import work
+from textual.app import ComposeResult
+from textual.containers import Vertical
+from textual.screen import ModalScreen, Screen
+from textual.widgets import Footer, Header, Input, Label, Static, TextArea
+
+from ...commands import RESOURCE_FLAG_MAP, parse_decimal_amount
+from ...errors import CompatibilityError, ServerError, TransportError
+from ...errors import LocalError as LocalCliError
+from ..data import mutate, run_action
+
+FORM_CSS = """
+#form-fields {
+    height: auto;
+    max-height: 70%;
+    padding: 1 2;
+}
+#form-title {
+    text-style: bold;
+    margin-bottom: 1;
+}
+#form-fields Input {
+    margin-bottom: 1;
+}
+#form-json {
+    height: 14;
+}
+#form-error {
+    color: $error;
+    margin-bottom: 1;
+}
+#form-status {
+    color: $text-muted;
+}
+"""
+
+DELETE_CSS = """
+DeleteModal {
+    align: center middle;
+}
+#delete-box {
+    width: 50%;
+    max-width: 60;
+    height: auto;
+    background: $surface;
+    border: round $error;
+    padding: 1 2;
+}
+"""
+
+
+class FormScreen(Screen):
+    BINDINGS = [
+        ("ctrl+s", "submit", "Submit"),
+        ("escape", "cancel", "Cancel"),
+    ]
+
+    CSS = FORM_CSS
+
+    def __init__(
+        self,
+        resource: str,
+        entry: dict[str, Any],
+        action: dict[str, Any],
+        record: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__()
+        self.resource = resource
+        self.entry = entry
+        self.action = action
+        self.mode = str(action.get("name", "run"))
+        self.record = record
+        self.flag_map = RESOURCE_FLAG_MAP.get(resource) if self.mode in ("create", "update") else None
+        self.version = record.get("version") if record else None
+        self._original: dict[str, Any] = (
+            dict(record.get("payload", {})) if record else {}
+        )
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        title = f" {self.resource} · {self.mode} "
+        if self.record and self.record.get("id"):
+            title += f"· {self.record['id']}"
+        yield Label(Text(title, style="bold"), id="form-title")
+        yield Label("", id="form-error")
+        if self.flag_map:
+            with Vertical(id="form-fields"):
+                for spec_flag, (field, kind) in self.flag_map.items():
+                    placeholder = spec_flag
+                    if kind == "number":
+                        placeholder += " (number)"
+                    elif kind == "repeat-string":
+                        placeholder += " (comma separated)"
+                    elif spec_flag == "--date":
+                        placeholder += " (YYYY-MM-DD)"
+                    yield Input(id=f"field-{field}", placeholder=placeholder)
+        else:
+            yield TextArea(id="form-json")
+        yield Label("ctrl+s submit · esc cancel", id="form-status")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        if self.flag_map and self.mode == "update":
+            payload = self._payload()
+            for _flag, (field, _kind) in self.flag_map.items():
+                widget = self.query_one(f"#field-{field}", Input)
+                value = payload.get(field)
+                if value is None:
+                    continue
+                if isinstance(value, list):
+                    widget.value = ", ".join(str(item) for item in value)
+                else:
+                    widget.value = str(value)
+
+    # ------------------------------------------------------------------
+    # Field layout
+
+    def _payload(self) -> dict[str, Any]:
+        if not self.record:
+            return {}
+        if isinstance(self.record.get("payload"), dict):
+            return dict(self.record["payload"])
+        return dict(self.record)
+
+    def _typed_prefill(self, field: str) -> str:
+        value = self._payload().get(field)
+        if value is None:
+            return ""
+        if isinstance(value, list):
+            return ", ".join(str(item) for item in value)
+        return str(value)
+
+    def _unchanged(self, field: str, kind: str, text: str) -> bool:
+        """True when the field matches the record's current value."""
+        original = self._original.get(field)
+        if kind == "repeat-string":
+            if original is None:
+                return False
+            joined = ", ".join(str(item) for item in original) if isinstance(original, list) else str(original)
+            return text == joined
+        if original is None:
+            return False
+        if kind == "number":
+            try:
+                return parse_decimal_amount(text) == float(original)
+            except (ValueError, TypeError):
+                return False
+        return text == str(original)
+
+    # ------------------------------------------------------------------
+    # Submission
+
+    def action_cancel(self) -> None:
+        self.app.pop_screen()
+
+    def action_submit(self) -> None:
+        error_label = self.query_one("#form-error", Label)
+        try:
+            body = self._build_body()
+        except (ValueError, LocalFormError, LocalCliError) as error:
+            error_label.update(str(error))
+            return
+        error_label.update("")
+        self._submit(body)
+
+    def _build_body(self) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        needs_version = self.action.get("requiresVersion") or self.version
+        if self.record and (self.mode in ("update", "delete") or needs_version):
+            record_id = str(self.record.get("id") or "")
+            if record_id:
+                body["id"] = record_id
+            if needs_version:
+                if not self.version:
+                    raise LocalFormError(
+                        "This record has no observed version; re-open it first."
+                    )
+                body["version"] = self.version
+        input_obj = self._build_input()
+        if input_obj is not None:
+            body["input"] = input_obj
+        return body
+
+    def _build_input(self) -> dict[str, Any] | None:
+        if self.flag_map:
+            values: dict[str, Any] = {}
+            for _flag, (field, kind) in self.flag_map.items():
+                widget = self.query_one(f"#field-{field}", Input)
+                text = widget.value.strip()
+                if not text:
+                    continue
+                if self.mode == "update" and self._unchanged(field, kind, text):
+                    # Optimistic editing: only send what the user changed.
+                    continue
+                if kind == "repeat-string":
+                    values[field] = [part.strip() for part in text.split(",") if part.strip()]
+                elif kind == "number":
+                    values[field] = parse_decimal_amount(text)
+                else:
+                    values[field] = text
+            if self.mode == "update" and not values:
+                raise LocalFormError("No changes — nothing to update.")
+            return values or None
+        raw = self.query_one("#form-json", TextArea).text.strip()
+        if not raw:
+            if self.action.get("inputSchema"):
+                raise LocalFormError("Enter a JSON object for the input.")
+            return None
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError as error:
+            raise LocalFormError(f"Invalid JSON: {error}") from error
+        if not isinstance(parsed, dict):
+            raise LocalFormError("Input must be a JSON object.")
+        if self.version:
+            # A stale `version` inside the input mirrors the CLI behavior:
+            # pop it and send it as the body version.
+            parsed.pop("version", None)
+        return parsed
+
+    @work(thread=True, group="form", exclusive=True)
+    def _submit(self, body: dict[str, Any]) -> None:
+        try:
+            if self.mode in ("create", "update", "delete"):
+                envelope = mutate(self.app.ctx, self.resource, self.mode, body)
+            else:
+                envelope = run_action(
+                    self.app.ctx,
+                    self.resource,
+                    self.mode,
+                    str(self.action.get("method", "POST")),
+                    body or None,
+                )
+        except (ServerError, TransportError, CompatibilityError) as error:
+            self.app.call_from_thread(self._failed, error)
+            return
+        except Exception as error:
+            self.app.call_from_thread(self._failed, error)
+            return
+        self.app.call_from_thread(self._succeeded, envelope)
+
+    def _failed(self, error: BaseException) -> None:
+        message = str(error)
+        if isinstance(error, ServerError):
+            details = error.details
+            if details:
+                message += "\n" + json.dumps(details, default=str)[:300]
+        self.query_one("#form-error", Label).update(message)
+
+    def _succeeded(self, envelope: dict[str, Any]) -> None:
+        self.app.notify(
+            f"{self.mode} succeeded.", title=self.resource, timeout=6
+        )
+        self.app.pop_screen()
+        below = self.app.screen
+        reload = getattr(below, "reload", None)
+        if callable(reload):
+            reload()
+
+
+class LocalFormError(Exception):
+    """A client-side form validation failure."""
+
+
+class DeleteModal(ModalScreen):
+    """Destructive confirmation: type `delete`; version is carried along."""
+
+    BINDINGS = [
+        ("escape", "cancel", "Cancel"),
+        ("enter", "confirm", "Confirm"),
+    ]
+
+    CSS = DELETE_CSS
+
+    def __init__(self, resource: str, record: dict[str, Any]) -> None:
+        super().__init__()
+        self._resource = resource
+        self._record = record
+
+    def compose(self) -> ComposeResult:
+        with Static(id="delete-box"):
+            yield Label(
+                Text(
+                    f" Delete {self._resource} "
+                    f"{self._record.get('id', '')} at version "
+                    f"{str(self._record.get('version', ''))[:12]}… ?",
+                    style="bold red",
+                )
+            )
+            yield Input(placeholder="type 'delete' to confirm", id="delete-input")
+            yield Label("enter confirm · esc cancel", id="delete-hint")
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        # The Input consumes Enter itself, so the submit event is the path.
+        if event.input.id == "delete-input":
+            self.action_confirm()
+
+    def action_confirm(self) -> None:
+        answer = self.query_one("#delete-input", Input).value.strip().lower()
+        if answer != "delete":
+            self.app.notify(
+                "Type 'delete' to confirm. Nothing was changed.",
+                severity="warning",
+                timeout=6,
+            )
+            return
+        self.dismiss(True)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)

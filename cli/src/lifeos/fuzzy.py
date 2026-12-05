@@ -6,25 +6,21 @@ with unresolved values shown as <PLACEHOLDER>s (Tab again cycles to the
 next-best match); edit the line; Enter runs it in-process through the
 normal parser. Esc or Ctrl-C quits without running anything.
 
-The interactive loop is the only TTY-coupled part: scoring, ranking,
-editing, cycling, and execution are pure functions so they stay unit
-testable without a terminal.
+The picker is a small Textual app; scoring, ranking, cycling, and
+execution stay pure functions so they remain unit-testable without a
+terminal. Fuzzy surfaces only catalog verbs/actions — never a second
+machine-callable grammar.
 """
 
 from __future__ import annotations
 
-import contextlib
-import os
 import re
-import select
 import shlex
-import shutil
-import signal
-import sys
-import termios
-import tty
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+
+from textual.app import App, ComposeResult
+from textual.widgets import Input, Label, ListItem, ListView
 
 from . import commands
 from .errors import EXIT_INTERRUPT, EXIT_USAGE, LocalError
@@ -129,6 +125,7 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("recurring", "post schedules", "run subscriptions now"),
     ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
+    FuzzyCommand("lifeos tui", ("dashboard", "interactive", "browse app")),
 )
 
 
@@ -202,53 +199,6 @@ def choose_fill_index(
 
 
 # ---------------------------------------------------------------------------
-# Line editing (pure)
-
-
-@dataclass
-class LineEditor:
-    """A minimal single-line editor with a movable cursor."""
-
-    text: str = ""
-    cursor: int = 0
-
-    def insert(self, char: str) -> None:
-        self.text = self.text[: self.cursor] + char + self.text[self.cursor :]
-        self.cursor += len(char)
-
-    def backspace(self) -> None:
-        if self.cursor > 0:
-            self.text = self.text[: self.cursor - 1] + self.text[self.cursor :]
-            self.cursor -= 1
-
-    def delete(self) -> None:
-        if self.cursor < len(self.text):
-            self.text = self.text[: self.cursor] + self.text[self.cursor + 1 :]
-
-    def left(self) -> None:
-        self.cursor = max(0, self.cursor - 1)
-
-    def right(self) -> None:
-        self.cursor = min(len(self.text), self.cursor + 1)
-
-    def home(self) -> None:
-        self.cursor = 0
-
-    def end(self) -> None:
-        self.cursor = len(self.text)
-
-    def clear(self) -> None:
-        self.text = ""
-        self.cursor = 0
-
-    def delete_word_back(self) -> None:
-        start = len(self.text[: self.cursor].rstrip())
-        space = self.text[:start].rfind(" ")
-        self.text = self.text[: space + 1] + self.text[self.cursor :]
-        self.cursor = space + 1
-
-
-# ---------------------------------------------------------------------------
 # Execution
 
 
@@ -296,239 +246,162 @@ def cmd_fuzzy(args) -> int:  # noqa: ARG001 - parser parity with other verbs
 
 
 # ---------------------------------------------------------------------------
-# Terminal interaction (the only TTY-coupled part)
+# The picker (a small Textual app)
 
 
-_KEY_NAMES = {
-    "[A": "UP",
-    "[B": "DOWN",
-    "[C": "RIGHT",
-    "[D": "LEFT",
-    "[H": "HOME",
-    "[F": "END",
-    "[3~": "DELETE",
-    "[1~": "HOME",
-    "[4~": "END",
-    "[Z": "SHIFT-TAB",
-    "OA": "UP",
-    "OB": "DOWN",
-    "OC": "RIGHT",
-    "OD": "LEFT",
-    "OH": "HOME",
-    "OF": "END",
-}
+class QueryInput(Input):
+    """Input that hands Tab to the app instead of moving focus."""
 
-_CONTROL_KEYS = {
-    b"\x03": "CTRL-C",
-    b"\x04": "CTRL-D",
-    b"\x09": "TAB",
-    b"\x0a": "ENTER",
-    b"\x0d": "ENTER",
-    b"\x7f": "BACKSPACE",
-    b"\x08": "BACKSPACE",
-    b"\x15": "CTRL-U",
-    b"\x17": "CTRL-W",
-}
-
-_ESCAPE_TIMEOUT = 0.02
+    async def _on_key(self, event) -> None:  # type: ignore[override]
+        if event.key == "tab":
+            event.stop()
+            event.prevent_default()
+            self.app.action_fill()
+            return
+        await super()._on_key(event)
 
 
-def read_key() -> str:
-    """Read one keypress; returns a key name or the typed character."""
-    fd = sys.stdin.fileno()
-    first = os.read(fd, 1)
-    if first in _CONTROL_KEYS:
-        return _CONTROL_KEYS[first]
-    if first == b"\x1b":
-        chunk = _read_escape_tail(fd)
-        if not chunk:
-            return "ESC"
-        return _KEY_NAMES.get(chunk.decode("latin-1"), "IGNORED")
-    # Multi-byte UTF-8: collect continuation bytes (0b10xxxxxx).
-    extra = 0
-    if first >= b"\xf0":
-        extra = 3
-    elif first >= b"\xe0":
-        extra = 2
-    elif first >= b"\xc0":
-        extra = 1
-    data = first
-    while extra > 0:
-        data += os.read(fd, 1)
-        extra -= 1
-    try:
-        char = data.decode("utf-8")
-    except UnicodeDecodeError:
-        return "IGNORED"
-    return char if char.isprintable() else "IGNORED"
+class FuzzyApp(App):
+    """The fuzzy picker screen: query line, ranked matches, footer."""
 
-
-def _read_escape_tail(fd: int) -> bytes:
-    """Drain the bytes following ESC within a short window."""
-    chunk = b""
-    while len(chunk) < 6:
-        ready, _, _ = select.select([fd], [], [], _ESCAPE_TIMEOUT)
-        if not ready:
-            break
-        chunk += os.read(fd, 1)
-    return chunk
-
-
-@contextlib.contextmanager
-def raw_terminal():
-    """Put the terminal in raw mode; always restore, even on exceptions."""
-    fd = sys.stdin.fileno()
-    original = termios.tcgetattr(fd)
-    try:
-        tty.setraw(fd)
-        yield
-    finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, original)
-
-
-def render(
-    query_line: str,
-    ranked: list[tuple[float, FuzzyCommand]],
-    selected: int,
-    footer: str,
-) -> list[str]:
-    """The picker screen as plain lines (truncated to terminal width)."""
-    width = shutil.get_terminal_size().columns
-    lines = [
-        " LIFEOS  /  COMMAND FINDER",
-        query_line,
+    BINDINGS = [
+        ("escape", "cancel", "Cancel"),
+        ("enter", "run", "Run"),
     ]
-    capacity = max(1, min(MAX_RESULTS, shutil.get_terminal_size().lines - 4))
-    start = max(0, min(selected - capacity + 1, len(ranked) - capacity))
-    for index in range(start, min(start + capacity, len(ranked))):
-        score, command = ranked[index]
-        marker = ">" if index == selected else " "
-        pct = f"{int(round(score * 100)):3d}%" if score < 1.0 else "    "
-        lines.append(f"{marker} {pct}  {command.text}")
-    if not ranked:
-        lines.append("  No matches. Try a different search.")
-    lines.append(footer)
-    return [line[: width - 1] for line in lines]
 
+    CSS = """
+    #header {
+        dock: top;
+        height: 1;
+        padding: 0 1;
+        text-style: bold;
+        color: $accent;
+    }
+    #query {
+        margin: 0 1;
+    }
+    #results {
+        height: 1fr;
+        padding: 0 1;
+    }
+    #footer {
+        dock: bottom;
+        height: 1;
+        padding: 0 1;
+        color: $text-muted;
+    }
+    """
 
-def draw(out, lines: list[str]) -> int:
-    """Paint the screen; returns the number of physical lines drawn."""
-    styled = []
-    for index, line in enumerate(lines):
-        if index == 0:
-            styled.append(f"\x1b[1;36m{line}\x1b[0m")
-        elif index == len(lines) - 1:
-            styled.append(f"\x1b[2m{line}\x1b[0m")
-        elif index >= 2 and line.startswith("> "):
-            styled.append(f"\x1b[1;36m{line}\x1b[0m")
+    def __init__(self) -> None:
+        super().__init__()
+        self._ranked: list[tuple[float, FuzzyCommand]] = []
+        self._selected = 0
+        self._fill_state = 0
+        self._filled_text: str | None = None
+        self._filling = False
+
+    def compose(self) -> ComposeResult:
+        yield Label(" LIFEOS / COMMAND FINDER", id="header")
+        yield QueryInput(placeholder="type a fuzzy query…", id="query")
+        yield ListView(id="results")
+        yield Label(DEFAULT_FOOTER, id="footer")
+
+    def on_mount(self) -> None:
+        self._set_footer(DEFAULT_FOOTER)
+        self._refresh_ranking("")
+        self.query_one("#query", QueryInput).focus()
+
+    # ------------------------------------------------------------------
+    # Query handling
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input.id != "query" or self._filling:
+            return
+        if event.value and event.value == self._filled_text:
+            # Our own Tab-fill echoed back after the guard was lifted;
+            # treat it as unchanged rather than a fresh edit.
+            return
+        self._refresh_ranking(event.value)
+
+    def _refresh_ranking(self, query: str) -> None:
+        self._ranked = rank_commands(query)
+        self._selected = 0
+        self._fill_state = 0
+        self._filled_text = None
+        self._populate()
+        self._set_footer(DEFAULT_FOOTER)
+
+    def _populate(self) -> None:
+        listing = self.query_one("#results", ListView)
+        listing.clear()
+        for score, command in self._ranked:
+            pct = f"{int(round(score * 100)):3d}%" if score < 1.0 else "    "
+            label = Label(f"{pct}  {command.text}")
+            item = ListItem(label)
+            item.data = command.text  # type: ignore[attr-defined]
+            listing.append(item)
+
+    def on_list_view_highlighted(self, event: ListView.Highlighted) -> None:
+        if event.list_view.id == "results":
+            listing = self.query_one("#results", ListView)
+            if listing.highlighted_child is not None:
+                self._selected = listing.highlighted_child
+
+    # ------------------------------------------------------------------
+    # Tab fill / Enter run / Esc cancel
+
+    def action_fill(self) -> None:
+        if not self._ranked:
+            self._set_footer("no match — keep typing, or Esc to quit")
+            return
+        listing = self.query_one("#results", ListView)
+        highlighted = listing.highlighted_child
+        selected_index = 0
+        if highlighted is not None:
+            try:
+                selected_index = listing.children.index(highlighted)
+            except ValueError:  # pragma: no cover - defensive
+                selected_index = 0
+        if self.query_one("#query", QueryInput).value != (self._filled_text or ""):
+            self._fill_state = selected_index
         else:
-            styled.append(line)
-    out.write("\r\x1b[J" + "\r\n".join(styled))
-    out.flush()
-    return len(lines)
+            self._fill_state = choose_fill_index(len(self._ranked), self._fill_state, False)
+        text = self._ranked[self._fill_state][1].text
+        self._filling = True
+        self.query_one("#query", QueryInput).value = text
+        self._filling = False
+        self._filled_text = text
+        self._selected = selected_index
+        self._set_footer("edit the line, then Enter to run · Tab again for the next match")
 
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        if event.input.id == "query":
+            self.action_run()
 
-def erase(out, drawn: int) -> None:
-    """Remove the whole picker region from the screen."""
-    if drawn > 1:
-        out.write(f"\x1b[{drawn - 1}A")
-    out.write("\r\x1b[J")
-    out.flush()
+    def action_run(self) -> None:
+        line = self.query_one("#query", QueryInput).value
+        try:
+            tokens = shlex.split(line)
+        except ValueError as error:
+            self._set_footer(f"cannot parse line: {error}")
+            return
+        if tokens and tokens[0] in ("lifeos", "./lifeos"):
+            tokens = tokens[1:]
+        missing = unresolved_placeholders(tokens)
+        if missing:
+            self._set_footer("replace before running: " + ", ".join(missing))
+            return
+        self.exit(line)
 
+    def action_cancel(self) -> None:
+        self.exit(None)
 
-def picker_loop(out, read=read_key) -> str | None:
-    """The interactive state machine; returns the accepted line or None."""
-    editor = LineEditor()
-    ranked = rank_commands(editor.text)
-    selected = 0
-    fill_state = 0
-    filled_text: str | None = None
-    footer = DEFAULT_FOOTER
-    drawn = 0
-
-    def handle_resize(_signum, _frame) -> None:  # pragma: no cover - signal path
-        pass  # redraw happens every keystroke; we only swallow the signal
-
-    previous_resize = signal.signal(signal.SIGWINCH, handle_resize)
-    try:
-        while True:
-            if drawn:
-                erase(out, drawn)
-            drawn = draw(out, render(_query_line(editor), ranked, selected, footer))
-            key = read()
-            if key == "CTRL-C" or key == "ESC" or key == "CTRL-D":
-                erase(out, drawn)
-                return None
-            if key == "TAB":
-                if not ranked:
-                    footer = "no match — keep typing, or Esc to quit"
-                    continue
-                if editor.text != (filled_text or ""):
-                    fill_state = selected
-                else:
-                    fill_state = choose_fill_index(len(ranked), fill_state, False)
-                editor.clear()
-                editor.insert(ranked[fill_state][1].text)
-                filled_text = editor.text
-                footer = "edit the line, then Enter to run · Tab again for the next match"
-                continue
-            if key == "ENTER":
-                try:
-                    tokens = shlex.split(editor.text)
-                except ValueError as error:
-                    footer = f"cannot parse line: {error}"
-                    continue
-                if tokens and tokens[0] in ("lifeos", "./lifeos"):
-                    tokens = tokens[1:]
-                missing = unresolved_placeholders(tokens)
-                if missing:
-                    footer = "replace before running: " + ", ".join(missing)
-                    continue
-                erase(out, drawn)
-                return editor.text
-            if key == "UP":
-                selected = max(0, selected - 1)
-            elif key == "DOWN":
-                selected = min(max(len(ranked) - 1, 0), selected + 1)
-            elif key == "LEFT":
-                editor.left()
-            elif key == "RIGHT":
-                editor.right()
-            elif key == "HOME":
-                editor.home()
-            elif key == "END":
-                editor.end()
-            elif key == "DELETE":
-                editor.delete()
-            elif key == "BACKSPACE":
-                editor.backspace()
-            elif key == "CTRL-U":
-                editor.clear()
-            elif key == "CTRL-W":
-                editor.delete_word_back()
-            elif key in ("IGNORED", "SHIFT-TAB"):
-                continue
-            else:
-                editor.insert(key)
-            if editor.text != filled_text:
-                filled_text = None
-                fill_state = 0
-                footer = DEFAULT_FOOTER
-                ranked = rank_commands(editor.text)
-                selected = min(selected, max(len(ranked) - 1, 0))
-    finally:
-        signal.signal(signal.SIGWINCH, previous_resize)
-
-
-def _query_line(editor: LineEditor) -> str:
-    """The editable line with the cursor shown as an inverse block."""
-    before = editor.text[: editor.cursor]
-    at = editor.text[editor.cursor] if editor.cursor < len(editor.text) else " "
-    after = editor.text[editor.cursor + 1 :]
-    return f"> {before}\x1b[7m{at}\x1b[0m{after}"
+    def _set_footer(self, text: str) -> None:
+        self.query_one("#footer", Label).update(text)
 
 
 def run_picker() -> str | None:
-    """Run the picker over the real terminal; returns the line or None."""
-    with raw_terminal():
-        return picker_loop(sys.stdout)
+    """Run the picker; returns the accepted line or None."""
+    app = FuzzyApp()
+    app.run()
+    return app.return_value

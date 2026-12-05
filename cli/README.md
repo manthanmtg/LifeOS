@@ -9,7 +9,7 @@ wheel ships with the app, so nothing external is involved. Note pipx requires
 the URL to end in `.whl`, so it targets the served asset directly:
 
 ```sh
-pipx install https://lifeos.example/cli/lifeos-1.0.0a1-py3-none-any.whl
+pipx install https://lifeos.example/cli/lifeos-1.1.0a1-py3-none-any.whl
 ```
 
 `/api/cli/wheel` is a redirect entrypoint for curl-based flows (it always
@@ -132,8 +132,47 @@ Follow this order and nothing requires reading source code:
 - `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
+- `lifeos tui` — interactive full-screen app (see below)
 
 Updates and deletes use the observed `version` token. Interactive sessions fetch and confirm it; headless scripts must pass `--version` explicitly. Destructive commands require `--yes` when input or output is redirected.
+
+## Interactive TUI
+
+```sh
+lifeos tui
+```
+
+A full-screen client over the same engine as the classic commands —
+one grammar, one credential store, one server layer; the TUI adds a
+face, never a second permission path.
+
+- **Dashboard** — every module with its CLI status (`available` /
+  `planned` / `ineligible` and the server's reason). `↑/↓ or j/k` move,
+  `Enter` opens an available module.
+- **Records** — a live table whose columns come from the catalog, with
+  local search (`/`), server-side filters (`f`, the same
+  `--filter KEY VALUE` pairs the grammar accepts), and keyset
+  pagination (`n` next, `p` previous).
+- **Detail** — every field of one record; `e` opens the edit form,
+  `d` opens the delete confirmation.
+- **Forms** — typed fields for `expenses` (the same flag map the
+  classic grammar uses) and a JSON editor for generic resources;
+  server validation errors render inline. Updates send only what you
+  changed plus the observed `version`.
+- **Delete** — requires typing `delete` and always carries the
+  record's observed version; nothing is removed without it.
+- **Run actions** (`x` on the records screen) — lists the module's
+  available named actions; ones with input schemas open the JSON form.
+
+Global keys: `q` quit, `?` key help, `ctrl+r` refresh. Connection
+failures show an offline banner (retry with `ctrl+r`); a rejected token
+opens a dedicated screen pointing at `lifeos auth login` — the token is
+never displayed anywhere in the UI.
+
+On terminals, the classic commands render through Rich (themed tables,
+status colors that always keep their text labels, spinners while the
+network is busy). Piped output stays byte-identical plain text and
+`--format json` is untouched, so scripts and agents see no difference.
 
 ## Fuzzy command finder
 

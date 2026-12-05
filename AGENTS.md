@@ -195,11 +195,13 @@ noted.
 - `src/app/api/cli/v1/*`, `src/app/api/admin/cli-token/route.ts`, `src/app/api/cli/{wheel,install-info}/route.ts` — routes; `src/proxy.ts` routes the two boundaries before dev-bypass/CSRF handling.
 - `src/components/settings/CliAccessSettings.tsx` — Settings → CLI panel (token lifecycle + install/update help modal); hidden when the feature is disabled.
 - `public/cli/` — committed wheel + sdist served by the app; `cli/` — the Python client (`auth`, `commands`, `config`, `errors`, `fuzzy`, `http`, `output`, `update`).
+- `cli/src/lifeos/render.py` — tty-aware Rich rendering for classic commands (piped output stays byte-identical plain text; `--format json` untouched).
+- `cli/src/lifeos/ui/` — the `lifeos tui` Textual app (`context.py` AppContext, `data.py` server access, `app.py` LifeosApp, `screens/`, `widgets/`); shares `CliHttpClient` and catalog parsing with the classic grammar — never a second API path.
 
 **Test commands**
 
 - Server: `NODE_ENV=test pnpm vitest run src/lib/cli` (mock-Mongo based; helper in `src/lib/cli/__tests__/mongo-mock.ts`).
-- Client: `cd cli && python -m pytest && python -m ruff check .` (dev install: `pip install -e '.[dev]'`).
+- Client: `cd cli && python -m pytest --cov=lifeos --cov-fail-under=90 && python -m ruff check .` (dev install: `pip install -e '.[dev]'`; pytest-asyncio + Textual's pilot drive the TUI end-to-end against an in-process fake server in `tests/fake_server.py`).
 - End-to-end: use a disposable Mongo database, never a developer's configured one.
 
 **Extension rules (enforced by tests — do not bypass)**

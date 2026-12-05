@@ -152,7 +152,7 @@ def build_input(
             2,
             "Mixed input modes: use typed flags or --input, not both.",
         )
-    if typed is not None and action == "update" and not typed:
+    if typed is not None and action == "update" and not typed and generic is None:
         raise LocalError(2, "Provide at least one field to update.")
     return generic if generic is not None else typed
 
@@ -181,7 +181,8 @@ def filters_from_args(
 
 
 def fetch_capabilities(client) -> dict[str, Any]:
-    envelope = client.request("GET", "/capabilities")
+    with output.spinner("Loading capabilities…"):
+        envelope = client.request("GET", "/capabilities")
     if not isinstance(envelope, dict) or envelope.get("success") is not True:
         raise ServerError(
             code="INTERNAL_ERROR",
@@ -340,6 +341,12 @@ def cmd_describe(args, client) -> int:
         )
         return 0
 
+    from . import render
+
+    if render.wants_rich():
+        render.rich_describe(entry, actions)
+        return 0
+
     sys.stdout.write(f"{entry['name']} — {entry.get('summary', '')}\n")
     sys.stdout.write(f"owner: {entry.get('owner')}\n\n")
     for action in actions:
@@ -403,7 +410,8 @@ def cmd_list(args, client) -> int:
         query["limit"] = str(args.limit)
     if getattr(args, "cursor", None):
         query["cursor"] = args.cursor
-    envelope = client.request("GET", f"/resources/{resource}/list", query=query)
+    with output.spinner(f"Listing {resource}…"):
+        envelope = client.request("GET", f"/resources/{resource}/list", query=query)
     columns = (
         action_entry.get("tableColumns") or ["id"]
         if action_entry
@@ -415,9 +423,10 @@ def cmd_list(args, client) -> int:
 
 def cmd_get(args, client) -> int:
     resource = args.resource
-    envelope = client.request(
-        "GET", f"/resources/{resource}/get", query={"id": args.id}
-    )
+    with output.spinner(f"Fetching {resource} {args.id}…"):
+        envelope = client.request(
+            "GET", f"/resources/{resource}/get", query={"id": args.id}
+        )
     output.print_record_result(envelope, getattr(args, "format", None))
     return 0
 

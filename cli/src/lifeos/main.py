@@ -42,6 +42,7 @@ _SUBCOMMANDS = (
     "delete",
     "run",
     "fuzzy",
+    "tui",
     "update-self",
 )
 
@@ -258,6 +259,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     sub.add_parser(
+        "tui",
+        help="Launch the interactive full-screen app.",
+        parents=[common],
+        epilog=(
+            "example: lifeos tui\n"
+            "dashboard -> modules -> records -> detail/forms; every screen\n"
+            "shows its keys in the footer; press ? anywhere for the help.\n"
+            "agents and scripts: keep using the classic grammar."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+
+    sub.add_parser(
         "fuzzy",
         help="Interactive fuzzy command finder: search, Tab to fill, Enter to run.",
         parents=[common],
@@ -402,6 +416,12 @@ def main(argv: list[str] | None = None) -> int:
             from . import fuzzy
 
             return fuzzy.cmd_fuzzy(args)
+
+        # The TUI is interactive-only and resolves its own credentials.
+        if args.command == "tui":
+            from . import ui
+
+            return ui.run_tui(args)
 
         credentials = resolve_credentials(
             select_profile(getattr(args, "profile", None)), getattr(args, "server", None)

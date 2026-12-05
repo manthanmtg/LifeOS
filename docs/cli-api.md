@@ -51,6 +51,13 @@ Lists use `data: [...]` plus `meta.nextCursor` (`null` at the end). Creates
 return 201. Every response carries `Cache-Control: private, no-store` and an
 `X-Request-Id` header.
 
+> **Client rendering note:** from `lifeos` 1.1.0, the human `table` format is
+> tty-adaptive — terminals get Rich-rendered tables (same content, colored
+> status labels), pipes and redirects get the byte-identical plain text this
+> document describes, and `--format json` is identical in both cases. The
+> interactive `lifeos tui` and `lifeos fuzzy` surfaces are client-only and add
+> no wire surface.
+
 Failure (non-2xx):
 
 ```json

@@ -1,0 +1,301 @@
+"""End-to-end tests for `lifeos tui` driven through Textual's pilot.
+
+Every flow runs against the in-process fake server (fake_server.py) so
+the wire contract is exercised for real: navigation, search, server
+filters, pagination, detail, versioned update, typed-confirmation
+delete, create, offline recovery, and token rejection.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+
+from conftest import VALID_TOKEN
+from fake_server import FakeServer
+
+from lifeos.http import CliHttpClient
+from lifeos.ui.app import LifeosApp
+from lifeos.ui.context import AppContext
+from lifeos.ui.screens.dashboard import DashboardScreen
+from lifeos.ui.screens.detail import DetailScreen
+from lifeos.ui.screens.form import DeleteModal, FormScreen
+from lifeos.ui.screens.records import FilterModal, RecordsScreen
+from lifeos.ui.screens.system import TokenRejectedScreen
+from lifeos.ui.widgets.statusbar import StatusBar
+
+
+async def wait_until(predicate, timeout: float = 5.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        if time.monotonic() > deadline:
+            raise TimeoutError("condition not met in time")
+        await asyncio.sleep(0.01)
+
+
+def make_app(server: FakeServer) -> LifeosApp:
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=server.transport())
+    ctx = AppContext(client=client, profile="test", origin="https://life.test")
+    return LifeosApp(ctx)
+
+
+def records_of(app: LifeosApp) -> RecordsScreen:
+    return app.screen  # type: ignore[return-value]
+
+
+# ---------------------------------------------------------------------------
+# Dashboard
+
+
+async def test_dashboard_lists_modules_and_statuses() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.pause()
+        assert isinstance(app.screen, DashboardScreen)
+        from lifeos.ui.widgets.modcard import ModuleCard
+
+        cards = app.screen.query(ModuleCard)
+        assert len(cards) == 3
+        names = [card.module_name for card in cards]
+        statuses = [card.module_status for card in cards]
+        assert names == ["expenses", "whiteboard", "notes"]
+        assert statuses[:2] == ["available", "planned"]
+
+
+async def test_ineligible_module_refuses_to_open() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.pause()
+        await pilot.press("down")  # second row: whiteboard (planned)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert isinstance(app.screen, DashboardScreen), "planned module must not open"
+
+
+# ---------------------------------------------------------------------------
+# Records
+
+
+async def test_enter_opens_records_with_catalog_columns() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.pause()
+        await pilot.press("enter")
+        await wait_until(
+            lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown
+        )
+        await pilot.pause()
+        screen = app.screen
+        table = screen.query_one("#records-table")
+        assert [str(column.label) for column in table.columns.values()] == [
+            "id",
+            "date",
+            "category",
+            "amount",
+            "currency",
+        ]
+        assert table.row_count == 2
+        assert server.list_queries == [{}]
+
+
+async def test_search_filters_loaded_rows_locally() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.pause()
+        screen = app.screen
+        screen.query_one("#search").value = "food"
+        await pilot.pause()
+        expected = [
+            r
+            for r in server.records.values()
+            if "food" in " ".join(str(v) for v in r.values()).lower()
+        ]
+        assert screen.shown == expected
+        table = screen.query_one("#records-table")
+        assert table.row_count == 1
+
+
+async def test_pagination_uses_the_next_cursor() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.press("n")
+        await wait_until(lambda: server.list_queries and server.list_queries[-1].get("cursor") == "PAGE2")
+        await pilot.pause()
+        assert app.screen.next_cursor is None
+        table = app.screen.query_one("#records-table")
+        assert table.row_count == 1  # page 2 has the transport record
+        await pilot.press("p")
+        await wait_until(lambda: server.list_queries[-1] == {})
+        await pilot.pause()
+        assert app.screen.query_one("#records-table").row_count == 2
+
+
+async def test_filter_modal_applies_server_filters() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.press("f")
+        await wait_until(lambda: isinstance(app.screen, FilterModal))
+        await pilot.pause()
+        app.screen.query_one("#filter-category").value = "Food"
+        await pilot.press("ctrl+s")
+        await wait_until(lambda: server.list_queries and server.list_queries[-1].get("category") == "Food")
+        assert isinstance(app.screen, RecordsScreen)
+
+
+# ---------------------------------------------------------------------------
+# Detail / update / delete
+
+
+async def test_detail_shows_fields_and_edit_sends_versioned_update() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, DetailScreen))
+        await pilot.pause()
+        detail = app.screen
+        assert detail.record["version"] == "v1"
+        await pilot.press("e")
+        await wait_until(lambda: isinstance(app.screen, FormScreen))
+        await pilot.pause()
+        form = app.screen
+        assert form.query_one("#field-category").value == "Food"  # prefilled
+        form.query_one("#field-category").value = "Dining"
+        await pilot.press("ctrl+s")
+        await wait_until(lambda: server.bodies)
+        body = server.bodies[-1]
+        assert body["action"] == "update"
+        assert body["id"] == "r1"
+        assert body["version"] == "v1"
+        assert body["input"] == {"category": "Dining"}
+        # After submit we are back on the detail view with fresh data.
+        await wait_until(lambda: isinstance(app.screen, DetailScreen))
+        await pilot.pause()
+        assert app.screen.record["version"] == "v1-2"
+        assert app.screen.record["payload"]["category"] == "Dining"
+
+
+async def test_delete_requires_typed_confirmation_and_sends_version() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, DetailScreen))
+        await pilot.press("d")
+        await wait_until(lambda: isinstance(app.screen, DeleteModal))
+        # Wrong confirmation changes nothing.
+        app.screen.query_one("#delete-input").value = "yes"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert server.bodies == [], "wrong confirmation must not delete"
+        assert isinstance(app.screen, DeleteModal)
+        assert "r1" in server.records
+        # Correct confirmation deletes with the observed version.
+        app.screen.query_one("#delete-input").value = "delete"
+        await pilot.press("enter")
+        await wait_until(lambda: server.bodies)
+        body = server.bodies[-1]
+        assert body["action"] == "delete"
+        assert body["id"] == "r1"
+        assert body["version"] == "v1"
+        assert "r1" not in server.records
+
+
+async def test_create_flow_posts_input() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.press("c")
+        await wait_until(lambda: isinstance(app.screen, FormScreen))
+        await pilot.pause()
+        form = app.screen
+        form.query_one("#field-amount").value = "250"
+        form.query_one("#field-currency").value = "INR"
+        form.query_one("#field-category").value = "Shopping"
+        form.query_one("#field-date").value = "2026-12-06"
+        form.query_one("#field-description").value = "Gift"
+        await pilot.press("ctrl+s")
+        await wait_until(lambda: server.bodies)
+        body = server.bodies[-1]
+        assert body["action"] == "create"
+        assert body["input"]["amount"] == 250.0
+        assert body["input"]["category"] == "Shopping"
+        assert body["input"]["description"] == "Gift"
+
+
+# ---------------------------------------------------------------------------
+# Failure surfaces
+
+
+async def test_offline_transport_sets_the_banner() -> None:
+    server = FakeServer(fail_all=True)
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app._catalog_error is not None)
+        await pilot.pause()
+        assert app.offline is True
+        status = app.screen.query_one(StatusBar)
+        assert "OFFLINE" in str(status.render())
+
+
+async def test_token_rejection_pushes_the_rejected_screen() -> None:
+    server = FakeServer(token_error=True)
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: isinstance(app.screen, TokenRejectedScreen))
+        await pilot.pause()
+        rendered = str(app.screen.query_one("#token-rejected").render())
+        assert "Token rejected" in rendered
+        assert "lifeos auth login" in rendered
+        assert VALID_TOKEN not in rendered, "the token must never appear in the UI"
+
+
+async def test_validation_error_toasts_rather_than_crashing() -> None:
+    server = FakeServer()
+    # Update with a stale version produces a CONFLICT envelope.
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, DetailScreen))
+        await pilot.press("e")
+        await wait_until(lambda: isinstance(app.screen, FormScreen))
+        await pilot.pause()
+        # Simulate a race: the record changed behind the TUI's back.
+        server.records["r1"]["version"] = "v1-conflict"
+        app.screen.query_one("#field-category").value = "Dining"
+        await pilot.press("ctrl+s")
+        await wait_until(lambda: server.bodies)
+        await pilot.pause()
+        # The form stays open and shows the conflict; nothing crashes.
+        assert isinstance(app.screen, FormScreen)
+        assert "CONFLICT" in str(app.screen.query_one("#form-error").render())

@@ -59,9 +59,10 @@ def test_table_cells_walk_dotted_paths_and_fall_back_to_payload():
     assert "INR" in rendered
 
 
-def test_record_without_id_renders_scalars_and_nested_sections():
+def test_record_plain_output_is_stable_when_piped():
+    """Piped output keeps the plain labeled-section rendering byte-stable."""
     stream = io.StringIO()
-    stream.isatty = lambda: True  # force table mode
+    stream.isatty = lambda: False  # piped: plain text, never Rich
     old_stdout = sys.stdout
     sys.stdout = stream
     try:
@@ -76,7 +77,7 @@ def test_record_without_id_renders_scalars_and_nested_sections():
                 },
                 "meta": {"apiVersion": 1, "requestId": "r"},
             },
-            None,
+            "table",
         )
         rendered = stream.getvalue()
     finally:
@@ -90,6 +91,28 @@ def test_record_without_id_renders_scalars_and_nested_sections():
 
 def test_record_with_nested_settings_renders_dotted_labels():
     stream = io.StringIO()
+    stream.isatty = lambda: False
+    old_stdout = sys.stdout
+    sys.stdout = stream
+    try:
+        output.print_record_result(
+            {
+                "success": True,
+                "data": {"version": "v1-x", "settings": {"monthlyBudget": 25000}},
+                "meta": {"apiVersion": 1, "requestId": "r"},
+            },
+            "table",
+        )
+        rendered = stream.getvalue()
+    finally:
+        sys.stdout = old_stdout
+    assert "version" in rendered
+    assert "settings.monthlyBudget: 25000" in rendered
+
+
+def test_record_on_tty_renders_via_rich():
+    """On a terminal, records render through Rich with the same values."""
+    stream = io.StringIO()
     stream.isatty = lambda: True
     old_stdout = sys.stdout
     sys.stdout = stream
@@ -100,13 +123,13 @@ def test_record_with_nested_settings_renders_dotted_labels():
                 "data": {"version": "v1-x", "settings": {"monthlyBudget": 25000}},
                 "meta": {"apiVersion": 1, "requestId": "r"},
             },
-            None,
+            "table",
         )
         rendered = stream.getvalue()
     finally:
         sys.stdout = old_stdout
-    assert "version" in rendered
-    assert "settings.monthlyBudget: 25000" in rendered
+    assert "v1-x" in rendered
+    assert "25000" in rendered
 
 
 def test_machine_output_detection(monkeypatch):

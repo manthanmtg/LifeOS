@@ -48,6 +48,17 @@ def emit_json_error(envelope: dict[str, Any]) -> None:
     sys.stderr.write("\n")
 
 
+def spinner(message: str):
+    """A Rich spinner on stderr while a network call runs.
+
+    A no-op context manager when stderr is not a terminal; machine mode
+    and pipes are never touched.
+    """
+    from . import render
+
+    return render.spinner(message)
+
+
 def render_table(
     rows: list[dict[str, Any]],
     columns: list[str],
@@ -55,39 +66,77 @@ def render_table(
     stream=None,
 ) -> None:
     stream = stream or sys.stdout
+    if _rich_enabled(stream):
+        # Rich path (interactive terminals only): same pre-computed cells,
+        # themed presentation.
+        from . import render
+
+        render.rich_table(
+            [_row_cells(row, columns) for row in rows],
+            columns,
+            footer,
+            stream=stream,
+        )
+        return
+    _render_table_plain(rows, columns, footer, stream)
+
+
+def _rich_enabled(stream) -> bool:
+    try:
+        import rich  # noqa: F401
+
+        from . import render
+
+        return render.wants_rich(stream)
+    except ImportError:  # pragma: no cover - rich is a hard dependency
+        return False
+
+
+def _row_cells(row: dict[str, Any], columns: list[str]) -> list[str]:
+    return [cell_text(row, column) for column in columns]
+
+
+def cell_text(row: dict[str, Any], column: str) -> str:
+    """One table cell as display text (shared by plain and Rich output
+    and the TUI tables, so all surfaces show identical content)."""
+    value: Any = row
+    if "." in column:
+        # Dotted columns walk into nested dicts (payload.date,
+        # settings.monthlyBudget, …).
+        for part in column.split("."):
+            value = value.get(part) if isinstance(value, dict) else None
+            if value is None:
+                break
+    else:
+        value = row.get(column)
+        if value is None and isinstance(row.get("payload"), dict):
+            # Bare column names fall back to the record payload so
+            # older catalogs without dotted paths still render.
+            value = row["payload"].get(column)
+    if isinstance(value, (dict, list)):
+        value = json.dumps(value)
+    text = escape_text("" if value is None else str(value))
+    if len(text) > 40:
+        text = text[:37] + "..."
+    return text
+
+
+def _render_table_plain(
+    rows: list[dict[str, Any]],
+    columns: list[str],
+    footer: str | None,
+    stream,
+) -> None:
     if not rows:
         stream.write("(no results)\n")
         if footer:
             stream.write(footer + "\n")
         return
 
-    def cell(row: dict[str, Any], column: str) -> str:
-        value: Any = row
-        if "." in column:
-            # Dotted columns walk into nested dicts (payload.date,
-            # settings.monthlyBudget, …).
-            for part in column.split("."):
-                value = value.get(part) if isinstance(value, dict) else None
-                if value is None:
-                    break
-        else:
-            value = row.get(column)
-            if value is None and isinstance(row.get("payload"), dict):
-                # Bare column names fall back to the record payload so
-                # older catalogs without dotted paths still render.
-                value = row["payload"].get(column)
-        if isinstance(value, (dict, list)):
-            value = json.dumps(value)
-        text = escape_text("" if value is None else str(value))
-        if len(text) > 40:
-            text = text[:37] + "..."
-        return text
+    cells = [_row_cells(row, columns) for row in rows]
 
     widths = [len(c) for c in columns]
-    cells = []
-    for row in rows:
-        line = [cell(row, c) for c in columns]
-        cells.append(line)
+    for line in cells:
         for index, text in enumerate(line):
             widths[index] = max(widths[index], len(text))
 
@@ -156,6 +205,15 @@ def print_record_result(
         sys.stdout.write(f"{json.dumps(data, default=str)}\n")
         return
 
+    from . import render
+
+    if render.wants_rich():
+        render.rich_record(data)
+        return
+    _print_record_plain(data)
+
+
+def _print_record_plain(data: dict[str, Any]) -> None:
     # Render every scalar top-level field as a column so records without
     # id/version (defaults, summary, settings-get) still show real values;
     # nested dicts and lists become labeled sections underneath.
