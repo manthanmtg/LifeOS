@@ -148,7 +148,42 @@ When adding a new module, ensure both its `Widget.tsx` and `AdminView.tsx` follo
 
 ### CLI (lifeos)
 
-The repo ships a Python CLI (`cli/`, package `lifeos`) backed by first-party server routes (`/api/cli/v1/*`). Full agent-facing usage guide: `cli/README.md` ("Using the CLI as an automation or agent"). Wire contract as implemented: `docs/cli-api.md` — that document and `cli/README.md` are authoritative; `cli_plan/` is the original design plan and is stale where noted.
+Design contract, motivated by the [Harness CLI announcement](https://www.harness.io/blog/announcing-harness-cli) — **no deviation**:
+
+1. **One binary, one grammar, one auth flow.** Every command is
+   `lifeos <verb> <noun> [identifier] [flags]` with the core verbs
+   `list`, `get`, `create`, `update`, `delete` plus named `run` actions.
+   New module surfaces plug into that grammar; never add a second CLI, a
+   parallel flag style, or a separate auth pattern for a module.
+2. **The surface is self-describing.** `lifeos modules`, `lifeos describe
+RESOURCE [ACTION]`, `--help` at every level, Levenshtein-based
+   "did you mean" suggestions on typos, and `GET /api/cli/v1/capabilities`
+   as the machine-readable action graph. Nothing is hidden; nothing fails silently —
+   every error carries a code, a message and a hint.
+3. **Closed, enumerable grammar for agents.** An agent can exhaustively
+   enumerate every verb/action from the catalog. `lifeos fuzzy` is a
+   human affordance only — machine callers must use the closed grammar with
+   `--format json` and stable field names.
+4. **Stable output contracts.** `--format` on every command; JSON success to
+   stdout, the error envelope to stderr with empty stdout; lists carry
+   `meta.nextCursor`; unknown server fields are tolerated.
+5. **Deterministic exit codes** (0, 2–9, 130) so callers can tell a rejected
+   operation (7) from a failed write (6) from transport (9).
+6. **Same guardrails as the UI.** Every CLI call flows through the same
+   dispatcher checks — feature flag, bearer PAT, catalog eligibility, module
+   enablement, token mode — the CLI never gets a permission path the browser
+   doesn't have. Structured rollout logs (`logCliAccess`) cover every call.
+7. **Self-upgrading.** `lifeos update-self` fetches install-info from the
+   configured server, verifies the published SHA-256 and reinstalls in
+   place; the wheel ships with the app (`public/cli/`), so server and client
+   upgrade together.
+
+The repo ships a Python CLI (`cli/`, package and binary `lifeos`) backed by
+first-party server routes (`/api/cli/v1/*`). Full agent-facing usage guide:
+`cli/README.md` ("Using the CLI as an automation or agent"). Wire contract as
+implemented: `docs/cli-api.md` — that document and `cli/README.md` are
+authoritative; `cli_plan/` is the original design plan and is stale where
+noted.
 
 **File map**
 
@@ -158,8 +193,8 @@ The repo ships a Python CLI (`cli/`, package `lifeos`) backed by first-party ser
 - `src/lib/cli/version.ts` — version digests, keyset cursors, `stripUndefinedDeep` (BSON writes `undefined` as null; stripping keeps digests stable across round trips).
 - `src/lib/cli/adapters/expenses.ts` / `adapters/content.ts` — wave-A expenses actions and generic wave-B content CRUD.
 - `src/app/api/cli/v1/*`, `src/app/api/admin/cli-token/route.ts`, `src/app/api/cli/{wheel,install-info}/route.ts` — routes; `src/proxy.ts` routes the two boundaries before dev-bypass/CSRF handling.
-- `src/components/settings/CliAccessSettings.tsx` — Settings → CLI panel; hidden when the feature is disabled.
-- `public/cli/` — committed wheel + sdist served by the app; `cli/` — the Python client.
+- `src/components/settings/CliAccessSettings.tsx` — Settings → CLI panel (token lifecycle + install/update help modal); hidden when the feature is disabled.
+- `public/cli/` — committed wheel + sdist served by the app; `cli/` — the Python client (`auth`, `commands`, `config`, `errors`, `fuzzy`, `http`, `output`, `update`).
 
 **Test commands**
 
@@ -172,8 +207,11 @@ The repo ships a Python CLI (`cli/`, package `lifeos`) backed by first-party ser
 1. Moving an action from `planned` to `available` requires, in the same change: the adapter handler, the catalog descriptor (input schema, filters, requirements), and tests covering happy path + failure modes. `available` actions must resolve to exactly one handler and vice versa.
 2. New registry modules must get a catalog entry in the same PR (registry-parity test fails otherwise).
 3. `planned`/`ineligible` actions always carry a concrete `reason`; ineligible ones also carry a browser `uiHint`.
-4. The client version in `src/lib/cli/release.ts` must match `cli/pyproject.toml` **and** the committed artifacts in `public/cli/` — after a version bump run `cd cli && python -m build && cp dist/* ../public/cli/` or the release test fails.
+4. The client version in `src/lib/cli/release.ts` must match `cli/pyproject.toml` (and `lifeos.__version__`, test-pinned) **and** the committed artifacts in `public/cli/` — after a version bump run `cd cli && python -m build && cp dist/* ../public/cli/` or the release test fails.
 5. Never log or echo record values, Authorization headers or token responses; rollout logs carry only ids, codes, status and duration.
+6. **Naming contract.** The package, console script and binary are `lifeos`; the single source of truth is `cli/pyproject.toml` `[project.scripts]`. Renaming requires coordinated updates (pyproject, keyring service name, docs, server hints, this section) plus a client version bump so `update-self` propagates it — never rename ad-hoc.
+7. **Client grammar/output changes ship together.** Any change to the grammar, flags, output shapes or exit codes requires, in the same PR: a client version bump, refreshed `public/cli/` artifacts, and matching updates to `cli/README.md` and `docs/cli-api.md`. The wheel ships inside the app, so one commit keeps server routes and client artifacts in lockstep.
+8. **Fuzzy must stay enumerable.** Fuzzy command entries may only surface verbs/actions that exist in the catalog (for humans); they never become a second machine-callable grammar and never bypass dispatch eligibility checks.
 
 ## Code Style
 

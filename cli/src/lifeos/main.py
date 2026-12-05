@@ -30,6 +30,28 @@ from .errors import (
 )
 from .http import CliHttpClient
 
+# Grammar choices for local "did you mean" suggestions (Harness-style).
+_SUBCOMMANDS = (
+    "auth",
+    "modules",
+    "describe",
+    "list",
+    "get",
+    "create",
+    "update",
+    "delete",
+    "run",
+    "fuzzy",
+    "update-self",
+)
+
+
+def _did_you_mean(token: str, choices: tuple[str, ...] = _SUBCOMMANDS) -> str | None:
+    import difflib
+
+    matches = difflib.get_close_matches(token, choices, n=1, cutoff=0.5)
+    return matches[0] if matches else None
+
 
 def _hint_for(message: str) -> str:
     """A concrete next step for common argparse failures."""
@@ -56,6 +78,17 @@ class HintArgumentParser(argparse.ArgumentParser):
     def error(self, message: str) -> None:  # type: ignore[override]
         self.print_usage(sys.stderr)
         text = f"{self.prog}: error: {message}\n"
+        lowered = message.lower()
+        if "invalid choice" in lowered:
+            # Harness-style suggestion: quote the bad value, offer the
+            # closest grammar choice.
+            import re
+
+            match = re.search(r"invalid choice: '?([^' ]+)'?", lowered)
+            if match:
+                suggestion = _did_you_mean(match.group(1))
+                if suggestion:
+                    text += f"\ndid you mean 'lifeos {suggestion}'?\n"
         hint = _hint_for(message)
         if hint:
             text += f"hint: {hint}\n"

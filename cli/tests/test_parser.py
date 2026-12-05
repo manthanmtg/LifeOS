@@ -36,6 +36,19 @@ def test_unknown_subcommand_choice_points_to_modules(capsys):
     assert "modules" in err
 
 
+def test_unknown_subcommand_gets_did_you_mean_suggestion(capsys):
+    """Harness-style Levenshtein suggestion on grammar typos."""
+    parser = build_parser()
+    with pytest.raises(SystemExit):
+        parser.parse_known_args(["fuzzyy"])
+    err = capsys.readouterr().err
+    assert "did you mean 'lifeos fuzzy'?" in err
+    with pytest.raises(SystemExit):
+        build_parser().parse_known_args(["describ"])
+    err = capsys.readouterr().err
+    assert "did you mean 'lifeos describe'?" in err
+
+
 def test_help_shows_usage_and_examples(capsys):
     parser = build_parser()
     with pytest.raises(SystemExit) as excinfo:
