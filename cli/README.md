@@ -131,8 +131,26 @@ Follow this order and nothing requires reading source code:
 - `lifeos get RESOURCE ID`
 - `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
+- `lifeos fuzzy` — interactive command finder (see below)
 
 Updates and deletes use the observed `version` token. Interactive sessions fetch and confirm it; headless scripts must pass `--version` explicitly. Destructive commands require `--yes` when input or output is redirected.
+
+## Fuzzy command finder
+
+```sh
+lifeos fuzzy
+```
+
+Opens an interactive picker over a curated list of command templates.
+Type a fuzzy query — typos are tolerated and each candidate shows its
+confidence score. `Tab` loads the best match into the editable line with
+unfilled values shown as `<PLACEHOLDER>`s (`Tab` again cycles to the
+next-best match); edit the values with normal cursor keys and `Enter`
+runs the line in-process, showing normal output and exiting with the
+command's exit code. Enter with an unfilled `<...>` placeholder is
+refused with a hint. `Esc`/`Ctrl-C` quits without running anything.
+`fuzzy` is interactive-only: piped stdin/stdout (agents, CI) get a
+clear error instead — use `lifeos modules` and the plain verbs there.
 
 ## Updating
 

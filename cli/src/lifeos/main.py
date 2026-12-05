@@ -224,6 +224,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Report availability without installing.",
     )
 
+    sub.add_parser(
+        "fuzzy",
+        help="Interactive fuzzy command finder: search, Tab to fill, Enter to run.",
+        parents=[common],
+        epilog=(
+            "example: lifeos fuzzy\n"
+            "type a fuzzy query (typos ok), Tab accepts the best match into the\n"
+            "line with <PLACEHOLDER>s, edit it, Enter runs it. Tab again cycles\n"
+            "to the next-best match; Esc quits without running anything."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+
     return parser
 
 
@@ -350,6 +363,12 @@ def main(argv: list[str] | None = None) -> int:
             from . import update
 
             return update.cmd_update_self(args)
+
+        # Fuzzy finder is interactive-only and needs no credential or server.
+        if args.command == "fuzzy":
+            from . import fuzzy
+
+            return fuzzy.cmd_fuzzy(args)
 
         credentials = resolve_credentials(
             select_profile(getattr(args, "profile", None)), getattr(args, "server", None)
