@@ -97,7 +97,8 @@ Rules:
 
 `settings-migration.ts` normalizes old shapes (flat `string[]` categories →
 objects with empty subcategory lists) on read; unknown fields preserved.
-`monthlyBudget`, `defaultCurrency`, `numberFormat`, `defaultAccount` kept.
+`monthlyBudget`, `defaultCurrency`, `numberFormat` kept; `defaultAccount` is
+new (defaults to `UPI`, matching the schema default).
 
 ### Tabs
 
