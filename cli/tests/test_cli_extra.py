@@ -63,6 +63,109 @@ def test_build_input_generic_action_rejects_flags() -> None:
     assert "generic JSON action" in str(error.value)
 
 
+# ---------------------------------------------------------------------------
+# Missing-input hint (create/update without flags or --input)
+
+
+def _action_entry(**overrides) -> dict:
+    entry: dict = {"name": "create", "verb": "create", "state": "available"}
+    entry.update(overrides)
+    return entry
+
+
+def test_missing_input_error_lists_typed_flags() -> None:
+    entry = _action_entry(
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "amount": {"type": "number"},
+                "description": {"type": "string"},
+                "category": {"type": "string"},
+                "type": {"type": "string", "enum": ["income", "expense"]},
+                "tags": {"type": "array"},
+            },
+            "required": ["amount", "description", "category"],
+        },
+        examples=[
+            {
+                "title": "Create an expense",
+                "command": 'lifeos create expenses --amount 180 --description "Lunch"',
+            }
+        ],
+    )
+    error = commands.missing_input_error("create", "expenses", entry)
+    assert error.exit_code == 2
+    text = str(error)
+    assert "`create` on `expenses` needs input" in text
+    assert "--amount <number>, --description <text>, --category <text>" in text
+    assert "--type <income|expense>" in text
+    assert "--tag <value> (repeatable)" in text
+    assert "Example: lifeos create expenses --amount 180" in text
+    assert "lifeos describe expenses create" in text
+
+
+def test_missing_input_error_generic_resource() -> None:
+    entry = _action_entry(
+        inputSchema={
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "note": {"type": "string"}},
+            "required": ["title"],
+        }
+    )
+    text = str(commands.missing_input_error("create", "whiteboard", entry))
+    assert "`create` on `whiteboard` needs input." in text
+    assert "Required fields: title" in text
+    assert "lifeos create whiteboard --input FILE|-" in text
+    assert "lifeos describe whiteboard create" in text
+    assert "Example:" not in text
+
+
+def test_missing_input_error_bare_schema_falls_back() -> None:
+    """Minimal schemas (like the v1 fixture) still produce a usable hint."""
+    entry = _action_entry(inputSchema={"type": "object"})
+    text = str(commands.missing_input_error("create", "expenses", entry))
+    assert "typed flags or --input FILE|-" in text
+    assert "Required" not in text
+    assert "lifeos describe expenses create" in text
+
+
+def test_missing_input_error_skips_non_string_examples() -> None:
+    entry = _action_entry(
+        inputSchema={"type": "object", "required": ["x"], "properties": {}},
+        examples=[{"title": "no command here"}],
+    )
+    text = str(commands.missing_input_error("create", "whiteboard", entry))
+    assert "Required fields: x" in text
+    assert "Example:" not in text
+
+
+def test_create_missing_input_hint_end_to_end(fake_keyring, monkeypatch) -> None:
+    """`create expenses` with no input exits 2 and names the fields."""
+    monkeypatch.setenv("LIFEOS_SERVER", ORIGIN)
+    monkeypatch.setenv("LIFEOS_TOKEN", VALID_TOKEN)
+    server_argv(None, None)
+    server = FakeServer()
+    server.capabilities["data"]["resources"][0]["actions"][2]["inputSchema"] = {
+        "type": "object",
+        "properties": {
+            "amount": {"type": "number"},
+            "description": {"type": "string"},
+            "category": {"type": "string"},
+        },
+        "required": ["amount", "description", "category"],
+    }
+    monkeypatch.setattr(
+        "lifeos.main.CliHttpClient",
+        lambda origin, token: CliHttpClient(origin, token, transport=server.transport()),
+    )
+
+    code, out, err = run_main(["--format", "json", "create", "expenses"])
+    assert code == 2
+    assert out == ""
+    assert "--amount <number>" in err
+    assert "lifeos describe expenses create" in err
+
+
 def test_load_input_object_from_file(tmp_path: Path) -> None:
     path = tmp_path / "input.json"
     path.write_text('{"category": "Food"}', encoding="utf-8")

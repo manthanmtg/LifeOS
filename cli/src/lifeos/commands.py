@@ -157,6 +157,106 @@ def build_input(
     return generic if generic is not None else typed
 
 
+def _schema_usage_type(prop: Any) -> str:
+    """Render a JSON-Schema property as a short usage placeholder."""
+    if not isinstance(prop, dict):
+        return "<value>"
+    enum = prop.get("enum")
+    if isinstance(enum, list) and enum:
+        return "<" + "|".join(str(value) for value in enum) + ">"
+    kind = prop.get("type")
+    if isinstance(kind, list):
+        kind = kind[0] if kind else None
+    if kind == "number":
+        return "<number>"
+    if kind == "integer":
+        return "<int>"
+    if kind == "boolean":
+        return "<bool>"
+    if kind == "array":
+        return "<value>"
+    return "<text>"
+
+
+def _schema_field_usage(
+    resource: str,
+    field: str,
+    props: dict[str, Any],
+    field_to_flag: dict[str, str],
+    repeatable: set[str],
+) -> str:
+    flag = field_to_flag.get(field) or "--" + field.replace("_", "-")
+    placeholder = _schema_usage_type(props.get(field))
+    return f"{flag} {placeholder} (repeatable)" if field in repeatable else f"{flag} {placeholder}"
+
+
+def missing_input_error(
+    verb: str,
+    resource: str,
+    action_entry: dict[str, Any],
+) -> LocalError:
+    """Build the actionable "this mutation needs input" error.
+
+    Uses the action's inputSchema (required/properties), the typed flag map
+    for the resource, and a catalog example when available, so the error
+    names the fields instead of just the input modes.
+    """
+    schema = action_entry.get("inputSchema")
+    required: list[str] = []
+    props: dict[str, Any] = {}
+    if isinstance(schema, dict):
+        if isinstance(schema.get("required"), list):
+            required = [str(field) for field in schema["required"]]
+        if isinstance(schema.get("properties"), dict):
+            props = schema["properties"]
+
+    flag_map = RESOURCE_FLAG_MAP.get(resource) or {}
+    field_to_flag = {field: flag for flag, (field, _kind) in flag_map.items()}
+    repeatable = {
+        field for _flag, (field, kind) in flag_map.items() if kind == "repeat-string"
+    }
+
+    if flag_map:
+        lines = [
+            f"`{verb}` on `{resource}` needs input: "
+            "provide typed flags or --input FILE|-."
+        ]
+    else:
+        lines = [f"`{verb}` on `{resource}` needs input."]
+
+    if required and flag_map:
+        lines.append(
+            "Required: "
+            + ", ".join(
+                _schema_field_usage(resource, f, props, field_to_flag, repeatable)
+                for f in required
+            )
+        )
+    elif required:
+        lines.append("Required fields: " + ", ".join(required))
+
+    optional = [field for field in props if field not in required]
+    if optional and flag_map:
+        lines.append(
+            "Optional: "
+            + ", ".join(
+                _schema_field_usage(resource, f, props, field_to_flag, repeatable)
+                for f in optional
+            )
+        )
+
+    if not flag_map:
+        lines.append(f"Send a JSON object: `lifeos {verb} {resource} --input FILE|-`")
+
+    for example in action_entry.get("examples") or []:
+        command = example.get("command")
+        if command:
+            lines.append(f"Example: {command}")
+            break
+    lines.append(f"Full field list: `lifeos describe {resource} {verb}`")
+    return LocalError(2, "\n".join(lines))
+
+
 def filters_from_args(
     declared: list[str],
     pairs: list[tuple[str, str]],
@@ -487,7 +587,7 @@ def cmd_mutate(args, client, verb: str) -> int:
             resource, verb, dict(getattr(args, "flags", {}) or {}), getattr(args, "input", None)
         )
         if action_entry.get("inputSchema") and not input_obj:
-            raise LocalError(2, f"`{verb}` requires input: typed flags or --input FILE|-.")
+            raise missing_input_error(verb, resource, action_entry)
 
     input_version = None
     if isinstance(input_obj, dict) and "version" in input_obj:
