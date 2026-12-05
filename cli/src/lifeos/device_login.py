@@ -56,9 +56,11 @@ def run_device_login(args) -> int:
     device_code = _generate_device_code()
     user_code = _generate_user_code()
 
+    # No bearer credential exists yet: the client omits Authorization
+    # entirely (no empty `Bearer` header that strict middlewares refuse).
     from .http import CliHttpClient
 
-    client = CliHttpClient(str(origin), "")
+    client = CliHttpClient(str(origin))
     try:
         start_data = _start(client, str(origin), device_code, user_code)
         token = _poll_until_done(client, device_code, start_data)

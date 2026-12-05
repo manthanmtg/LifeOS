@@ -66,26 +66,33 @@ def parse_envelope(payload: Any) -> Any:
 
 
 class CliHttpClient:
-    """Origin-bound client over httpx."""
+    """Origin-bound client over httpx.
+
+    ``token`` may be empty/None for pre-auth endpoints (device login):
+    the Authorization header is omitted entirely rather than sent as an
+    empty ``Bearer`` value that strict middlewares refuse.
+    """
 
     def __init__(
         self,
         origin: str,
-        token: str,
+        token: str | None = None,
         transport: httpx.BaseTransport | None = None,
         clock=time.monotonic,
         sleep=time.sleep,
     ) -> None:
         self._origin = origin.rstrip("/")
-        self._token = token
+        self._token = token or ""
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+            "X-LifeOS-CLI-Version": str(SUPPORTED_API_MAJOR),
+        }
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
         self._client = httpx.Client(
             base_url=self._origin,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "User-Agent": USER_AGENT,
-                "Accept": "application/json",
-                "X-LifeOS-CLI-Version": str(SUPPORTED_API_MAJOR),
-            },
+            headers=headers,
             timeout=httpx.Timeout(
                 connect=CONNECT_TIMEOUT, read=READ_TIMEOUT, write=WRITE_TIMEOUT, pool=READ_TIMEOUT
             ),

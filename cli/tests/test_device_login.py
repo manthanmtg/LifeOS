@@ -97,12 +97,20 @@ class Harness:
                 )
             raise AssertionError(path)
 
-        def client_factory(origin, token):
-            return real_client(origin, token, transport=httpx.MockTransport(handler))
+        def client_factory(origin, token=None):
+            # Header recording rides on the mock transport.
+            def recording_handler(request: httpx.Request):
+                self.request_headers.append(dict(request.headers))
+                return handler(request)
+
+            return real_client(
+                origin, token, transport=httpx.MockTransport(recording_handler)
+            )
 
         monkeypatch.setattr(http_module, "CliHttpClient", client_factory)
 
         self.opened_urls: list[str] = []
+        self.request_headers: list[dict[str, str]] = []
 
         def open_browser(url: str, *args, **kwargs):
             self.opened_urls.append(url)
@@ -121,6 +129,9 @@ def test_device_login_saves_the_credential(
     code = device_login.run_device_login(args)
 
     assert code == 0
+    # Pre-auth requests carry no Authorization header at all — not even an
+    # empty `Bearer ` value that strict middlewares refuse.
+    assert harness.request_headers[0].get("authorization") is None
     # The start carried a well-formed private code and user code.
     assert sequence.starts[0]["deviceCode"] != VALID_TOKEN
     assert len(sequence.starts[0]["deviceCode"]) == 43
@@ -187,7 +198,7 @@ def test_device_login_surfaces_server_rejection(monkeypatch, fake_keyring, isola
     monkeypatch.setattr(
         http_module,
         "CliHttpClient",
-        lambda origin, token: real_client(
+        lambda origin, token=None: real_client(
             origin, token, transport=httpx.MockTransport(no_key_handler)
         ),
     )
