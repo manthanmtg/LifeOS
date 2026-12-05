@@ -46,6 +46,12 @@ export interface ExpenseSettings {
   numberFormat: "western" | "indian";
   theme: ExpenseThemeId;
   monthStartDay: number;
+  /**
+   * Highest CATEGORY_SEED_REV whose default categories were merged into
+   * `categories`. Absent (treated as 0) in settings saved before the
+   * migration existed; bumped automatically on the next load.
+   */
+  defaultsMergedRev?: number;
   [key: string]: unknown;
 }
 
@@ -105,23 +111,200 @@ export interface Prediction {
 }
 
 export const DEFAULT_CATEGORIES: CategoryConfig[] = [
-  { name: "Housing", subcategories: ["Rent", "Mortgage", "Repairs"] },
-  { name: "Food", subcategories: ["Groceries", "Dining Out", "Delivery"] },
-  { name: "Transportation", subcategories: ["Fuel", "Transit", "Rideshare"] },
-  { name: "Utilities", subcategories: ["Electricity", "Water", "Internet"] },
-  { name: "Entertainment", subcategories: ["Movies", "Games", "Events"] },
-  { name: "Tech/Recurring", subcategories: [] },
-  { name: "Health", subcategories: ["Pharmacy", "Doctor", "Fitness"] },
-  { name: "Shopping", subcategories: [] },
-  { name: "Education", subcategories: [] },
-  { name: "Travel", subcategories: ["Flights", "Hotels", "Local"] },
-  { name: "Insurance", subcategories: [] },
-  { name: "Investments", subcategories: [] },
-  { name: "Subscriptions", subcategories: ["Streaming", "Software"] },
-  { name: "Personal Care", subcategories: [] },
-  { name: "Gifts/Donations", subcategories: [] },
-  { name: "Taxes", subcategories: [] },
-  { name: "Business Expenses", subcategories: [] },
-  { name: "Home Maintenance", subcategories: [] },
+  {
+    name: "Housing",
+    subcategories: [
+      "Rent",
+      "Mortgage",
+      "Property Tax",
+      "Repairs",
+      "Furnishing",
+      "Security Deposit",
+    ],
+  },
+  {
+    name: "Food",
+    subcategories: [
+      "Groceries",
+      "Dining Out",
+      "Delivery",
+      "Coffee & Tea",
+      "Snacks",
+      "Bakery",
+    ],
+  },
+  {
+    name: "Transportation",
+    subcategories: [
+      "Fuel",
+      "Public Transit",
+      "Rideshare",
+      "Parking",
+      "Tolls",
+      "Vehicle Maintenance",
+    ],
+  },
+  {
+    name: "Utilities",
+    subcategories: [
+      "Electricity",
+      "Water",
+      "Gas",
+      "Internet",
+      "Mobile Bill",
+      "Waste Disposal",
+    ],
+  },
+  {
+    name: "Entertainment",
+    subcategories: [
+      "Movies",
+      "Games",
+      "Events",
+      "Concerts",
+      "Nightlife",
+      "Sports",
+    ],
+  },
+  {
+    name: "Tech/Recurring",
+    subcategories: [
+      "Gadgets",
+      "Cloud Storage",
+      "Domains & Hosting",
+      "App Purchases",
+      "Device Repairs",
+    ],
+  },
+  {
+    name: "Health",
+    subcategories: [
+      "Pharmacy",
+      "Doctor",
+      "Dentist",
+      "Lab Tests",
+      "Fitness",
+      "Therapy",
+      "Eyecare",
+    ],
+  },
+  {
+    name: "Shopping",
+    subcategories: [
+      "Clothing",
+      "Electronics",
+      "Home Goods",
+      "Beauty",
+      "Accessories",
+    ],
+  },
+  {
+    name: "Education",
+    subcategories: [
+      "Tuition",
+      "Courses",
+      "Books",
+      "Supplies",
+      "Certifications",
+    ],
+  },
+  {
+    name: "Travel",
+    subcategories: [
+      "Flights",
+      "Hotels",
+      "Trains & Buses",
+      "Local Transport",
+      "Activities",
+      "Visa & Fees",
+    ],
+  },
+  {
+    name: "Insurance",
+    subcategories: ["Health", "Life", "Vehicle", "Home", "Travel"],
+  },
+  {
+    name: "Investments",
+    subcategories: [
+      "Mutual Funds",
+      "Stocks",
+      "Crypto",
+      "Retirement",
+      "Fixed Deposits",
+      "Gold",
+    ],
+  },
+  {
+    name: "Subscriptions",
+    subcategories: [
+      "Streaming",
+      "Music",
+      "Software",
+      "News",
+      "Cloud Storage",
+      "Memberships",
+    ],
+  },
+  {
+    name: "Personal Care",
+    subcategories: ["Grooming", "Salon & Spa", "Skincare", "Hygiene"],
+  },
+  {
+    name: "Gifts/Donations",
+    subcategories: ["Gifts", "Charity", "Religious", "Celebrations"],
+  },
+  {
+    name: "Taxes",
+    subcategories: [
+      "Income Tax",
+      "Property Tax",
+      "VAT/GST",
+      "Professional Tax",
+      "Penalties",
+    ],
+  },
+  {
+    name: "Business Expenses",
+    subcategories: [
+      "Tools & Software",
+      "Travel",
+      "Client Meals",
+      "Office Supplies",
+      "Contractors",
+      "Marketing",
+    ],
+  },
+  {
+    name: "Home Maintenance",
+    subcategories: [
+      "Repairs",
+      "Cleaning",
+      "Pest Control",
+      "Plumbing",
+      "Electrical",
+      "Gardening",
+    ],
+  },
+  {
+    name: "Childcare",
+    subcategories: ["School Fees", "Toys", "Babysitting", "Activities"],
+  },
+  {
+    name: "Pet Care",
+    subcategories: ["Pet Food", "Vet", "Grooming", "Supplies"],
+  },
+  {
+    name: "Loans & Debt",
+    subcategories: ["EMI", "Credit Card Payment", "Interest", "Late Fees"],
+  },
+  {
+    name: "Fees & Charges",
+    subcategories: [
+      "Bank Fees",
+      "ATM Charges",
+      "Convenience Fees",
+      "Penalties",
+    ],
+  },
   { name: "Other", subcategories: [] },
 ];

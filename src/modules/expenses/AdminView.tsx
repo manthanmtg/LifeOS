@@ -24,6 +24,7 @@ import { useExpenseData } from "./hooks/useExpenseData";
 import {
   normalizeExpenseSettings,
   DEFAULT_EXPENSE_SETTINGS,
+  CATEGORY_SEED_REV,
 } from "./lib/settings-migration";
 
 // Dynamic imports for tabs with explicit types
@@ -78,6 +79,26 @@ export default function ExpensesAdminView() {
   useEffect(() => {
     if (sweep.result) void refetch();
   }, [refetch, sweep.result]);
+
+  // One-time persistence of the category seed migration: merge default
+  // categories/subcategories into saved settings and stamp the revision so
+  // later category deletions stick. Read paths normalize on the fly either
+  // way; this just makes the merged state durable.
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    const storedRev =
+      typeof rawSettings.defaultsMergedRev === "number" &&
+      Number.isFinite(rawSettings.defaultsMergedRev)
+        ? rawSettings.defaultsMergedRev
+        : 0;
+    if (storedRev >= CATEGORY_SEED_REV) return;
+    void updateSettings({
+      categories: settings.categories,
+      defaultsMergedRev: CATEGORY_SEED_REV,
+    });
+    // Runs once per mount after settings load; skipped when already migrated.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsLoaded]);
 
   const tabs = [
     { id: "dashboard", label: "Overview", icon: LayoutDashboard },

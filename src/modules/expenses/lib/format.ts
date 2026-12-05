@@ -82,6 +82,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   "Home Maintenance": "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
   Childcare: "bg-success/15 text-success border-success/20",
   "Pet Care": "bg-warning/15 text-warning border-warning/20",
+  "Loans & Debt": "bg-danger/15 text-danger border-danger/20",
+  "Fees & Charges": "bg-warning/15 text-warning border-warning/20",
 };
 
 const DYNAMIC_COLORS = [
