@@ -395,20 +395,35 @@ def render(
     """The picker screen as plain lines (truncated to terminal width)."""
     width = shutil.get_terminal_size().columns
     lines = [
-        "lifeos fuzzy — type to search, Tab to accept, Enter to run",
+        " LIFEOS  /  COMMAND FINDER",
         query_line,
     ]
-    for index, (score, command) in enumerate(ranked):
+    capacity = max(1, min(MAX_RESULTS, shutil.get_terminal_size().lines - 4))
+    start = max(0, min(selected - capacity + 1, len(ranked) - capacity))
+    for index in range(start, min(start + capacity, len(ranked))):
+        score, command = ranked[index]
         marker = ">" if index == selected else " "
         pct = f"{int(round(score * 100)):3d}%" if score < 1.0 else "    "
         lines.append(f"{marker} {pct}  {command.text}")
+    if not ranked:
+        lines.append("  No matches. Try a different search.")
     lines.append(footer)
     return [line[: width - 1] for line in lines]
 
 
 def draw(out, lines: list[str]) -> int:
     """Paint the screen; returns the number of physical lines drawn."""
-    out.write("\r\x1b[J" + "\n".join(lines))
+    styled = []
+    for index, line in enumerate(lines):
+        if index == 0:
+            styled.append(f"\x1b[1;36m{line}\x1b[0m")
+        elif index == len(lines) - 1:
+            styled.append(f"\x1b[2m{line}\x1b[0m")
+        elif index >= 2 and line.startswith("> "):
+            styled.append(f"\x1b[1;36m{line}\x1b[0m")
+        else:
+            styled.append(line)
+    out.write("\r\x1b[J" + "\r\n".join(styled))
     out.flush()
     return len(lines)
 
@@ -437,17 +452,21 @@ def picker_loop(out, read=read_key) -> str | None:
     previous_resize = signal.signal(signal.SIGWINCH, handle_resize)
     try:
         while True:
+            if drawn:
+                erase(out, drawn)
             drawn = draw(out, render(_query_line(editor), ranked, selected, footer))
             key = read()
             if key == "CTRL-C" or key == "ESC" or key == "CTRL-D":
+                erase(out, drawn)
                 return None
             if key == "TAB":
                 if not ranked:
                     footer = "no match — keep typing, or Esc to quit"
                     continue
-                fill_state = choose_fill_index(
-                    len(ranked), fill_state, editor.text != (filled_text or "")
-                )
+                if editor.text != (filled_text or ""):
+                    fill_state = selected
+                else:
+                    fill_state = choose_fill_index(len(ranked), fill_state, False)
                 editor.clear()
                 editor.insert(ranked[fill_state][1].text)
                 filled_text = editor.text

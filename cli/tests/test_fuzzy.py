@@ -207,3 +207,24 @@ def test_fuzzy_help_registers_in_parser() -> None:
     code, out, _err = run_main(["fuzzy", "--help"])
     assert code == 0
     assert "fuzzy" in out
+
+
+def test_draw_uses_terminal_carriage_returns() -> None:
+    import io
+
+    out = io.StringIO()
+    fuzzy.draw(out, ["first", "second"])
+    import re
+
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", out.getvalue())
+    assert "first\r\nsecond" in plain
+
+
+def test_render_limits_results_and_keeps_selection_visible(monkeypatch) -> None:
+    import os
+
+    monkeypatch.setattr(fuzzy.shutil, "get_terminal_size", lambda: os.terminal_size((80, 24)))
+    ranked = fuzzy.rank_commands("")
+    lines = fuzzy.render("> ", ranked, 11, fuzzy.DEFAULT_FOOTER)
+    assert len(lines) <= fuzzy.MAX_RESULTS + 4
+    assert any(ranked[11][1].text in line for line in lines)
