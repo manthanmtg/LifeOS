@@ -5,6 +5,7 @@ import {
   createExpensesAdapter,
   normalizeExpenseDate,
 } from "../adapters/expenses";
+import { cliResources } from "../catalog";
 import { recordVersion } from "../version";
 import { MockCollection, mockDb, matches } from "./mongo-mock";
 import { CliApiError } from "../errors";
@@ -497,6 +498,70 @@ describe("expenses adapter", () => {
       expect(data.settings.defaultCurrency).toBe("INR"); // preserved
       expect(data.version).not.toBe(version);
       expect(system.docs[0].expenseSettings.monthStartDay).toBe(5);
+    });
+
+    it("updates timezone and income/budget tracking toggles", async () => {
+      const before = await adapter["settings-get"]({
+        db,
+        query: new URLSearchParams(),
+        body: null,
+      });
+      const version = (before.data as any).version;
+
+      const result = await adapter["settings-update"]({
+        db,
+        query: new URLSearchParams(),
+        body: {
+          input: { timezone: "Asia/Kolkata", trackIncome: false, trackBudgets: false },
+          version,
+        },
+      });
+      const data = result.data as any;
+      expect(data.settings.timezone).toBe("Asia/Kolkata");
+      expect(data.settings.trackIncome).toBe(false);
+      expect(data.settings.trackBudgets).toBe(false);
+
+      // Re-read round-trips the persisted values.
+      const reread = await adapter["settings-get"]({
+        db,
+        query: new URLSearchParams(),
+        body: null,
+      });
+      expect((reread.data as any).settings.timezone).toBe("Asia/Kolkata");
+      expect((reread.data as any).settings.trackIncome).toBe(false);
+    });
+
+    it("rejects an unknown timezone override", async () => {
+      const before = await adapter["settings-get"]({
+        db,
+        query: new URLSearchParams(),
+        body: null,
+      });
+      await expect(
+        adapter["settings-update"]({
+          db,
+          query: new URLSearchParams(),
+          body: {
+            input: { timezone: "Mars/Olympus" },
+            version: (before.data as any).version,
+          },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "VALIDATION_FAILED" } });
+    });
+
+    it("exposes timezone and the toggles in the capabilities input schema", () => {
+      const descriptor = cliResources.find(
+        ({ name }) => name === "expenses",
+      );
+      const action = descriptor?.actions.find(
+        ({ name }) => name === "settings-update",
+      );
+      const properties = (
+        action?.inputSchema as { properties?: Record<string, unknown> }
+      )?.properties;
+      expect(properties).toHaveProperty("timezone");
+      expect(properties).toHaveProperty("trackIncome");
+      expect(properties).toHaveProperty("trackBudgets");
     });
 
     it("rejects stale versions, unknown fields and invalid values", async () => {
