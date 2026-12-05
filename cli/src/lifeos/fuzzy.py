@@ -70,7 +70,16 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
     ),
     FuzzyCommand(
         "lifeos run expenses defaults",
-        ("categories", "subcategories", "default currency", "month start"),
+        (
+            "get categories",
+            "show categories",
+            "list categories",
+            "all categories",
+            "categories and subcategories",
+            "subcategories",
+            "default currency",
+            "month start",
+        ),
     ),
     FuzzyCommand("lifeos get expenses <ID>", ("show one", "record", "details")),
     FuzzyCommand(
