@@ -130,3 +130,27 @@ backups never contain token material.
   the same generation succeed; a stale generation against an active
   credential returns 409.
 - Modes: `read` or `read/write` (write implies read). Lifetime: 30 or 90 days.
+
+## Expenses schedules
+
+The `expenses` resource exposes schedules owned by the Expenses ledger.
+
+| Action            | Token mode | Input                                                                                             |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------------- |
+| `list-schedules`  | Read       | Empty. Returns `schedules` with IDs and versions.                                                 |
+| `create-schedule` | Write      | Schedule fields.                                                                                  |
+| `update-schedule` | Write      | Schedule ID, observed version, and replacement schedule fields. Set `active` to `false` to pause. |
+| `post-recurring`  | Write      | Empty. Returns `created`, `skipped`, and `failed` counts.                                         |
+
+Schedule fields include `description`, `amount`, `category`, `billing_cycle`
+and the UTC calendar date `next_date` in `YYYY-MM-DD` format. Optional fields
+are `currency` (USD), `account` (UPI), and `active` (true). The server assigns
+the billing day for the schedule. Pass schedule fields as the JSON input
+object for CLI create and update commands.
+
+```sh
+lifeoscli run expenses list-schedules --format json
+lifeoscli run expenses create-schedule --input schedule.json
+lifeoscli run expenses update-schedule "$schedule_id" --version "$version" --input schedule.json
+lifeoscli run expenses post-recurring
+```

@@ -2,67 +2,60 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ExpenseSettings,
-  ExpenseDataApi,
-} from "../components/types";
+import type { DashboardTabProps } from "../components/types";
 import { useExpenseStats } from "../hooks/useExpenseStats";
-import { useRecurringSweep } from "../hooks/useRecurringSweep";
-import type { Period } from "../lib/stats";
+import { toPeriod, type Period } from "../lib/stats";
+import type { ExpenseScheduleRecord } from "@/lib/expenses/schedules";
 import type { QuickAddInput, RecurringDueItem } from "../themes/registry";
 import { THEMES } from "../themes/registry";
 import ExpenseForm from "../components/ExpenseForm";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 
-interface DashboardTabProps {
-  data: ExpenseDataApi;
-  settings: ExpenseSettings;
-}
-
 /**
  * Theme host for the expenses dashboard. Builds the shared view model from
  * hooks and delegates all presentation to the selected theme.
  */
-export default function DashboardTab({ data, settings }: DashboardTabProps) {
+export default function DashboardTab({
+  data,
+  settings,
+  sweep,
+}: DashboardTabProps) {
   const { expenses, loading, refetch, createExpense, deleteExpense } = data;
 
-  const [period, setPeriod] = useState<Period>(() => ({
-    year: new Date().getFullYear(),
-    month: new Date().getMonth(),
-  }));
+  const [period, setPeriod] = useState<Period>(() =>
+    toPeriod(new Date().toISOString(), settings.monthStartDay),
+  );
   const statsBundle = useExpenseStats(expenses, settings, period);
-
-  // Active recurring templates (recurring_expense module feeds auto-post).
   const [recurring, setRecurring] = useState<RecurringDueItem[]>([]);
+
   useEffect(() => {
+    if (sweep.running) return;
     let cancelled = false;
-    fetch("/api/content?module_type=recurring_expense")
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then((body: { data?: { _id: unknown; payload: Record<string, unknown> }[] }) => {
+
+    fetch("/api/expenses/schedules")
+      .then((response) => (response.ok ? response.json() : { data: [] }))
+      .then(({ data }: { data?: ExpenseScheduleRecord[] }) => {
         if (cancelled) return;
-        const items = (body.data || [])
-          .map((doc) => ({
-            id: String(doc._id),
-            name: String(doc.payload?.name ?? ""),
-            cost: Number(doc.payload?.cost ?? 0),
-            currency: String(doc.payload?.currency ?? "USD"),
-            billing_cycle: String(doc.payload?.billing_cycle ?? "monthly"),
-            next_renewal_date: String(doc.payload?.next_renewal_date ?? ""),
-            auto_post: doc.payload?.auto_post === true,
-          }))
-          .filter((t) => t.name);
-        setRecurring(items);
+        setRecurring(
+          (data ?? [])
+            .filter((schedule) => schedule.active)
+            .map((schedule) => ({
+              id: schedule.id,
+              name: schedule.description,
+              cost: schedule.amount,
+              currency: schedule.currency,
+              billing_cycle: schedule.billing_cycle,
+              next_renewal_date: schedule.next_date,
+              auto_post: true,
+            })),
+        );
       })
-      .catch(() => {
-        // Recurring strip is best-effort; silently empty on failure.
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [refetch]);
-
-  const sweep = useRecurringSweep(true);
+  }, [sweep.running, sweep.result]);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -79,10 +72,12 @@ export default function DashboardTab({ data, settings }: DashboardTabProps) {
       const created = await createExpense({
         ...input,
         date: new Date().toISOString(),
+        currency: settings.defaultCurrency,
+        account: settings.defaultAccount,
       });
       return !!created;
     },
-    [createExpense],
+    [createExpense, settings.defaultCurrency, settings.defaultAccount],
   );
 
   const handleDelete = useCallback(async () => {
@@ -95,18 +90,6 @@ export default function DashboardTab({ data, settings }: DashboardTabProps) {
 
   const theme = THEMES[settings.theme] ?? THEMES.calm;
   const ThemeDashboard = theme.Dashboard;
-
-  // When the viewed period has no entries, show the latest overall activity
-  // instead of an empty list (hero stats stay period-scoped).
-  const displayEntries = statsBundle.periodEntries.length
-    ? statsBundle.periodEntries
-    : expenses
-        .slice()
-        .sort(
-          (a, b) =>
-            new Date(b.payload.date).getTime() - new Date(a.payload.date).getTime(),
-        )
-        .slice(0, 8);
 
   if (loading && expenses.length === 0 && !data.error) {
     return <AdminModuleSkeleton withHeader={false} />;
@@ -127,7 +110,7 @@ export default function DashboardTab({ data, settings }: DashboardTabProps) {
           stats={statsBundle.stats}
           wallets={statsBundle.wallets}
           budgets={statsBundle.budgets}
-          entries={displayEntries}
+          entries={statsBundle.periodEntries}
           recurring={recurring}
           sweep={sweep}
           onQuickAdd={handleQuickAdd}

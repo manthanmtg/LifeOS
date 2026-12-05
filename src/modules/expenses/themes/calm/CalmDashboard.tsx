@@ -1,19 +1,14 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { ArrowUpRight, Wallet, Repeat } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ReceiptText, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import type { ThemeDashboardProps } from "../registry";
-import { currencySymbol, formatNumber } from "../../lib/format";
-import { periodLabel } from "../../lib/stats";
+import { formatExpenseAmount } from "../../lib/format";
 import MonthNavigator from "../../components/MonthNavigator";
 import QuickAddBar from "../../components/QuickAddBar";
 import RecurringDueStrip from "../../components/RecurringDueStrip";
 
-/**
- * "Calm Cards" theme — soft rounded surfaces, one hero budget card,
- * generous spacing. Consumer-finance-app feel.
- */
 export default function CalmDashboard({
   loading,
   period,
@@ -29,244 +24,276 @@ export default function CalmDashboard({
   onEdit,
   onRefresh,
 }: ThemeDashboardProps) {
-  const sym = currencySymbol(settings.defaultCurrency);
-  const fmt = (n: number) => formatNumber(n, settings.numberFormat);
-
+  const money = (amount: number, currency = settings.defaultCurrency) =>
+    formatExpenseAmount(amount, currency, settings.numberFormat);
+  const budget = settings.monthlyBudget;
+  const remaining = budget - stats.expense;
   const recent = entries
     .slice()
-    .sort((a, b) => new Date(b.payload.date).getTime() - new Date(a.payload.date).getTime())
+    .sort((a, b) => b.payload.date.localeCompare(a.payload.date))
     .slice(0, 8);
+  const otherCurrencies = entries.some(
+    ({ payload }) => (payload.currency || "USD") !== settings.defaultCurrency,
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-3 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-black uppercase tracking-[0.2em] text-zinc-500">
-            {periodLabel(period)}
-          </p>
-          <h2 className="text-2xl font-black text-zinc-50 tracking-tight">
-            {sym}
-            {fmt(stats.expense)}
-            <span className="text-sm font-bold text-zinc-500 ml-2">spent</span>
-          </h2>
-        </div>
+        <h2 className="sr-only font-serif text-3xl tracking-tight text-zinc-50 sm:not-sr-only">
+          Monthly overview
+        </h2>
         <MonthNavigator period={period} onChange={onPeriodChange} />
       </div>
 
-      {/* Hero budget card */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800 rounded-3xl p-6"
-      >
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-zinc-500 mb-1">
-              Monthly budget
-            </p>
-            <p className="text-4xl font-black tracking-tighter text-zinc-50">
-              {stats.budgetUsage > 0 ? `${stats.budgetUsage.toFixed(0)}%` : "—"}
-            </p>
-          </div>
-          {settings.monthlyBudget > 0 && (
-            <p className="text-xs font-bold text-zinc-500 text-right">
-              {sym}
-              {fmt(stats.expense)} of {sym}
-              {fmt(settings.monthlyBudget)}
-              <span className="block mt-0.5 text-zinc-600">
-                {settings.monthlyBudget - stats.expense >= 0
-                  ? `${sym}${fmt(settings.monthlyBudget - stats.expense)} left`
-                  : `${sym}${fmt(Math.abs(settings.monthlyBudget - stats.expense))} over`}
-              </span>
+      <div className="grid overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/50 lg:grid-cols-[1.4fr_1fr]">
+        <section className="min-w-0 p-4 sm:p-8">
+          <p className="flex items-center gap-2 text-sm font-medium text-zinc-300">
+            <Wallet size={16} className="text-accent" aria-hidden="true" />{" "}
+            Total spent
+          </p>
+          <p className="mt-1.5 break-words font-serif text-3xl sm:mt-3 sm:text-[clamp(2.1rem,5vw,4.5rem)] leading-none tracking-tight text-zinc-50">
+            {money(stats.expense)}
+          </p>
+          {otherCurrencies && (
+            <p className="mt-1 text-xs text-zinc-400">
+              Totals in {settings.defaultCurrency}. All currencies in activity.
             </p>
           )}
-        </div>
-        {settings.monthlyBudget > 0 && (
-          <div className="h-2.5 rounded-full bg-zinc-800 mt-4 overflow-hidden">
-            <motion.div
-              className={cn(
-                "h-full rounded-full",
-                stats.budgetUsage > 100 ? "bg-danger" : stats.budgetUsage > 85 ? "bg-warning" : "bg-accent",
-              )}
-              initial={{ width: 0 }}
-              animate={{ width: `${Math.min(stats.budgetUsage, 100)}%` }}
-              transition={{ duration: 0.8, ease: "easeOut" }}
-            />
-          </div>
-        )}
-      </motion.div>
+          <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-800 pt-2.5 sm:mt-6 sm:pt-4">
+            <div className="min-w-0">
+              <dt className="flex items-center gap-1.5 text-sm text-zinc-400">
+                <ArrowDownLeft
+                  size={15}
+                  className="text-success"
+                  aria-hidden="true"
+                />{" "}
+                Income
+              </dt>
+              <dd className="mt-1 break-words text-sm font-semibold tabular-nums sm:text-lg text-zinc-100">
+                {money(stats.income)}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="flex items-center gap-1.5 text-sm text-zinc-400">
+                <ArrowUpRight
+                  size={15}
+                  className="text-accent"
+                  aria-hidden="true"
+                />{" "}
+                Net cash flow
+              </dt>
+              <dd
+                className={cn(
+                  "mt-1 break-words text-sm font-semibold tabular-nums sm:text-lg",
+                  stats.net < 0 ? "text-danger" : "text-zinc-100",
+                )}
+              >
+                {stats.net < 0 ? "−" : ""}
+                {money(Math.abs(stats.net))}
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-      {/* Quick stats */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4">
-          <p className="text-xs font-black uppercase tracking-widest text-zinc-500 mb-1">
-            Income
-          </p>
-          <p className="text-xl font-black text-success tracking-tight">
-            +{sym}
-            {fmt(stats.income)}
-          </p>
-        </div>
-        <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4">
-          <p className="text-xs font-black uppercase tracking-widest text-zinc-500 mb-1">
-            Net
-          </p>
-          <p
-            className={cn(
-              "text-xl font-black tracking-tight",
-              stats.net >= 0 ? "text-zinc-50" : "text-danger",
-            )}
-          >
-            {stats.net >= 0 ? "+" : "−"}
-            {sym}
-            {fmt(Math.abs(stats.net))}
-          </p>
-        </div>
-      </div>
-
-      {/* Quick add */}
-      <QuickAddBar settings={settings} onQuickAdd={onQuickAdd} onOpenForm={() => onEdit("")} />
-
-      {/* Category budgets */}
-      {budgets.length > 0 && (
-        <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
-          <h4 className="text-xs font-black uppercase tracking-[0.2em] text-zinc-400">
-            Category budgets
-          </h4>
-          {budgets.map((b) => (
-            <div key={b.name}>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="font-bold text-zinc-300">{b.name}</span>
-                <span
+        <section
+          className={cn(
+            "min-w-0 border-t border-zinc-800 px-4 py-3 sm:flex sm:flex-col sm:justify-center sm:p-8 lg:border-t-0 lg:border-l",
+            budget <= 0 && "hidden",
+          )}
+        >
+          {budget > 0 ? (
+            <>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 sm:block">
+                <h3 className="text-sm font-medium text-zinc-300">
+                  Monthly budget
+                </h3>
+                <p
                   className={cn(
-                    "font-black",
-                    b.status === "over" ? "text-danger" : b.status === "near" ? "text-warning" : "text-zinc-500",
+                    "break-words text-sm font-semibold tabular-nums sm:mt-2 sm:font-serif sm:text-3xl",
+                    remaining < 0 ? "text-danger" : "text-zinc-50",
                   )}
                 >
-                  {sym}
-                  {fmt(b.spent)} / {sym}
-                  {fmt(b.budget)}
-                </span>
+                  {money(Math.abs(remaining))} {remaining < 0 ? "over" : "left"}
+                </p>
               </div>
-              <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+              <div
+                className="mt-2 h-1.5 overflow-hidden sm:mt-4 sm:h-2 rounded-full bg-zinc-800"
+                role="progressbar"
+                aria-label="Monthly budget used"
+                aria-valuenow={Math.min(100, Math.round(stats.budgetUsage))}
+                aria-valuetext={`${Math.round(stats.budgetUsage)}% used`}
+              >
                 <div
                   className={cn(
                     "h-full rounded-full",
-                    b.status === "over" ? "bg-danger" : b.status === "near" ? "bg-warning" : "bg-accent",
+                    remaining < 0 ? "bg-danger" : "bg-accent",
                   )}
-                  style={{ width: `${Math.min(b.pct, 100)}%` }}
+                  style={{ width: `${Math.min(100, stats.budgetUsage)}%` }}
                 />
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Recurring + wallets */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <RecurringDueStrip recurring={recurring} sweep={sweep} compact />
-        <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4">
-          <h4 className="text-xs font-black uppercase tracking-[0.2em] text-zinc-400 mb-3 flex items-center gap-2">
-            <Wallet className="w-3 h-3 text-accent" aria-hidden="true" /> Accounts
-          </h4>
-          {wallets.length === 0 ? (
-            <p className="text-xs text-zinc-600 font-bold uppercase tracking-widest py-2">
-              No activity this month
-            </p>
+              <p className="mt-1.5 text-xs text-zinc-400 sm:mt-3 sm:text-sm">
+                {money(stats.expense)} of {money(budget)} used
+              </p>
+            </>
           ) : (
-            <div className="space-y-1.5">
-              {wallets.map((w) => (
-                <div
-                  key={w.name}
-                  className="flex items-center justify-between px-3 py-2 bg-zinc-950/40 border border-zinc-800/50 rounded-xl"
-                >
-                  <span className="text-xs font-bold text-zinc-400">{w.name}</span>
-                  <span
-                    className={cn(
-                      "text-xs font-black",
-                      w.total >= 0 ? "text-success" : "text-danger",
-                    )}
-                  >
-                    {w.total >= 0 ? "+" : "−"}
-                    {sym}
-                    {fmt(Math.abs(w.total))}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <p className="mt-1.5 text-xs text-zinc-400 sm:mt-3 sm:text-sm">
+              Set a monthly budget in Settings to track what’s left.
+            </p>
           )}
-        </div>
+        </section>
       </div>
 
-      {/* Recent entries */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-zinc-800/60 flex items-center justify-between">
-          <h4 className="text-xs font-black uppercase tracking-[0.2em] text-zinc-400 flex items-center gap-2">
-            <Repeat className="w-3 h-3 text-zinc-600" aria-hidden="true" /> Recent entries
-          </h4>
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="text-xs font-black uppercase tracking-widest text-accent hover:text-accent-hover"
-          >
-            Refresh
-          </button>
-        </div>
-        {loading && entries.length === 0 ? (
-          <div className="p-8 text-center text-xs font-black uppercase tracking-widest text-zinc-600">
-            Loading…
-          </div>
-        ) : recent.length === 0 ? (
-          <div className="p-10 text-center">
-            <p className="text-sm font-bold text-zinc-500">No entries this month</p>
-            <p className="text-xs text-zinc-600 mt-1">
-              Use quick add above, or browse a different month.
+      <QuickAddBar
+        settings={settings}
+        onQuickAdd={onQuickAdd}
+        onOpenForm={() => onEdit("")}
+      />
+
+      <div className="grid items-start gap-3 sm:gap-5 xl:grid-cols-[1.5fr_1fr]">
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
+          <header className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-2 sm:px-5">
+            <h3 className="flex items-center gap-2 font-medium text-zinc-100">
+              <ReceiptText
+                size={17}
+                className="text-accent"
+                aria-hidden="true"
+              />{" "}
+              Recent activity
+            </h3>
+            <button
+              className="min-h-11 px-2 text-sm text-accent hover:underline"
+              onClick={onRefresh}
+              type="button"
+            >
+              Refresh
+            </button>
+          </header>
+          {loading && recent.length === 0 ? (
+            <div className="space-y-3 p-5">
+              <SkeletonBlock className="h-10 w-full" />
+              <SkeletonBlock className="h-10 w-full" />
+            </div>
+          ) : recent.length === 0 ? (
+            <p className="p-6 text-sm text-zinc-400">
+              No entries in this period.
             </p>
-          </div>
-        ) : (
-          <ul className="divide-y divide-zinc-800/40">
-            {recent.map((e) => {
-              const isIncome = (e.payload.type || "expense") === "income";
-              return (
-                <li key={e._id}>
-                  <button
-                    type="button"
-                    onClick={() => onEdit(e._id)}
-                    className="w-full text-left px-4 py-3 flex items-center justify-between gap-3 hover:bg-zinc-800/30 transition-colors group"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-zinc-100 group-hover:text-accent truncate">
-                        {e.payload.description}
-                      </p>
-                      <p className="text-xs font-bold uppercase tracking-widest text-zinc-600">
-                        {new Date(e.payload.date).toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                        })}{" "}
-                        · {e.payload.category}
-                        {e.payload.subcategory ? ` › ${e.payload.subcategory}` : ""}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
+          ) : (
+            <ul className="divide-y divide-zinc-800/70">
+              {recent.map(({ _id, payload }) => {
+                const income = payload.type === "income";
+                return (
+                  <li key={_id}>
+                    <button
+                      type="button"
+                      onClick={() => onEdit(_id)}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-800/50 sm:px-5"
+                    >
                       <span
                         className={cn(
-                          "text-sm font-black",
-                          isIncome ? "text-success" : "text-zinc-50",
+                          "grid size-9 shrink-0 place-content-center rounded-xl",
+                          income
+                            ? "bg-success/10 text-success"
+                            : "bg-zinc-800 text-zinc-400",
                         )}
                       >
-                        {isIncome ? "+" : ""}
-                        {sym}
-                        {fmt(e.payload.amount)}
+                        {income ? (
+                          <ArrowDownLeft size={17} aria-hidden="true" />
+                        ) : (
+                          <ArrowUpRight size={17} aria-hidden="true" />
+                        )}
                       </span>
-                      <ArrowUpRight className="w-3.5 h-3.5 text-zinc-700 group-hover:text-accent transition-colors" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-zinc-100">
+                          {payload.description}
+                        </span>
+                        <span className="block truncate text-xs text-zinc-400">
+                          {payload.category} ·{" "}
+                          {new Date(payload.date).toLocaleDateString(
+                            undefined,
+                            { month: "short", day: "numeric", timeZone: "UTC" },
+                          )}
+                          {payload.recurring_source_id ? " · Scheduled" : ""}
+                        </span>
+                      </span>
+                      <span
+                        className={cn(
+                          "max-w-[45%] break-words text-right text-sm font-semibold tabular-nums",
+                          income ? "text-success" : "text-zinc-100",
+                        )}
+                      >
+                        {income ? "+" : "−"}
+                        {money(payload.amount, payload.currency || "USD")}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <div className="min-w-0 space-y-5">
+          <RecurringDueStrip recurring={recurring} sweep={sweep} compact />
+          {(budgets.length > 0 || wallets.length > 0) && (
+            <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
+              {budgets.length > 0 && (
+                <>
+                  <h3 className="font-medium text-zinc-100">
+                    Category budgets
+                  </h3>
+                  {budgets.map((item) => (
+                    <div key={item.name}>
+                      <div className="mb-1 flex flex-wrap justify-between gap-x-3 text-sm text-zinc-300">
+                        <span>{item.name}</span>
+                        <span
+                          className={
+                            item.status === "over"
+                              ? "text-danger"
+                              : "text-zinc-400"
+                          }
+                        >
+                          {money(item.spent)} / {money(item.budget)}
+                        </span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                        <div
+                          className={cn(
+                            "h-full rounded-full",
+                            item.status === "over"
+                              ? "bg-danger"
+                              : item.status === "near"
+                                ? "bg-warning"
+                                : "bg-accent",
+                          )}
+                          style={{ width: `${Math.min(item.pct, 100)}%` }}
+                        />
+                      </div>
                     </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                  ))}
+                </>
+              )}
+              {wallets.length > 0 && (
+                <>
+                  <h3 className="font-medium text-zinc-100">Net by account</h3>
+                  <dl className="space-y-2 text-sm">
+                    {wallets.map((wallet) => (
+                      <div
+                        key={wallet.name}
+                        className="flex justify-between gap-3 text-zinc-400"
+                      >
+                        <dt>{wallet.name}</dt>
+                        <dd className="text-zinc-200">
+                          {wallet.total < 0 ? "−" : ""}
+                          {money(Math.abs(wallet.total))}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
+              )}
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );

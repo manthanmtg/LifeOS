@@ -15,11 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ExpenseSettings,
-  CategoryConfig,
-  Expense,
-} from "../components/types";
+import { ExpenseSettings, CategoryConfig, Expense } from "../components/types";
 import { THEME_LABELS } from "../themes/registry";
 import { CURRENCIES, ACCOUNTS } from "../lib/format";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -38,7 +34,9 @@ export default function SettingsTab({
 }: SettingsTabProps) {
   const [newCategory, setNewCategory] = useState("");
   const [saving, setSaving] = useState(false);
-  const [pendingDeleteCategory, setPendingDeleteCategory] = useState<string | null>(null);
+  const [pendingDeleteCategory, setPendingDeleteCategory] = useState<
+    string | null
+  >(null);
 
   const handleUpdate = async (updates: Partial<ExpenseSettings>) => {
     setSaving(true);
@@ -61,7 +59,9 @@ export default function SettingsTab({
     const cat = newCategory.trim();
     if (
       cat &&
-      !settings.categories.some((c) => c.name.toLowerCase() === cat.toLowerCase())
+      !settings.categories.some(
+        (c) => c.name.toLowerCase() === cat.toLowerCase(),
+      )
     ) {
       handleUpdate({
         categories: [...settings.categories, { name: cat, subcategories: [] }],
@@ -110,57 +110,66 @@ export default function SettingsTab({
   return (
     <div className="space-y-8">
       {/* Theme picker */}
-      <section className="bg-zinc-900 border border-zinc-800 rounded-[2.5rem] p-8 shadow-2xl">
+      <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
         <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2 mb-2">
           <Palette className="w-5 h-5 text-accent" aria-hidden="true" /> Theme
         </h3>
         <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-6">
           Switch the dashboard look anytime
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4" role="radiogroup" aria-label="Dashboard theme">
-          {(Object.keys(THEME_LABELS) as (keyof typeof THEME_LABELS)[]).map((id) => {
-            const active = settings.theme === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => handleUpdate({ theme: id })}
-                className={cn(
-                  "text-left p-5 rounded-2xl border transition-all",
-                  active
-                    ? "bg-accent/10 border-accent shadow-lg shadow-accent/10"
-                    : "bg-zinc-950/50 border-zinc-800 hover:border-zinc-700",
-                )}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span
-                    className={cn(
-                      "text-sm font-black uppercase tracking-widest",
-                      active ? "text-accent" : "text-zinc-300",
-                    )}
-                  >
-                    {THEME_LABELS[id].label}
-                  </span>
-                  {active && (
-                    <span className="text-xs font-black uppercase tracking-widest text-accent">
-                      Active
-                    </span>
+        <div
+          className="grid grid-cols-1 md:grid-cols-3 gap-4"
+          role="radiogroup"
+          aria-label="Dashboard theme"
+        >
+          {(Object.keys(THEME_LABELS) as (keyof typeof THEME_LABELS)[]).map(
+            (id) => {
+              const active = settings.theme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => handleUpdate({ theme: id })}
+                  className={cn(
+                    "text-left p-5 rounded-2xl border transition-all",
+                    active
+                      ? "bg-accent/10 border-accent shadow-lg shadow-accent/10"
+                      : "bg-zinc-950/50 border-zinc-800 hover:border-zinc-700",
                   )}
-                </div>
-                <p className="text-xs text-zinc-500">{THEME_LABELS[id].description}</p>
-              </button>
-            );
-          })}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span
+                      className={cn(
+                        "text-sm font-black uppercase tracking-widest",
+                        active ? "text-accent" : "text-zinc-300",
+                      )}
+                    >
+                      {THEME_LABELS[id].label}
+                    </span>
+                    {active && (
+                      <span className="text-xs font-black uppercase tracking-widest text-accent">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-500">
+                    {THEME_LABELS[id].description}
+                  </p>
+                </button>
+              );
+            },
+          )}
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Categories & Subcategories */}
-        <section className="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-[2.5rem] p-8 shadow-2xl">
+        <section className="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
           <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2 mb-2">
-            <TagIcon className="w-5 h-5 text-accent" aria-hidden="true" /> Categories &amp; Subcategories
+            <TagIcon className="w-5 h-5 text-accent" aria-hidden="true" />{" "}
+            Categories &amp; Subcategories
           </h3>
           <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-8">
             Hierarchical classification system
@@ -222,10 +231,7 @@ export default function SettingsTab({
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                  <SubcategoryEditor
-                    category={cat}
-                    onSet={setSubcategories}
-                  />
+                  <SubcategoryEditor category={cat} onSet={setSubcategories} />
                 </motion.div>
               ))}
             </AnimatePresence>
@@ -235,9 +241,10 @@ export default function SettingsTab({
         {/* Right column */}
         <div className="space-y-8">
           {/* Budgets */}
-          <section className="bg-zinc-900 border border-zinc-800 rounded-[2.5rem] p-8 shadow-2xl space-y-6">
+          <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 space-y-6">
             <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
-              <Target className="w-4 h-4 text-accent" aria-hidden="true" /> Budgets
+              <Target className="w-4 h-4 text-accent" aria-hidden="true" />{" "}
+              Budgets
             </h3>
             <div>
               <label
@@ -296,7 +303,9 @@ export default function SettingsTab({
                     (s, n) => s + n,
                     0,
                   );
-                  const pct = Math.round((total / settings.monthlyBudget) * 100);
+                  const pct = Math.round(
+                    (total / settings.monthlyBudget) * 100,
+                  );
                   return (
                     <p
                       className={cn(
@@ -312,9 +321,10 @@ export default function SettingsTab({
           </section>
 
           {/* General */}
-          <section className="bg-zinc-900 border border-zinc-800 rounded-[2.5rem] p-8 shadow-2xl space-y-6">
+          <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 space-y-6">
             <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-accent" aria-hidden="true" /> General
+              <DollarSign className="w-4 h-4 text-accent" aria-hidden="true" />{" "}
+              General
             </h3>
 
             <div>
@@ -325,7 +335,10 @@ export default function SettingsTab({
                 Default Currency
               </label>
               <div className="relative">
-                <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
+                <Globe
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600"
+                  aria-hidden="true"
+                />
                 <select
                   id="default-currency"
                   value={settings.defaultCurrency}
@@ -351,12 +364,18 @@ export default function SettingsTab({
                 Default Account
               </label>
               <div className="relative">
-                <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
+                <Wallet
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600"
+                  aria-hidden="true"
+                />
                 <select
                   id="default-account"
                   value={settings.defaultAccount}
                   onChange={(e) =>
-                    handleUpdate({ defaultAccount: e.target.value as ExpenseSettings["defaultAccount"] })
+                    handleUpdate({
+                      defaultAccount: e.target
+                        .value as ExpenseSettings["defaultAccount"],
+                    })
                   }
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all cursor-pointer"
                 >
@@ -384,8 +403,10 @@ export default function SettingsTab({
                 value={settings.monthStartDay}
                 onChange={(e) =>
                   handleUpdate({
-                    monthStartDay:
-                      Math.min(28, Math.max(1, parseInt(e.target.value, 10) || 1)),
+                    monthStartDay: Math.min(
+                      28,
+                      Math.max(1, parseInt(e.target.value, 10) || 1),
+                    ),
                   })
                 }
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
@@ -435,7 +456,11 @@ export default function SettingsTab({
               animate={{ opacity: 1, y: 0 }}
               className="flex items-center gap-3 justify-center text-accent font-black text-xs uppercase tracking-widest"
             >
-              <SettingsIcon className="w-3 h-3 animate-spin" aria-hidden="true" /> Saving parameters...
+              <SettingsIcon
+                className="w-3 h-3 animate-spin"
+                aria-hidden="true"
+              />{" "}
+              Saving parameters...
             </motion.div>
           )}
         </div>
@@ -505,7 +530,10 @@ function SubcategoryEditor({
                       )
                     }
                   >
-                    <X className="w-2.5 h-2.5 hover:text-danger" aria-hidden="true" />
+                    <X
+                      className="w-2.5 h-2.5 hover:text-danger"
+                      aria-hidden="true"
+                    />
                   </button>
                 </span>
               ))}
@@ -521,7 +549,9 @@ function SubcategoryEditor({
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               maxLength={80}
-              onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())}
+              onKeyDown={(e) =>
+                e.key === "Enter" && (e.preventDefault(), add())
+              }
               placeholder={`Add subcategory to ${category.name}...`}
               className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-50 focus:outline-none focus:border-accent"
             />

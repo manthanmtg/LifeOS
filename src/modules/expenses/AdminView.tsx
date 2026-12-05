@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  CreditCard,
+  CalendarClock,
   BarChart3,
   Settings as SettingsIcon,
   LayoutDashboard,
@@ -19,6 +19,7 @@ import {
   AnalyticsTabProps,
   SettingsTabProps,
 } from "./components/types";
+import { useRecurringSweep } from "./hooks/useRecurringSweep";
 import { useExpenseData } from "./hooks/useExpenseData";
 import {
   normalizeExpenseSettings,
@@ -35,18 +36,18 @@ const DashboardTab = dynamic<DashboardTabProps>(
     loading: () => <AdminModuleSkeleton withHeader={false} />,
   },
 );
-const LedgerTab = dynamic<LedgerTabProps>(
-  () => import("./tabs/LedgerTab"),
-  {
-    loading: () => <AdminModuleSkeleton withHeader={false} />,
-  },
-);
+const LedgerTab = dynamic<LedgerTabProps>(() => import("./tabs/LedgerTab"), {
+  loading: () => <AdminModuleSkeleton withHeader={false} />,
+});
 const AnalyticsTab = dynamic<AnalyticsTabProps>(
   () => import("./tabs/AnalyticsTab"),
   {
     loading: () => <AdminModuleSkeleton withHeader={false} />,
   },
 );
+const SchedulesTab = dynamic(() => import("./tabs/SchedulesTab"), {
+  loading: () => <AdminModuleSkeleton withHeader={false} />,
+});
 const SettingsTab = dynamic<SettingsTabProps>(
   () => import("./tabs/SettingsTab"),
   {
@@ -56,7 +57,7 @@ const SettingsTab = dynamic<SettingsTabProps>(
 
 export default function ExpensesAdminView() {
   const [activeTab, setActiveTab] = useState<
-    "dashboard" | "ledger" | "analytics" | "settings"
+    "dashboard" | "ledger" | "analytics" | "schedules" | "settings"
   >("dashboard");
 
   const {
@@ -71,38 +72,35 @@ export default function ExpensesAdminView() {
   const settings = normalizeExpenseSettings(rawSettings);
 
   const data = useExpenseData();
+  const { refetch } = data;
+  const sweep = useRecurringSweep(settingsLoaded);
+
+  useEffect(() => {
+    if (sweep.result) void refetch();
+  }, [refetch, sweep.result]);
 
   const tabs = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard", label: "Overview", icon: LayoutDashboard },
     { id: "ledger", label: "Ledger", icon: BookText },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
+    { id: "schedules", label: "Schedules", icon: CalendarClock },
     { id: "settings", label: "Settings", icon: SettingsIcon },
   ] as const;
 
   if (!settingsLoaded) return <AdminModuleSkeleton />;
 
   return (
-    <div className="space-y-8 pb-24">
-      {/* Header & Tabs */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <h1 className="text-4xl font-black tracking-tight text-zinc-50 flex items-center gap-3">
-            <div className="p-2 bg-accent/10 rounded-xl">
-              <CreditCard className="w-8 h-8 text-accent" aria-hidden="true" />
-            </div>
-            Expense Intelligence
-          </h1>
-          <p className="text-zinc-500 font-bold text-xs uppercase tracking-widest mt-2">
-            Professional-grade financial tracking and analysis.
-          </p>
-        </div>
-
+    <div className="space-y-4 pb-16 sm:space-y-7 sm:pb-24">
+      <header className="border-b border-zinc-800">
+        <h1 className="mb-1 font-serif text-3xl sm:mb-4 tracking-tight text-zinc-50 sm:text-5xl">
+          Expenses
+        </h1>
         <div
           role="tablist"
           aria-label="Expense views"
-          className="flex items-center bg-zinc-900/50 border border-zinc-800 p-1.5 rounded-2xl backdrop-blur-sm self-start md:self-auto"
+          className="grid grid-cols-[repeat(5,minmax(max-content,1fr))] items-center sm:flex sm:gap-1"
         >
-          {tabs.map((tab) => {
+          {tabs.map((tab, index) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -112,17 +110,31 @@ export default function ExpensesAdminView() {
                 role="tab"
                 aria-selected={isActive}
                 aria-controls={`${tab.id}-panel`}
+                tabIndex={isActive ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(event) => {
+                  const destinations: Record<string, number> = {
+                    ArrowLeft: (index + tabs.length - 1) % tabs.length,
+                    ArrowRight: (index + 1) % tabs.length,
+                    Home: 0,
+                    End: tabs.length - 1,
+                  };
+                  const next = destinations[event.key];
+                  if (next === undefined) return;
+                  event.preventDefault();
+                  setActiveTab(tabs[next].id);
+                  document.getElementById(`${tabs[next].id}-tab`)?.focus();
+                }}
                 className={cn(
-                  "flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all relative",
+                  "relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap text-xs font-medium transition-colors sm:px-4 sm:text-sm",
                   isActive
-                    ? "text-accent bg-zinc-800 shadow-xl"
+                    ? "text-accent"
                     : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/30",
                 )}
               >
                 <Icon
                   className={cn(
-                    "w-4 h-4",
+                    "hidden size-4 sm:block",
                     isActive ? "text-accent" : "text-zinc-500",
                   )}
                   aria-hidden="true"
@@ -131,7 +143,7 @@ export default function ExpensesAdminView() {
                 {isActive && (
                   <motion.div
                     layoutId="activeTab"
-                    className="absolute -bottom-1 left-0 right-0 h-0.5 bg-accent rounded-full"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full"
                     transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                   />
                 )}
@@ -139,7 +151,7 @@ export default function ExpensesAdminView() {
             );
           })}
         </div>
-      </div>
+      </header>
 
       {/* Content Area */}
       {data.error ? (
@@ -167,8 +179,11 @@ export default function ExpensesAdminView() {
         </div>
       ) : null}
 
-      {data.error && data.expenses.length === 0 && activeTab !== "settings" ? null : (
-        <div className="relative min-h-[600px]">
+      {data.error &&
+      data.expenses.length === 0 &&
+      activeTab !== "settings" &&
+      activeTab !== "schedules" ? null : (
+        <div className="relative min-w-0">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -182,17 +197,23 @@ export default function ExpensesAdminView() {
               className="w-full"
             >
               {activeTab === "dashboard" && (
-                <DashboardTab data={data} settings={settings} />
+                <DashboardTab data={data} settings={settings} sweep={sweep} />
               )}
               {activeTab === "ledger" && (
                 <LedgerTab data={data} settings={settings} />
               )}
               {activeTab === "analytics" && (
                 <AnalyticsTab
-                  expenses={data.expenses}
+                  expenses={data.expenses.filter(
+                    ({ payload }) =>
+                      (payload.currency || "USD") === settings.defaultCurrency,
+                  )}
                   loading={data.loading}
                   settings={settings}
                 />
+              )}
+              {activeTab === "schedules" && (
+                <SchedulesTab settings={settings} onPosted={data.refetch} />
               )}
               {activeTab === "settings" && (
                 <SettingsTab

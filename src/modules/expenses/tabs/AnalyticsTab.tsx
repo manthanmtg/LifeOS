@@ -20,15 +20,12 @@ import {
   Tag,
   Layers,
   TrendingUp,
-  ArrowUpRight,
   TrendingDown,
   Target,
   Scale,
   ChevronDown,
 } from "lucide-react";
-import {
-  AnalyticsTabProps,
-} from "../components/types";
+import { AnalyticsTabProps } from "../components/types";
 import { currencySymbol, formatNumber } from "../lib/format";
 import {
   annualMonthlyBreakdown,
@@ -101,7 +98,10 @@ export default function AnalyticsTab({
     [expenses, year, monthStartDay],
   );
 
-  const categoryData = useMemo(() => categoryTotals(yearEntries), [yearEntries]);
+  const categoryData = useMemo(
+    () => categoryTotals(yearEntries),
+    [yearEntries],
+  );
 
   const drillSubcategories = useMemo(
     () =>
@@ -130,28 +130,48 @@ export default function AnalyticsTab({
             return last >= 0 ? { year, month: last } : { year, month: 11 };
           })();
     const current = computePeriodStats(expenses, latest, settings);
-    const previous = computePeriodStats(expenses, previousPeriod(latest), settings);
-    const label = new Date(latest.year, latest.month, 1).toLocaleString("default", {
-      month: "long",
-    });
+    const previous = computePeriodStats(
+      expenses,
+      previousPeriod(latest),
+      settings,
+    );
+    const label = new Date(latest.year, latest.month, 1).toLocaleString(
+      "default",
+      {
+        month: "long",
+      },
+    );
     return { label, current, previous };
   }, [expenses, settings, year, annualStats]);
 
   const momRows = [
-    { name: "Income", current: mom.current.income, previous: mom.previous.income },
-    { name: "Expense", current: mom.current.expense, previous: mom.previous.expense },
+    {
+      name: "Income",
+      current: mom.current.income,
+      previous: mom.previous.income,
+    },
+    {
+      name: "Expense",
+      current: mom.current.expense,
+      previous: mom.previous.expense,
+    },
     { name: "Net", current: mom.current.net, previous: mom.previous.net },
   ] as const;
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Precision Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-zinc-900 border border-zinc-800 p-4 rounded-3xl backdrop-blur-md shadow-2xl">
-        <div className="flex items-center gap-4">
+    <div className="space-y-4 pb-8 sm:space-y-6">
+      <h2 className="font-serif text-3xl text-zinc-50">
+        Spending analytics{" "}
+        <span className="ml-2 font-sans text-sm text-zinc-400">
+          {settings.defaultCurrency}
+        </span>
+      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 px-4 py-2 bg-zinc-950 rounded-2xl border border-zinc-800 shadow-inner">
             <Calendar className="w-4 h-4 text-accent" aria-hidden="true" />
             <label className="sr-only" htmlFor="analytics-year">
-              Financial year
+              Year
             </label>
             <select
               id="analytics-year"
@@ -161,19 +181,21 @@ export default function AnalyticsTab({
             >
               {years.map((y) => (
                 <option key={y} value={y.toString()} className="bg-zinc-900">
-                  {y} Financial Year
+                  {y}
                 </option>
               ))}
             </select>
             <ChevronDown className="w-3 h-3 text-zinc-600" aria-hidden="true" />
           </div>
 
-          <div className="hidden md:flex p-1 bg-zinc-950 rounded-2xl border border-zinc-800">
+          <div className="flex flex-wrap p-1 bg-zinc-950 rounded-2xl border border-zinc-800">
             {["overview", "categories", "tags"].map((t) => (
               <button
                 key={t}
                 type="button"
-                onClick={() => setActiveTab(t as "overview" | "categories" | "tags")}
+                onClick={() =>
+                  setActiveTab(t as "overview" | "categories" | "tags")
+                }
                 aria-pressed={activeTab === t}
                 className={cn(
                   "px-4 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
@@ -190,44 +212,40 @@ export default function AnalyticsTab({
 
         <div className="flex items-center gap-2">
           <div className="px-4 py-2 bg-zinc-950 rounded-2xl border border-zinc-800 text-xs font-black text-zinc-400 uppercase tracking-widest">
-            MoM · {mom.label}
+            {mom.label}
           </div>
         </div>
       </div>
 
       {/* Intelligence Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
         <StatCard
-          label="Total Inflow"
+          label="Income"
           value={`${sym}${fmt(summary.totalIncome)}`}
           tone="text-success"
           icon={TrendingUp}
           delay={0}
-          footnote="Velocity Secured"
         />
         <StatCard
-          label="Total Outflow"
+          label="Spending"
           value={`${sym}${fmt(summary.totalExpense)}`}
           tone="text-zinc-50"
           icon={TrendingDown}
           delay={0.1}
-          footnote="Resources Deployed"
         />
         <StatCard
-          label="Net Savings"
+          label="Net cash flow"
           value={`${summary.netSavings < 0 ? "-" : "+"}${sym}${fmt(Math.abs(summary.netSavings))}`}
           tone={summary.netSavings >= 0 ? "text-accent" : "text-danger"}
           icon={Scale}
           delay={0.2}
-          footnote="Wealth Retention"
         />
         <StatCard
-          label="Savings Rate"
+          label="Savings rate"
           value={`${summary.savingsRate.toFixed(1)}%`}
           tone="text-zinc-50"
           icon={Target}
           delay={0.3}
-          footnote="Capital Efficiency"
           progress={Math.max(0, Math.min(100, summary.savingsRate))}
         />
       </div>
@@ -285,14 +303,17 @@ export default function AnalyticsTab({
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 20 }}
-            className="grid grid-cols-1 lg:grid-cols-3 gap-8"
+            className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6"
           >
-            <div className="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-[3rem] p-8 shadow-2xl relative">
+            <div className="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 relative">
               <div className="flex items-center justify-between mb-8">
                 <div>
                   <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-accent" aria-hidden="true" /> Cash Flow
-                    Trend
+                    <TrendingUp
+                      className="w-5 h-5 text-accent"
+                      aria-hidden="true"
+                    />{" "}
+                    Cash Flow Trend
                   </h3>
                   <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mt-1">
                     Income vs Expense velocity
@@ -304,12 +325,28 @@ export default function AnalyticsTab({
                   <AreaChart data={annualStats}>
                     <defs>
                       <linearGradient id="colorInc" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={INCOME_COLOR} stopOpacity={0.2} />
-                        <stop offset="95%" stopColor={INCOME_COLOR} stopOpacity={0} />
+                        <stop
+                          offset="5%"
+                          stopColor={INCOME_COLOR}
+                          stopOpacity={0.2}
+                        />
+                        <stop
+                          offset="95%"
+                          stopColor={INCOME_COLOR}
+                          stopOpacity={0}
+                        />
                       </linearGradient>
                       <linearGradient id="colorExp" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={EXPENSE_COLOR} stopOpacity={0.1} />
-                        <stop offset="95%" stopColor={EXPENSE_COLOR} stopOpacity={0} />
+                        <stop
+                          offset="5%"
+                          stopColor={EXPENSE_COLOR}
+                          stopOpacity={0.1}
+                        />
+                        <stop
+                          offset="95%"
+                          stopColor={EXPENSE_COLOR}
+                          stopOpacity={0}
+                        />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
@@ -378,9 +415,10 @@ export default function AnalyticsTab({
               </div>
             </div>
 
-            <div className="bg-zinc-900 border border-zinc-800 rounded-[3rem] p-8 shadow-2xl flex flex-col relative overflow-hidden">
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 flex flex-col relative overflow-hidden">
               <h3 className="text-xl font-black text-zinc-50 tracking-tight mb-2 flex items-center gap-2">
-                <Target className="w-5 h-5 text-accent" aria-hidden="true" /> Efficiency Matrix
+                <Target className="w-5 h-5 text-accent" aria-hidden="true" />{" "}
+                Efficiency Matrix
               </h3>
               <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-10">
                 Strategic balance forensics
@@ -465,13 +503,14 @@ export default function AnalyticsTab({
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 20 }}
-            className="grid grid-cols-1 lg:grid-cols-2 gap-8"
+            className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6"
           >
             {/* Expense Breakdown with subcategory drill-down */}
-            <div className="bg-zinc-900 border border-zinc-800 rounded-[3rem] p-8 shadow-2xl relative">
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 relative">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-danger" aria-hidden="true" /> Expense Forensics
+                  <Layers className="w-5 h-5 text-danger" aria-hidden="true" />{" "}
+                  Expense Forensics
                 </h3>
                 {drillCategory && (
                   <button
@@ -513,10 +552,12 @@ export default function AnalyticsTab({
                             style={{
                               width: `${
                                 drillSubcategories[0].value > 0
-                                  ? (sub.value / drillSubcategories[0].value) * 100
+                                  ? (sub.value / drillSubcategories[0].value) *
+                                    100
                                   : 0
                               }%`,
-                              backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
+                              backgroundColor:
+                                CHART_COLORS[i % CHART_COLORS.length],
                             }}
                           />
                         </div>
@@ -536,7 +577,9 @@ export default function AnalyticsTab({
                           paddingAngle={5}
                           dataKey="value"
                           onClick={(_, index) =>
-                            setDrillCategory(categoryData.expense[index]?.name ?? null)
+                            setDrillCategory(
+                              categoryData.expense[index]?.name ?? null,
+                            )
                           }
                           cursor="pointer"
                         >
@@ -566,7 +609,10 @@ export default function AnalyticsTab({
                           </span>
                           <span className="text-xs font-black text-zinc-50">
                             {summary.totalExpense > 0
-                              ? ((cat.value / summary.totalExpense) * 100).toFixed(0)
+                              ? (
+                                  (cat.value / summary.totalExpense) *
+                                  100
+                                ).toFixed(0)
                               : 0}
                             %
                           </span>
@@ -576,7 +622,8 @@ export default function AnalyticsTab({
                             className="h-full"
                             style={{
                               width: `${summary.totalExpense > 0 ? (cat.value / summary.totalExpense) * 100 : 0}%`,
-                              backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
+                              backgroundColor:
+                                CHART_COLORS[i % CHART_COLORS.length],
                             }}
                           />
                         </div>
@@ -593,9 +640,10 @@ export default function AnalyticsTab({
             </div>
 
             {/* Income Breakdown */}
-            <div className="bg-zinc-900 border border-zinc-800 rounded-[3rem] p-8 shadow-2xl relative">
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 relative">
               <h3 className="text-xl font-black text-zinc-50 tracking-tight mb-2 flex items-center gap-2">
-                <Layers className="w-5 h-5 text-success" aria-hidden="true" /> Revenue Intelligence
+                <Layers className="w-5 h-5 text-success" aria-hidden="true" />{" "}
+                Revenue Intelligence
               </h3>
               <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-8">
                 Capital source diversification
@@ -633,7 +681,9 @@ export default function AnalyticsTab({
                         </span>
                         <span className="text-xs font-black text-success">
                           {summary.totalIncome > 0
-                            ? ((cat.value / summary.totalIncome) * 100).toFixed(0)
+                            ? ((cat.value / summary.totalIncome) * 100).toFixed(
+                                0,
+                              )
                             : 0}
                           %
                         </span>
@@ -643,7 +693,8 @@ export default function AnalyticsTab({
                           className="h-full"
                           style={{
                             width: `${summary.totalIncome > 0 ? (cat.value / summary.totalIncome) * 100 : 0}%`,
-                            backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
+                            backgroundColor:
+                              CHART_COLORS[i % CHART_COLORS.length],
                           }}
                         />
                       </div>
@@ -666,12 +717,13 @@ export default function AnalyticsTab({
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 1.05 }}
-            className="bg-zinc-900 border border-zinc-800 rounded-[3rem] p-10 shadow-2xl"
+            className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8"
           >
             <div className="flex items-center justify-between mb-10">
               <div>
                 <h3 className="text-2xl font-black text-zinc-50 tracking-tight flex items-center gap-3">
-                  <Tag className="w-6 h-6 text-accent" aria-hidden="true" /> Tag Grid
+                  <Tag className="w-6 h-6 text-accent" aria-hidden="true" /> Tag
+                  Grid
                 </h3>
                 <p className="text-zinc-500 text-xs font-bold uppercase tracking-[0.2em] mt-2">
                   Cross-categorical intensity mapping
@@ -699,11 +751,15 @@ export default function AnalyticsTab({
                     <div className="flex w-full h-1 bg-zinc-800 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-success opacity-70"
-                        style={{ width: `${tag.total > 0 ? (tag.income / tag.total) * 100 : 0}%` }}
+                        style={{
+                          width: `${tag.total > 0 ? (tag.income / tag.total) * 100 : 0}%`,
+                        }}
                       />
                       <div
                         className="h-full bg-danger opacity-70"
-                        style={{ width: `${tag.total > 0 ? (tag.expense / tag.total) * 100 : 0}%` }}
+                        style={{
+                          width: `${tag.total > 0 ? (tag.expense / tag.total) * 100 : 0}%`,
+                        }}
                       />
                     </div>
                     <div className="flex justify-between w-full mt-2 opacity-30 group-hover:opacity-100 transition-opacity">
@@ -744,7 +800,6 @@ function StatCard({
   tone,
   icon: Icon,
   delay,
-  footnote,
   progress,
 }: {
   label: string;
@@ -752,7 +807,6 @@ function StatCard({
   tone: string;
   icon: React.ComponentType<{ className?: string }>;
   delay: number;
-  footnote: string;
   progress?: number;
 }) {
   return (
@@ -760,33 +814,27 @@ function StatCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay }}
-      className="bg-zinc-900 border border-zinc-800 p-6 rounded-[2rem] shadow-xl overflow-hidden relative"
+      className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 sm:p-5"
     >
-      <p className="text-zinc-500 text-xs font-black uppercase tracking-[0.2em] mb-1">
-        {label}
+      <p className="flex items-center gap-2 text-sm font-medium text-zinc-400">
+        <Icon className="size-4 text-accent" aria-hidden="true" /> {label}
       </p>
-      <h3 className={cn("text-3xl font-black tracking-tighter", tone)}>{value}</h3>
-      {progress !== undefined ? (
-        <div className="mt-4 flex flex-col gap-2">
-          <div className="h-1 w-full bg-zinc-800 rounded-full overflow-hidden">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${progress}%` }}
-              className="h-full bg-accent"
-            />
-          </div>
-          <span className="text-xs font-black text-zinc-600 uppercase tracking-tighter italic">
-            {footnote}
-          </span>
-        </div>
-      ) : (
-        <div className="mt-4 flex items-center gap-2 text-xs font-bold text-zinc-500 italic opacity-50 uppercase tracking-widest">
-          <ArrowUpRight className="w-3 h-3" aria-hidden="true" /> {footnote}
+      <h3
+        className={cn(
+          "mt-1 break-words font-serif text-xl tracking-tight sm:mt-2 sm:text-3xl",
+          tone,
+        )}
+      >
+        {value}
+      </h3>
+      {progress !== undefined && (
+        <div
+          className="mt-4 h-1 w-full overflow-hidden rounded-full bg-zinc-800"
+          aria-hidden="true"
+        >
+          <div className="h-full bg-accent" style={{ width: `${progress}%` }} />
         </div>
       )}
-      <div className="absolute top-0 right-0 p-8 opacity-5">
-        <Icon className="w-12 h-12 text-zinc-400" aria-hidden="true" />
-      </div>
     </motion.div>
   );
 }

@@ -43,18 +43,40 @@ export function useExpenseStats(
     [expenses, period, monthStartDay],
   );
 
-  const stats = useMemo(
-    () => computePeriodStats(expenses, period, settings),
-    [expenses, period, settings],
+  const currencyExpenses = useMemo(
+    () =>
+      expenses.filter(
+        ({ payload }) =>
+          (payload.currency || "USD") === settings.defaultCurrency,
+      ),
+    [expenses, settings.defaultCurrency],
+  );
+  const currencyEntries = useMemo(
+    () => entriesInPeriod(currencyExpenses, period, monthStartDay),
+    [currencyExpenses, period, monthStartDay],
   );
 
-  const wallets = useMemo(() => walletTotals(periodEntries), [periodEntries]);
+  const stats = useMemo(
+    () => computePeriodStats(currencyExpenses, period, settings),
+    [currencyExpenses, period, settings],
+  );
 
-  const categories = useMemo(() => categoryTotals(periodEntries), [periodEntries]);
+  const wallets = useMemo(
+    () => walletTotals(currencyEntries),
+    [currencyEntries],
+  );
 
-  const tags = useMemo(() => tagTotals(periodEntries), [periodEntries]);
+  const categories = useMemo(
+    () => categoryTotals(currencyEntries),
+    [currencyEntries],
+  );
 
-  const budgets = useMemo(() => budgetProgress(periodEntries, settings), [periodEntries, settings]);
+  const tags = useMemo(() => tagTotals(currencyEntries), [currencyEntries]);
+
+  const budgets = useMemo(
+    () => budgetProgress(currencyEntries, settings),
+    [currencyEntries, settings],
+  );
 
   return { periodEntries, stats, wallets, categories, tags, budgets };
 }

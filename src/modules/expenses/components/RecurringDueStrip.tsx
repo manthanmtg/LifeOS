@@ -18,12 +18,8 @@ interface RecurringDueStripProps {
 function dueLabel(nextRenewal: string): string {
   const d = new Date(nextRenewal);
   if (Number.isNaN(d.getTime())) return "Unknown";
-  const today = new Date();
-  const days = Math.ceil(
-    (new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() -
-      new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) /
-      (24 * 60 * 60 * 1000),
-  );
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  const days = Math.round((d.getTime() - today.getTime()) / 86_400_000);
   if (days < 0) return `Overdue by ${Math.abs(days)}d`;
   if (days === 0) return "Due today";
   return `Due in ${days}d`;
@@ -40,12 +36,14 @@ export default function RecurringDueStrip({
   return (
     <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4">
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-xs font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
-          <Repeat className="w-3 h-3 text-accent" aria-hidden="true" /> Recurring · Auto-post
+        <h4 className="text-sm font-medium text-zinc-50 flex items-center gap-2">
+          <Repeat className="w-3 h-3 text-accent" aria-hidden="true" />{" "}
+          Scheduled expenses
         </h4>
         {sweep.running && (
           <span className="flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-zinc-500">
-            <RefreshCw className="w-3 h-3 animate-spin" aria-hidden="true" /> Syncing
+            <RefreshCw className="w-3 h-3 animate-spin" aria-hidden="true" />{" "}
+            Syncing
           </span>
         )}
       </div>
@@ -59,17 +57,20 @@ export default function RecurringDueStrip({
         </p>
       )}
 
-      {sweep.result && (sweep.result.created > 0 || sweep.result.skipped > 0) && (
-        <p className="mb-3 px-3 py-2 rounded-xl bg-success/10 border border-success/20 text-success text-xs font-bold">
-          {sweep.result.created > 0 && `Posted ${sweep.result.created} recurring entr${sweep.result.created === 1 ? "y" : "ies"}`}
-          {sweep.result.created > 0 && sweep.result.skipped > 0 && " · "}
-          {sweep.result.skipped > 0 && `${sweep.result.skipped} skipped (older than catch-up window)`}
-        </p>
-      )}
+      {sweep.result &&
+        (sweep.result.created > 0 || sweep.result.skipped > 0) && (
+          <p className="mb-3 px-3 py-2 rounded-xl bg-success/10 border border-success/20 text-success text-xs font-bold">
+            {sweep.result.created > 0 &&
+              `Posted ${sweep.result.created} recurring entr${sweep.result.created === 1 ? "y" : "ies"}`}
+            {sweep.result.created > 0 && sweep.result.skipped > 0 && " · "}
+            {sweep.result.skipped > 0 &&
+              `${sweep.result.skipped} skipped (older than catch-up window)`}
+          </p>
+        )}
 
       {active.length === 0 ? (
-        <p className="text-xs text-zinc-600 font-bold uppercase tracking-widest py-2">
-          No auto-post templates — enable one in Recurring Expenses
+        <p className="text-sm text-zinc-400">
+          No active schedules. Add one in Schedules.
         </p>
       ) : (
         <div
@@ -84,12 +85,14 @@ export default function RecurringDueStrip({
               className="flex items-center justify-between gap-2 px-3 py-2 bg-zinc-950/40 border border-zinc-800/50 rounded-xl"
             >
               <div className="min-w-0">
-                <p className="text-xs font-black text-zinc-200 truncate">{t.name}</p>
-                <p className="text-xs font-bold uppercase tracking-widest text-zinc-600">
+                <p className="text-sm font-medium text-zinc-200 truncate">
+                  {t.name}
+                </p>
+                <p className="text-xs text-zinc-400">
                   {t.billing_cycle} · {dueLabel(t.next_renewal_date)}
                 </p>
               </div>
-              <span className="text-xs font-black text-zinc-400 shrink-0">
+              <span className="shrink-0 text-sm font-medium tabular-nums text-zinc-300">
                 {currencySymbol(t.currency)}
                 {t.cost.toLocaleString()}
               </span>

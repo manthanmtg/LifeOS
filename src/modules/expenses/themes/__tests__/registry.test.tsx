@@ -6,7 +6,10 @@ import type { ExpenseSettings } from "../../components/types";
 import type { PeriodStats } from "../../lib/stats";
 
 const settings: ExpenseSettings = {
-  categories: [{ name: "Food", subcategories: [] }, { name: "Other", subcategories: [] }],
+  categories: [
+    { name: "Food", subcategories: [] },
+    { name: "Other", subcategories: [] },
+  ],
   defaultCurrency: "USD",
   defaultAccount: "UPI",
   monthlyBudget: 1000,
@@ -65,7 +68,7 @@ describe("expense theme registry", () => {
   });
 
   it.each([
-    ["calm", /No entries this month/i],
+    ["calm", /No entries in this period/i],
     ["ledger", /No entries for this period/i],
     ["ops", /No transactions this period/i],
   ] as const)("renders the empty state for %s", (id, emptyPattern) => {

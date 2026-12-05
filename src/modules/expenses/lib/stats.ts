@@ -55,9 +55,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function toPeriod(dateISO: string, monthStartDay = 1): Period {
   const d = new Date(dateISO);
   if (Number.isNaN(d.getTime())) return { year: 1970, month: 0 };
-  const day = d.getDate();
-  let year = d.getFullYear();
-  let month = d.getMonth();
+  const day = d.getUTCDate();
+  let year = d.getUTCFullYear();
+  let month = d.getUTCMonth();
   if (day < monthStartDay) {
     month -= 1;
     if (month < 0) {
@@ -129,11 +129,17 @@ export function computePeriodStats(
   const net = income - expense;
   const prevNet = prevIncome - prevExpense;
 
-  const isCurrentRealMonth =
-    today.getFullYear() === period.year && today.getMonth() === period.month;
-  const daysElapsed = isCurrentRealMonth
-    ? Math.max(1, Math.ceil((today.getTime() - new Date(period.year, period.month, 1).getTime()) / DAY_MS))
-    : new Date(period.year, period.month + 1, 0).getDate(); // days in month
+  const periodStart = Date.UTC(period.year, period.month, monthStartDay);
+  const periodEnd = Date.UTC(period.year, period.month + 1, monthStartDay);
+  const todayStart = Date.UTC(
+    today.getUTCFullYear(),
+    today.getUTCMonth(),
+    today.getUTCDate(),
+  );
+  const daysElapsed = Math.max(
+    1,
+    (Math.min(todayStart, periodEnd) - periodStart) / DAY_MS,
+  );
 
   return {
     income,
@@ -181,15 +187,24 @@ export function categoryTotals(entries: Expense[]): {
   const income = new Map<string, number>();
   const expense = new Map<string, number>();
   for (const e of entries) {
-    const target = (e.payload.type || "expense") === "income" ? income : expense;
-    target.set(e.payload.category, (target.get(e.payload.category) || 0) + e.payload.amount);
+    const target =
+      (e.payload.type || "expense") === "income" ? income : expense;
+    target.set(
+      e.payload.category,
+      (target.get(e.payload.category) || 0) + e.payload.amount,
+    );
   }
   const map = (m: Map<string, number>): CategoryTotal[] =>
-    [...m.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+    [...m.entries()]
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
   return { income: map(income), expense: map(expense) };
 }
 
-export function subcategoryTotals(entries: Expense[], category: string): CategoryTotal[] {
+export function subcategoryTotals(
+  entries: Expense[],
+  category: string,
+): CategoryTotal[] {
   const totals = new Map<string, number>();
   for (const e of entries) {
     if (e.payload.category !== category) continue;
@@ -282,7 +297,10 @@ export function budgetProgress(
 }
 
 /** Years that have at least one billing period of data, plus the current year, descending. */
-export function availableYears(expenses: Expense[], monthStartDay = 1): number[] {
+export function availableYears(
+  expenses: Expense[],
+  monthStartDay = 1,
+): number[] {
   const years = new Set<number>([new Date().getFullYear()]);
   for (const e of expenses) {
     const period = toPeriod(e.payload.date, monthStartDay);

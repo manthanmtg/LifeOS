@@ -21,7 +21,9 @@ function template(partial: Partial<RecurringTemplate> = {}): RecurringTemplate {
 
 describe("periodKey", () => {
   it("combines cycle and posting date", () => {
-    expect(periodKey("monthly", "2026-11-01T00:00:00.000Z")).toBe("monthly:2026-11-01");
+    expect(periodKey("monthly", "2026-11-01T00:00:00.000Z")).toBe(
+      "monthly:2026-11-01",
+    );
   });
 });
 
@@ -36,7 +38,7 @@ describe("addCycle", () => {
 });
 
 describe("computeDuePeriods", () => {
-  const today = new Date(2026, 11, 5); // Dec 5 2026
+  const today = new Date("2026-12-05T12:00:00Z"); // Dec 5 2026
 
   it("returns nothing when the renewal is in the future", () => {
     const result = computeDuePeriods(
@@ -110,11 +112,40 @@ describe("computeDuePeriods", () => {
         billing_cycle: "daily",
         next_renewal_date: "2026-11-28T00:00:00.000Z",
       }),
-      new Date(2026, 11, 2),
+      new Date("2026-12-02T12:00:00Z"),
     );
     expect(result.post).toHaveLength(3);
     expect(result.skipped).toBe(2); // Nov 28–29
     expect(result.post[2]).toBe("2026-12-02T00:00:00.000Z");
+  });
+
+  it("returns to the original month-end billing day after February", () => {
+    const result = computeDuePeriods(
+      template({ next_renewal_date: "2026-01-31T00:00:00.000Z" }),
+      new Date("2026-03-31T12:00:00Z"),
+    );
+    expect(result.post.map((date) => date.slice(0, 10))).toEqual([
+      "2026-01-31",
+      "2026-02-28",
+      "2026-03-31",
+    ]);
+    expect(result.nextRenewal).toBe("2026-04-30T00:00:00.000Z");
+  });
+
+  it("posts only the latest dates even after years of missed daily charges", () => {
+    const result = computeDuePeriods(
+      template({
+        billing_cycle: "daily",
+        next_renewal_date: "2020-01-01T00:00:00.000Z",
+      }),
+      new Date("2026-03-31T12:00:00Z"),
+    );
+    expect(result.post.map((date) => date.slice(0, 10))).toEqual([
+      "2026-03-29",
+      "2026-03-30",
+      "2026-03-31",
+    ]);
+    expect(result.nextRenewal).toBe("2026-04-01T00:00:00.000Z");
   });
 
   it("advances nextRenewal beyond the last posted period", () => {
@@ -130,7 +161,9 @@ describe("isValidTemplate", () => {
   it("rejects malformed templates", () => {
     expect(isValidTemplate(template())).toBe(true);
     expect(isValidTemplate(template({ cost: -1 }))).toBe(false);
-    expect(isValidTemplate(template({ next_renewal_date: "nope" }))).toBe(false);
+    expect(isValidTemplate(template({ next_renewal_date: "nope" }))).toBe(
+      false,
+    );
     expect(isValidTemplate({ ...template(), name: "" })).toBe(false);
   });
 });

@@ -1,8 +1,17 @@
 "use client";
 
 import type { ComponentType } from "react";
-import type { Expense, ExpenseSettings, ExpenseThemeId } from "../components/types";
-import type { BudgetProgress, Period, PeriodStats, WalletData } from "../lib/stats";
+import type {
+  Expense,
+  ExpenseSettings,
+  ExpenseThemeId,
+} from "../components/types";
+import type {
+  BudgetProgress,
+  Period,
+  PeriodStats,
+  WalletData,
+} from "../lib/stats";
 import type { SweepResult } from "../hooks/useRecurringSweep";
 import CalmDashboard from "./calm/CalmDashboard";
 import LedgerDashboard from "./ledger/LedgerDashboard";
@@ -58,10 +67,13 @@ export interface ExpenseThemeDefinition {
   Dashboard: ComponentType<ThemeDashboardProps>;
 }
 
-export const THEME_LABELS: Record<ExpenseThemeId, { label: string; description: string }> = {
+export const THEME_LABELS: Record<
+  ExpenseThemeId,
+  { label: string; description: string }
+> = {
   calm: {
     label: "Calm Cards",
-    description: "Soft surfaces, one hero budget card, pill filters.",
+    description: "Monthly cash flow, budget progress, and recent activity.",
   },
   ledger: {
     label: "Editorial Ledger",

@@ -31,7 +31,10 @@ function entry(
 }
 
 const settings: ExpenseSettings = {
-  categories: [{ name: "Food", subcategories: [] }, { name: "Other", subcategories: [] }],
+  categories: [
+    { name: "Food", subcategories: [] },
+    { name: "Other", subcategories: [] },
+  ],
   defaultCurrency: "USD",
   defaultAccount: "UPI",
   monthlyBudget: 1000,
@@ -43,12 +46,28 @@ const settings: ExpenseSettings = {
 
 describe("toPeriod", () => {
   it("maps dates to calendar months with the default month start", () => {
-    expect(toPeriod("2026-01-15T10:00:00.000Z")).toEqual({ year: 2026, month: 0 });
-    expect(toPeriod("2026-12-31T10:00:00.000Z")).toEqual({ year: 2026, month: 11 });
+    expect(toPeriod("2026-01-15T10:00:00.000Z")).toEqual({
+      year: 2026,
+      month: 0,
+    });
+    expect(toPeriod("2026-12-31T10:00:00.000Z")).toEqual({
+      year: 2026,
+      month: 11,
+    });
+  });
+
+  it("keeps midnight UTC postings in their recorded month", () => {
+    expect(toPeriod("2026-12-01T00:00:00.000Z")).toEqual({
+      year: 2026,
+      month: 11,
+    });
   });
 
   it("rolls dates before the month start into the previous period", () => {
-    expect(toPeriod("2026-01-05T10:00:00.000Z", 10)).toEqual({ year: 2025, month: 11 });
+    expect(toPeriod("2026-01-05T10:00:00.000Z", 10)).toEqual({
+      year: 2025,
+      month: 11,
+    });
   });
 
   it("falls back to epoch for invalid dates", () => {
@@ -58,8 +77,14 @@ describe("toPeriod", () => {
 
 describe("previousPeriod", () => {
   it("wraps across year boundaries", () => {
-    expect(previousPeriod({ year: 2026, month: 0 })).toEqual({ year: 2025, month: 11 });
-    expect(previousPeriod({ year: 2026, month: 5 })).toEqual({ year: 2026, month: 4 });
+    expect(previousPeriod({ year: 2026, month: 0 })).toEqual({
+      year: 2025,
+      month: 11,
+    });
+    expect(previousPeriod({ year: 2026, month: 5 })).toEqual({
+      year: 2026,
+      month: 4,
+    });
   });
 });
 
@@ -70,7 +95,9 @@ describe("entriesInPeriod", () => {
       entry({ amount: 20, date: "2026-01-15T10:00:00.000Z" }),
     ];
     expect(entriesInPeriod(expenses, { year: 2026, month: 0 })).toHaveLength(2);
-    expect(entriesInPeriod(expenses, { year: 2026, month: 0 }, 10)).toHaveLength(1);
+    expect(
+      entriesInPeriod(expenses, { year: 2026, month: 0 }, 10),
+    ).toHaveLength(1);
   });
 });
 
@@ -81,7 +108,12 @@ describe("computePeriodStats", () => {
       entry({ amount: 120, date: "2026-11-03T10:00:00.000Z" }),
       entry({ amount: 80, date: "2026-11-04T10:00:00.000Z" }),
     ];
-    const stats = computePeriodStats(expenses, { year: 2026, month: 10 }, settings, new Date(2026, 11, 5));
+    const stats = computePeriodStats(
+      expenses,
+      { year: 2026, month: 10 },
+      settings,
+      new Date(2026, 11, 5),
+    );
     expect(stats.income).toBe(300);
     expect(stats.expense).toBe(200);
     expect(stats.net).toBe(100);
@@ -104,7 +136,7 @@ describe("computePeriodStats", () => {
       expenses,
       { year: 2026, month: 10 },
       settings,
-      new Date(2026, 10, 11),
+      new Date("2026-11-11T00:00:00.000Z"),
     );
     expect(current.burnRate).toBeCloseTo(10); // 100 over 10 elapsed days
 
@@ -112,7 +144,7 @@ describe("computePeriodStats", () => {
       expenses,
       { year: 2026, month: 10 },
       settings,
-      new Date(2026, 11, 15),
+      new Date("2026-12-15T00:00:00.000Z"),
     );
     expect(past.burnRate).toBeCloseTo(100 / 30);
   });
@@ -131,9 +163,18 @@ describe("computePeriodStats", () => {
 describe("walletTotals", () => {
   it("rolls up by account with income and expense", () => {
     const totals = walletTotals([
-      entry({ amount: 100, date: "2026-11-01T10:00:00.000Z", account: "UPI", type: "income" }),
+      entry({
+        amount: 100,
+        date: "2026-11-01T10:00:00.000Z",
+        account: "UPI",
+        type: "income",
+      }),
       entry({ amount: 40, date: "2026-11-02T10:00:00.000Z", account: "UPI" }),
-      entry({ amount: 10, date: "2026-11-03T10:00:00.000Z", account: "Credit Card" }),
+      entry({
+        amount: 10,
+        date: "2026-11-03T10:00:00.000Z",
+        account: "Credit Card",
+      }),
     ]);
     const upi = totals.find((w) => w.name === "UPI");
     expect(upi).toMatchObject({ income: 100, expense: 40, total: 60 });
@@ -145,17 +186,34 @@ describe("categoryTotals / subcategoryTotals", () => {
     const totals = categoryTotals([
       entry({ amount: 50, date: "2026-11-01T10:00:00.000Z", category: "Food" }),
       entry({ amount: 30, date: "2026-11-02T10:00:00.000Z", category: "Food" }),
-      entry({ amount: 200, date: "2026-11-03T10:00:00.000Z", category: "Salary", type: "income" }),
+      entry({
+        amount: 200,
+        date: "2026-11-03T10:00:00.000Z",
+        category: "Salary",
+        type: "income",
+      }),
     ]);
     expect(totals.expense[0]).toEqual({ name: "Food", value: 80 });
     expect(totals.income[0]).toEqual({ name: "Salary", value: 200 });
   });
 
   it("groups missing subcategories under Uncategorized", () => {
-    const totals = subcategoryTotals([
-      entry({ amount: 50, date: "2026-11-01T10:00:00.000Z", category: "Food", subcategory: "Groceries" }),
-      entry({ amount: 25, date: "2026-11-02T10:00:00.000Z", category: "Food" }),
-    ], "Food");
+    const totals = subcategoryTotals(
+      [
+        entry({
+          amount: 50,
+          date: "2026-11-01T10:00:00.000Z",
+          category: "Food",
+          subcategory: "Groceries",
+        }),
+        entry({
+          amount: 25,
+          date: "2026-11-02T10:00:00.000Z",
+          category: "Food",
+        }),
+      ],
+      "Food",
+    );
     expect(totals).toEqual([
       { name: "Groceries", value: 50 },
       { name: "Uncategorized", value: 25 },
@@ -165,28 +223,41 @@ describe("categoryTotals / subcategoryTotals", () => {
 
 describe("annualMonthlyBreakdown", () => {
   it("produces 12 months with net computed", () => {
-    const months = annualMonthlyBreakdown([
-      entry({ amount: 500, date: "2026-03-01T10:00:00.000Z", type: "income" }),
-      entry({ amount: 200, date: "2026-03-05T10:00:00.000Z" }),
-    ], 2026);
+    const months = annualMonthlyBreakdown(
+      [
+        entry({
+          amount: 500,
+          date: "2026-03-01T10:00:00.000Z",
+          type: "income",
+        }),
+        entry({ amount: 200, date: "2026-03-05T10:00:00.000Z" }),
+      ],
+      2026,
+    );
     expect(months).toHaveLength(12);
     expect(months[2]).toMatchObject({ income: 500, expense: 200, net: 300 });
   });
 
   it("honors monthStartDay when bucketing periods", () => {
     // With monthStartDay=10, a Jan 5 entry belongs to the December period.
-    const months = annualMonthlyBreakdown([
-      entry({ amount: 90, date: "2026-01-05T10:00:00.000Z" }),
-      entry({ amount: 10, date: "2026-01-15T10:00:00.000Z" }),
-    ], 2026, 10);
+    const months = annualMonthlyBreakdown(
+      [
+        entry({ amount: 90, date: "2026-01-05T10:00:00.000Z" }),
+        entry({ amount: 10, date: "2026-01-15T10:00:00.000Z" }),
+      ],
+      2026,
+      10,
+    );
     expect(months[0].expense).toBe(10); // Jan period only gets the Jan 15 entry
     // The Jan 5 entry lands in the Dec-2025 period, outside this chart.
   });
 
   it("attributes prior-calendar-month entries to their period year", () => {
-    const months = annualMonthlyBreakdown([
-      entry({ amount: 90, date: "2027-01-05T10:00:00.000Z" }),
-    ], 2026, 10);
+    const months = annualMonthlyBreakdown(
+      [entry({ amount: 90, date: "2027-01-05T10:00:00.000Z" })],
+      2026,
+      10,
+    );
     expect(months[11].expense).toBe(90); // Dec 2026 period
   });
 });
@@ -213,16 +284,33 @@ describe("availableYears", () => {
 describe("budgetProgress", () => {
   it("only includes categories with a configured budget", () => {
     const progress = budgetProgress(
-      [entry({ amount: 380, date: "2026-11-01T10:00:00.000Z", category: "Food" })],
+      [
+        entry({
+          amount: 380,
+          date: "2026-11-01T10:00:00.000Z",
+          category: "Food",
+        }),
+      ],
       settings,
     );
     expect(progress).toHaveLength(1);
-    expect(progress[0]).toMatchObject({ name: "Food", spent: 380, budget: 400, status: "near" });
+    expect(progress[0]).toMatchObject({
+      name: "Food",
+      spent: 380,
+      budget: 400,
+      status: "near",
+    });
   });
 
   it("flags over-budget categories", () => {
     const progress = budgetProgress(
-      [entry({ amount: 450, date: "2026-11-01T10:00:00.000Z", category: "Food" })],
+      [
+        entry({
+          amount: 450,
+          date: "2026-11-01T10:00:00.000Z",
+          category: "Food",
+        }),
+      ],
       settings,
     );
     expect(progress[0].status).toBe("over");

@@ -29,20 +29,24 @@ export default function MonthNavigator({
     else onChange({ year: period.year, month });
   };
 
-  const thisPeriod: Period = { year: new Date().getFullYear(), month: new Date().getMonth() };
-  const isCurrent = thisPeriod.year === period.year && thisPeriod.month === period.month;
+  const thisPeriod: Period = {
+    year: new Date().getFullYear(),
+    month: new Date().getMonth(),
+  };
+  const isCurrent =
+    thisPeriod.year === period.year && thisPeriod.month === period.month;
 
   const buttonClass =
     variant === "pill"
-      ? "p-2 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-400 hover:text-zinc-50 hover:border-zinc-600 transition-all disabled:opacity-40"
-      : "px-2 py-1 text-zinc-500 hover:text-zinc-50 transition-colors";
+      ? "grid size-11 shrink-0 place-items-center bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-400 hover:text-zinc-50 hover:border-zinc-600 transition-all disabled:opacity-40"
+      : "grid size-11 shrink-0 place-items-center text-zinc-500 hover:text-zinc-50 transition-colors";
 
   return (
     <div
       className={cn(
-        "flex items-center gap-2",
+        "flex max-w-full flex-wrap items-center gap-1.5",
         variant === "pill" &&
-          "bg-zinc-900/60 border border-zinc-800 rounded-2xl p-1.5 backdrop-blur-sm",
+          "bg-zinc-900/60 border border-zinc-800 rounded-xl p-0.5",
         className,
       )}
     >
@@ -57,7 +61,10 @@ export default function MonthNavigator({
 
       <div className="flex items-center gap-1.5 px-1">
         <CalendarDays
-          className={cn("w-3.5 h-3.5", variant === "pill" ? "text-accent" : "text-zinc-500")}
+          className={cn(
+            "hidden size-3.5 sm:block",
+            variant === "pill" ? "text-accent" : "text-zinc-500",
+          )}
           aria-hidden="true"
         />
         <label className="sr-only" htmlFor="ledger-month-select">
@@ -66,10 +73,14 @@ export default function MonthNavigator({
         <select
           id="ledger-month-select"
           value={period.month}
-          onChange={(e) => onChange({ ...period, month: Number(e.target.value) })}
+          onChange={(e) =>
+            onChange({ ...period, month: Number(e.target.value) })
+          }
           className={cn(
-            "bg-transparent text-sm font-black focus:outline-none cursor-pointer",
-            variant === "pill" ? "text-zinc-50 tracking-tight" : "text-zinc-300",
+            "min-h-11 max-w-full bg-transparent text-sm font-semibold cursor-pointer focus-visible:outline-accent",
+            variant === "pill"
+              ? "text-zinc-50 tracking-tight"
+              : "text-zinc-300",
           )}
         >
           {MONTHS.map((name, i) => (
@@ -84,10 +95,15 @@ export default function MonthNavigator({
         <select
           id="ledger-year-select"
           value={period.year}
-          onChange={(e) => onChange({ ...period, year: Number(e.target.value) })}
-          className="bg-transparent text-sm font-black text-zinc-50 focus:outline-none cursor-pointer"
+          onChange={(e) =>
+            onChange({ ...period, year: Number(e.target.value) })
+          }
+          className="min-h-11 bg-transparent text-sm font-semibold text-zinc-50 cursor-pointer focus-visible:outline-accent"
         >
-          {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => (
+          {Array.from(
+            { length: 6 },
+            (_, i) => new Date().getFullYear() - 3 + i,
+          ).map((y) => (
             <option key={y} value={y} className="bg-zinc-900">
               {y}
             </option>

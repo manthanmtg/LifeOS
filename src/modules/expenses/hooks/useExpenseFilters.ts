@@ -53,7 +53,10 @@ export function useExpenseFilters(
   });
 
   const setFilter = useCallback(
-    <K extends keyof ExpenseFilterState>(key: K, value: ExpenseFilterState[K]) => {
+    <K extends keyof ExpenseFilterState>(
+      key: K,
+      value: ExpenseFilterState[K],
+    ) => {
       setFilters((prev) => ({ ...prev, [key]: value }));
     },
     [],
@@ -73,8 +76,12 @@ export function useExpenseFilters(
     const q = filters.search.toLowerCase().trim();
     const min = filters.minAmount === "" ? null : parseFloat(filters.minAmount);
     const max = filters.maxAmount === "" ? null : parseFloat(filters.maxAmount);
-    const from = filters.dateFrom ? new Date(`${filters.dateFrom}T00:00:00`).getTime() : null;
-    const to = filters.dateTo ? new Date(`${filters.dateTo}T23:59:59.999`).getTime() : null;
+    const from = filters.dateFrom
+      ? new Date(`${filters.dateFrom}T00:00:00.000Z`).getTime()
+      : null;
+    const to = filters.dateTo
+      ? new Date(`${filters.dateTo}T23:59:59.999Z`).getTime()
+      : null;
 
     return expenses
       .filter((e) => {
@@ -92,15 +99,20 @@ export function useExpenseFilters(
             .toLowerCase();
           if (!haystack.includes(q)) return false;
         }
-        if (filters.type !== "all" && (p.type || "expense") !== filters.type) return false;
-        if (filters.category !== "all" && p.category !== filters.category) return false;
+        if (filters.type !== "all" && (p.type || "expense") !== filters.type)
+          return false;
+        if (filters.category !== "all" && p.category !== filters.category)
+          return false;
         if (
           filters.subcategory !== "all" &&
           (p.subcategory || "") !== filters.subcategory
         ) {
           return false;
         }
-        if (filters.account !== "all" && (p.account || "UPI") !== filters.account) {
+        if (
+          filters.account !== "all" &&
+          (p.account || "UPI") !== filters.account
+        ) {
           return false;
         }
         const amount = p.amount;
@@ -112,7 +124,9 @@ export function useExpenseFilters(
         return true;
       })
       .sort(
-        (a, b) => new Date(b.payload.date).getTime() - new Date(a.payload.date).getTime(),
+        (a, b) =>
+          new Date(b.payload.date).getTime() -
+          new Date(a.payload.date).getTime(),
       );
   }, [expenses, filters]);
 

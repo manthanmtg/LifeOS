@@ -201,6 +201,30 @@ export const ExpenseSchema = z.object({
     .optional(),
 });
 
+export const EXPENSE_SCHEDULE_TYPE = "expense_schedule";
+export const ExpenseScheduleInputSchema = z.strictObject({
+  ...ExpenseSchema.pick({
+    description: true,
+    amount: true,
+    currency: true,
+    account: true,
+    category: true,
+  }).shape,
+  billing_cycle: z.enum(["daily", "weekly", "monthly", "quarterly", "yearly"]),
+  next_date: z.iso.date(),
+  active: z.boolean().default(true),
+});
+export const ExpenseScheduleSchema = ExpenseScheduleInputSchema.extend({
+  billing_day: z.number().int().min(1).max(31),
+});
+
+export const ExpensePostingBatchSchema = z.strictObject({
+  id: z.uuid(),
+  dates: z.array(z.iso.datetime()).min(1).max(3),
+  next_date: z.iso.date(),
+  skipped: z.number().int().nonnegative(),
+});
+
 // --- 2B. EXPENSE SPACES ---
 const normalizeExpenseSpaceName = (value: string) =>
   value.trim().replace(/\s+/g, " ").toLocaleLowerCase("en-US");

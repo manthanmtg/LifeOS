@@ -1,3 +1,4 @@
+import type { UseRecurringSweepResult } from "../hooks/useRecurringSweep";
 import type { AccountName } from "../lib/format";
 import type {
   UseExpenseDataResult,
@@ -58,7 +59,9 @@ export function subcategoriesFor(
   settings: ExpenseSettings,
   category: string,
 ): string[] {
-  return settings.categories.find((c) => c.name === category)?.subcategories ?? [];
+  return (
+    settings.categories.find((c) => c.name === category)?.subcategories ?? []
+  );
 }
 
 export type ExpenseDataApi = Omit<UseExpenseDataResult, "expenses"> & {
@@ -66,6 +69,7 @@ export type ExpenseDataApi = Omit<UseExpenseDataResult, "expenses"> & {
 };
 
 export interface DashboardTabProps {
+  sweep: UseRecurringSweepResult;
   data: ExpenseDataApi;
   settings: ExpenseSettings;
 }

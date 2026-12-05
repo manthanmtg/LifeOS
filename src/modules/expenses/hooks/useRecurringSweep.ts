@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 export interface SweepResult {
   created: number;
   skipped: number;
-  templates: { name: string; created: number; skipped: number }[];
+  failed?: number;
 }
 
 export interface UseRecurringSweepResult {
@@ -14,51 +14,49 @@ export interface UseRecurringSweepResult {
   result: SweepResult | null;
 }
 
-/**
- * Fires the lazy recurring auto-post sweep once per dashboard mount.
- * The sweep is idempotent server-side; failures are non-blocking and only
- * surface as a warning chip.
- */
+async function postDueExpenses(): Promise<SweepResult> {
+  const response = await fetch("/api/expenses/auto-post", { method: "POST" });
+  if (!response.ok) throw new Error("Could not post scheduled expenses.");
+  const { data } = await response.json();
+  return data;
+}
+
 export function useRecurringSweep(enabled: boolean): UseRecurringSweepResult {
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<SweepResult | null>(null);
-  const fired = useRef(false);
+  const [state, setState] = useState<UseRecurringSweepResult>({
+    running: true,
+    error: null,
+    result: null,
+  });
+  const request = useRef<Promise<SweepResult> | null>(null);
 
   useEffect(() => {
-    if (!enabled || fired.current) return;
-    fired.current = true;
-
+    if (!enabled) return;
     let cancelled = false;
-    const run = async () => {
-      setRunning(true);
-      try {
-        const res = await fetch("/api/expenses/auto-post", { method: "POST" });
-        const data = (await res.json()) as {
-          error?: string;
-          data?: SweepResult;
-        };
-        if (!res.ok) {
-          throw new Error(data.error || "Recurring auto-post failed");
-        }
-        if (!cancelled) setResult(data.data ?? { created: 0, skipped: 0, templates: [] });
-      } catch (err) {
-        console.error("Recurring auto-post sweep failed:", err);
-        if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : "Recurring auto-post failed",
-          );
-        }
-      } finally {
-        if (!cancelled) setRunning(false);
-      }
-    };
-
-    void run();
+    request.current ??= postDueExpenses();
+    void request.current.then(
+      (result) => {
+        if (cancelled) return;
+        setState({
+          running: false,
+          error: result?.failed
+            ? `${result.failed} schedule(s) could not be posted. Reopen Expenses to retry.`
+            : null,
+          result: result ?? null,
+        });
+      },
+      () => {
+        if (!cancelled)
+          setState({
+            running: false,
+            error: "Could not post scheduled expenses.",
+            result: null,
+          });
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [enabled]);
 
-  return { running, error, result };
+  return state;
 }

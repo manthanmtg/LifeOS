@@ -1,4 +1,8 @@
-import { formatNumber, formatCurrency, type NumberFormat } from "@/lib/formatters";
+import {
+  formatNumber,
+  formatCurrency,
+  type NumberFormat,
+} from "@/lib/formatters";
 
 export type { NumberFormat };
 export { formatNumber, formatCurrency };
@@ -31,6 +35,18 @@ export const CURR_SYM: Record<string, string> = {
 
 export function currencySymbol(currency: string): string {
   return CURR_SYM[currency] || currency;
+}
+
+export function formatExpenseAmount(
+  amount: number,
+  currency: string,
+  format: NumberFormat,
+): string {
+  return new Intl.NumberFormat(format === "indian" ? "en-IN" : "en-US", {
+    style: "currency",
+    currency,
+    currencyDisplay: "symbol",
+  }).format(amount);
 }
 
 export const ACCOUNTS = [

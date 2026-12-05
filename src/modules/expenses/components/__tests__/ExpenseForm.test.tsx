@@ -18,7 +18,7 @@ const autoPostedEntry: Expense = {
   _id: "entry-1",
   payload: {
     amount: 15,
-    currency: "USD",
+    currency: "EUR",
     description: "Netflix",
     account: "Bank Transfer",
     category: "Subscriptions",
@@ -51,6 +51,7 @@ describe("ExpenseForm editing", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const payload = onSave.mock.calls[0][0];
     expect(payload.amount).toBe(18);
+    expect(payload.currency).toBe(autoPostedEntry.payload.currency);
     expect(payload.recurring_source_id).toBe("template-42");
     expect(payload.is_recurring).toBe(true);
   });
@@ -89,7 +90,7 @@ describe("ExpenseForm editing", () => {
         onSave={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Auto-posted from a recurring template/)).toBeInTheDocument();
+    expect(screen.getByText(/Posted by a schedule/)).toBeInTheDocument();
     unmount();
 
     render(
@@ -101,8 +102,6 @@ describe("ExpenseForm editing", () => {
         onSave={vi.fn()}
       />,
     );
-    expect(
-      screen.queryByText(/Auto-posted from a recurring template/),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Posted by a schedule/)).not.toBeInTheDocument();
   });
 });

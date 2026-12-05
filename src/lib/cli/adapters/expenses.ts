@@ -10,7 +10,13 @@
 
 import type { Db, WithId, Document } from "mongodb";
 import { ObjectId } from "mongodb";
-import { ExpenseSchema } from "@/lib/schemas";
+import { ExpenseSchema, ExpenseScheduleInputSchema } from "@/lib/schemas";
+import {
+  createExpenseSchedule,
+  listExpenseSchedules,
+  updateExpenseSchedule,
+} from "@/lib/expenses/schedules";
+import { postRecurringExpenses } from "@/lib/expenses/post-recurring";
 import { CliErrors, zodDetails } from "@/lib/cli/errors";
 import {
   conditionFilter,
@@ -145,9 +151,10 @@ function requireExpense(record: ContentRecord | null): ContentRecord {
 }
 
 /** Shared expense list filters (list and export). */
-function parseExpenseFilters(
-  query: URLSearchParams,
-): { filters: Record<string, string>; extraFilter: Record<string, unknown> } {
+function parseExpenseFilters(query: URLSearchParams): {
+  filters: Record<string, string>;
+  extraFilter: Record<string, unknown>;
+} {
   const filters: Record<string, string> = {};
   for (const key of ["category", "type", "currency", "from", "to"]) {
     const value = query.get(key);
@@ -155,9 +162,17 @@ function parseExpenseFilters(
   }
   const unknown = [...query.keys()].filter(
     (key) =>
-      !["category", "type", "currency", "from", "to", "cursor", "limit", "id", "parentId"].includes(
-        key,
-      ),
+      ![
+        "category",
+        "type",
+        "currency",
+        "from",
+        "to",
+        "cursor",
+        "limit",
+        "id",
+        "parentId",
+      ].includes(key),
   );
   if (unknown.length > 0) {
     throw CliErrors.invalidInput(
@@ -198,13 +213,61 @@ function parseExpenseFilters(
 
 export function createExpensesAdapter() {
   return {
+    async "list-schedules"(ctx: ExpensesActionContext) {
+      return { data: { schedules: await listExpenseSchedules(ctx.db) } };
+    },
+    async "create-schedule"(ctx: ExpensesActionContext) {
+      const parsed = ExpenseScheduleInputSchema.safeParse(ctx.body?.input);
+      if (!parsed.success)
+        throw CliErrors.validationFailed(
+          "Invalid expense schedule.",
+          parsed.error.flatten(),
+        );
+      return {
+        data: await createExpenseSchedule(ctx.db, parsed.data),
+        status: 201,
+      };
+    },
+    async "update-schedule"(ctx: ExpensesActionContext) {
+      const parsed = ExpenseScheduleInputSchema.safeParse(ctx.body?.input);
+      if (!parsed.success)
+        throw CliErrors.validationFailed(
+          "Invalid expense schedule.",
+          parsed.error.flatten(),
+        );
+      const version = ctx.body?.version;
+      if (!ctx.id || !version || !Number.isFinite(Date.parse(version))) {
+        throw CliErrors.invalidInput(
+          "Provide a schedule ID and the version from list-schedules.",
+        );
+      }
+      const updated = await updateExpenseSchedule(
+        ctx.db,
+        ctx.id,
+        version,
+        parsed.data,
+      );
+      if (!updated)
+        throw CliErrors.conflict(
+          "Schedule changed. Run list-schedules and try again.",
+        );
+      return { data: updated };
+    },
+    async "post-recurring"(ctx: ExpensesActionContext) {
+      return { data: await postRecurringExpenses(ctx.db) };
+    },
+
     async list(ctx: ExpensesActionContext) {
       const limit = parseLimit(ctx.query.get("limit"));
       const { filters, extraFilter } = parseExpenseFilters(ctx.query);
 
       const fingerprint = filterFingerprint(filters);
       const cursor = ctx.query.get("cursor")
-        ? decodeCursor(ctx.query.get("cursor") as string, "expenses", fingerprint)
+        ? decodeCursor(
+            ctx.query.get("cursor") as string,
+            "expenses",
+            fingerprint,
+          )
         : undefined;
       const { records, nextCursor } = await fetchContentPage(ctx.db, {
         resource: "expenses",
@@ -241,9 +304,9 @@ export function createExpensesAdapter() {
       const parsedInput = ExpenseCreateInputSchema.safeParse(input);
       if (!parsedInput.success) {
         throw CliErrors.validationFailed(
-            "Expense failed validation.",
-            zodDetails(parsedInput.error),
-            );
+          "Expense failed validation.",
+          zodDetails(parsedInput.error),
+        );
       }
       const input_ = parsedInput.data;
 
@@ -335,9 +398,9 @@ export function createExpensesAdapter() {
       const parsedInput = ExpenseUpdateInputSchema.safeParse(input);
       if (!parsedInput.success) {
         throw CliErrors.validationFailed(
-            "Expense failed validation.",
-            zodDetails(parsedInput.error),
-            );
+          "Expense failed validation.",
+          zodDetails(parsedInput.error),
+        );
       }
 
       // Legacy rows written by the web client may carry BSON null for
@@ -362,11 +425,13 @@ export function createExpensesAdapter() {
       const payload = stripUndefinedDeep(ExpenseSchema.parse(merged));
 
       const now = new Date().toISOString();
-      const updated = await ctx.db.collection("content").findOneAndUpdate(
-        conditionFilter(record),
-        { $set: { updated_at: now, payload } },
-        { returnDocument: "after" },
-      );
+      const updated = await ctx.db
+        .collection("content")
+        .findOneAndUpdate(
+          conditionFilter(record),
+          { $set: { updated_at: now, payload } },
+          { returnDocument: "after" },
+        );
       if (!updated) {
         throw CliErrors.conflict(
           "The expense changed since it was observed. Get the current record and retry.",
@@ -427,9 +492,9 @@ export function createExpensesAdapter() {
       const parsed = ExpenseSummaryInputSchema.safeParse(input);
       if (!parsed.success) {
         throw CliErrors.validationFailed(
-            "Summary parameters failed validation.",
-            zodDetails(parsed.error),
-            );
+          "Summary parameters failed validation.",
+          zodDetails(parsed.error),
+        );
       }
       const { month, currency } = parsed.data;
       const [yearRaw, monthRaw] = month.split("-");
@@ -458,7 +523,9 @@ export function createExpensesAdapter() {
             $lt: end.toISOString(),
           },
         })
-        .toArray()) as Array<WithId<Document> & { payload: Record<string, unknown> }>;
+        .toArray()) as Array<
+        WithId<Document> & { payload: Record<string, unknown> }
+      >;
 
       const periodOf = (dateISO: string) => {
         const d = new Date(dateISO);
@@ -481,21 +548,24 @@ export function createExpensesAdapter() {
 
       const grouped = new Map<
         string,
-        { currency: string; income: number; expense: number; categories: Map<string, number> }
+        {
+          currency: string;
+          income: number;
+          expense: number;
+          categories: Map<string, number>;
+        }
       >();
       for (const record of inPeriod) {
         const recordCurrency = String(record.payload.currency || "USD");
         if (currency && recordCurrency !== currency) continue;
         const direction =
           record.payload.type === "income" ? "income" : "expense";
-        const bucket =
-          grouped.get(recordCurrency) ??
-          {
-            currency: recordCurrency,
-            income: 0,
-            expense: 0,
-            categories: new Map<string, number>(),
-          };
+        const bucket = grouped.get(recordCurrency) ?? {
+          currency: recordCurrency,
+          income: 0,
+          expense: 0,
+          categories: new Map<string, number>(),
+        };
         const amount = Number(record.payload.amount) || 0;
         if (direction === "income") {
           bucket.income += amount;

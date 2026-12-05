@@ -1,6 +1,6 @@
 import { LENDING_TYPE } from "@/modules/lending/model";
 import { getDb } from "@/lib/mongodb";
-import { SchemaRegistry } from "@/lib/schemas";
+import { EXPENSE_SCHEDULE_TYPE, SchemaRegistry } from "@/lib/schemas";
 import { ContentDocument } from "@/lib/types";
 import { ObjectId } from "mongodb";
 import {
@@ -42,7 +42,8 @@ export async function GET(
     const contentColl = db.collection<ContentDocument>("content");
     const result = await contentColl.findOne({ _id: contentObjectId });
 
-    if (!result) return ApiNotFound();
+    if (!result || result.module_type === EXPENSE_SCHEDULE_TYPE)
+      return ApiNotFound();
 
     // Security check for private documents
     if (
@@ -89,6 +90,9 @@ export async function PUT(
 
     const existing = await contentColl.findOne({ _id: contentObjectId });
     if (!existing) return ApiNotFound();
+    if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
+      return ApiError("Use the Expenses schedules API", 400);
+    }
     if (existing.module_type === LENDING_TYPE) {
       return ApiError("Use the dedicated lending API for this content", 400);
     }
@@ -103,8 +107,26 @@ export async function PUT(
     if (payload !== undefined && !schema) {
       return ApiError("Unknown module_type for existing content", 400);
     }
+    let input = payload;
+    if (existing.module_type === "expense" && isRecord(payload)) {
+      const source = isRecord(existing.payload)
+        ? existing.payload.recurring_source_id
+        : undefined;
+      if (
+        payload.recurring_source_id !== undefined &&
+        payload.recurring_source_id !== source
+      ) {
+        return ApiError(
+          "Recurring provenance is managed by Expenses schedules",
+          400,
+        );
+      }
+      input = source
+        ? { ...payload, recurring_source_id: source, is_recurring: true }
+        : payload;
+    }
     const parsedPayload =
-      payload !== undefined && schema ? schema.safeParse(payload) : undefined;
+      input !== undefined && schema ? schema.safeParse(input) : undefined;
     if (parsedPayload && !parsedPayload.success) {
       return ApiValidationError(parsedPayload.error.format());
     }
@@ -160,6 +182,9 @@ export async function PATCH(
     const contentColl = db.collection<ContentDocument>("content");
     const existing = await contentColl.findOne({ _id: contentObjectId });
     if (!existing) return ApiNotFound();
+    if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
+      return ApiError("Use the Expenses schedules API", 400);
+    }
     if (existing.module_type === LENDING_TYPE) {
       return ApiError("Use the dedicated lending API for this content", 400);
     }
@@ -195,6 +220,18 @@ export async function PATCH(
       );
       if (invalidField) {
         return ApiError(`Invalid payload field: ${invalidField}`, 400);
+      }
+
+      if (
+        existing.module_type === "expense" &&
+        (Object.hasOwn(payloadPatch, "recurring_source_id") ||
+          (existing.payload.recurring_source_id &&
+            payloadPatch.is_recurring === false))
+      ) {
+        return ApiError(
+          "Recurring provenance is managed by Expenses schedules",
+          400,
+        );
       }
 
       const parsedPayload = schema.safeParse({
@@ -249,6 +286,9 @@ export async function DELETE(
       { projection: { module_type: 1 } },
     );
     if (!existing) return ApiNotFound();
+    if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
+      return ApiError("Use the Expenses schedules API", 400);
+    }
     if (existing.module_type === LENDING_TYPE) {
       return ApiError("Use the dedicated lending API for this content", 400);
     }

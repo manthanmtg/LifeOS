@@ -31,7 +31,7 @@ import {
   downloadCsv,
   type ParsedExpenseRow,
 } from "../lib/csv";
-import { currencySymbol, formatNumber, getCategoryColor, ACCOUNTS } from "../lib/format";
+import { formatExpenseAmount, getCategoryColor, ACCOUNTS } from "../lib/format";
 import ExpenseForm from "../components/ExpenseForm";
 import ConfirmDialog from "../components/ConfirmDialog";
 
@@ -47,11 +47,18 @@ const PAGE_SIZE = 50;
  * CSV import/export, inline edit/delete.
  */
 export default function LedgerTab({ data, settings }: LedgerTabProps) {
-  const { expenses, loading, refetch, createExpense, updateExpense, deleteExpense } = data;
-  const sym = currencySymbol(settings.defaultCurrency);
-  const fmt = (n: number) => formatNumber(n, settings.numberFormat);
+  const {
+    expenses,
+    loading,
+    refetch,
+    createExpense,
+    updateExpense,
+    deleteExpense,
+  } = data;
 
-  const { filters, setFilter, clearAll, activeCount, filtered } = useExpenseFilters(expenses);
+  const { filters, setFilter, clearAll, activeCount, filtered } =
+    useExpenseFilters(expenses);
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -60,7 +67,10 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
   const [showImporter, setShowImporter] = useState(false);
   const [importText, setImportText] = useState("");
   const [importResult, setImportResult] = useState<{
-    parsed: { valid: ParsedExpenseRow[]; invalid: { rowNumber: number; errors: string[] }[] };
+    parsed: {
+      valid: ParsedExpenseRow[];
+      invalid: { rowNumber: number; errors: string[] }[];
+    };
   } | null>(null);
   const [importing, setImporting] = useState(false);
   const [importDone, setImportDone] = useState<string | null>(null);
@@ -71,13 +81,11 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
     [filtered, page],
   );
 
-  const filteredTotal = useMemo(
-    () => filtered.reduce((sum, e) => sum + e.payload.amount, 0),
-    [filtered],
-  );
-
   const activeSubcategories = useMemo(
-    () => (filters.category === "all" ? [] : subcategoriesFor(settings, filters.category)),
+    () =>
+      filters.category === "all"
+        ? []
+        : subcategoriesFor(settings, filters.category),
     [filters.category, settings],
   );
 
@@ -90,7 +98,10 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
   };
 
   const setFilterAndResetPage = useCallback(
-    <K extends keyof ExpenseFilterState>(key: K, value: ExpenseFilterState[K]) => {
+    <K extends keyof ExpenseFilterState>(
+      key: K,
+      value: ExpenseFilterState[K],
+    ) => {
       setFilter(key, value);
       setPage(1);
     },
@@ -100,7 +111,9 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
   const handlePreviewImport = (text: string) => {
     setImportText(text);
     setImportDone(null);
-    setImportResult(text.trim() ? { parsed: parseExpensesCsv(text, settings) } : null);
+    setImportResult(
+      text.trim() ? { parsed: parseExpensesCsv(text, settings) } : null,
+    );
   };
 
   const runImport = async () => {
@@ -125,32 +138,67 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
     setImportText("");
   };
 
-  const filterChips: { key: keyof typeof EMPTY_FILTERS; label: string; value: string }[] = [];
-  if (filters.search) filterChips.push({ key: "search", label: "Search", value: filters.search });
-  if (filters.type !== "all") filterChips.push({ key: "type", label: "Type", value: filters.type });
-  if (filters.category !== "all") filterChips.push({ key: "category", label: "Category", value: filters.category });
-  if (filters.subcategory !== "all") filterChips.push({ key: "subcategory", label: "Subcat", value: filters.subcategory });
-  if (filters.account !== "all") filterChips.push({ key: "account", label: "Account", value: filters.account });
+  const filterChips: {
+    key: keyof typeof EMPTY_FILTERS;
+    label: string;
+    value: string;
+  }[] = [];
+  if (filters.search)
+    filterChips.push({ key: "search", label: "Search", value: filters.search });
+  if (filters.type !== "all")
+    filterChips.push({ key: "type", label: "Type", value: filters.type });
+  if (filters.category !== "all")
+    filterChips.push({
+      key: "category",
+      label: "Category",
+      value: filters.category,
+    });
+  if (filters.subcategory !== "all")
+    filterChips.push({
+      key: "subcategory",
+      label: "Subcat",
+      value: filters.subcategory,
+    });
+  if (filters.account !== "all")
+    filterChips.push({
+      key: "account",
+      label: "Account",
+      value: filters.account,
+    });
   if (filters.dateFrom || filters.dateTo)
-    filterChips.push({ key: "dateFrom", label: "Dates", value: `${filters.dateFrom || "…"} → ${filters.dateTo || "…"}` });
+    filterChips.push({
+      key: "dateFrom",
+      label: "Dates",
+      value: `${filters.dateFrom || "…"} → ${filters.dateTo || "…"}`,
+    });
   if (filters.minAmount || filters.maxAmount)
-    filterChips.push({ key: "minAmount", label: "Amount", value: `${filters.minAmount || "0"} – ${filters.maxAmount || "∞"}` });
+    filterChips.push({
+      key: "minAmount",
+      label: "Amount",
+      value: `${filters.minAmount || "0"} – ${filters.maxAmount || "∞"}`,
+    });
 
   return (
     <div className="space-y-5">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black text-zinc-50 tracking-tight">Full Ledger</h2>
-          <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mt-1">
-            {filtered.length} entr{filtered.length === 1 ? "y" : "ies"} · {sym}
-            {fmt(filteredTotal)} total
+          <h2 className="font-serif text-3xl text-zinc-50 tracking-tight">
+            Transaction ledger
+          </h2>
+          <p className="mt-1 text-sm text-zinc-400">
+            {filtered.length} entr{filtered.length === 1 ? "y" : "ies"}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => downloadCsv(expensesToCsv(expenses), `finance_export_${new Date().toISOString().slice(0, 10)}.csv`)}
+            onClick={() =>
+              downloadCsv(
+                expensesToCsv(expenses),
+                `finance_export_${new Date().toISOString().slice(0, 10)}.csv`,
+              )
+            }
             className="flex items-center gap-2 px-4 py-2.5 bg-zinc-950 border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-zinc-50 rounded-xl text-xs font-black uppercase tracking-widest transition-colors"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" /> Export
@@ -183,7 +231,9 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
             </button>
           </div>
           <p className="text-xs text-zinc-500">
-            Columns: Date, Amount, Description (required) · Type, Currency, Category, Subcategory, Account, Tags, Merchant, Receipt URL (optional). Exports from this module import as-is.
+            Columns: Date, Amount, Description (required) · Type, Currency,
+            Category, Subcategory, Account, Tags, Merchant, Receipt URL
+            (optional). Exports from this module import as-is.
           </p>
           <div className="flex gap-2">
             <button
@@ -241,7 +291,10 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
                 className="flex items-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent-hover text-zinc-50 rounded-xl text-xs font-black uppercase tracking-widest disabled:opacity-50"
               >
                 {importing ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  <Loader2
+                    className="w-3.5 h-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
                 ) : (
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
@@ -257,11 +310,52 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
         </div>
       )}
 
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-600"
+            aria-hidden="true"
+          />
+          <label className="sr-only" htmlFor="ledger-search">
+            Search
+          </label>
+          <input
+            id="ledger-search"
+            type="text"
+            value={filters.search}
+            onChange={(e) => setFilterAndResetPage("search", e.target.value)}
+            placeholder="Search all fields…"
+            className="min-h-11 w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-3 py-2.5 text-base md:text-sm text-zinc-200 focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <button
+          type="button"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-800 px-3 text-sm text-zinc-200 md:hidden"
+          aria-controls="ledger-advanced-filters"
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters(!showFilters)}
+        >
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
+          Filters {activeCount > 0 && `(${activeCount})`}
+        </button>
+      </div>
+
       {/* Filter stack */}
-      <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
+      <div
+        id="ledger-advanced-filters"
+        className={cn(
+          "space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3 md:block",
+          showFilters ? "block" : "hidden",
+        )}
+      >
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-black uppercase tracking-widest text-zinc-400 flex items-center gap-2">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-accent" aria-hidden="true" /> Filters
+            <SlidersHorizontal
+              className="w-3.5 h-3.5 text-accent"
+              aria-hidden="true"
+            />{" "}
+            Filters
             {activeCount > 0 && (
               <span className="px-1.5 py-0.5 bg-accent/15 text-accent rounded-md text-xs">
                 {activeCount}
@@ -279,25 +373,14 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
           )}
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
-          <div className="relative col-span-2 md:col-span-2 lg:col-span-2">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-600" aria-hidden="true" />
-            <label className="sr-only" htmlFor="ledger-search">Search</label>
-            <input
-              id="ledger-search"
-              type="text"
-              value={filters.search}
-              onChange={(e) => setFilterAndResetPage("search", e.target.value)}
-              placeholder="Search all fields…"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-3 py-2.5 text-xs text-zinc-200 focus:outline-none focus:border-accent"
-            />
-          </div>
-
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
           <SelectFilter
             id="ledger-type"
             label="Type"
             value={filters.type}
-            onChange={(v) => setFilterAndResetPage("type", v as ExpenseFilterState["type"])}
+            onChange={(v) =>
+              setFilterAndResetPage("type", v as ExpenseFilterState["type"])
+            }
             options={[
               ["all", "All types"],
               ["expense", "Expense"],
@@ -312,7 +395,10 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
               setFilterAndResetPage("category", v);
               setFilterAndResetPage("subcategory", "all");
             }}
-            options={[["all", "All categories"], ...categoryNames(settings).map((c) => [c, c] as [string, string])]}
+            options={[
+              ["all", "All categories"],
+              ...categoryNames(settings).map((c) => [c, c] as [string, string]),
+            ]}
           />
           <SelectFilter
             id="ledger-subcategory"
@@ -329,26 +415,37 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
             label="Account"
             value={filters.account}
             onChange={(v) => setFilterAndResetPage("account", v)}
-            options={[["all", "All accounts"], ...ACCOUNTS.map((a) => [a, a] as [string, string])]}
+            options={[
+              ["all", "All accounts"],
+              ...ACCOUNTS.map((a) => [a, a] as [string, string]),
+            ]}
           />
           <div className="grid grid-cols-2 gap-2">
-            <label className="sr-only" htmlFor="ledger-amount-min">Min amount</label>
+            <label className="sr-only" htmlFor="ledger-amount-min">
+              Min amount
+            </label>
             <input
               id="ledger-amount-min"
               type="number"
               min="0"
               value={filters.minAmount}
-              onChange={(e) => setFilterAndResetPage("minAmount", e.target.value)}
+              onChange={(e) =>
+                setFilterAndResetPage("minAmount", e.target.value)
+              }
               placeholder="Min"
               className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2.5 text-xs text-zinc-200 focus:outline-none focus:border-accent"
             />
-            <label className="sr-only" htmlFor="ledger-amount-max">Max amount</label>
+            <label className="sr-only" htmlFor="ledger-amount-max">
+              Max amount
+            </label>
             <input
               id="ledger-amount-max"
               type="number"
               min="0"
               value={filters.maxAmount}
-              onChange={(e) => setFilterAndResetPage("maxAmount", e.target.value)}
+              onChange={(e) =>
+                setFilterAndResetPage("maxAmount", e.target.value)
+              }
               placeholder="Max"
               className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2.5 text-xs text-zinc-200 focus:outline-none focus:border-accent"
             />
@@ -356,7 +453,10 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs font-black uppercase tracking-widest text-zinc-600" htmlFor="ledger-date-from">
+          <label
+            className="text-xs font-black uppercase tracking-widest text-zinc-600"
+            htmlFor="ledger-date-from"
+          >
             From
           </label>
           <input
@@ -366,7 +466,10 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
             onChange={(e) => setFilterAndResetPage("dateFrom", e.target.value)}
             className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-accent"
           />
-          <label className="text-xs font-black uppercase tracking-widest text-zinc-600" htmlFor="ledger-date-to">
+          <label
+            className="text-xs font-black uppercase tracking-widest text-zinc-600"
+            htmlFor="ledger-date-to"
+          >
             To
           </label>
           <input
@@ -412,8 +515,12 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
           <FinanceListSkeleton length={6} />
         ) : paged.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-sm font-bold text-zinc-500">No entries match these filters</p>
-            <p className="text-xs text-zinc-600 mt-1">Adjust or clear the filters above.</p>
+            <p className="text-sm font-bold text-zinc-500">
+              No entries match these filters
+            </p>
+            <p className="text-xs text-zinc-600 mt-1">
+              Adjust or clear the filters above.
+            </p>
           </div>
         ) : (
           <ul className="divide-y divide-zinc-800/40">
@@ -426,7 +533,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
               return (
                 <li
                   key={e._id}
-                  className="group flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-800/30 transition-colors"
+                  className="group flex items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3 hover:bg-zinc-800/30 transition-colors"
                 >
                   <button
                     type="button"
@@ -434,46 +541,61 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
                       setEditingId(e._id);
                       setShowForm(true);
                     }}
-                    className="flex items-center gap-4 min-w-0 text-left focus:outline-none focus-visible:underline"
+                    className="flex min-h-11 min-w-0 flex-1 flex-col-reverse items-start justify-center gap-0.5 text-left focus:outline-none focus-visible:underline sm:flex-row sm:items-center sm:justify-start sm:gap-4"
                   >
-                    <span className="text-xs text-zinc-500 tabular-nums w-20 shrink-0">
-                      {new Date(e.payload.date).toLocaleDateString()}
+                    <span className="shrink-0 text-xs tabular-nums text-zinc-400 sm:w-20">
+                      {new Date(e.payload.date).toLocaleDateString(undefined, {
+                        timeZone: "UTC",
+                      })}
                     </span>
-                    <div className="min-w-0">
+                    <div className="w-full min-w-0">
                       <p className="text-sm font-bold text-zinc-100 group-hover:text-accent truncate">
                         {e.payload.description}
                         {e.payload.recurring_source_id && (
-                          <span className="ml-2 text-xs font-black uppercase tracking-widest text-accent">
-                            auto-post
+                          <span className="ml-2 text-xs font-medium text-accent">
+                            Scheduled
                           </span>
                         )}
                       </p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className={cn("text-xs font-black uppercase px-1.5 py-0.5 rounded border", colorClass)}>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
+                        <span
+                          className={cn(
+                            "sm:rounded sm:border sm:px-1.5 sm:py-0.5 font-medium",
+                            colorClass,
+                          )}
+                        >
                           {e.payload.category}
                         </span>
                         {e.payload.subcategory && (
-                          <span className="text-xs font-bold text-zinc-500 uppercase">
+                          <span className="text-xs text-zinc-400">
                             {e.payload.subcategory}
                           </span>
                         )}
-                        <span className="text-xs font-bold text-zinc-600 uppercase">
+                        <span className="text-xs text-zinc-400">
                           {e.payload.account || "UPI"}
                         </span>
                       </div>
                     </div>
                   </button>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className={cn("text-sm font-black tabular-nums", isIncome ? "text-success" : "text-zinc-50")}>
+                  <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+                    <span
+                      className={cn(
+                        "text-sm font-semibold tabular-nums",
+                        isIncome ? "text-success" : "text-zinc-50",
+                      )}
+                    >
                       {isIncome ? "+" : ""}
-                      {sym}
-                      {fmt(e.payload.amount)}
+                      {formatExpenseAmount(
+                        e.payload.amount,
+                        e.payload.currency || "USD",
+                        settings.numberFormat,
+                      )}
                     </span>
                     <button
                       type="button"
                       aria-label={`Delete ${e.payload.description}`}
                       onClick={() => setPendingDelete(e._id)}
-                      className="p-2 opacity-0 group-hover:opacity-100 text-zinc-700 hover:text-danger hover:bg-danger/10 rounded-xl transition-all"
+                      className="grid size-11 place-items-center rounded-xl text-zinc-400 hover:bg-danger/10 hover:text-danger focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>

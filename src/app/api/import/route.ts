@@ -1,3 +1,9 @@
+import { z } from "zod";
+import {
+  EXPENSE_SCHEDULE_TYPE,
+  ExpensePostingBatchSchema,
+  ExpenseScheduleSchema,
+} from "@/lib/schemas";
 import { ObjectId } from "mongodb";
 import {
   BorrowerIdSchema,
@@ -9,6 +15,7 @@ import { getDb } from "@/lib/mongodb";
 import { ApiSuccess, ApiError } from "@/lib/api-response";
 
 const MAX_IMPORT_DOCS = 50000;
+const BackupTimestampSchema = z.iso.datetime();
 
 function isPlainObjectArray(arr: unknown): arr is Record<string, unknown>[] {
   return (
@@ -88,6 +95,52 @@ export async function POST(req: NextRequest) {
         };
         document.is_public = false;
       }
+    }
+
+    for (const [index, source] of (content ?? []).entries()) {
+      if (source.module_type !== EXPENSE_SCHEDULE_TYPE) continue;
+      const parsed = ExpenseScheduleSchema.safeParse(source.payload);
+      if (
+        !parsed.success ||
+        typeof source._id !== "string" ||
+        !ObjectId.isValid(source._id) ||
+        !BackupTimestampSchema.safeParse(source.created_at).success ||
+        !BackupTimestampSchema.safeParse(source.updated_at).success ||
+        (source.pending_post !== undefined &&
+          (!parsed.data.active ||
+            !ExpensePostingBatchSchema.safeParse(source.pending_post).success))
+      ) {
+        return ApiError("Backup contains an invalid expense schedule.", 400);
+      }
+      Object.assign(contentDocs![index], {
+        _id: new ObjectId(source._id),
+        payload: parsed.data,
+        is_public: false,
+      });
+    }
+
+    for (const [index, source] of (content ?? []).entries()) {
+      if (
+        source.module_type !== "expense" ||
+        typeof source._id !== "string" ||
+        !ObjectId.isValid(source._id)
+      )
+        continue;
+      const payload = source.payload as {
+        recurring_source_id?: unknown;
+      } | null;
+      if (typeof payload?.recurring_source_id === "string") {
+        contentDocs![index]._id = new ObjectId(source._id);
+      }
+    }
+
+    const restoredIds = new Set<string>();
+    for (const document of contentDocs ?? []) {
+      if (!(document._id instanceof ObjectId)) continue;
+      const id = document._id.toHexString();
+      if (restoredIds.has(id))
+        return ApiError("Backup contains duplicate content IDs.", 400);
+      restoredIds.add(id);
     }
 
     const db = await getDb();

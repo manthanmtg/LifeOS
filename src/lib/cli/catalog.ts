@@ -20,7 +20,11 @@ import type {
   CliModuleDescriptor,
   CliResourceDescriptor,
 } from "./types";
-import { SchemaRegistry } from "@/lib/schemas";
+import {
+  ExpenseSchema,
+  ExpenseScheduleInputSchema,
+  SchemaRegistry,
+} from "@/lib/schemas";
 
 /* ------------------------------------------------------------------ */
 /* Typed input schemas (JSON Schema is derived for the catalog).      */
@@ -41,31 +45,16 @@ const ExpenseDateInputSchema = z
 /** Expenses create input — mirrors the typed CLI flags. */
 export const ExpenseCreateInputSchema = z
   .object({
-    amount: z.number().positive("Amount must be greater than 0").finite(),
-    currency: z
-      .string()
-      .trim()
-      .regex(/^[A-Z]{3}$/)
-      .optional(),
-    description: z
-      .string()
-      .trim()
-      .min(2, "Please provide a brief description")
-      .max(200),
-    merchant: z.string().trim().min(1).max(100).optional(),
-    account: z
-      .enum([
-        "Cash",
-        "Debit Card",
-        "Credit Card",
-        "Bank Transfer",
-        "UPI",
-        "Other",
-      ])
-      .optional(),
-    category: z.string().trim().min(1, "Category is required").max(80),
-    subcategory: z.string().trim().min(1).max(80).optional(),
-    tags: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
+    ...ExpenseSchema.pick({
+      amount: true,
+      description: true,
+      merchant: true,
+      category: true,
+      subcategory: true,
+    }).shape,
+    currency: ExpenseSchema.shape.currency.unwrap().optional(),
+    account: ExpenseSchema.shape.account.unwrap().optional(),
+    tags: ExpenseSchema.shape.tags.unwrap().optional(),
     date: ExpenseDateInputSchema.optional(),
     type: z.enum(["income", "expense"]).optional(),
     receipt_url: z.string().trim().url().max(2048).optional(),
@@ -404,6 +393,49 @@ const expensesResource: CliResourceDescriptor = {
       requiresVersion: true,
       outputKind: "value",
       state: "available",
+    },
+    {
+      name: "list-schedules",
+      verb: "run",
+      mode: "read",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+    },
+    {
+      name: "create-schedule",
+      verb: "run",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(ExpenseScheduleInputSchema),
+    },
+    {
+      name: "update-schedule",
+      verb: "run",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(ExpenseScheduleInputSchema),
+    },
+    {
+      name: "post-recurring",
+      verb: "run",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(z.strictObject({})),
+      examples: [
+        {
+          title: "Post due recurring expenses",
+          command: "lifeoscli run expenses post-recurring",
+        },
+      ],
     },
     {
       name: "defaults",

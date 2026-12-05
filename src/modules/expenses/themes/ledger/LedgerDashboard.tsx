@@ -3,7 +3,7 @@
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ThemeDashboardProps } from "../registry";
-import { currencySymbol, formatNumber } from "../../lib/format";
+import { currencySymbol, formatExpenseAmount, formatNumber } from "../../lib/format";
 import { periodLabel } from "../../lib/stats";
 import MonthNavigator from "../../components/MonthNavigator";
 import QuickAddBar from "../../components/QuickAddBar";
@@ -149,6 +149,7 @@ export default function LedgerDashboard({
                 >
                   <span className="text-xs text-zinc-600 tabular-nums pt-0.5">
                     {new Date(e.payload.date).toLocaleDateString(undefined, {
+                      timeZone: "UTC",
                       month: "short",
                       day: "numeric",
                     })}
@@ -175,8 +176,7 @@ export default function LedgerDashboard({
                       )}
                     >
                       {isIncome ? "+" : ""}
-                      {sym}
-                      {fmt(e.payload.amount)}
+                      {formatExpenseAmount(e.payload.amount, e.payload.currency || "USD", settings.numberFormat)}
                     </span>
                     <button
                       type="button"

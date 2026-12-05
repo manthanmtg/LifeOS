@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Trash2, Zap, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ThemeDashboardProps } from "../registry";
-import { currencySymbol, formatNumber } from "../../lib/format";
+import { currencySymbol, formatExpenseAmount, formatNumber } from "../../lib/format";
 import { periodLabel } from "../../lib/stats";
 import MonthNavigator from "../../components/MonthNavigator";
 import QuickAddBar from "../../components/QuickAddBar";
@@ -227,8 +227,7 @@ export default function OpsDashboard({
                         )}
                       >
                         {isIncome ? "+" : "−"}
-                        {sym}
-                        {fmt(e.payload.amount)}
+                        {formatExpenseAmount(e.payload.amount, e.payload.currency || "USD", settings.numberFormat)}
                       </span>
                       <button
                         type="button"

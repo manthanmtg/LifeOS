@@ -1,6 +1,6 @@
 import { LENDING_TYPE } from "@/modules/lending/model";
 import { getDb } from "@/lib/mongodb";
-import { SchemaRegistry } from "@/lib/schemas";
+import { EXPENSE_SCHEDULE_TYPE, SchemaRegistry } from "@/lib/schemas";
 import { ContentDocument } from "@/lib/types";
 import { ApiSuccess, ApiError, ApiValidationError } from "@/lib/api-response";
 import { cookies } from "next/headers";
@@ -37,7 +37,10 @@ export async function GET(request: Request) {
     }
 
     const query: Record<string, unknown> = {};
+    if (module_type === EXPENSE_SCHEDULE_TYPE)
+      return ApiError("Use the Expenses schedules API", 400);
     if (module_type) query.module_type = module_type;
+    else query.module_type = { $ne: EXPENSE_SCHEDULE_TYPE };
 
     if (isAdmin) {
       // Admin can see everything, or filter by public status
@@ -47,7 +50,8 @@ export async function GET(request: Request) {
     } else {
       // General public can ONLY see public content
       query.is_public = true;
-      if (!module_type) query.module_type = { $ne: LENDING_TYPE };
+      if (!module_type)
+        query.module_type = { $nin: [LENDING_TYPE, EXPENSE_SCHEDULE_TYPE] };
     }
 
     const db = await getDb();
@@ -102,6 +106,16 @@ export async function POST(request: Request) {
       return ApiError("Unknown module_type", 400);
     }
 
+    if (
+      module_type === "expense" &&
+      payload?.recurring_source_id !== undefined
+    ) {
+      return ApiError(
+        "Recurring provenance is managed by Expenses schedules",
+        400,
+      );
+    }
+
     // Validate using Zod schema
     const parsed = schema.safeParse(payload);
     if (!parsed.success) {
@@ -113,7 +127,7 @@ export async function POST(request: Request) {
       is_public: is_public ?? false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-      payload: schema ? schema.parse(payload) : payload,
+      payload: parsed.data,
     };
 
     const db = await getDb();

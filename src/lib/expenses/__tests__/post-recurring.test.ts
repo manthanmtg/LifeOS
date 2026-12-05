@@ -1,0 +1,139 @@
+// @vitest-environment node
+import { ObjectId, type Db } from "mongodb";
+import { describe, expect, it, vi } from "vitest";
+import {
+  EXPENSE_SCHEDULE_TYPE,
+  ExpenseScheduleInputSchema,
+} from "@/lib/schemas";
+import { matches } from "@/lib/cli/__tests__/mongo-mock";
+import type { ScheduleDocument } from "../schedules";
+import { postRecurringExpenses } from "../post-recurring";
+
+const input = {
+  description: "Internet",
+  amount: 49,
+  currency: "USD",
+  account: "Credit Card",
+  category: "Utilities",
+  billing_cycle: "monthly",
+  next_date: "2026-01-31",
+  active: true,
+};
+
+function fixture() {
+  const doc: ScheduleDocument = {
+    _id: new ObjectId(),
+    module_type: EXPENSE_SCHEDULE_TYPE,
+    updated_at: "2026-01-01T00:00:00.000Z",
+    created_at: "2026-01-01T00:00:00.000Z",
+    is_public: false,
+    payload: { ...ExpenseScheduleInputSchema.parse(input), billing_day: 31 },
+  };
+  const posted = new Map<string, Record<string, unknown>>();
+  const advance = vi.fn((nextDate: string) => {
+    doc.payload.next_date = nextDate;
+  });
+  const updateOne = vi.fn(async (filter, update) => {
+    if (update.$setOnInsert) {
+      const id = String(filter._id);
+      if (posted.has(id)) return { upsertedCount: 0 };
+      posted.set(id, update.$setOnInsert);
+      return { upsertedCount: 1 };
+    }
+    if (!matches(filter, doc)) return { modifiedCount: 0 };
+    if (update.$set.pending_post) {
+      if (doc.pending_post) return { modifiedCount: 0 };
+      doc.pending_post = update.$set.pending_post;
+      return { modifiedCount: 1 };
+    }
+    advance(update.$set["payload.next_date"]);
+    doc.updated_at = update.$set.updated_at;
+    delete doc.pending_post;
+    return { modifiedCount: 1 };
+  });
+  const collection = {
+    async *find(filter: Record<string, unknown>) {
+      if (matches(filter, doc)) yield { ...doc, payload: { ...doc.payload } };
+    },
+    async findOne(filter: Record<string, unknown>) {
+      return matches(filter, doc) ? doc : null;
+    },
+    updateOne,
+  };
+  return {
+    db: { collection: () => collection } as unknown as Db,
+    doc,
+    posted,
+    advance,
+    updateOne,
+  };
+}
+
+describe("native expense schedules", () => {
+  it("rejects impossible dates, invalid amounts, and client-supplied billing days", () => {
+    expect(ExpenseScheduleInputSchema.safeParse(input).success).toBe(true);
+    expect(
+      ExpenseScheduleInputSchema.safeParse({
+        ...input,
+        next_date: "2026-02-30",
+      }).success,
+    ).toBe(false);
+    expect(
+      ExpenseScheduleInputSchema.safeParse({ ...input, amount: 0 }).success,
+    ).toBe(false);
+    expect(
+      ExpenseScheduleInputSchema.safeParse({ ...input, billing_day: 31 })
+        .success,
+    ).toBe(false);
+  });
+
+  it("posts each month-end once across simultaneous browser and CLI runs", async () => {
+    const { db, doc, posted, advance } = fixture();
+    const now = new Date("2026-03-31T12:00:00Z");
+    const results = await Promise.all([
+      postRecurringExpenses(db, now),
+      postRecurringExpenses(db, now),
+    ]);
+    expect(results.reduce((total, result) => total + result.created, 0)).toBe(
+      3,
+    );
+    expect(results.every(({ failed }) => failed === 0)).toBe(true);
+    expect(posted.size).toBe(3);
+    expect(advance).toHaveBeenCalledTimes(1);
+    expect(doc.payload.next_date).toBe("2026-04-30");
+    expect([...posted.values()].map(({ payload }) => payload)).toContainEqual(
+      expect.objectContaining({
+        date: "2026-02-28T00:00:00.000Z",
+        account: "Credit Card",
+        recurring_source_id: String(doc._id),
+      }),
+    );
+  });
+
+  it("retries after a partial write and leaves other module templates alone", async () => {
+    const { db, doc, posted, updateOne } = fixture();
+    const now = new Date("2026-02-28T12:00:00Z");
+    const write = updateOne.getMockImplementation()!;
+    updateOne
+      .mockImplementationOnce(write)
+      .mockImplementationOnce(write)
+      .mockRejectedValueOnce(new Error("interrupted"));
+    expect(await postRecurringExpenses(db, now)).toEqual({
+      created: 1,
+      failed: 1,
+      skipped: 0,
+    });
+    expect(doc.payload.next_date).toBe("2026-01-31");
+    expect(doc.pending_post?.dates).toHaveLength(2);
+    expect(await postRecurringExpenses(db, now)).toEqual({
+      created: 1,
+      failed: 0,
+      skipped: 0,
+    });
+    expect(posted.size).toBe(2);
+    doc.module_type = "recurring_expense";
+    expect(
+      await postRecurringExpenses(db, new Date("2026-04-30T12:00:00Z")),
+    ).toEqual({ created: 0, failed: 0, skipped: 0 });
+  });
+});

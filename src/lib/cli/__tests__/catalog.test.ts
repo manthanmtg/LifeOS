@@ -106,6 +106,10 @@ describe("cli catalog", () => {
         "export",
         "settings-get",
         "settings-update",
+        "list-schedules",
+        "create-schedule",
+        "update-schedule",
+        "post-recurring",
       ]),
     );
 

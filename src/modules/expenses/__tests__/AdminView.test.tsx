@@ -33,9 +33,7 @@ describe("ExpenseAdminView", () => {
     await waitFor(() => {
       expect(screen.queryByText(/Loading/i)).toBeNull();
     });
-    expect(
-      screen.getByRole("heading", { name: /Expense Intelligence/i }),
-    ).toBeDefined();
+    expect(screen.getByRole("heading", { name: /^Expenses$/i })).toBeDefined();
   });
 
   it("shows a retryable error when expenses fail to load", async () => {
@@ -102,7 +100,7 @@ describe("ExpenseAdminView", () => {
                   currency: "INR",
                   description: "Groceries",
                   category: "Food",
-                  date: "2026-08-01T00:00:00.000Z",
+                  date: new Date().toISOString(),
                   type: "expense",
                   is_recurring: false,
                 },

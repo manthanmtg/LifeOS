@@ -43,20 +43,27 @@ export default function ExpenseForm({
   onClose,
   onSave,
 }: ExpenseFormProps) {
+  const currency =
+    expenses.find(({ _id }) => _id === editingId)?.payload.currency ??
+    settings.defaultCurrency;
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [merchant, setMerchant] = useState("");
-  const [account, setAccount] = useState<Prediction["account"]>(settings.defaultAccount || "UPI");
-  const [category, setCategory] = useState<string>(() => categoryNames(settings)[0] || "Other");
+  const [account, setAccount] = useState<Prediction["account"]>(
+    settings.defaultAccount || "UPI",
+  );
+  const [category, setCategory] = useState<string>(
+    () => categoryNames(settings)[0] || "Other",
+  );
   const [subcategory, setSubcategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [type, setType] = useState<"income" | "expense">("expense");
   const [isRecurring, setIsRecurring] = useState(false);
-  const [recurringSourceId, setRecurringSourceId] = useState<string | undefined>(
-    undefined,
-  );
+  const [recurringSourceId, setRecurringSourceId] = useState<
+    string | undefined
+  >(undefined);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [autoPosted, setAutoPosted] = useState(false);
@@ -166,14 +173,15 @@ export default function ExpenseForm({
   const buildPayload = (): CreateExpenseInput | string => {
     const parsedAmount = parseFloat(amount);
     if (!parsedAmount || parsedAmount <= 0) return "Invalid amount";
-    if (description.trim().length < 2) return "Description must be at least 2 characters";
+    if (description.trim().length < 2)
+      return "Description must be at least 2 characters";
 
     const normalizedMerchant = merchant.trim();
     const normalizedSubcategory = subcategory.trim();
 
     return {
       amount: parsedAmount,
-      currency: settings.defaultCurrency,
+      currency,
       description: description.trim(),
       account,
       category,
@@ -274,7 +282,8 @@ export default function ExpenseForm({
           {autoPosted && (
             <div className="p-3 bg-accent/10 border border-accent/20 rounded-2xl text-accent text-xs font-bold flex items-center gap-2">
               <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
-              Auto-posted from a recurring template. Editing here won&apos;t change the template.
+              Posted by a schedule. Edit the schedule separately to change
+              future entries.
             </div>
           )}
 
@@ -370,7 +379,7 @@ export default function ExpenseForm({
                     type === "income" ? "text-success/50" : "text-zinc-700",
                   )}
                 >
-                  {currencySymbol(settings.defaultCurrency)}
+                  {currencySymbol(currency)}
                 </span>
                 <input
                   ref={amountInputRef}
@@ -431,7 +440,9 @@ export default function ExpenseForm({
                           <Zap
                             className={cn(
                               "w-3 h-3",
-                              p.type === "income" ? "text-success" : "text-accent",
+                              p.type === "income"
+                                ? "text-success"
+                                : "text-accent",
                             )}
                             aria-hidden="true"
                           />
@@ -469,14 +480,19 @@ export default function ExpenseForm({
                 Merchant / Source
               </label>
               <div className="relative">
-                <Building className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
+                <Building
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600"
+                  aria-hidden="true"
+                />
                 <input
                   id="expense-merchant"
                   type="text"
                   value={merchant}
                   onChange={(e) => setMerchant(e.target.value)}
                   maxLength={100}
-                  placeholder={type === "income" ? "e.g. Employer" : "e.g. Amazon"}
+                  placeholder={
+                    type === "income" ? "e.g. Employer" : "e.g. Amazon"
+                  }
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
                 />
               </div>
@@ -490,11 +506,16 @@ export default function ExpenseForm({
                 Account
               </label>
               <div className="relative">
-                <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
+                <Wallet
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600"
+                  aria-hidden="true"
+                />
                 <select
                   id="expense-account"
                   value={account}
-                  onChange={(e) => setAccount(e.target.value as Prediction["account"])}
+                  onChange={(e) =>
+                    setAccount(e.target.value as Prediction["account"])
+                  }
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all"
                 >
                   {ACCOUNTS.map((a) => (
@@ -562,7 +583,10 @@ export default function ExpenseForm({
                 Date
               </label>
               <div className="relative">
-                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
+                <Calendar
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600"
+                  aria-hidden="true"
+                />
                 <input
                   id="expense-date"
                   type="date"
@@ -575,12 +599,14 @@ export default function ExpenseForm({
 
             <div>
               <span className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2">
-                Recurring
+                Recurring label
               </span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={isRecurring}
+                aria-label="Mark entry as recurring"
+                disabled={autoPosted}
                 onClick={() => setIsRecurring(!isRecurring)}
                 className={cn(
                   "w-full flex items-center gap-3 bg-zinc-950 border rounded-2xl px-5 py-3 text-sm font-bold transition-all",
@@ -590,7 +616,7 @@ export default function ExpenseForm({
                 )}
               >
                 <Repeat className="w-4 h-4" aria-hidden="true" />
-                {isRecurring ? "Repeats regularly" : "One-off entry"}
+                {isRecurring ? "Marked as recurring" : "One-off entry"}
               </button>
             </div>
 
@@ -613,13 +639,19 @@ export default function ExpenseForm({
                       aria-label={`Remove tag ${t}`}
                       onClick={() => setTags(tags.filter((tag) => tag !== t))}
                     >
-                      <X className="w-3 h-3 hover:text-zinc-50" aria-hidden="true" />
+                      <X
+                        className="w-3 h-3 hover:text-zinc-50"
+                        aria-hidden="true"
+                      />
                     </button>
                   </span>
                 ))}
               </div>
               <div className="relative">
-                <TagIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
+                <TagIcon
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600"
+                  aria-hidden="true"
+                />
                 <input
                   id="expense-tags"
                   type="text"
@@ -655,7 +687,10 @@ export default function ExpenseForm({
               )}
             >
               {isSubmitting ? (
-                <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                <RefreshCw
+                  className="w-4 h-4 animate-spin"
+                  aria-hidden="true"
+                />
               ) : (
                 <Check className="w-4 h-4 stroke-[3]" aria-hidden="true" />
               )}

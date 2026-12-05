@@ -54,6 +54,7 @@ export function useExpenseData(): UseExpenseDataResult {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
+  const latestFetch = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -63,6 +64,8 @@ export function useExpenseData(): UseExpenseDataResult {
   }, []);
 
   const refetch = useCallback(async () => {
+    const request = ++latestFetch.current;
+    const isCurrent = () => mounted.current && request === latestFetch.current;
     try {
       setLoading(true);
       const res = await fetch("/api/content?module_type=expense");
@@ -73,16 +76,16 @@ export function useExpenseData(): UseExpenseDataResult {
       if (!res.ok) {
         throw new Error(data.error || "Failed to fetch expenses");
       }
-      if (!mounted.current) return;
+      if (!isCurrent()) return;
       setExpenses(data.data || []);
       setError(null);
     } catch (err) {
-      if (!mounted.current) return;
+      if (!isCurrent()) return;
       console.error("Failed to fetch expenses:", err);
       // Keep the user-facing message friendly and stable; details go to console.
       setError("Couldn't load your expenses. Please try again.");
     } finally {
-      if (mounted.current) setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, []);
 
@@ -123,7 +126,10 @@ export function useExpenseData(): UseExpenseDataResult {
   );
 
   const updateExpense = useCallback(
-    async (id: string, input: Partial<CreateExpenseInput>): Promise<boolean> => {
+    async (
+      id: string,
+      input: Partial<CreateExpenseInput>,
+    ): Promise<boolean> => {
       try {
         const res = await fetch(`/api/content/${id}`, {
           method: "PUT",

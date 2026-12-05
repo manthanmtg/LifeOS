@@ -7,7 +7,12 @@
  * successful post, so re-running the sweep never duplicates entries.
  */
 
-export type BillingCycle = "monthly" | "yearly" | "weekly" | "daily" | "quarterly";
+export type BillingCycle =
+  | "monthly"
+  | "yearly"
+  | "weekly"
+  | "daily"
+  | "quarterly";
 
 export interface RecurringTemplate {
   name: string;
@@ -16,6 +21,7 @@ export interface RecurringTemplate {
   billing_cycle: BillingCycle;
   next_renewal_date: string;
   category: string;
+  billing_day?: number;
   auto_post?: boolean;
   is_active?: boolean;
   last_auto_post?: {
@@ -37,13 +43,7 @@ export interface DuePeriods {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CYCLE_DAYS: Record<BillingCycle, number> = {
-  daily: 1,
-  weekly: 7,
-  monthly: 30,
-  quarterly: 91,
-  yearly: 365,
-};
+const CYCLE_MONTHS = { monthly: 1, quarterly: 3, yearly: 12 } as const;
 
 export function periodKey(cycle: BillingCycle, dateISO: string): string {
   return `${cycle}:${dateISO.slice(0, 10)}`;
@@ -60,96 +60,87 @@ export function addCycle(date: Date, cycle: BillingCycle): Date {
     case "monthly": {
       const day = d.getDate();
       const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
-      next.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 2, 0).getDate()));
+      next.setDate(
+        Math.min(day, new Date(d.getFullYear(), d.getMonth() + 2, 0).getDate()),
+      );
       return next;
     }
     case "quarterly": {
       const day = d.getDate();
       const next = new Date(d.getFullYear(), d.getMonth() + 3, 1);
-      next.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 4, 0).getDate()));
+      next.setDate(
+        Math.min(day, new Date(d.getFullYear(), d.getMonth() + 4, 0).getDate()),
+      );
       return next;
     }
     case "yearly": {
       const day = d.getDate();
       const next = new Date(d.getFullYear() + 1, d.getMonth(), 1);
-      next.setDate(Math.min(day, new Date(d.getFullYear() + 2, d.getMonth() + 1, 0).getDate()));
+      next.setDate(
+        Math.min(
+          day,
+          new Date(d.getFullYear() + 2, d.getMonth() + 1, 0).getDate(),
+        ),
+      );
       return next;
     }
   }
 }
 
-function toLocalDate(iso: string): Date {
-  const d = new Date(iso);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+function dateOnly(iso: string): Date {
+  return new Date(`${iso.slice(0, 10)}T00:00:00.000Z`);
 }
 
-function toIsoDate(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T00:00:00.000Z`;
-}
-
-/**
- * Compute which recurring periods are due as of `today`.
- *
- * - Starts at the template's next_renewal_date, or the period after the last
- *   auto-posted one (whichever is later).
- * - Returns at most the LAST `cap` due periods; older missed periods are
- *   counted in `skipped` instead of flooding the ledger.
- * - If nothing is due, returns an empty post list and the unchanged template
- *   renewal date.
- */
 export function computeDuePeriods(
   template: RecurringTemplate,
   today: Date = new Date(),
   cap = 3,
 ): DuePeriods {
   const cycle = template.billing_cycle;
-  const start = toLocalDate(template.next_renewal_date);
-  const lastPosted = template.last_auto_post
-    ? toLocalDate(template.last_auto_post.posted_at)
-    : null;
+  const renewal = dateOnly(template.next_renewal_date);
+  const lastPosted =
+    template.last_auto_post && dateOnly(template.last_auto_post.posted_at);
+  const resume = lastPosted && lastPosted >= renewal ? lastPosted : renewal;
+  const firstIndex = resume !== renewal ? 1 : 0;
+  const end = dateOnly(today.toISOString());
+  const day = template.billing_day ?? renewal.getUTCDate();
 
-  let cursor = start;
-  if (lastPosted && lastPosted.getTime() >= start.getTime()) {
-    cursor = addCycle(lastPosted, cycle);
-  }
-
-  const todayLocal = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  );
-
-  const due: Date[] = [];
-  let guard = 0;
-  const maxIterations = 1000; // safety valve against runaway loops
-  while (cursor.getTime() <= todayLocal.getTime() && guard < maxIterations) {
-    due.push(new Date(cursor));
-    cursor = addCycle(cursor, cycle);
-    guard += 1;
-    if (guard === maxIterations) break;
-  }
-
-  if (due.length === 0) {
-    return {
-      post: [],
-      skipped: 0,
-      lastPostedDate: template.last_auto_post
-        ? template.last_auto_post.posted_at
-        : null,
-      nextRenewal: toIsoDate(start),
+  let nthDate: (index: number) => Date;
+  let lastIndex: number;
+  if (cycle === "daily" || cycle === "weekly") {
+    const interval = DAY_MS * (cycle === "daily" ? 1 : 7);
+    nthDate = (index) => new Date(resume.getTime() + interval * index);
+    lastIndex = Math.floor((end.getTime() - resume.getTime()) / interval);
+  } else {
+    const interval = CYCLE_MONTHS[cycle];
+    nthDate = (index) => {
+      if (index === 0) return resume;
+      const month = new Date(resume);
+      month.setUTCDate(1);
+      month.setUTCMonth(month.getUTCMonth() + interval * index + 1, 0);
+      month.setUTCDate(Math.min(day, month.getUTCDate()));
+      return month;
     };
+    const months =
+      (end.getUTCFullYear() - resume.getUTCFullYear()) * 12 +
+      end.getUTCMonth() -
+      resume.getUTCMonth();
+    lastIndex = Math.floor(months / interval);
+    if (nthDate(lastIndex) > end) lastIndex -= 1;
   }
 
-  const skipped = Math.max(0, due.length - cap);
-  const posting = due.slice(-cap);
-  const lastPostedDate = toIsoDate(posting[posting.length - 1]);
-
+  const due = Math.max(0, lastIndex - firstIndex + 1);
+  const count = Math.min(due, Math.max(0, Math.floor(cap)));
+  const post = Array.from({ length: count }, (_, index) =>
+    nthDate(lastIndex - count + 1 + index).toISOString(),
+  );
   return {
-    post: posting.map(toIsoDate),
-    skipped,
-    lastPostedDate,
-    nextRenewal: toIsoDate(cursor),
+    post,
+    skipped: due - count,
+    lastPostedDate: post.at(-1) ?? template.last_auto_post?.posted_at ?? null,
+    nextRenewal: due
+      ? nthDate(lastIndex + 1).toISOString()
+      : template.next_renewal_date,
   };
 }
 
@@ -161,7 +152,9 @@ export function isValidTemplate(template: RecurringTemplate): boolean {
     template.name.length > 0 &&
     typeof template.cost === "number" &&
     template.cost > 0 &&
-    template.billing_cycle in CYCLE_DAYS &&
+    (["daily", "weekly", "monthly", "quarterly", "yearly"] as const).includes(
+      template.billing_cycle,
+    ) &&
     typeof template.next_renewal_date === "string" &&
     !Number.isNaN(new Date(template.next_renewal_date).getTime())
   );

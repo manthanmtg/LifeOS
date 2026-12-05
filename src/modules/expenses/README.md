@@ -34,7 +34,7 @@ view.
 | `date`                | ISO datetime string | Required transaction date.                                                                  |
 | `type`                | enum                | `income` or `expense`; defaults to `expense`.                                               |
 | `is_recurring`        | boolean             | Flags repeated activity; defaults to `false`.                                               |
-| `recurring_source_id` | string              | Optional id of the recurring template that auto-posted this entry.                          |
+| `recurring_source_id` | string              | Optional server-managed ID of the schedule that posted this entry.                          |
 | `receipt_url`         | URL string          | Optional receipt link supported by the schema.                                              |
 
 ## Architecture
@@ -77,25 +77,25 @@ dynamic tabs:
   overall + per-category budgets, and general config (default currency,
   default account, month start day, number format).
 
-## Recurring Auto-Posting
+## Scheduled expenses
 
-Recurring templates live in the separate Recurring Expenses module
-(`module_type: "recurring_expense"`). Templates with **Auto-post to Expenses**
-enabled are materialized into `expense` entries by a lazy sweep:
+Use **Expenses → Schedules** to create, edit, or pause a schedule. Each
+schedule holds an amount, currency, account, category, frequency and next date.
+The dashboard posts due entries when opened. Choose **Post due entries** for an
+on-demand run. Dates use the UTC calendar. Month-end schedules keep their
+original billing day and use the last day in shorter months.
 
-1. When the dashboard mounts, `useRecurringSweep` calls
-   `POST /api/expenses/auto-post`.
-2. The route computes due periods per template since `next_renewal_date`
-   (all billing cycles supported), creating one entry per period tagged with
-   `recurring_source_id`.
-3. Idempotency: the template records `last_auto_post.period_key`
-   (e.g. `monthly:2026-11`); repeat sweeps are no-ops.
-4. Catch-up is capped at **3 missed periods** per template; older gaps are
-   counted as `skipped` and surfaced in the dashboard strip.
-5. Failures are non-blocking — the dashboard renders with a warning chip.
+Each run posts at most the three most recent due occurrences per active
+schedule and reports any older skipped occurrences. Posting uses a stable
+identifier for each schedule and date, so retrying or opening the dashboard in
+two tabs does not create a second ledger entry. The cursor advances after the
+entries are saved. Editing a ledger entry leaves the schedule intact.
 
-No cron infrastructure is required; an external scheduler can optionally hit
-the same endpoint. The route is admin-only (protected in `src/proxy.ts`).
+Schedules are private `expense_schedule` documents backed by dedicated
+`/api/expenses/schedules` routes. The older auto-post toggle in the separate
+Recurring Expenses module has been retired. Existing posted transactions remain
+in the ledger. To resume posting an old template, create a schedule here using
+its next unpaid date.
 
 ## Widget Contract
 
@@ -116,8 +116,7 @@ module route.
 ## Related Files
 
 - `src/registry.ts` registers the module metadata.
-- `src/lib/schemas.ts` owns `ExpenseSchema` and the recurring-template fields
-  (`auto_post`, `last_auto_post`).
+- `src/lib/schemas.ts` owns the expense and schedule payload schemas.
 - `src/modules/expenses/lib/*` — pure logic with unit tests under
   `lib/__tests__/`.
 - `src/modules/expenses/themes/__tests__/registry.test.tsx` — renders every
