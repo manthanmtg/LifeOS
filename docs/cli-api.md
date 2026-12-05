@@ -138,10 +138,19 @@ legacy singleton (`_id: "admin"`) migrates lazily into a token named
 - `POST /api/admin/cli-token` creates a named token (`{name, mode,
   lifetimeDays}`; 409 on duplicate name or the 10-token cap). The plaintext
   token appears exactly once, in the 201 response.
-- Device approval: the `/admin/cli/link` app page (admin session) mints a
-  token on the admin's click and delivers the plaintext to the CLI's
-  loopback receiver — the token is never displayed, and only loopback
-  callbacks are accepted.
+- Device approval (same machine): the `/admin/cli/link` app page (admin
+  session) mints a token on the admin's click and delivers the plaintext to
+  the CLI's loopback receiver — the token is never displayed, and only
+  loopback callbacks are accepted.
+- Device login (cross machine): `POST /api/cli/v1/device/start` +
+  `POST /api/cli/v1/device/poll` — the CLI registers a private 43-char
+  deviceCode (stored as a digest) plus a short `userCode`; the admin
+  approves on `/admin/cli/device` (`POST /api/admin/cli-device/approve`,
+  or `/deny`), which mints the named token and parks it AES-256-GCM
+  encrypted in `cli_device_logins` for at most 10 minutes. The first poll
+  after approval delivers the plaintext exactly once and consumes the
+  login. Requires an encryption key (LIFEOS_SECRET_KEY or
+  NOTIFICATION_ENCRYPTION_KEY).
 - `POST /api/admin/cli-token/[tokenId]/rotate` replaces the secret in place
   (same name/mode, fresh expiry); stale ids return 409.
 - `POST /api/admin/cli-token/[tokenId]/revoke` revokes by token id and keeps

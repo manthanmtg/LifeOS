@@ -89,9 +89,11 @@ export LIFEOS_TOKEN=lifeos_pat_...
 
 Never pass a token as a command-line argument. `auth login --token-stdin` accepts one line from an explicitly chosen pipe.
 
-**Browser device approval** (recommended, `auth login --browser`): the CLI opens `<server>/admin/cli/link` in your default browser. You pick the token name, mode and lifetime, click **Approve**, and a fresh named token is minted and delivered straight to the CLI over loopback — you never see or copy the token. Requires the browser and the CLI on the same machine; the page refuses any delivery target that is not that machine's loopback interface.
+**Browser device approval** (`auth login --browser`, same machine): the CLI opens `<server>/admin/cli/link`; you click Approve and a fresh named token is delivered over loopback — never displayed.
 
-**Where the credential is stored:** the OS keyring when available. Machines without a working keyring (many cloud/headless boxes) fall back to a permissions-restricted local file (`credentials.json`, `chmod 600`, under the lifeos config directory) — `auth status` shows the layer in use (`source: keyring` or `file`), and `lifeos auth logout` removes from both. The token is never displayed on screen in either path.
+**Device login** (`auth login --device`, any machine): for cloud boxes where the browser runs elsewhere. The CLI shows a short code (`ABC-123`), you open `<server>/admin/cli/device`, enter it, pick name/mode/lifetime, and Approve — the CLI polls over HTTPS and receives its own credential. Deny stops the CLI cleanly. The code expires after 10 minutes.
+
+**Where the credential is stored:** the OS keyring when available. Machines without a working keyring fall back to a permissions-restricted local file (`credentials.json`, `chmod 600`, under the lifeos config directory) — `auth status` shows the layer in use (`source: keyring` or `file`), and `lifeos auth logout` removes from both. The token is never displayed on screen in any path.
 
 ## Walkthrough
 

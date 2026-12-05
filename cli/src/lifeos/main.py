@@ -120,14 +120,16 @@ def build_parser() -> argparse.ArgumentParser:
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
     login = auth_sub.add_parser(
         "login",
-        help="Validate and store a token (--browser to paste it in a browser).",
+        help="Validate and store a token (--browser local, --device remote).",
         parents=[common],
-        usage="%(prog)s --server URL [--token-stdin] [--browser]",
+        usage="%(prog)s --server URL [--token-stdin | --browser | --device]",
         epilog=(
             "example: echo <token> | lifeos auth login --token-stdin "
             "--server https://life.example\n"
-            "interactive: lifeos auth login --browser --server https://life.example\n"
-            "(--browser opens a one-time local page; paste the token and submit)"
+            "same machine: lifeos auth login --browser --server https://life.example\n"
+            "cloud machine: lifeos auth login --device --server https://life.example\n"
+            "(--browser delivers over loopback; --device shows a short code to "
+            "approve inside LifeOS from any browser)"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -140,8 +142,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--browser",
         action="store_true",
         help=(
-            "Open a local page in your default browser, paste the token "
-            "there, and submit it."
+            "Open the approval page in your browser on this machine; the "
+            "token is delivered over loopback."
+        ),
+    )
+    login.add_argument(
+        "--device",
+        action="store_true",
+        help=(
+            "Show a short code and approve it in LifeOS from any browser; "
+            "the CLI polls over HTTPS (use on cloud machines)."
         ),
     )
     auth_sub.add_parser("status", help="Show the current credential state.", parents=[common])
@@ -319,15 +329,19 @@ def collect_typed_flags(extra: list[str]) -> dict[str, list[str]]:
 
 
 def do_auth_login(args: argparse.Namespace) -> int:
-    if args.browser and args.token_stdin:
+    modes = sum(
+        1 for flag in ("browser", "device", "token_stdin") if getattr(args, flag, False)
+    )
+    if modes > 1:
         raise LocalError(
             2,
-            "Use either --browser or --token-stdin, not both.",
+            "Use one of --browser, --device or --token-stdin, not several.",
         )
-    if args.browser and commands.is_headless():
+    if (args.browser or args.device) and commands.is_headless():
+        what = "browser login" if args.browser else "device login"
         raise LocalError(
             2,
-            "browser login is interactive and needs a terminal.",
+            f"{what} is interactive and needs a terminal.",
             hint="Run it in a terminal; scripts should use --token-stdin.",
         )
     server = getattr(args, "server", None) or __import__("os").environ.get("LIFEOS_SERVER")
@@ -335,6 +349,10 @@ def do_auth_login(args: argparse.Namespace) -> int:
         raise LocalError(
             2, "auth login requires --server or LIFEOS_SERVER."
         )
+    if args.device:
+        from . import device_login
+
+        return device_login.run_device_login(args)
     if args.browser:
         from . import browser_login
 

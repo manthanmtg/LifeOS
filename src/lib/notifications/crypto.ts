@@ -3,9 +3,20 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { EncryptedCredential } from "./contracts";
 import { NotificationError } from "./errors";
 import type { SystemConfig } from "@/lib/types";
+import {
+  openSecret,
+  sealSecret,
+  type SecretBoxEnvelope,
+} from "@/lib/secret-box";
 
 const KEY_ENV = "NOTIFICATION_ENCRYPTION_KEY";
 type EncryptionKeySource = "environment" | "database";
+
+/**
+ * Notification credential crypto, re-implemented over the shared secret
+ * box (`src/lib/secret-box.ts`) so the key chain and the AES envelope
+ * logic have exactly one implementation.
+ */
 
 function decodeEncryptionKey(raw: string, keyName: string): Buffer {
   const key = Buffer.from(raw, "base64");
@@ -61,7 +72,14 @@ export function getNotificationEncryptionStatus(
   source: EncryptionKeySource | null;
 } {
   try {
-    const { source } = readEncryptionKey(systemConfig);
+    readEncryptionKey(systemConfig);
+    // The shared box resolves the same chain; source attribution is kept
+    // for existing callers.
+    const source: EncryptionKeySource = process.env[KEY_ENV]
+      ? "environment"
+      : systemConfig?.notificationEncryptionKey
+        ? "database"
+        : "environment";
     return { ready: true, source };
   } catch {
     return { ready: false, source: null };
@@ -78,49 +96,42 @@ export function encryptCredential(
   plaintext: string,
   systemConfig?: Pick<SystemConfig, "notificationEncryptionKey"> | null,
 ): EncryptedCredential {
-  const { key } = readEncryptionKey(systemConfig);
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const ciphertext = Buffer.concat([
-    cipher.update(plaintext, "utf8"),
-    cipher.final(),
-  ]);
-  const authTag = cipher.getAuthTag();
-
-  return {
-    version: 1,
-    algorithm: "aes-256-gcm",
-    iv: iv.toString("base64"),
-    auth_tag: authTag.toString("base64"),
-    ciphertext: ciphertext.toString("base64"),
-  };
+  try {
+    return sealSecret(
+      plaintext,
+      systemConfig?.notificationEncryptionKey ?? null,
+    ) as unknown as EncryptedCredential;
+  } catch (error) {
+    if (error instanceof NotificationError) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("must be a base64-encoded 32-byte key")) {
+      throw new NotificationError("notification_encryption_key_invalid", message);
+    }
+    if (message.includes("No encryption key is configured")) {
+      throw new NotificationError("notification_encryption_key_missing", message);
+    }
+    throw error;
+  }
 }
 
 export function decryptCredential(
   envelope: EncryptedCredential,
   systemConfig?: Pick<SystemConfig, "notificationEncryptionKey"> | null,
 ): string {
-  if (envelope.version !== 1 || envelope.algorithm !== "aes-256-gcm") {
-    throw new NotificationError(
-      "notification_credential_envelope_unsupported",
-      "Unsupported notification credential envelope",
-    );
-  }
-
   try {
-    const decipher = createDecipheriv(
-      "aes-256-gcm",
-      readEncryptionKey(systemConfig).key,
-      Buffer.from(envelope.iv, "base64"),
+    return openSecret(
+      envelope as unknown as SecretBoxEnvelope,
+      systemConfig?.notificationEncryptionKey ?? null,
     );
-    decipher.setAuthTag(Buffer.from(envelope.auth_tag, "base64"));
-    const plaintext = Buffer.concat([
-      decipher.update(Buffer.from(envelope.ciphertext, "base64")),
-      decipher.final(),
-    ]);
-
-    return plaintext.toString("utf8");
-  } catch {
+  } catch (error) {
+    if (error instanceof NotificationError) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("Unsupported secret box envelope")) {
+      throw new NotificationError(
+        "notification_credential_envelope_unsupported",
+        "Unsupported notification credential envelope",
+      );
+    }
     throw new NotificationError(
       "notification_credential_decrypt_failed",
       "Failed to decrypt notification credential",

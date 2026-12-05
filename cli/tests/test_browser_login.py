@@ -224,7 +224,7 @@ def test_browser_and_token_stdin_are_mutually_exclusive() -> None:
         ["auth", "login", "--browser", "--token-stdin", "--server", ORIGIN]
     )
     assert code == 2
-    assert "not both" in err
+    assert "not several" in err
 
 
 def test_browser_flag_is_documented_in_help() -> None:

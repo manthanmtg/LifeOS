@@ -189,7 +189,7 @@ noted.
 
 - `src/lib/cli/catalog.ts` — every module/action classified (`available` / `planned` / `ineligible` with reasons + waves). Registry parity with `src/registry.ts` is test-enforced in both directions.
 - `src/lib/cli/dispatch.ts` — guarded dispatcher: feature flag → client-version check → bearer auth → catalog resolution → module enablement → token mode → handler. Emits structured rollout logs (`logCliAccess`).
-- `src/lib/cli/token.ts` — named multi-token PAT lifecycle (per-token docs in `cli_credentials`, digest-only, one-time reveal, lazy "default" migration of the legacy singleton, cap of 10, rotate/revoke/delete); Settings → CLI renders the token manager, and `/admin/cli/link` approves CLI device logins (token delivered to the CLI's loopback receiver, never displayed).
+- `src/lib/cli/token.ts` — named multi-token PAT lifecycle (per-token docs in `cli_credentials`, digest-only, one-time reveal, lazy "default" migration of the legacy singleton, cap of 10, rotate/revoke/delete); Settings → CLI renders the token manager, `/admin/cli/link` approves same-machine CLI logins (loopback delivery), and `/admin/cli/device` + `src/lib/cli/device.ts` run the cross-machine device flow (userCode approval, token parked encrypted, polled once).
 - `src/lib/cli/version.ts` — version digests, keyset cursors, `stripUndefinedDeep` (BSON writes `undefined` as null; stripping keeps digests stable across round trips).
 - `src/lib/cli/adapters/expenses.ts` / `adapters/content.ts` — wave-A expenses actions and generic wave-B content CRUD.
 - `src/app/api/cli/v1/*`, `src/app/api/admin/cli-token/route.ts`, `src/app/api/cli/{wheel,install-info}/route.ts` — routes; `src/proxy.ts` routes the two boundaries before dev-bypass/CSRF handling.

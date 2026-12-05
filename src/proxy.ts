@@ -34,9 +34,14 @@ export default async function proxy(request: NextRequest) {
 
   // CLI credential management: recognize the management path prefix before
   // dev bypass and require a real signed admin session for every method
-  // (collection + per-token subroutes). The generic same-origin CSRF check
-  // below still applies to mutations.
-  if (path === "/api/admin/cli-token" || path.startsWith("/api/admin/cli-token/")) {
+  // (collection + per-token subroutes + device approvals). The generic
+  // same-origin CSRF check below still applies to mutations.
+  if (
+    path === "/api/admin/cli-token" ||
+    path.startsWith("/api/admin/cli-token/") ||
+    path === "/api/admin/cli-device" ||
+    path.startsWith("/api/admin/cli-device/")
+  ) {
     if (!verified) {
       return NextResponse.json(
         { error: "An administrator session is required." },
