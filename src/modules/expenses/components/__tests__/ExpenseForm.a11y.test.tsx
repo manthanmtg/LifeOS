@@ -5,10 +5,14 @@ import ExpenseForm from "../ExpenseForm";
 import type { ExpenseSettings } from "../types";
 
 const settings: ExpenseSettings = {
-  categories: ["Food"],
+  categories: [{ name: "Food", subcategories: [] }],
   defaultCurrency: "INR",
+  defaultAccount: "UPI",
   monthlyBudget: 0,
+  categoryBudgets: {},
   numberFormat: "indian",
+  theme: "calm",
+  monthStartDay: 1,
 };
 
 describe("ExpenseForm", () => {
@@ -40,13 +44,13 @@ describe("ExpenseForm", () => {
     opener.focus();
     fireEvent.click(opener);
 
-    expect(screen.getByRole("dialog", { name: "Master Entry" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "New Entry" })).toBeVisible();
     expect(document.body.style.overflow).toBe("hidden");
 
     const amount = screen.getByLabelText("Amount");
     await waitFor(() => expect(amount).toHaveFocus());
 
-    const submit = screen.getByRole("button", { name: "Secure Entry" });
+    const submit = screen.getByRole("button", { name: "Save Entry" });
 
     submit.focus();
     fireEvent.keyDown(document, { key: "Tab" });

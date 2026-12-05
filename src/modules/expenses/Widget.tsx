@@ -10,7 +10,7 @@ import {
   WidgetHighlight,
 } from "@/components/dashboard/widget-primitives";
 import { formatCurrency, type NumberFormat } from "@/lib/formatters";
-import { CURR_SYM } from "./components/types";
+import { currencySymbol } from "./lib/format";
 
 interface ExpenseSummary {
   totalThisMonth: number;
@@ -34,7 +34,7 @@ export default memo(function ExpensesWidget() {
   const [summary, setSummary] = useState<ExpenseSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const sym = CURR_SYM[settings.defaultCurrency] || settings.defaultCurrency;
+  const sym = currencySymbol(settings.defaultCurrency);
   const format = settings.numberFormat || "western";
 
   useEffect(() => {

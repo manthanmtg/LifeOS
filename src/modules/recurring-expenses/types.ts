@@ -34,6 +34,11 @@ export interface RecurringExpensePayload {
   category: string;
   url?: string;
   is_active: boolean;
+  auto_post?: boolean;
+  last_auto_post?: {
+    period_key: string;
+    posted_at: string;
+  };
   enable_reminders: boolean;
   notifications?: NotificationPreferences;
   notes?: string;

@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { DollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { currencySymbol } from "./lib/format";
 
 const CATEGORY_COLORS: Record<string, string> = {
   Housing: "bg-accent/15 text-accent",
@@ -59,6 +60,7 @@ export default function ExpensesPublicView({
       (catTotals[e.payload.category] || 0) + e.payload.amount;
   });
   const cats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+  const sym = (currency: string) => currencySymbol(currency);
 
   return (
     <div className="space-y-6">
@@ -67,7 +69,8 @@ export default function ExpensesPublicView({
           {expenses.length} expenses
         </span>
         <span className="text-lg font-semibold text-zinc-50">
-          ${total.toFixed(2)}
+          {sym(expenses[0].payload.currency)}
+          {total.toFixed(2)}
         </span>
       </div>
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
@@ -115,7 +118,8 @@ export default function ExpensesPublicView({
               </div>
             </div>
             <span className="text-lg font-semibold text-zinc-50 whitespace-nowrap">
-              ${exp.payload.amount.toFixed(2)}
+              {sym(exp.payload.currency)}
+              {exp.payload.amount.toFixed(2)}
             </span>
           </div>
         ))}

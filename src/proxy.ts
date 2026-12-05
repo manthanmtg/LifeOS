@@ -86,7 +86,8 @@ export default async function proxy(request: NextRequest) {
     path.startsWith("/api/bills") ||
     path.startsWith("/api/warranty") ||
     path.startsWith("/api/lending") ||
-    path.startsWith("/api/expense-spaces");
+    path.startsWith("/api/expense-spaces") ||
+    path.startsWith("/api/expenses");
 
   if (isProtectedPath && !verified) {
     if (path.startsWith("/api")) {

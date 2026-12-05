@@ -12,25 +12,28 @@ import {
   RefreshCw,
   TrendingDown,
   TrendingUp,
+  Repeat,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Expense,
   ExpenseSettings,
   Prediction,
-  DEFAULT_CATEGORIES,
-  CURR_SYM,
+  categoryNames,
+  subcategoriesFor,
 } from "./types";
+import type { CreateExpenseInput } from "../hooks/useExpenseData";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
+import { ACCOUNTS, currencySymbol } from "../lib/format";
 
 interface ExpenseFormProps {
   expenses: Expense[];
   settings: ExpenseSettings;
   editingId: string | null;
   onClose: () => void;
-  onSave: () => void;
+  onSave: (input: CreateExpenseInput) => Promise<boolean>;
 }
 
 export default function ExpenseForm({
@@ -43,10 +46,8 @@ export default function ExpenseForm({
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [merchant, setMerchant] = useState("");
-  const [account, setAccount] = useState<Prediction["account"]>("UPI");
-  const [category, setCategory] = useState<string>(
-    settings.categories[0] || DEFAULT_CATEGORIES[0],
-  );
+  const [account, setAccount] = useState<Prediction["account"]>(settings.defaultAccount || "UPI");
+  const [category, setCategory] = useState<string>(() => categoryNames(settings)[0] || "Other");
   const [subcategory, setSubcategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
@@ -55,6 +56,7 @@ export default function ExpenseForm({
   const [isRecurring, setIsRecurring] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [autoPosted, setAutoPosted] = useState(false);
   const amountInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useDialogAccessibility({
     isOpen: true,
@@ -74,16 +76,18 @@ export default function ExpenseForm({
         setAmount(exp.payload.amount.toString());
         setDescription(exp.payload.description);
         setMerchant(exp.payload.merchant || "");
-        setAccount(exp.payload.account || "UPI");
+        setAccount(exp.payload.account || settings.defaultAccount || "UPI");
         setCategory(exp.payload.category);
         setSubcategory(exp.payload.subcategory || "");
         setTags(exp.payload.tags || []);
         setDate(exp.payload.date.slice(0, 10));
         setType(exp.payload.type || "expense");
         setIsRecurring(exp.payload.is_recurring);
+        setAutoPosted(!!exp.payload.recurring_source_id);
       }
     }
-  }, [editingId, expenses]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId]);
 
   useEffect(() => {
     if (description.length < 2) {
@@ -151,59 +155,47 @@ export default function ExpenseForm({
     }
   };
 
+  const buildPayload = (): CreateExpenseInput | string => {
+    const parsedAmount = parseFloat(amount);
+    if (!parsedAmount || parsedAmount <= 0) return "Invalid amount";
+    if (description.trim().length < 2) return "Description must be at least 2 characters";
+
+    const normalizedMerchant = merchant.trim();
+    const normalizedSubcategory = subcategory.trim();
+
+    return {
+      amount: parsedAmount,
+      currency: settings.defaultCurrency,
+      description: description.trim(),
+      account,
+      category,
+      tags,
+      date: new Date(date).toISOString(),
+      type,
+      is_recurring: isRecurring,
+      ...(normalizedMerchant ? { merchant: normalizedMerchant } : {}),
+      ...(normalizedSubcategory ? { subcategory: normalizedSubcategory } : {}),
+    };
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    const parsedAmount = parseFloat(amount);
-    if (!parsedAmount || parsedAmount <= 0) return setError("Invalid amount");
-    if (description.trim().length < 2) {
-      return setError("Description must be at least 2 characters");
-    }
+    const payload = buildPayload();
+    if (typeof payload === "string") return setError(payload);
 
     setIsSubmitting(true);
     try {
-      const normalizedMerchant = merchant.trim();
-      const normalizedSubcategory = subcategory.trim();
-
-      const payload = {
-        amount: parsedAmount,
-        currency: settings.defaultCurrency,
-        description: description.trim(),
-        account,
-        category,
-        tags,
-        date: new Date(date).toISOString(),
-        type,
-        is_recurring: isRecurring,
-        ...(normalizedMerchant ? { merchant: normalizedMerchant } : {}),
-        ...(normalizedSubcategory
-          ? { subcategory: normalizedSubcategory }
-          : {}),
-      };
-
-      const res = await fetch(
-        editingId ? `/api/content/${editingId}` : "/api/content",
-        {
-          method: editingId ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            module_type: "expense",
-            is_public: false,
-            payload,
-          }),
-        },
-      );
-
-      if (!res.ok) throw new Error("Save failed");
+      const ok = await onSave(payload);
+      if (!ok) throw new Error("save failed");
 
       trackEvent({
         module: "expenses",
-        action: editingId ? `edit_${type}` : `create_${type}`,
-        label: category,
-        value: parsedAmount,
+        action: editingId ? `edit_${payload.type}` : `create_${payload.type}`,
+        label: payload.category,
+        value: payload.amount,
       });
 
-      onSave();
       onClose();
     } catch {
       setError(`Failed to save ${type}`);
@@ -211,6 +203,8 @@ export default function ExpenseForm({
       setIsSubmitting(false);
     }
   };
+
+  const subcategoryOptions = subcategoriesFor(settings, category);
 
   return (
     <motion.div
@@ -238,7 +232,7 @@ export default function ExpenseForm({
             >
               {editingId
                 ? `Refine ${type === "income" ? "Income" : "Expense"}`
-                : "Master Entry"}
+                : "New Entry"}
             </h2>
             <p
               id="expense-form-description"
@@ -263,7 +257,14 @@ export default function ExpenseForm({
         >
           {error && (
             <div className="p-4 bg-danger/10 border border-danger/20 rounded-2xl text-danger text-sm font-bold flex items-center gap-2 animate-shake">
-              <Zap className="w-4 h-4" /> {error}
+              <Zap className="w-4 h-4" aria-hidden="true" /> {error}
+            </div>
+          )}
+
+          {autoPosted && (
+            <div className="p-3 bg-accent/10 border border-accent/20 rounded-2xl text-accent text-xs font-bold flex items-center gap-2">
+              <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
+              Auto-posted from a recurring template. Editing here won&apos;t change the template.
             </div>
           )}
 
@@ -284,6 +285,7 @@ export default function ExpenseForm({
                   "w-4 h-4 transition-colors",
                   type === "expense" ? "text-danger" : "text-zinc-500",
                 )}
+                aria-hidden="true"
               />
               Expense
             </button>
@@ -302,6 +304,7 @@ export default function ExpenseForm({
                   "w-4 h-4 transition-colors",
                   type === "income" ? "text-success" : "text-zinc-500",
                 )}
+                aria-hidden="true"
               />
               Income
             </button>
@@ -326,6 +329,7 @@ export default function ExpenseForm({
                           "w-3 h-3 shrink-0 transition-colors",
                           p.type === "income" ? "text-success" : "text-accent",
                         )}
+                        aria-hidden="true"
                       />
                       <span className="text-xs font-black group-hover:text-zinc-50 truncate">
                         {p.description}
@@ -356,7 +360,7 @@ export default function ExpenseForm({
                     type === "income" ? "text-success/50" : "text-zinc-700",
                   )}
                 >
-                  {CURR_SYM[settings.defaultCurrency]}
+                  {currencySymbol(settings.defaultCurrency)}
                 </span>
                 <input
                   ref={amountInputRef}
@@ -417,10 +421,9 @@ export default function ExpenseForm({
                           <Zap
                             className={cn(
                               "w-3 h-3",
-                              p.type === "income"
-                                ? "text-success"
-                                : "text-accent",
+                              p.type === "income" ? "text-success" : "text-accent",
                             )}
+                            aria-hidden="true"
                           />
                           <span className="text-sm font-bold text-zinc-300 group-hover:text-zinc-50">
                             {p.description}
@@ -449,57 +452,67 @@ export default function ExpenseForm({
             </div>
 
             <div>
-              <label className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2">
+              <label
+                htmlFor="expense-merchant"
+                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+              >
                 Merchant / Source
               </label>
               <div className="relative">
-                <Building className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" />
+                <Building className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
                 <input
+                  id="expense-merchant"
                   type="text"
                   value={merchant}
                   onChange={(e) => setMerchant(e.target.value)}
                   maxLength={100}
-                  placeholder={
-                    type === "income" ? "e.g. Employer" : "e.g. Amazon"
-                  }
+                  placeholder={type === "income" ? "e.g. Employer" : "e.g. Amazon"}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2">
+              <label
+                htmlFor="expense-account"
+                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+              >
                 Account
               </label>
               <div className="relative">
-                <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" />
+                <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
                 <select
+                  id="expense-account"
                   value={account}
-                  onChange={(e) =>
-                    setAccount(e.target.value as Prediction["account"])
-                  }
+                  onChange={(e) => setAccount(e.target.value as Prediction["account"])}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all"
                 >
-                  <option value="UPI">UPI</option>
-                  <option value="Credit Card">Credit Card</option>
-                  <option value="Debit Card">Debit Card</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="Cash">Cash</option>
-                  <option value="Other">Other</option>
+                  {ACCOUNTS.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2">
+              <label
+                htmlFor="expense-category"
+                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+              >
                 Category
               </label>
               <select
+                id="expense-category"
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setSubcategory("");
+                }}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-3 text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all"
               >
-                {settings.categories.map((c) => (
+                {categoryNames(settings).map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -508,12 +521,40 @@ export default function ExpenseForm({
             </div>
 
             <div>
-              <label className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2">
+              <label
+                htmlFor="expense-subcategory"
+                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+              >
+                Subcategory
+              </label>
+              <input
+                id="expense-subcategory"
+                type="text"
+                list="expense-subcategory-options"
+                value={subcategory}
+                onChange={(e) => setSubcategory(e.target.value)}
+                maxLength={80}
+                placeholder="Optional"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
+              />
+              <datalist id="expense-subcategory-options">
+                {subcategoryOptions.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            </div>
+
+            <div>
+              <label
+                htmlFor="expense-date"
+                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+              >
                 Date
               </label>
               <div className="relative">
-                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" />
+                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
                 <input
+                  id="expense-date"
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
@@ -522,8 +563,32 @@ export default function ExpenseForm({
               </div>
             </div>
 
+            <div>
+              <span className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2">
+                Recurring
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isRecurring}
+                onClick={() => setIsRecurring(!isRecurring)}
+                className={cn(
+                  "w-full flex items-center gap-3 bg-zinc-950 border rounded-2xl px-5 py-3 text-sm font-bold transition-all",
+                  isRecurring
+                    ? "border-accent/40 text-accent"
+                    : "border-zinc-800 text-zinc-500 hover:text-zinc-300",
+                )}
+              >
+                <Repeat className="w-4 h-4" aria-hidden="true" />
+                {isRecurring ? "Repeats regularly" : "One-off entry"}
+              </button>
+            </div>
+
             <div className="md:col-span-2">
-              <label className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2">
+              <label
+                htmlFor="expense-tags"
+                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+              >
                 Tags
               </label>
               <div className="flex flex-wrap gap-2 mb-3">
@@ -538,14 +603,15 @@ export default function ExpenseForm({
                       aria-label={`Remove tag ${t}`}
                       onClick={() => setTags(tags.filter((tag) => tag !== t))}
                     >
-                      <X className="w-3 h-3 hover:text-zinc-50" />
+                      <X className="w-3 h-3 hover:text-zinc-50" aria-hidden="true" />
                     </button>
                   </span>
                 ))}
               </div>
               <div className="relative">
-                <TagIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" />
+                <TagIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" aria-hidden="true" />
                 <input
+                  id="expense-tags"
                   type="text"
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
@@ -579,11 +645,11 @@ export default function ExpenseForm({
               )}
             >
               {isSubmitting ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
+                <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Check className="w-4 h-4 stroke-[3]" />
+                <Check className="w-4 h-4 stroke-[3]" aria-hidden="true" />
               )}
-              {editingId ? "Update Entry" : "Secure Entry"}
+              {editingId ? "Update Entry" : "Save Entry"}
             </button>
           </div>
         </form>

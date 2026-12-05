@@ -491,6 +491,7 @@ export default function RecurringExpensesAdminView() {
   );
   const [url, setUrl] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [autoPost, setAutoPost] = useState(false);
   const [enableReminders, setEnableReminders] = useState(
     settings.enableReminders,
   );
@@ -665,6 +666,7 @@ export default function RecurringExpensesAdminView() {
     setCategory(settings.categories[0] || "Other");
     setUrl("");
     setIsActive(true);
+    setAutoPost(false);
     setEnableReminders(settings.enableReminders);
     setNotificationOffsetsDays(
       normalizeNotificationOffsetsDays(settings.defaultNotificationOffsetsDays),
@@ -704,6 +706,7 @@ export default function RecurringExpensesAdminView() {
         category,
         url: url.trim() || undefined,
         is_active: isActive,
+        auto_post: autoPost,
         enable_reminders: notifications.enabled,
         notifications,
         notes: notes.trim() || undefined,
@@ -755,6 +758,7 @@ export default function RecurringExpensesAdminView() {
       setCategory(s.payload.category);
       setUrl(s.payload.url || "");
       setIsActive(s.payload.is_active);
+      setAutoPost(s.payload.auto_post === true);
       setEnableReminders(preferences.enabled);
       setNotificationOffsetsDays(
         getRecurringRenewalOffsets(preferences, defaultOffsets),
@@ -832,7 +836,11 @@ export default function RecurringExpensesAdminView() {
     async (s: RecurringExpense) => {
       setIsProcessingId(s._id);
       try {
-        const payload = { ...s.payload, name: `${s.payload.name} (Copy)` };
+        const payload = {
+          ...s.payload,
+          name: `${s.payload.name} (Copy)`,
+          last_auto_post: undefined,
+        };
         const res = await fetch("/api/content", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1429,6 +1437,21 @@ export default function RecurringExpensesAdminView() {
                     className="w-4 h-4 rounded border-zinc-700 accent-accent"
                   />
                   Active
+                </label>
+                <label
+                  htmlFor="expense-auto-post"
+                  className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer"
+                  title="Automatically create expense entries on each renewal date (catch-up capped at 3 periods)"
+                >
+                  <input
+                    id="expense-auto-post"
+                    type="checkbox"
+                    checked={autoPost}
+                    onChange={(e) => setAutoPost(e.target.checked)}
+                    disabled={isSubmitting}
+                    className="w-4 h-4 rounded border-zinc-700 accent-accent"
+                  />
+                  Auto-post to Expenses
                 </label>
               </div>
               <RelativeDateNotificationFields

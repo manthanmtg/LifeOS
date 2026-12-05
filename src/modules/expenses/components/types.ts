@@ -1,4 +1,8 @@
 import type { AccountName } from "../lib/format";
+import type {
+  UseExpenseDataResult,
+  CreateExpenseInput,
+} from "../hooks/useExpenseData";
 
 export type ExpenseType = "income" | "expense";
 
@@ -57,13 +61,21 @@ export function subcategoriesFor(
   return settings.categories.find((c) => c.name === category)?.subcategories ?? [];
 }
 
-export interface DashboardTabProps {
+export type ExpenseDataApi = Omit<UseExpenseDataResult, "expenses"> & {
   expenses: Expense[];
-  loading: boolean;
+};
+
+export interface DashboardTabProps {
+  data: ExpenseDataApi;
   settings: ExpenseSettings;
-  onRefresh: () => void;
-  onUpdateSettings: (settings: Partial<ExpenseSettings>) => void;
 }
+
+export interface LedgerTabProps {
+  data: ExpenseDataApi;
+  settings: ExpenseSettings;
+}
+
+export type QuickAddPayload = CreateExpenseInput;
 
 export interface AnalyticsTabProps {
   expenses: Expense[];
@@ -74,6 +86,8 @@ export interface AnalyticsTabProps {
 export interface SettingsTabProps {
   settings: ExpenseSettings;
   onUpdateSettings: (updates: Partial<ExpenseSettings>) => Promise<boolean>;
+  /** Used to warn when deleting categories that still have entries. */
+  expenses?: Expense[];
 }
 
 export interface Prediction {

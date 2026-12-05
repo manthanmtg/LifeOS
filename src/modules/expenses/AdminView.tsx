@@ -1,24 +1,29 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import {
   CreditCard,
   BarChart3,
   Settings as SettingsIcon,
   LayoutDashboard,
   RefreshCw,
+  BookText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import {
-  Expense,
   ExpenseSettings,
-  DEFAULT_CATEGORIES,
   DashboardTabProps,
+  LedgerTabProps,
   AnalyticsTabProps,
   SettingsTabProps,
 } from "./components/types";
+import { useExpenseData } from "./hooks/useExpenseData";
+import {
+  normalizeExpenseSettings,
+  DEFAULT_EXPENSE_SETTINGS,
+} from "./lib/settings-migration";
 
 // Dynamic imports for tabs with explicit types
 import dynamic from "next/dynamic";
@@ -26,6 +31,12 @@ import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 
 const DashboardTab = dynamic<DashboardTabProps>(
   () => import("./tabs/DashboardTab"),
+  {
+    loading: () => <AdminModuleSkeleton withHeader={false} />,
+  },
+);
+const LedgerTab = dynamic<LedgerTabProps>(
+  () => import("./tabs/LedgerTab"),
   {
     loading: () => <AdminModuleSkeleton withHeader={false} />,
   },
@@ -43,49 +54,27 @@ const SettingsTab = dynamic<SettingsTabProps>(
   },
 );
 
-const SUB_DEFAULTS: ExpenseSettings = {
-  categories: DEFAULT_CATEGORIES,
-  defaultCurrency: "USD",
-  monthlyBudget: 0,
-  numberFormat: "western",
-};
-
 export default function ExpensesAdminView() {
   const [activeTab, setActiveTab] = useState<
-    "dashboard" | "analytics" | "settings"
+    "dashboard" | "ledger" | "analytics" | "settings"
   >("dashboard");
-  const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   const {
-    settings,
+    settings: rawSettings,
     updateSettings,
     loaded: settingsLoaded,
-  } = useModuleSettings<ExpenseSettings>("expenseSettings", SUB_DEFAULTS);
+  } = useModuleSettings<ExpenseSettings>(
+    "expenseSettings",
+    DEFAULT_EXPENSE_SETTINGS,
+  );
+  // Normalize legacy settings shapes transparently on every render.
+  const settings = normalizeExpenseSettings(rawSettings);
 
-  const fetchExpenses = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/content?module_type=expense");
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to fetch expenses");
-      setExpenses(data.data || []);
-      setLoadError(null);
-    } catch (err: unknown) {
-      console.error("Failed to fetch expenses:", err);
-      setLoadError("Couldn't load your expenses. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchExpenses();
-  }, [fetchExpenses]);
+  const data = useExpenseData();
 
   const tabs = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "ledger", label: "Ledger", icon: BookText },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
     { id: "settings", label: "Settings", icon: SettingsIcon },
   ] as const;
@@ -99,7 +88,7 @@ export default function ExpensesAdminView() {
         <div>
           <h1 className="text-4xl font-black tracking-tight text-zinc-50 flex items-center gap-3">
             <div className="p-2 bg-accent/10 rounded-xl">
-              <CreditCard className="w-8 h-8 text-accent" />
+              <CreditCard className="w-8 h-8 text-accent" aria-hidden="true" />
             </div>
             Expense Intelligence
           </h1>
@@ -125,7 +114,7 @@ export default function ExpensesAdminView() {
                 aria-controls={`${tab.id}-panel`}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all relative",
+                  "flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all relative",
                   isActive
                     ? "text-accent bg-zinc-800 shadow-xl"
                     : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/30",
@@ -136,6 +125,7 @@ export default function ExpensesAdminView() {
                     "w-4 h-4",
                     isActive ? "text-accent" : "text-zinc-500",
                   )}
+                  aria-hidden="true"
                 />
                 {tab.label}
                 {isActive && (
@@ -152,32 +142,32 @@ export default function ExpensesAdminView() {
       </div>
 
       {/* Content Area */}
-      {loadError ? (
+      {data.error ? (
         <div
           role="alert"
           aria-labelledby="expenses-load-error-message"
           className="flex flex-col gap-3 rounded-2xl border border-danger/30 bg-danger-muted/20 p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between"
         >
-          <span id="expenses-load-error-message">{loadError}</span>
+          <span id="expenses-load-error-message">{data.error}</span>
           <button
             type="button"
-            onClick={() => void fetchExpenses()}
-            disabled={loading}
+            onClick={() => void data.refetch()}
+            disabled={data.loading}
             aria-label={
-              loading ? "Retrying expenses" : "Retry loading expenses"
+              data.loading ? "Retrying expenses" : "Retry loading expenses"
             }
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger/30 px-3 py-2 text-xs font-semibold transition-colors hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw
               aria-hidden="true"
-              className={cn("h-4 w-4", loading && "animate-spin")}
+              className={cn("h-4 w-4", data.loading && "animate-spin")}
             />
-            {loading ? "Retrying…" : "Retry"}
+            {data.loading ? "Retrying…" : "Retry"}
           </button>
         </div>
       ) : null}
 
-      {loadError && expenses.length === 0 && activeTab !== "settings" ? null : (
+      {data.error && data.expenses.length === 0 && activeTab !== "settings" ? null : (
         <div className="relative min-h-[600px]">
           <AnimatePresence mode="wait">
             <motion.div
@@ -192,18 +182,15 @@ export default function ExpensesAdminView() {
               className="w-full"
             >
               {activeTab === "dashboard" && (
-                <DashboardTab
-                  expenses={expenses}
-                  loading={loading}
-                  settings={settings}
-                  onRefresh={fetchExpenses}
-                  onUpdateSettings={updateSettings}
-                />
+                <DashboardTab data={data} settings={settings} />
+              )}
+              {activeTab === "ledger" && (
+                <LedgerTab data={data} settings={settings} />
               )}
               {activeTab === "analytics" && (
                 <AnalyticsTab
-                  expenses={expenses}
-                  loading={loading}
+                  expenses={data.expenses}
+                  loading={data.loading}
                   settings={settings}
                 />
               )}
@@ -211,6 +198,7 @@ export default function ExpensesAdminView() {
                 <SettingsTab
                   settings={settings}
                   onUpdateSettings={updateSettings}
+                  expenses={data.expenses}
                 />
               )}
             </motion.div>
