@@ -206,6 +206,12 @@ pip (works under pipx and plain venv installs). Tokens are untouched.
 Fallback: `pipx install --force <wheel-url>`.
 (`update-self` is named that way because `update` is a data verb.)
 
+If the new wheel declares dependencies the environment lacks (or holds at a
+stale version), they are installed first, from your configured pip index
+(normally PyPI) — the wheel itself is always installed verified and without
+dependency resolution. A failed dependency install aborts before the wheel is
+replaced, so the previous version stays intact and working.
+
 ## Output
 
 Human-readable tables go to a terminal; JSON goes to stdout when piped or when `--format json` is passed. Errors print a JSON envelope to stderr with empty stdout and a stable exit code:

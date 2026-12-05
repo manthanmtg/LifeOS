@@ -2,18 +2,29 @@
 
 Fetches the server's public install metadata, compares versions, downloads
 the wheel, verifies its SHA-256 against the server-published checksum, and
-reinstalls in place with the running interpreter's pip. Nothing external is
-involved; a missing or mismatched checksum is a hard refusal.
+reinstalls in place with the running interpreter's pip.
+
+Dependencies added by a newer wheel are synced before the wheel itself is
+installed: requirements are read from the wheel's METADATA, checked against
+the current environment, and any missing or stale ones are installed first
+from the configured pip index (normally PyPI). A failed dependency install
+aborts before the wheel is touched, so the previous install stays intact.
+The wheel itself is always verified and installed with --no-deps; nothing
+external can replace or tamper with it.
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
+from email.parser import Parser
 from urllib.parse import urlparse
 
 import httpx
@@ -154,6 +165,122 @@ def installer_command(wheel_path: str) -> list[str]:
     return [sys.executable, "-m", "pip", "install", "--force-reinstall", "--no-deps", wheel_path]
 
 
+# ---------------------------------------------------------------------------
+# Dependency sync (new wheels may declare requirements the environment lacks)
+
+
+def wheel_requires(wheel_path: str) -> list[str]:
+    """Read the wheel's Requires-Dist entries without installing it."""
+    try:
+        with zipfile.ZipFile(wheel_path) as archive:
+            for name in archive.namelist():
+                if name.endswith(".dist-info/METADATA"):
+                    metadata = Parser().parsestr(
+                        archive.read(name).decode("utf-8", "replace")
+                    )
+                    return [str(value) for value in metadata.get_all("Requires-Dist") or []]
+    except (OSError, zipfile.BadZipFile):
+        return []  # unreadable wheel: the checksum install still applies
+    return []
+
+
+_REQUIREMENT_RE = re.compile(
+    r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*([^;]*?)\s*(?:;.*)?$"
+)
+
+
+def _split_requirement(requirement: str) -> tuple[str, str] | None:
+    match = _REQUIREMENT_RE.match(requirement)
+    if match is None:
+        return None
+    return match.group(1), (match.group(2) or "").strip()
+
+
+def _version_key(version: str) -> tuple[tuple[int, str], ...]:
+    parts = re.findall(r"\d+|[A-Za-z]+", version)
+    return tuple((int(part), "") if part.isdigit() else (-1, part) for part in parts)
+
+
+def _compare_versions(left: str, right: str) -> int:
+    key_left, key_right = _version_key(left), _version_key(right)
+    width = max(len(key_left), len(key_right))
+    key_left += ((0, ""),) * (width - len(key_left))
+    key_right += ((0, ""),) * (width - len(key_right))
+    if key_left < key_right:
+        return -1
+    if key_left > key_right:
+        return 1
+    return 0
+
+
+def _satisfies(installed_version: str, spec: str) -> bool:
+    """Check one version against a comma-separated PEP 440-style spec.
+
+    Deliberately conservative: anything unparseable counts as unsatisfied,
+    and pip no-ops for already-satisfied requirements anyway.
+    """
+    try:
+        for clause in spec.split(","):
+            clause = clause.strip()
+            if not clause:
+                continue
+            match = re.match(r"^(~=|==|!=|<=|>=|<|>)\s*(.+)$", clause)
+            if match is None:
+                return False
+            operator, bound = match.group(1), match.group(2).strip()
+            comparison = _compare_versions(installed_version, bound)
+            if operator == ">=" and comparison < 0:
+                return False
+            if operator == "<=" and comparison > 0:
+                return False
+            if operator == ">" and comparison <= 0:
+                return False
+            if operator == "<" and comparison >= 0:
+                return False
+            if operator == "==" and comparison != 0:
+                return False
+            if operator == "!=" and comparison == 0:
+                return False
+            if operator == "~=":
+                release = bound.split(".")
+                if comparison < 0 or _version_key(installed_version)[: len(release) - 1] != _version_key(bound)[: len(release) - 1]:
+                    return False
+    except (ValueError, TypeError):
+        return False
+    return True
+
+
+def missing_requirements(requires: list[str]) -> list[str]:
+    """Requirements that the current environment lacks (or fails) today.
+
+    Uncertainty is treated as missing: pip resolves already-satisfied
+    requirements to a no-op, so over-inclusion is harmless.
+    """
+    missing: list[str] = []
+    for requirement in requires:
+        split = _split_requirement(requirement)
+        if split is None:
+            missing.append(requirement)
+            continue
+        name, spec = split
+        try:
+            installed_version = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            missing.append(requirement)
+            continue
+        except Exception:  # noqa: BLE001 - broken metadata: let pip decide
+            missing.append(requirement)
+            continue
+        if spec and not _satisfies(installed_version, spec):
+            missing.append(requirement)
+    return missing
+
+
+def dependency_install_command(requirements: list[str]) -> list[str]:
+    """Install declared dependencies from the configured pip index."""
+    return [sys.executable, "-m", "pip", "install", *requirements]
+
+
 def run_installer(command: list[str], runner=None) -> None:
     runner = runner or subprocess.run
     result = runner(command, check=False)
@@ -220,6 +347,18 @@ def cmd_update_self(args) -> int:
     wheel = download_verified(str(info["wheelUrl"]), info.get("wheelSha256"))
     try:
         ensure_pip_available()
+        # Sync dependencies the new wheel declares before replacing the
+        # package, so the upgraded CLI can import immediately. A failure
+        # here aborts before the wheel install: the old version is intact.
+        requirements = wheel_requires(wheel)
+        missing = missing_requirements(requirements)
+        if missing:
+            if not machine:
+                print(
+                    "Installing missing dependencies (from your pip index): "
+                    + ", ".join(missing)
+                )
+            run_installer(dependency_install_command(missing))
         command = installer_command(wheel)
         run_installer(command)
     finally:
@@ -235,11 +374,18 @@ def cmd_update_self(args) -> int:
                     "installedVersion": installed,
                     "serverVersion": server_version,
                     "upToDate": True,
+                    "installedDependencies": missing if missing else [],
                     "command": command,
                 },
             }
         )
     else:
         print(f"Updated to lifeos {server_version}. Restart running shells/CI jobs.")
+        if missing:
+            print(
+                "Dependencies installed: "
+                + ", ".join(missing)
+                + ". They came from your pip index (PyPI)."
+            )
         print("Tokens are unaffected: credentials live in the OS keyring and on the server.")
     return 0

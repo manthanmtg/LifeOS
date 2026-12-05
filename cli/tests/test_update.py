@@ -82,6 +82,140 @@ def test_update_downloads_verifies_and_installs(monkeypatch, tmp_path):
     ]
 
 
+# ---------------------------------------------------------------------------
+# Dependency sync: a newer wheel may declare requirements the env lacks.
+
+
+def _mini_wheel(tmp_path, requires: list[str]) -> str:
+    """A real (tiny) wheel zip whose METADATA declares Requires-Dist."""
+    import zipfile
+
+    lines = ["Metadata-Version: 2.1", "Name: lifeos", "Version: 9.9.9"]
+    for requirement in requires:
+        lines.append(f"Requires-Dist: {requirement}")
+    metadata = "\n".join(lines) + "\n"
+    path = tmp_path / "lifeos-9.9.9-py3-none-any.whl"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("lifeos-9.9.9.dist-info/METADATA", metadata)
+    return str(path)
+
+
+def test_wheel_requires_parses_metadata(tmp_path):
+    wheel = _mini_wheel(tmp_path, ["httpx>=0.27,<1", "textual>=1.0,<7"])
+    assert update.wheel_requires(wheel) == ["httpx>=0.27,<1", "textual>=1.0,<7"]
+
+
+def test_wheel_requires_tolerates_unreadable_wheel(tmp_path):
+    junk = tmp_path / "junk.whl"
+    junk.write_bytes(b"not a zip")
+    assert update.wheel_requires(str(junk)) == []
+    assert update.wheel_requires(str(tmp_path / "missing.whl")) == []
+
+
+def test_missing_requirements_detects_missing_and_stale(monkeypatch):
+    versions = {"httpx": "0.27.2", "textual": None, "rich": "0.5"}
+
+    def fake_version(name):
+        if versions.get(name) is None:
+            raise update.importlib.metadata.PackageNotFoundError(name)
+        return versions[name]
+
+    monkeypatch.setattr(update.importlib.metadata, "version", fake_version)
+    missing = update.missing_requirements(
+        ["httpx>=0.27,<1", "textual>=1.0,<7", "rich>=13,<16"]
+    )
+    assert missing == ["textual>=1.0,<7", "rich>=13,<16"]
+
+
+def test_missing_requirements_is_conservative_on_unknown_shapes():
+    assert update.missing_requirements(["not a requirement!!"]) == ["not a requirement!!"]
+
+
+def test_version_satisfies_operators():
+    satisfies = update._satisfies
+    assert satisfies("6.12", ">=1.0,<7")
+    assert not satisfies("0.5", ">=13")
+    assert satisfies("24.0", ">=24,<26")
+    assert satisfies("25", ">=24,<26")  # strictly below the exclusive bound
+    assert not satisfies("26", ">=24,<26")
+    assert satisfies("3", "==3")
+    assert not satisfies("4", "!=4")
+    assert satisfies("1.0", "~=1.0")
+    assert not satisfies("2.0", "~=1.0")
+    # Unparseable spec: conservative False (pip no-ops if actually fine).
+    assert not satisfies("3", "banana")
+
+
+def test_update_installs_missing_dependencies_before_wheel(monkeypatch, tmp_path, capsys):
+    info = install_info("9.9.9", b"wheel bytes")
+    monkeypatch.setattr(update, "fetch_install_info", lambda origin: info)
+    wheel_path = _mini_wheel(tmp_path, ["textual>=1.0,<7"])
+    monkeypatch.setattr(update, "download_verified", lambda url, sha256, transport=None: wheel_path)
+    monkeypatch.setattr(update, "ensure_pip_available", lambda: None)
+
+    def fake_version(name):
+        raise update.importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(update.importlib.metadata, "version", fake_version)
+    commands_run = []
+    monkeypatch.setattr(update, "run_installer", lambda command: commands_run.append(command))
+
+    code = update.cmd_update_self(_args())
+
+    assert code == 0
+    assert commands_run[0] == [
+        update.sys.executable, "-m", "pip", "install", "textual>=1.0,<7"
+    ]
+    assert commands_run[-1] == update.installer_command(wheel_path)
+    # Machine mode (captured stdout): the JSON lists what was installed.
+    assert '"installedDependencies"' in capsys.readouterr().out
+
+
+def test_dependency_install_failure_aborts_before_wheel(monkeypatch, tmp_path):
+    info = install_info("9.9.9", b"wheel bytes")
+    monkeypatch.setattr(update, "fetch_install_info", lambda origin: info)
+    wheel_path = _mini_wheel(tmp_path, ["textual>=1.0,<7"])
+    monkeypatch.setattr(update, "download_verified", lambda url, sha256, transport=None: wheel_path)
+    monkeypatch.setattr(update, "ensure_pip_available", lambda: None)
+
+    def fake_version(name):
+        raise update.importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(update.importlib.metadata, "version", fake_version)
+    commands_run = []
+
+    def failing_subprocess(command, **kwargs):
+        commands_run.append(command)
+        # The dependency install (no --force-reinstall) fails.
+        returncode = 0 if "--force-reinstall" in command else 1
+        return type("R", (), {"returncode": returncode})()
+
+    monkeypatch.setattr(update.subprocess, "run", failing_subprocess)
+
+    with pytest.raises(LocalError) as excinfo:
+        update.cmd_update_self(_args())
+    # Only the dependency install ran; the wheel (old install) was untouched.
+    assert len(commands_run) == 1
+    assert excinfo.value.exit_code == 9
+    assert "previous install is intact" in str(excinfo.value)
+
+
+def test_update_with_satisfied_dependencies_runs_one_command(monkeypatch, tmp_path):
+    info = install_info("9.9.9", b"wheel bytes")
+    monkeypatch.setattr(update, "fetch_install_info", lambda origin: info)
+    wheel_path = _mini_wheel(tmp_path, ["httpx>=0.27,<1"])
+    monkeypatch.setattr(update, "download_verified", lambda url, sha256, transport=None: wheel_path)
+    monkeypatch.setattr(update, "ensure_pip_available", lambda: None)
+    commands_run = []
+    monkeypatch.setattr(update, "run_installer", lambda command: commands_run.append(command))
+
+    code = update.cmd_update_self(_args())
+
+    assert code == 0
+    assert len(commands_run) == 1
+    assert commands_run == [update.installer_command(wheel_path)]
+
+
 def test_download_keeps_server_wheel_filename():
     """pip rejects wheels whose filename is not `name-version-...-.whl`."""
     wheel_bytes = b"real wheel bytes"
