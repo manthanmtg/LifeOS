@@ -31,6 +31,7 @@ def session_ok(request: httpx.Request):
             "data": {
                 "apiMajor": 1,
                 "generationId": "gen-1",
+                "tokenName": "default",
                 "mode": "read",
                 "expiresAt": "2026-06-30T00:00:00.000Z",
             },

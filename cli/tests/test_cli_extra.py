@@ -505,6 +505,7 @@ def test_auth_status_and_logout(fake_keyring, monkeypatch) -> None:
                 "data": {
                     "mode": "read",
                     "generationId": "gen-1",
+                    "tokenName": "backup-cron",
                     "expiresAt": "2026-12-31",
                 },
                 "meta": {"apiVersion": 1, "requestId": "req-s"},
@@ -522,7 +523,71 @@ def test_auth_status_and_logout(fake_keyring, monkeypatch) -> None:
     CredentialStore().set("default", canonical_origin(ORIGIN), VALID_TOKEN)
     code, out, err = run_main(["auth", "status", "--format", "table"])
     assert code == 0, err
-    assert "default" in out and "read" in out
+    assert "default" in out and "backup-cron" in out
+    assert "read" in out
+
+
+def test_auth_status_tolerates_older_servers_without_token_name(fake_keyring, monkeypatch) -> None:
+    """Older servers without tokenName render a dash, never a crash."""
+    import httpx
+
+    def handler(request: httpx.Request):
+        return httpx.Response(
+            200,
+            json={
+                "success": True,
+                "data": {
+                    "mode": "write",
+                    "generationId": "gen-legacy",
+                    "expiresAt": "2026-12-31",
+                },
+                "meta": {"apiVersion": 1, "requestId": "req-s"},
+            },
+            headers={"content-type": "application/json"},
+        )
+
+    monkeypatch.setattr(
+        "lifeos.main.CliHttpClient",
+        lambda origin, token: CliHttpClient(
+            origin, token, transport=httpx.MockTransport(handler)
+        ),
+    )
+    monkeypatch.setenv("LIFEOS_TOKEN", VALID_TOKEN)
+    monkeypatch.setenv("LIFEOS_SERVER", ORIGIN)
+    code, out, err = run_main(["auth", "status", "--format", "table"])
+    assert code == 0, err
+    assert "- " in out or " -" in out  # the missing token name is a dash
+
+
+def test_auth_logout_success(fake_keyring, monkeypatch) -> None:
+    import httpx
+
+    def handler(request: httpx.Request):
+        return httpx.Response(
+            200,
+            json={
+                "success": True,
+                "data": {
+                    "mode": "read",
+                    "generationId": "gen-1",
+                    "tokenName": "backup-cron",
+                    "expiresAt": "2026-12-31",
+                },
+                "meta": {"apiVersion": 1, "requestId": "req-s"},
+            },
+            headers={"content-type": "application/json"},
+        )
+
+    monkeypatch.setattr(
+        "lifeos.main.CliHttpClient",
+        lambda origin, token: CliHttpClient(
+            origin, token, transport=httpx.MockTransport(handler)
+        ),
+    )
+    save_profile("default", canonical_origin(ORIGIN))
+    CredentialStore().set("default", canonical_origin(ORIGIN), VALID_TOKEN)
+    code, out, err = run_main(["auth", "status", "--format", "table"])
+    assert code == 0, err
 
     code, out, err = run_main(["auth", "logout"])
     assert code == 0, err

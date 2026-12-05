@@ -1,100 +1,54 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { isCliEnabled, cliResponseHeaders } from "@/lib/cli/dispatch";
+import { isCliEnabled } from "@/lib/cli/dispatch";
 import {
-  getCliTokenMetadata,
-  issueCliToken,
-  revokeCliToken,
+  createCliToken,
+  listCliTokenMetadata,
   CliTokenError,
   type CliCredentialMetadata,
 } from "@/lib/cli/token";
-import { verifyToken } from "@/lib/auth";
+import {
+  isAdminAuthCheck,
+  noStoreJson,
+  requireBrowserSession,
+} from "@/lib/cli/admin-auth";
 import { CliErrors, cliErrorBody, cliSuccessBody } from "@/lib/cli/errors";
 
 /**
- * CLI credential management: `/api/admin/cli-token` (exact path).
+ * CLI token manager: `/api/admin/cli-token` (collection).
  *
- * Cookie session only — a bearer PAT here fails. The proxy requires a real
- * signed admin session before dev bypass and keeps the same-origin check for
- * mutations; this handler repeats the session role check. Responses are
- * always private and no-store, and the one-time plaintext token appears only
- * in the 201 issuance response, never in logs or metadata.
+ * GET lists every named token (metadata only). POST creates a new named
+ * token and returns the one-time plaintext in the 201 response only —
+ * never in logs or metadata. Cookie session only; the proxy requires a
+ * real signed admin session and keeps the same-origin check for mutations.
  */
 
-interface AuthCheck {
-  ok: boolean;
-  requestId: string;
+function cliDisabled(requestId: string) {
+  return noStoreJson(
+    cliErrorBody(CliErrors.cliDisabled(), requestId),
+    404,
+    requestId,
+  );
 }
 
-function isAuthCheck(value: AuthCheck | NextResponse): value is AuthCheck {
-  return "ok" in value;
-}
-
-async function requireBrowserSession(
-  request: Request,
-): Promise<AuthCheck | NextResponse> {
-  const requestId = crypto.randomUUID();
-  const headers = { ...cliResponseHeaders(), "X-Request-Id": requestId };
-
-  // A PAT must never be accepted on the management boundary.
-  const authorization = request.headers.get("authorization");
-  if (authorization) {
-    return NextResponse.json(
-      cliErrorBody(
-        CliErrors.invalidToken(
-          "Management uses the browser session; bearer tokens are not accepted here.",
-        ),
-        requestId,
-      ),
-      { status: 401, headers },
-    );
-  }
-
-  const cookieStore = await cookies();
-  const token = cookieStore.get("lifeos_token")?.value;
-  const payload = token ? await verifyToken(token) : null;
-  if (!payload || payload.sub !== "admin") {
-    return NextResponse.json(
-      cliErrorBody(
-        CliErrors.invalidToken("An administrator session is required."),
-        requestId,
-      ),
-      { status: 401, headers },
-    );
-  }
-  return { ok: true, requestId };
-}
-
-function noStoreJson(payload: unknown, status: number, requestId: string) {
-  return NextResponse.json(payload, {
-    status,
-    headers: { ...cliResponseHeaders(), "X-Request-Id": requestId },
-  });
-}
-
-/** GET — metadata only (state, generation, mode, timestamps). */
+/** GET — every token, active first. Metadata only. */
 export async function GET(request: Request) {
   const auth = await requireBrowserSession(request);
-  if (!isAuthCheck(auth)) return auth;
+  if (!isAdminAuthCheck(auth)) return auth;
 
   if (!isCliEnabled()) {
-    return noStoreJson(
-      cliErrorBody(CliErrors.cliDisabled(), auth.requestId),
-      404,
-      auth.requestId,
-    );
+    return cliDisabled(auth.requestId);
   }
 
   try {
-    const metadata = await getCliTokenMetadata();
+    const tokens = await listCliTokenMetadata();
     return noStoreJson(
-      cliSuccessBody(metadata, auth.requestId) as unknown,
+      cliSuccessBody({ tokens }, auth.requestId) as unknown,
       200,
       auth.requestId,
     );
   } catch (error) {
     console.error(
-      "CLI token metadata failed:",
+      "CLI token listing failed:",
       error instanceof Error ? error.message : error,
     );
     return noStoreJson(
@@ -108,24 +62,16 @@ export async function GET(request: Request) {
   }
 }
 
-/** POST — first issuance (expectedGeneration null) or generation-matched rotation. */
+/** POST — create a named token; the plaintext appears exactly once. */
 export async function POST(request: Request) {
   const auth = await requireBrowserSession(request);
-  if (!isAuthCheck(auth)) return auth;
+  if (!isAdminAuthCheck(auth)) return auth;
 
   if (!isCliEnabled()) {
-    return noStoreJson(
-      cliErrorBody(CliErrors.cliDisabled(), auth.requestId),
-      404,
-      auth.requestId,
-    );
+    return cliDisabled(auth.requestId);
   }
 
-  let body: {
-    mode?: unknown;
-    lifetimeDays?: unknown;
-    expectedGeneration?: unknown;
-  };
+  let body: { name?: unknown; mode?: unknown; lifetimeDays?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -158,29 +104,19 @@ export async function POST(request: Request) {
       auth.requestId,
     );
   }
-  const expectedGeneration =
-    body.expectedGeneration === null ? null : body.expectedGeneration;
-  if (
-    expectedGeneration !== null &&
-    (typeof expectedGeneration !== "string" || expectedGeneration.length === 0)
-  ) {
+  if (typeof body.name !== "string") {
     return noStoreJson(
-      cliErrorBody(
-        CliErrors.invalidInput(
-          "expectedGeneration must be null or the last observed generation ID.",
-        ),
-        auth.requestId,
-      ),
+      cliErrorBody(CliErrors.invalidInput("name is required."), auth.requestId),
       400,
       auth.requestId,
     );
   }
 
   try {
-    const issued = await issueCliToken({
+    const issued = await createCliToken({
+      name: body.name,
       mode,
       lifetimeDays,
-      expectedGeneration,
     });
     return noStoreJson(
       cliSuccessBody(
@@ -199,85 +135,18 @@ export async function POST(request: Request) {
       return noStoreJson(
         cliErrorBody(
           CliErrors.conflict(error.message, {
-            hint: "Reload the credential state and retry with the current generation.",
+            hint: error.conflict
+              ? "Use a different name, or delete a token to make room."
+              : "Fix the input and retry.",
           }),
           auth.requestId,
         ),
-        409,
+        error.conflict ? 409 : 400,
         auth.requestId,
       );
     }
     console.error(
-      "CLI token issuance failed:",
-      error instanceof Error ? error.message : error,
-    );
-    return noStoreJson(
-      cliErrorBody(
-        CliErrors.serviceUnavailable("Credential storage is unavailable."),
-        auth.requestId,
-      ),
-      503,
-      auth.requestId,
-    );
-  }
-}
-
-/** DELETE — generation-matched revocation (tombstone retained). */
-export async function DELETE(request: Request) {
-  const auth = await requireBrowserSession(request);
-  if (!isAuthCheck(auth)) return auth;
-
-  if (!isCliEnabled()) {
-    return noStoreJson(
-      cliErrorBody(CliErrors.cliDisabled(), auth.requestId),
-      404,
-      auth.requestId,
-    );
-  }
-
-  let body: { expectedGeneration?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return noStoreJson(
-      cliErrorBody(CliErrors.invalidInput("Request body must be JSON."), auth.requestId),
-      400,
-      auth.requestId,
-    );
-  }
-  if (typeof body.expectedGeneration !== "string" || body.expectedGeneration.length === 0) {
-    return noStoreJson(
-      cliErrorBody(
-        CliErrors.invalidInput("expectedGeneration is required."),
-        auth.requestId,
-      ),
-      400,
-      auth.requestId,
-    );
-  }
-
-  try {
-    const metadata = await revokeCliToken(body.expectedGeneration);
-    return noStoreJson(
-      cliSuccessBody(metadata, auth.requestId) as unknown,
-      200,
-      auth.requestId,
-    );
-  } catch (error) {
-    if (error instanceof CliTokenError) {
-      return noStoreJson(
-        cliErrorBody(
-          CliErrors.conflict(error.message, {
-            hint: "Reload the credential state and retry with the current generation.",
-          }),
-          auth.requestId,
-        ),
-        409,
-        auth.requestId,
-      );
-    }
-    console.error(
-      "CLI token revocation failed:",
+      "CLI token creation failed:",
       error instanceof Error ? error.message : error,
     );
     return noStoreJson(

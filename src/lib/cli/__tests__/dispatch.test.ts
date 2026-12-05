@@ -211,8 +211,51 @@ describe("cli dispatcher", () => {
       status: 201,
     });
     expect(line.durationMs).toBeTypeOf("number");
+    // The human token name lands in the log; digests never do.
+    expect(line.tokenName).toBe("default");
     // No private record values in the log line.
     expect(JSON.stringify(line)).not.toContain("Secret lunch");
+    logSpy.mockRestore();
+  });
+
+  it("accepts any active named token and logs its name", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { digestToken } = await import("../token");
+    const cronToken = "lifeos_pat_" + "c".repeat(43);
+    vi.mocked(getDb).mockResolvedValue(
+      mockDb({
+        content: new MockCollection(),
+        system: new MockCollection(),
+        cli_credentials: new MockCollection([
+          {
+            _id: "0d3b6a11-1111-4222-8333-444455556666",
+            name: "cron",
+            nameKey: "cron",
+            digest: digestToken(cronToken),
+            mode: "write",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            expiresAt: "2099-01-01T00:00:00.000Z",
+            revokedAt: null,
+            lastUsedAt: null,
+          },
+        ]),
+      }) as any,
+    );
+
+    const result = await dispatchCliRequest({
+      resource: "expenses",
+      action: "create",
+      request: jsonRequest("http://localhost/x", {
+        token: cronToken,
+        body: { input: { amount: 7, description: "Cron", category: "Food" } },
+      }),
+    });
+    expect(result.status).toBe(201);
+
+    const line = JSON.parse(logSpy.mock.calls.at(-1)![0] as string);
+    expect(line.tokenName).toBe("cron");
+    // The id lands in the log; the secret never does.
+    expect(JSON.stringify(line)).not.toContain(cronToken);
     logSpy.mockRestore();
   });
 

@@ -293,6 +293,8 @@ export function logCliAccess(entry: {
   action: string;
   status: number;
   durationMs: number;
+  /** Human token name (ids/names only — never digests or plaintext). */
+  tokenName?: string;
   errorCode?: string;
 }): void {
   const line: Record<string, unknown> = {
@@ -304,6 +306,9 @@ export function logCliAccess(entry: {
     status: entry.status,
     durationMs: entry.durationMs,
   };
+  if (entry.tokenName) {
+    line.tokenName = entry.tokenName;
+  }
   if (entry.errorCode) {
     line.errorCode = entry.errorCode;
   }
@@ -327,6 +332,7 @@ export async function dispatchCliRequest(
   const requestId = randomUUID();
   const { resource, action } = options;
   const startedAt = Date.now();
+  let verifiedTokenName: string | undefined;
   let outcome!: CliDispatchResult;
 
   try {
@@ -346,6 +352,7 @@ export async function dispatchCliRequest(
         "This personal access token is invalid, expired or revoked. Create a new one in Settings -> CLI Access.",
       );
     }
+    verifiedTokenName = verified.tokenName;
 
     const db = await getDb();
 
@@ -471,6 +478,7 @@ export async function dispatchCliRequest(
       action,
       status: outcome.status,
       durationMs: Date.now() - startedAt,
+      tokenName: verifiedTokenName,
       errorCode,
     });
   }

@@ -5,14 +5,15 @@ import {
   cliResponseHeaders,
   isCliEnabled,
 } from "@/lib/cli/dispatch";
-import { verifyCliBearer, getCliTokenMetadata } from "@/lib/cli/token";
+import { verifyCliBearer } from "@/lib/cli/token";
 import { CliApiError, CliErrors, cliErrorBody } from "@/lib/cli/errors";
 
 /**
  * GET /api/cli/v1/session — authenticated credential session check.
- * Returns the API major version, the credential generation, its mode and
- * expiry. Used by `lifeos auth login` to validate before saving and by
- * `auth status` afterwards. Responses are always private and no-store.
+ * Returns the API major version, the token's generation id, its human
+ * name, mode and expiry. Used by `lifeos auth login` to validate before
+ * saving and by `auth status` afterwards. Responses are always private
+ * and no-store.
  */
 export async function GET(request: Request) {
   const requestId = crypto.randomUUID();
@@ -52,15 +53,15 @@ export async function GET(request: Request) {
       return json(cliErrorBody(failure, requestId), failure.failure.status);
     }
 
-    const metadata = await getCliTokenMetadata();
     return json(
       {
         success: true,
         data: {
           apiMajor: CLI_API_VERSION,
           generationId: verified.generationId,
+          tokenName: verified.tokenName,
           mode: verified.mode,
-          expiresAt: metadata.expiresAt,
+          expiresAt: verified.expiresAt,
         },
         meta: { apiVersion: CLI_API_VERSION, requestId },
       },

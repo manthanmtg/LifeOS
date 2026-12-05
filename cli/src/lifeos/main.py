@@ -361,6 +361,7 @@ def do_auth_status(args: argparse.Namespace, store: CredentialStore) -> int:
         generation=data.get("generationId"),
         mode=data.get("mode"),
         expires=data.get("expiresAt"),
+        token_name=data.get("tokenName"),
     )
 
 

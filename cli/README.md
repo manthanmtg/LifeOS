@@ -53,10 +53,22 @@ Wheels are built in CI from a release tag, verified in an empty environment and 
 ## Create a token
 
 1. Open the LifeOS admin **Settings → CLI** tab.
-2. Choose **Read-only** or **Read/write** (write also includes read) and a lifetime (30 or 90 days).
+2. Name the token (for example `backup-cron`), choose **Read-only** or
+   **Read/write** (write also includes read) and a lifetime (30 or 90 days).
 3. Copy the token when it is shown once — it cannot be displayed again.
 
-One active token exists per installation. Rotating or revoking it immediately invalidates every copy, including terminals and CI jobs.
+You can keep up to 10 named tokens at once — one per cron job, laptop or
+script — and rotate, revoke or delete each independently. Revoking
+invalidates only that token; the others keep working. A token's row stays
+visible (as `revoked`) after revocation so you can audit it, and deleting
+the row frees its slot. `lifeos auth status` shows which named token each
+profile is using.
+
+One thing to know: tokens bind to the installation, not to you — every
+token can do whatever its mode allows against the same data.
+
+Revoking or rotating a token immediately invalidates every copy of it,
+including terminals and CI jobs that hold it.
 
 ## Sign in
 

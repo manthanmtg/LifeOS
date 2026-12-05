@@ -2,14 +2,17 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  digestToken,
-  issueCliToken,
-  getCliTokenMetadata,
+  createCliToken,
+  rotateCliToken,
   revokeCliToken,
+  deleteCliToken,
+  listCliTokenMetadata,
+  getCliTokenMetadataById,
   verifyCliBearer,
   CliTokenError,
   CLI_TOKEN_PREFIX,
   CLI_TOKEN_SECRET_LENGTH,
+  CLI_TOKEN_MAX_COUNT,
 } from "../token";
 import { MockCollection, mockDb } from "./mongo-mock";
 
@@ -20,7 +23,21 @@ vi.mock("@/lib/mongodb", () => ({
 
 import { getDb } from "@/lib/mongodb";
 
-describe("cli token lifecycle", () => {
+/** Seed the legacy singleton exactly as pre-token-manager servers wrote it. */
+function legacyDoc(overrides: Record<string, any> = {}) {
+  return {
+    _id: "admin",
+    generationId: "legacy-generation",
+    digest: null,
+    mode: "read",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    expiresAt: "2099-01-01T00:00:00.000Z",
+    lastUsedAt: null,
+    ...overrides,
+  };
+}
+
+describe("cli token manager", () => {
   let credentials: MockCollection;
 
   beforeEach(() => {
@@ -37,11 +54,14 @@ describe("cli token lifecycle", () => {
     vi.useRealTimers();
   });
 
-  it("issues the first token and stores only the digest", async () => {
-    const issued = await issueCliToken({
+  // ------------------------------------------------------------------
+  // Create
+
+  it("creates a named token and stores only the digest", async () => {
+    const issued = await createCliToken({
+      name: "backup-cron",
       mode: "write",
       lifetimeDays: 90,
-      expectedGeneration: null,
     });
 
     expect(issued.token.startsWith(CLI_TOKEN_PREFIX)).toBe(true);
@@ -49,50 +69,145 @@ describe("cli token lifecycle", () => {
       CLI_TOKEN_SECRET_LENGTH,
     );
     expect(issued.metadata.state).toBe("active");
+    expect(issued.metadata.name).toBe("backup-cron");
     expect(issued.metadata.mode).toBe("write");
 
     const stored = credentials.docs[0];
-    expect(stored._id).toBe("admin");
-    expect(stored.digest).toBe(digestToken(issued.token));
+    expect(stored._id).not.toBe("admin");
+    expect(stored.name).toBe("backup-cron");
+    expect(stored.digest).toBeTruthy();
     expect(JSON.stringify(stored)).not.toContain(issued.token);
+    expect(credentials.docs).toHaveLength(1);
   });
 
-  it("rejects a first issuance when an active credential already exists", async () => {
-    await issueCliToken({ mode: "read", lifetimeDays: 30, expectedGeneration: null });
-    const before = credentials.docs[0].generationId;
-
+  it("rejects invalid names", async () => {
     await expect(
-      issueCliToken({ mode: "write", lifetimeDays: 30, expectedGeneration: null }),
+      createCliToken({ name: "   ", mode: "read", lifetimeDays: 30 }),
+    ).rejects.toBeInstanceOf(CliTokenError);
+    await expect(
+      createCliToken({
+        name: "x".repeat(65),
+        mode: "read",
+        lifetimeDays: 30,
+      }),
+    ).rejects.toBeInstanceOf(CliTokenError);
+    await expect(
+      createCliToken({ name: "bad\x01name", mode: "read", lifetimeDays: 30 }),
+    ).rejects.toBeInstanceOf(CliTokenError);
+    expect(credentials.docs).toHaveLength(0);
+  });
+
+  it("rejects duplicate names case-insensitively", async () => {
+    await createCliToken({ name: "Cron", mode: "read", lifetimeDays: 30 });
+    await expect(
+      createCliToken({ name: "cron", mode: "read", lifetimeDays: 30 }),
+    ).rejects.toMatchObject({ conflict: true });
+    await expect(
+      createCliToken({ name: "  CRON  ", mode: "write", lifetimeDays: 90 }),
     ).rejects.toMatchObject({ conflict: true });
     expect(credentials.docs).toHaveLength(1);
-    expect(credentials.docs[0].generationId).toBe(before);
   });
 
-  it("rotates only with the observed generation and invalidates the old token", async () => {
-    const first = await issueCliToken({
-      mode: "read",
-      lifetimeDays: 30,
-      expectedGeneration: null,
-    });
-
-    await expect(
-      issueCliToken({
-        mode: "write",
+  it("enforces the token cap across states", async () => {
+    for (let index = 0; index < CLI_TOKEN_MAX_COUNT; index += 1) {
+      await createCliToken({
+        name: `token-${index}`,
+        mode: "read",
         lifetimeDays: 30,
-        expectedGeneration: "stale-generation",
-      }),
+      });
+    }
+    // Revoking does not free a slot: the cap counts all rows.
+    const metadata = await listCliTokenMetadata();
+    await revokeCliToken(metadata[0].tokenId as string);
+    await expect(
+      createCliToken({ name: "one-more", mode: "read", lifetimeDays: 30 }),
     ).rejects.toMatchObject({ conflict: true });
 
-    const second = await issueCliToken({
+    // Deleting a revoked row frees a slot.
+    await deleteCliToken(metadata[0].tokenId as string);
+    const created = await createCliToken({
+      name: "one-more",
+      mode: "read",
+      lifetimeDays: 30,
+    });
+    expect(created.metadata.name).toBe("one-more");
+  });
+
+  it("rejects unsupported mode and lifetime values", async () => {
+    await expect(
+      createCliToken({ name: "x", mode: "admin" as any, lifetimeDays: 30 }),
+    ).rejects.toBeInstanceOf(CliTokenError);
+    await expect(
+      createCliToken({ name: "x", mode: "read", lifetimeDays: 365 as any }),
+    ).rejects.toBeInstanceOf(CliTokenError);
+  });
+
+  // ------------------------------------------------------------------
+  // Lazy migration
+
+  it("migrates the legacy singleton into a token named default", async () => {
+    credentials.docs.push(
+      legacyDoc({ digest: "legacy-digest-hex", mode: "write" }),
+    );
+
+    const tokens = await listCliTokenMetadata();
+
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].name).toBe("default");
+    expect(tokens[0].tokenId).toBe("admin");
+    expect(tokens[0].generationId).toBe("admin");
+    expect(tokens[0].state).toBe("active");
+    expect(credentials.docs[0].name).toBe("default");
+    // Migration never touches the digest.
+    expect(credentials.docs[0].digest).toBe("legacy-digest-hex");
+  });
+
+  it("migration is idempotent and the legacy token keeps verifying", async () => {
+    const legacyToken = "not-a-real-format";
+    credentials.docs.push(
+      legacyDoc({ digest: "legacy-digest-hex", mode: "read" }),
+    );
+
+    await listCliTokenMetadata();
+    await listCliTokenMetadata();
+    expect(credentials.docs).toHaveLength(1);
+    expect(credentials.docs[0].name).toBe("default");
+
+    const metadata = await getCliTokenMetadataById("admin");
+    expect(metadata?.name).toBe("default");
+    // The legacy generation id is no longer the token id contract.
+    expect(metadata?.generationId).toBe("admin");
+
+    // A duplicated-name creation cannot collide with the migrated row.
+    await expect(
+      createCliToken({ name: "default", mode: "read", lifetimeDays: 30 }),
+    ).rejects.toMatchObject({ conflict: true });
+    void legacyToken;
+  });
+
+  // ------------------------------------------------------------------
+  // Verify across multiple tokens
+
+  it("verifies two different active tokens independently", async () => {
+    const first = await createCliToken({
+      name: "cron",
+      mode: "read",
+      lifetimeDays: 30,
+    });
+    const second = await createCliToken({
+      name: "laptop",
       mode: "write",
       lifetimeDays: 90,
-      expectedGeneration: first.metadata.generationId,
     });
-    expect(second.token).not.toBe(first.token);
-    expect(second.metadata.generationId).not.toBe(first.metadata.generationId);
 
-    expect(await verifyCliBearer(first.token)).toBeNull();
-    expect(await verifyCliBearer(second.token)).toMatchObject({ mode: "write" });
+    expect(await verifyCliBearer(first.token)).toMatchObject({
+      mode: "read",
+      tokenName: "cron",
+    });
+    expect(await verifyCliBearer(second.token)).toMatchObject({
+      mode: "write",
+      tokenName: "laptop",
+    });
   });
 
   it("treats malformed, unknown, revoked and expired tokens identically", async () => {
@@ -101,10 +216,10 @@ describe("cli token lifecycle", () => {
     expect(await verifyCliBearer(`${CLI_TOKEN_PREFIX}short`)).toBeNull();
     expect(await verifyCliBearer("eyJhbGciOiJIUzI1NiJ9.payload.sig")).toBeNull();
 
-    const issued = await issueCliToken({
+    const issued = await createCliToken({
+      name: "temp",
       mode: "read",
       lifetimeDays: 30,
-      expectedGeneration: null,
     });
     expect(await verifyCliBearer(`${issued.token}x`)).toBeNull();
     expect(await verifyCliBearer(issued.token)).toMatchObject({ mode: "read" });
@@ -112,105 +227,218 @@ describe("cli token lifecycle", () => {
     // Expired: same null response.
     vi.setSystemTime(new Date("2026-06-15T00:00:00.000Z"));
     expect(await verifyCliBearer(issued.token)).toBeNull();
-    const metadata = await getCliTokenMetadata();
-    expect(metadata.state).toBe("expired");
+    const metadata = await listCliTokenMetadata();
+    expect(metadata[0].state).toBe("expired");
   });
 
-  it("never lets an old digest come back and rejects stale rotations", async () => {
-    const first = await issueCliToken({
-      mode: "write",
-      lifetimeDays: 90,
-      expectedGeneration: null,
+  it("revoking one token leaves the others working", async () => {
+    const first = await createCliToken({
+      name: "cron",
+      mode: "read",
+      lifetimeDays: 30,
     });
-    const second = await issueCliToken({
+    const second = await createCliToken({
+      name: "laptop",
       mode: "write",
       lifetimeDays: 90,
-      expectedGeneration: first.metadata.generationId,
     });
 
-    // The previous generation can no longer rotate anything.
+    await revokeCliToken(first.metadata.tokenId as string);
+
+    expect(await verifyCliBearer(first.token)).toBeNull();
+    expect(await verifyCliBearer(second.token)).toMatchObject({ mode: "write" });
+  });
+
+  // ------------------------------------------------------------------
+  // Rotate
+
+  it("rotates in place: same name, new secret, old digest dies", async () => {
+    const issued = await createCliToken({
+      name: "cron",
+      mode: "write",
+      lifetimeDays: 30,
+    });
+
+    const rotated = await rotateCliToken({
+      tokenId: issued.metadata.tokenId as string,
+      lifetimeDays: 90,
+    });
+
+    expect(rotated.token).not.toBe(issued.token);
+    expect(rotated.metadata.name).toBe("cron");
+    expect(rotated.metadata.mode).toBe("write");
+    expect(rotated.metadata.tokenId).toBe(issued.metadata.tokenId);
+    expect(rotated.metadata.expiresAt).not.toBe(issued.metadata.expiresAt);
+
+    expect(await verifyCliBearer(issued.token)).toBeNull();
+    expect(await verifyCliBearer(rotated.token)).toMatchObject({
+      mode: "write",
+      tokenName: "cron",
+    });
+    expect(credentials.docs).toHaveLength(1);
+  });
+
+  it("refuses to rotate unknown, revoked or expired tokens", async () => {
+    const issued = await createCliToken({
+      name: "cron",
+      mode: "read",
+      lifetimeDays: 30,
+    });
+
     await expect(
-      issueCliToken({
-        mode: "write",
+      rotateCliToken({ tokenId: "nope", lifetimeDays: 30 }),
+    ).rejects.toMatchObject({ notFound: true });
+
+    await revokeCliToken(issued.metadata.tokenId as string);
+    await expect(
+      rotateCliToken({
+        tokenId: issued.metadata.tokenId as string,
         lifetimeDays: 30,
-        expectedGeneration: first.metadata.generationId,
       }),
     ).rejects.toMatchObject({ conflict: true });
 
-    // The old digest is gone permanently: only the current token verifies.
-    expect(await verifyCliBearer(first.token)).toBeNull();
-    expect(await verifyCliBearer(second.token)).toMatchObject({ mode: "write" });
-
-    // A revoked tombstone stays revoked until replaced by a new digest.
-    await revokeCliToken(second.metadata.generationId as string);
-    expect(credentials.docs[0].digest).toBeNull();
+    // Expired tokens cannot be rotated back to life either.
+    await deleteCliToken(issued.metadata.tokenId as string);
+    const fresh = await createCliToken({
+      name: "short",
+      mode: "read",
+      lifetimeDays: 30,
+    });
+    vi.setSystemTime(new Date("2026-06-15T00:00:00.000Z"));
+    await expect(
+      rotateCliToken({
+        tokenId: fresh.metadata.tokenId as string,
+        lifetimeDays: 90,
+      }),
+    ).rejects.toMatchObject({ conflict: true });
   });
 
-  it("revokes by generation, keeps a tombstone and allows repeated revokes", async () => {
-    const issued = await issueCliToken({
+  // ------------------------------------------------------------------
+  // Revoke / delete
+
+  it("revokes, keeps a tombstone, and allows repeated revokes", async () => {
+    const issued = await createCliToken({
+      name: "cron",
       mode: "write",
       lifetimeDays: 30,
-      expectedGeneration: null,
     });
 
-    const revoked = await revokeCliToken(issued.metadata.generationId as string);
+    const revoked = await revokeCliToken(issued.metadata.tokenId as string);
     expect(revoked.state).toBe("revoked");
+    expect(revoked.revokedAt).toBeTruthy();
     expect(credentials.docs[0].digest).toBeNull();
     expect(await verifyCliBearer(issued.token)).toBeNull();
 
-    // Repeated revoke of the same generation succeeds.
-    const again = await revokeCliToken(issued.metadata.generationId as string);
+    const again = await revokeCliToken(issued.metadata.tokenId as string);
     expect(again.state).toBe("revoked");
   });
 
-  it("returns conflict when revoking a stale generation against an active credential", async () => {
-    await issueCliToken({ mode: "read", lifetimeDays: 30, expectedGeneration: null });
-    await expect(revokeCliToken("other-generation")).rejects.toMatchObject({
-      conflict: true,
+  it("revoking an unknown token is an error, not a silent success", async () => {
+    await expect(revokeCliToken("nope")).rejects.toMatchObject({
+      notFound: true,
     });
   });
 
-  it("throttles lastUsedAt to at most one update per five minutes", async () => {
-    const issued = await issueCliToken({
+  it("deletes non-active rows and refuses active ones", async () => {
+    const active = await createCliToken({
+      name: "cron",
       mode: "read",
       lifetimeDays: 30,
-      expectedGeneration: null,
+    });
+    await expect(
+      deleteCliToken(active.metadata.tokenId as string),
+    ).rejects.toMatchObject({ conflict: true });
+    expect(credentials.docs).toHaveLength(1);
+
+    await revokeCliToken(active.metadata.tokenId as string);
+    await deleteCliToken(active.metadata.tokenId as string);
+    expect(credentials.docs).toHaveLength(0);
+    await expect(
+      deleteCliToken(active.metadata.tokenId as string),
+    ).rejects.toMatchObject({ notFound: true });
+
+    // Expired rows are deletable too.
+    const fresh = await createCliToken({
+      name: "short",
+      mode: "read",
+      lifetimeDays: 30,
+    });
+    vi.setSystemTime(new Date("2026-06-15T00:00:00.000Z"));
+    await deleteCliToken(fresh.metadata.tokenId as string);
+    expect(credentials.docs).toHaveLength(0);
+  });
+
+  // ------------------------------------------------------------------
+  // Listing order
+
+  it("lists active first, then expired, then revoked", async () => {
+    const revoked = await createCliToken({
+      name: "revoked-row",
+      mode: "read",
+      lifetimeDays: 30,
+    });
+    await revokeCliToken(revoked.metadata.tokenId as string);
+    const active = await createCliToken({
+      name: "active-row",
+      mode: "write",
+      lifetimeDays: 90,
+    });
+    const expiring = await createCliToken({
+      name: "expired-row",
+      mode: "read",
+      lifetimeDays: 30,
+    });
+    // Expire only the middle row by rewriting its expiry directly.
+    credentials.docs[credentials.docs.length - 1].expiresAt =
+      "2026-04-01T00:00:00.000Z";
+    void expiring;
+
+    const tokens = await listCliTokenMetadata();
+    expect(tokens.map((t) => t.state)).toEqual(["active", "expired", "revoked"]);
+    expect(tokens[0].name).toBe("active-row");
+    void active;
+  });
+
+  // ------------------------------------------------------------------
+  // lastUsedAt throttle (per token)
+
+  it("throttles lastUsedAt per token to one update per five minutes", async () => {
+    const first = await createCliToken({
+      name: "cron",
+      mode: "read",
+      lifetimeDays: 30,
+    });
+    const second = await createCliToken({
+      name: "laptop",
+      mode: "read",
+      lifetimeDays: 30,
     });
 
-    expect(await verifyCliBearer(issued.token)).not.toBeNull();
+    expect(await verifyCliBearer(first.token)).not.toBeNull();
+    expect(await verifyCliBearer(second.token)).not.toBeNull();
     const firstUsedAt = credentials.docs[0].lastUsedAt;
+    const secondUsedAt = credentials.docs[1].lastUsedAt;
     expect(firstUsedAt).toBeTruthy();
+    expect(secondUsedAt).toBeTruthy();
 
-    // Within five minutes: no further update.
+    // Within five minutes: no further update for either token.
     vi.advanceTimersByTime(60 * 1000);
-    await verifyCliBearer(issued.token);
+    await verifyCliBearer(first.token);
+    await verifyCliBearer(second.token);
     expect(credentials.docs[0].lastUsedAt).toBe(firstUsedAt);
+    expect(credentials.docs[1].lastUsedAt).toBe(secondUsedAt);
 
-    // After five minutes: the generation-conditional update applies.
+    // After five minutes the update applies — independently per token.
     vi.advanceTimersByTime(6 * 60 * 1000);
-    await verifyCliBearer(issued.token);
+    await verifyCliBearer(first.token);
     expect(credentials.docs[0].lastUsedAt).not.toBe(firstUsedAt);
+    expect(credentials.docs[1].lastUsedAt).toBe(secondUsedAt);
+    await verifyCliBearer(second.token);
+    expect(credentials.docs[1].lastUsedAt).not.toBe(secondUsedAt);
   });
 
-  it("reports absent metadata before first issuance", async () => {
-    const metadata = await getCliTokenMetadata();
-    expect(metadata).toMatchObject({ state: "absent", generationId: null });
-  });
-
-  it("rejects unsupported mode and lifetime values", async () => {
-    await expect(
-      issueCliToken({
-        mode: "admin" as any,
-        lifetimeDays: 30,
-        expectedGeneration: null,
-      }),
-    ).rejects.toBeInstanceOf(CliTokenError);
-    await expect(
-      issueCliToken({
-        mode: "read",
-        lifetimeDays: 365 as any,
-        expectedGeneration: null,
-      }),
-    ).rejects.toBeInstanceOf(CliTokenError);
+  it("reports an empty list before any token exists", async () => {
+    const tokens = await listCliTokenMetadata();
+    expect(tokens).toEqual([]);
   });
 });

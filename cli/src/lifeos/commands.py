@@ -663,15 +663,25 @@ def cmd_run(args, client) -> int:
     return 0
 
 
-def cmd_auth_status(args, client, credentials: Credentials, generation: str | None, mode: str | None, expires: str | None) -> int:
+def cmd_auth_status(args, client, credentials: Credentials, generation: str | None, mode: str | None, expires: str | None, token_name: str | None = None) -> int:
     rows = [
-        {"profile": credentials.profile, "server": str(credentials.origin), "source": credentials.source,
-         "mode": mode or "-", "generation": generation or "-", "expires": expires or "-"},
+        {
+            "profile": credentials.profile,
+            "server": str(credentials.origin),
+            "source": credentials.source,
+            "token": token_name or "-",
+            "mode": mode or "-",
+            "generation": generation or "-",
+            "expires": expires or "-",
+        },
     ]
     if output.is_machine_output(getattr(args, "format", None)):
         output.emit_json_success({"success": True, "data": rows[0]})
         return 0
-    output.render_table(rows, ["profile", "server", "source", "mode", "generation", "expires"])
+    output.render_table(
+        rows,
+        ["profile", "server", "source", "token", "mode", "generation", "expires"],
+    )
     return 0
 
 

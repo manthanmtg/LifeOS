@@ -5,85 +5,179 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CliAccessSettings } from "../CliAccessSettings";
 
-const REVOKED_METADATA = {
-  state: "revoked",
-  generationId: "gen-revoked-tombstone",
-  mode: "write",
-  createdAt: "2026-12-05T12:25:00.000Z",
-  expiresAt: "2027-01-04T12:25:00.000Z",
-  lastUsedAt: "2026-12-05T12:25:00.000Z",
-};
-
-const ACTIVE_METADATA = {
-  ...REVOKED_METADATA,
-  state: "active",
-};
-
 const INSTALL_INFO = {
-  version: "1.0.0a1",
-  wheelUrl: "https://example.com/cli/lifeos-1.0.0a1-py3-none-any.whl",
+  version: "1.2.0a1",
+  wheelUrl: "https://example.com/cli/lifeos-1.2.0a1-py3-none-any.whl",
   installCommand:
-    "pipx install https://example.com/cli/lifeos-1.0.0a1-py3-none-any.whl",
+    "pipx install https://example.com/cli/lifeos-1.2.0a1-py3-none-any.whl",
   altInstallCommand:
-    "python -m pip install https://example.com/cli/lifeos-1.0.0a1-py3-none-any.whl",
+    "python -m pip install https://example.com/cli/lifeos-1.2.0a1-py3-none-any.whl",
   wheelSha256: "a".repeat(64),
 };
 
-describe("CliAccessSettings token issuance", () => {
-  let postBody: any;
-  let postResponse: () => any;
+const ACTIVE_TOKEN = {
+  tokenId: "tok-active",
+  name: "cron",
+  state: "active",
+  mode: "read",
+  createdAt: "2026-12-05T12:25:00.000Z",
+  expiresAt: "2027-01-04T12:25:00.000Z",
+  revokedAt: null,
+  lastUsedAt: "2026-12-05T12:25:00.000Z",
+};
 
-  const json = (data: unknown) => ({
+const REVOKED_TOKEN = {
+  tokenId: "tok-revoked",
+  name: "old-job",
+  state: "revoked",
+  mode: "write",
+  createdAt: "2026-11-01T00:00:00.000Z",
+  expiresAt: "2027-01-01T00:00:00.000Z",
+  revokedAt: "2026-12-01T00:00:00.000Z",
+  lastUsedAt: null,
+};
+
+describe("CliAccessSettings token manager", () => {
+  let calls: { url: string; method?: string; body?: any }[];
+  let responses: (call: { url: string; method?: string }) => any;
+
+  const json = (data: unknown, status = 200) => ({
     json: async () => data,
-    ok: true,
-    status: 200,
+    ok: status < 400,
+    status,
   });
 
   beforeEach(() => {
-    postBody = null;
+    calls = [];
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = input.toString();
+        const method = init?.method ?? "GET";
+        const call = {
+          url,
+          method,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        };
+        calls.push(call);
         if (url === "/api/cli/install-info") {
           return Promise.resolve(json({ success: true, data: INSTALL_INFO }));
         }
-        if (init?.method === "POST") {
-          postBody = JSON.parse(String(init.body));
-          return Promise.resolve(postResponse());
-        }
-        // GET metadata: the smoke test left a revoked tombstone.
-        return Promise.resolve(json({ success: true, data: REVOKED_METADATA }));
+        return Promise.resolve(responses(call));
       }),
     );
-    postResponse = () => ({
-      status: 201,
-      ok: true,
-      json: async () => ({
-        success: true,
-        data: {
-          metadata: { ...ACTIVE_METADATA },
-          token: "lifeos_pat_newtoken",
-        },
-      }),
+    // Default server truth: one active and one revoked token.
+    responses = () => json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
+  });
+
+  it("renders every named token with its status", async () => {
+    render(<CliAccessSettings />);
+
+    expect(await screen.findByText("cron")).toBeTruthy();
+    expect(screen.getByText("old-job")).toBeTruthy();
+    expect(screen.getByText("active")).toBeTruthy();
+    expect(screen.getByText("revoked")).toBeTruthy();
+    // Counter reflects the cap accounting.
+    expect(screen.getByText(/1 active · 2\/10 tokens/)).toBeTruthy();
+  });
+
+  it("creates a named token and reveals the plaintext exactly once", async () => {
+    responses = (call) => {
+      if (call.method === "POST" && call.url === "/api/admin/cli-token") {
+        return json(
+          {
+            success: true,
+            data: {
+              metadata: { ...ACTIVE_TOKEN, tokenId: "tok-new", name: "backup" },
+              token: "lifeos_pat_newtoken",
+            },
+          },
+          201,
+        );
+      }
+      return json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
+    };
+
+    render(<CliAccessSettings />);
+    fireEvent.change(await screen.findByLabelText("Token name"), {
+      target: { value: "backup" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create token" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Personal access token")).toHaveValue(
+        "lifeos_pat_newtoken",
+      );
+    });
+    // The request carried the typed flags verbatim.
+    const create = calls.find(
+      (c) => c.method === "POST" && c.url === "/api/admin/cli-token",
+    );
+    expect(create?.body).toEqual({
+      name: "backup",
+      mode: "read",
+      lifetimeDays: 90,
     });
   });
 
-  it("clicking Create token on a revoked tombstone rotates with the observed generation", async () => {
-    render(<CliAccessSettings />);
+  it("surfaces the server's conflict reason instead of failing silently", async () => {
+    responses = (call) => {
+      if (call.method === "POST" && call.url === "/api/admin/cli-token") {
+        return json(
+          {
+            success: false,
+            error: {
+              code: "CONFLICT",
+              message: 'A token named "backup" already exists.',
+            },
+          },
+          409,
+        );
+      }
+      return json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
+    };
 
-    const button = await screen.findByRole("button", { name: /create token/i });
-    fireEvent.click(button);
+    render(<CliAccessSettings />);
+    fireEvent.change(await screen.findByLabelText("Token name"), {
+      target: { value: "backup" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create token" }));
 
     await waitFor(() => {
-      expect(postBody).toEqual({
-        mode: "read",
-        lifetimeDays: 90,
-        expectedGeneration: "gen-revoked-tombstone",
-      });
+      expect(screen.getByText(/already exists/i)).toBeTruthy();
     });
+  });
 
-    // The one-time reveal appears instead of nothing happening.
+  it("rotates an active token after confirmation", async () => {
+    responses = (call) => {
+      if (call.url.includes("/rotate")) {
+        return json(
+          {
+            success: true,
+            data: {
+              metadata: { ...ACTIVE_TOKEN },
+              token: "lifeos_pat_newtoken",
+            },
+          },
+          201,
+        );
+      }
+      return json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
+    };
+
+    render(<CliAccessSettings />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /rotate token cron/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /confirm rotate/i }));
+
+    await waitFor(() => {
+      const rotate = calls.find((c) => c.url.includes("/rotate"));
+      expect(rotate).toBeTruthy();
+      expect(rotate?.url).toBe("/api/admin/cli-token/tok-active/rotate");
+      expect(rotate?.body).toEqual({ lifetimeDays: 90 });
+    });
     await waitFor(() => {
       expect(screen.getByLabelText("Personal access token")).toHaveValue(
         "lifeos_pat_newtoken",
@@ -91,29 +185,44 @@ describe("CliAccessSettings token issuance", () => {
     });
   });
 
-  it("surfaces the server's conflict reason instead of failing silently", async () => {
-    postResponse = () => ({
-      status: 409,
-      ok: false,
-      json: async () => ({
-        success: false,
-        error: {
-          code: "CONFLICT",
-          message:
-            "The credential changed since it was last observed. Reload and retry.",
-        },
-      }),
-    });
-
+  it("revokes an active token after confirmation and reloads the list", async () => {
     render(<CliAccessSettings />);
+
     fireEvent.click(
-      await screen.findByRole("button", { name: /create token/i }),
+      await screen.findByRole("button", { name: /revoke token cron/i }),
     );
+    fireEvent.click(screen.getByRole("button", { name: /confirm revoke/i }));
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/credential changed since it was last observed/i),
-      ).toBeTruthy();
+      const revoke = calls.find((c) => c.url.includes("/revoke"));
+      expect(revoke?.url).toBe("/api/admin/cli-token/tok-active/revoke");
     });
+    // The list reloaded (a second GET happened after the revoke).
+    await waitFor(() => {
+      expect(
+        calls.filter((c) => c.url === "/api/admin/cli-token" && c.method === "GET")
+          .length,
+      ).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it("deletes a revoked row after confirmation", async () => {
+    render(<CliAccessSettings />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /delete token old-job/i }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /confirm delete/i }));
+
+    await waitFor(() => {
+      const removed = calls.find((c) => c.method === "DELETE");
+      expect(removed?.url).toBe("/api/admin/cli-token/tok-revoked");
+    });
+  });
+
+  it("keeps the create button disabled without a name", async () => {
+    render(<CliAccessSettings />);
+    const button = await screen.findByRole("button", { name: "Create token" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
   });
 });

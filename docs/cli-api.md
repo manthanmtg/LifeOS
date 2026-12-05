@@ -51,6 +51,9 @@ Lists use `data: [...]` plus `meta.nextCursor` (`null` at the end). Creates
 return 201. Every response carries `Cache-Control: private, no-store` and an
 `X-Request-Id` header.
 
+`GET /session` returns `data.tokenName` — the human name of the token
+(since 1.2.0; older servers omit the field, and the client renders a dash).
+
 > **Client rendering note:** from `lifeos` 1.1.0, the human `table` format is
 > tty-adaptive — terminals get Rich-rendered tables (same content, colored
 > status labels), pipes and redirects get the byte-identical plain text this
@@ -124,19 +127,27 @@ require `people`). Disabled modules return 403 `MODULE_DISABLED`.
 
 ## Personal access tokens
 
-Singleton credential in the Mongo `cli_credentials` collection
-(`_id: "admin"`), stored outside `system`/`content`/`metrics` so ordinary
-backups never contain token material.
+Named multi-token store in the Mongo `cli_credentials` collection: one
+document per token, stored outside `system`/`content`/`metrics` so ordinary
+backups never contain token material. Up to 10 tokens per installation; the
+legacy singleton (`_id: "admin"`) migrates lazily into a token named
+`default`.
 
 - Token: `lifeos_pat_` + 43 base64url chars (32 random bytes); only the
   SHA-256 digest is stored.
-- `POST /api/admin/cli-token` with `expectedGeneration: null` issues the first
-  token (409 if one exists); with the observed generation it rotates. The
-  plaintext token appears exactly once, in the 201 response.
-- `DELETE` revokes by generation and keeps a tombstone; repeated revokes of
-  the same generation succeed; a stale generation against an active
-  credential returns 409.
+- `POST /api/admin/cli-token` creates a named token (`{name, mode,
+  lifetimeDays}`; 409 on duplicate name or the 10-token cap). The plaintext
+  token appears exactly once, in the 201 response.
+- `POST /api/admin/cli-token/[tokenId]/rotate` replaces the secret in place
+  (same name/mode, fresh expiry); stale ids return 409.
+- `POST /api/admin/cli-token/[tokenId]/revoke` revokes by token id and keeps
+  the row as an audit tombstone; repeated revokes succeed.
+- `DELETE /api/admin/cli-token/[tokenId]` removes the row; refused with 409
+  while the token is still active.
+- `GET /api/admin/cli-token` lists all tokens (metadata only, never digests).
 - Modes: `read` or `read/write` (write implies read). Lifetime: 30 or 90 days.
+- `generationId` in CLI-facing responses is the per-token id (backwards
+  compatible with the old rotation contract).
 
 ## Expenses schedules
 
