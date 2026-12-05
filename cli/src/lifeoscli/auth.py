@@ -37,7 +37,15 @@ class Credentials:
 
 
 class CredentialStore:
-    """Thin wrapper over keyring with an injectable backend for tests."""
+    """Thin wrapper over keyring with an injectable backend for tests.
+
+    Keyring calls run in a daemon thread with a bounded timeout so a locked
+    or unacknowledged OS credential store (e.g. a macOS Keychain prompt that
+    can never be answered) fails fast with a clear message instead of
+    hanging the CLI forever.
+    """
+
+    timeout_seconds: float = 10.0
 
     def __init__(self, backend: object | None = None) -> None:
         self._backend = backend
@@ -49,21 +57,62 @@ class CredentialStore:
 
         return keyring
 
+    def _call(self, method_name: str, *args: object):
+        """Run one keyring operation with a bounded timeout."""
+        import threading
+
+        outcome: dict[str, object] = {}
+
+        def worker() -> None:
+            try:
+                outcome["value"] = ("ok", getattr(self._keyring(), method_name)(*args))
+            except Exception as error:  # noqa: BLE001 - backend failures are user-facing
+                outcome["value"] = ("error", error)
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+        thread.join(self.timeout_seconds)
+        if thread.is_alive():
+            raise LocalError(
+                3,
+                "The OS credential store is not responding.",
+                hint=(
+                    "Authorize access to the keychain/keyring (a prompt may "
+                    "be pending), or run headless with LIFEOS_SERVER + "
+                    "LIFEOS_TOKEN."
+                ),
+            )
+        status, value = outcome["value"]  # type: ignore[misc]
+        if status == "error":
+            raise value
+        return value
+
     def get(self, profile: str, origin: config.Origin) -> str | None:
         try:
-            value = self._keyring().get_password(
-                KEYRING_SERVICE, f"{profile}@{origin}"
-            )
+            value = self._call("get_password", KEYRING_SERVICE, f"{profile}@{origin}")
+        except LocalError:
+            # The bounded timeout must surface, not look like "no token".
+            raise
         except Exception:  # noqa: BLE001 - keyring can raise on locked stores
             return None
         return value or None
 
     def set(self, profile: str, origin: config.Origin, token: str) -> None:
-        self._keyring().set_password(KEYRING_SERVICE, f"{profile}@{origin}", token)
+        try:
+            self._call("set_password", KEYRING_SERVICE, f"{profile}@{origin}", token)
+        except Exception as error:  # noqa: BLE001 - any backend failure is user-facing
+            raise LocalError(
+                3,
+                f"Could not store the credential in the OS keyring: {error}",
+                hint=(
+                    "Enable/authorize an OS credential store, or run headless "
+                    "with LIFEOS_SERVER + LIFEOS_TOKEN instead."
+                ),
+            ) from error
 
     def delete(self, profile: str, origin: config.Origin) -> None:
         with contextlib.suppress(Exception):
-            self._keyring().delete_password(KEYRING_SERVICE, f"{profile}@{origin}")
+            self._call("delete_password", KEYRING_SERVICE, f"{profile}@{origin}")
 
 
 def select_profile(explicit: str | None) -> str:

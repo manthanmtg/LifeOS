@@ -145,10 +145,30 @@ describe("cli catalog", () => {
     expect(spaceEntries?.owner).toBe("expense-spaces");
   });
 
+  it("renders list columns from nested payload paths", () => {
+    const list = getCliAction("expenses", "list");
+    const columns = (list?.tableColumns ?? []) as string[];
+    expect(columns).toContain("id");
+    for (const name of [
+      "date",
+      "type",
+      "category",
+      "description",
+      "amount",
+      "currency",
+    ]) {
+      expect(columns).toContain(`payload.${name}`);
+    }
+    const settings = getCliAction("expenses", "settings-get");
+    expect(settings?.tableColumns).toContain("settings.monthlyBudget");
+  });
+
   it("publishes input schemas for typed create/update actions", () => {
     const create = getCliAction("expenses", "create");
     expect(create?.inputSchema).toBeTruthy();
-    expect((create?.inputSchema as Record<string, unknown>).type).toBe("object");
+    expect((create?.inputSchema as Record<string, unknown>).type).toBe(
+      "object",
+    );
 
     const update = getCliAction("expenses", "update");
     expect(update?.inputSchema).toBeTruthy();

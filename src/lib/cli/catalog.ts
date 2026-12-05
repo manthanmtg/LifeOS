@@ -42,11 +42,26 @@ const ExpenseDateInputSchema = z
 export const ExpenseCreateInputSchema = z
   .object({
     amount: z.number().positive("Amount must be greater than 0").finite(),
-    currency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
-    description: z.string().trim().min(2, "Please provide a brief description").max(200),
+    currency: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    description: z
+      .string()
+      .trim()
+      .min(2, "Please provide a brief description")
+      .max(200),
     merchant: z.string().trim().min(1).max(100).optional(),
     account: z
-      .enum(["Cash", "Debit Card", "Credit Card", "Bank Transfer", "UPI", "Other"])
+      .enum([
+        "Cash",
+        "Debit Card",
+        "Credit Card",
+        "Bank Transfer",
+        "UPI",
+        "Other",
+      ])
       .optional(),
     category: z.string().trim().min(1, "Category is required").max(80),
     subcategory: z.string().trim().min(1).max(80).optional(),
@@ -68,7 +83,11 @@ export const ExpenseUpdateInputSchema = ExpenseCreateInputSchema.partial()
 export const ExpenseSummaryInputSchema = z
   .object({
     month: z.string().regex(/^\d{4}-\d{2}$/, "Use YYYY-MM"),
-    currency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+    currency: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
   })
   .strict();
 
@@ -76,10 +95,23 @@ export const ExpenseSummaryInputSchema = z
 export const ExpenseSettingsUpdateInputSchema = z
   .object({
     monthlyBudget: z.number().min(0).optional(),
-    categoryBudgets: z.record(z.string().trim().min(1), z.number().min(0)).optional(),
-    defaultCurrency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+    categoryBudgets: z
+      .record(z.string().trim().min(1), z.number().min(0))
+      .optional(),
+    defaultCurrency: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
     defaultAccount: z
-      .enum(["Cash", "Debit Card", "Credit Card", "Bank Transfer", "UPI", "Other"])
+      .enum([
+        "Cash",
+        "Debit Card",
+        "Credit Card",
+        "Bank Transfer",
+        "UPI",
+        "Other",
+      ])
       .optional(),
     monthStartDay: z.number().int().min(1).max(28).optional(),
     categories: z
@@ -116,7 +148,10 @@ function crudActions(options: CrudOptions): CliActionDescriptor[] {
     state,
     reason: options.reason,
     wave: options.wave,
-    uiHint: state === "ineligible" ? undefined : `Open /admin/${resource.split(".")[0]}.`,
+    uiHint:
+      state === "ineligible"
+        ? undefined
+        : `Open /admin/${resource.split(".")[0]}.`,
   };
   return [
     {
@@ -219,7 +254,9 @@ function ineligibleAction(
 }
 
 /** Safely derive a JSON Schema from a Zod schema (catalog never crashes). */
-function toJsonSchemaSafe(schema: z.ZodTypeAny): Record<string, unknown> | undefined {
+function toJsonSchemaSafe(
+  schema: z.ZodTypeAny,
+): Record<string, unknown> | undefined {
   try {
     return z.toJSONSchema(schema) as unknown as Record<string, unknown>;
   } catch {
@@ -243,19 +280,49 @@ const expensesResource: CliResourceDescriptor = {
       mode: "read",
       method: "GET",
       outputKind: "list",
-      tableColumns: ["id", "date", "type", "category", "description", "amount", "currency"],
+      tableColumns: [
+        "id",
+        "payload.date",
+        "payload.type",
+        "payload.category",
+        "payload.description",
+        "payload.amount",
+        "payload.currency",
+      ],
       state: "available",
       filters: [
-        { name: "category", description: "Exact category match", type: "string" },
-        { name: "type", description: "Entry direction", type: "enum", values: ["income", "expense"] },
-        { name: "currency", description: "Exact currency code", type: "string" },
-        { name: "from", description: "Inclusive UTC date lower bound (YYYY-MM-DD)", type: "date" },
-        { name: "to", description: "Exclusive UTC date upper bound (YYYY-MM-DD)", type: "date" },
+        {
+          name: "category",
+          description: "Exact category match",
+          type: "string",
+        },
+        {
+          name: "type",
+          description: "Entry direction",
+          type: "enum",
+          values: ["income", "expense"],
+        },
+        {
+          name: "currency",
+          description: "Exact currency code",
+          type: "string",
+        },
+        {
+          name: "from",
+          description: "Inclusive UTC date lower bound (YYYY-MM-DD)",
+          type: "date",
+        },
+        {
+          name: "to",
+          description: "Exclusive UTC date upper bound (YYYY-MM-DD)",
+          type: "date",
+        },
       ],
       examples: [
         {
           title: "List December entries",
-          command: "lifeoscli list expenses --from 2026-12-01 --to 2027-01-01 --format json",
+          command:
+            "lifeoscli list expenses --from 2026-12-01 --to 2027-01-01 --format json",
           response: {
             success: true,
             data: [
@@ -363,16 +430,38 @@ const expensesResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       filters: [
-        { name: "category", description: "Exact category match", type: "string" },
-        { name: "type", description: "Entry direction", type: "enum", values: ["income", "expense"] },
-        { name: "currency", description: "Exact currency code", type: "string" },
-        { name: "from", description: "Inclusive UTC date lower bound (YYYY-MM-DD)", type: "date" },
-        { name: "to", description: "Exclusive UTC date upper bound (YYYY-MM-DD)", type: "date" },
+        {
+          name: "category",
+          description: "Exact category match",
+          type: "string",
+        },
+        {
+          name: "type",
+          description: "Entry direction",
+          type: "enum",
+          values: ["income", "expense"],
+        },
+        {
+          name: "currency",
+          description: "Exact currency code",
+          type: "string",
+        },
+        {
+          name: "from",
+          description: "Inclusive UTC date lower bound (YYYY-MM-DD)",
+          type: "date",
+        },
+        {
+          name: "to",
+          description: "Exclusive UTC date upper bound (YYYY-MM-DD)",
+          type: "date",
+        },
       ],
       examples: [
         {
           title: "Export a filtered range",
-          command: "lifeoscli run expenses export --filter from 2026-12-01 --filter to 2027-01-01",
+          command:
+            "lifeoscli run expenses export --filter from 2026-12-01 --filter to 2027-01-01",
         },
       ],
     },
@@ -401,7 +490,12 @@ const expensesResource: CliResourceDescriptor = {
       method: "POST",
       outputKind: "record",
       state: "available",
-      tableColumns: ["monthlyBudget", "defaultCurrency", "defaultAccount", "monthStartDay"],
+      tableColumns: [
+        "settings.monthlyBudget",
+        "settings.defaultCurrency",
+        "settings.defaultAccount",
+        "settings.monthStartDay",
+      ],
     },
     {
       name: "settings-update",
@@ -415,7 +509,8 @@ const expensesResource: CliResourceDescriptor = {
       examples: [
         {
           title: "Set the monthly budget",
-          command: "lifeoscli run expenses settings-update --input settings.json",
+          command:
+            "lifeoscli run expenses settings-update --input settings.json",
           request: {
             input: { monthlyBudget: 20000 },
             version: "v1-…",
@@ -478,9 +573,7 @@ function contentResource(entry: {
   summary: string;
 }): CliResourceDescriptor {
   const schema = SchemaRegistry[entry.contentType];
-  const inputSchema = schema
-    ? toJsonSchemaSafe(schema)
-    : undefined;
+  const inputSchema = schema ? toJsonSchemaSafe(schema) : undefined;
   const actions = crudActions({
     state: "available",
     resource: entry.resource,
@@ -576,19 +669,22 @@ const calculatorsResource: CliResourceDescriptor = {
     ineligibleAction("create", {
       mode: "write",
       resource: "calculators",
-      reason: "Calculator definitions ship as code; creating records is not supported.",
+      reason:
+        "Calculator definitions ship as code; creating records is not supported.",
       uiHint: "Calculator toggles live in /admin/calculators.",
     }),
     ineligibleAction("update", {
       mode: "write",
       resource: "calculators",
-      reason: "Calculator definitions ship as code; editing records is not supported.",
+      reason:
+        "Calculator definitions ship as code; editing records is not supported.",
       uiHint: "Calculator toggles live in /admin/calculators.",
     }),
     ineligibleAction("delete", {
       mode: "write",
       resource: "calculators",
-      reason: "Calculator definitions ship as code; deleting records is not supported.",
+      reason:
+        "Calculator definitions ship as code; deleting records is not supported.",
       uiHint: "Calculator toggles live in /admin/calculators.",
     }),
   ],
@@ -721,7 +817,12 @@ export const cliResources: CliResourceDescriptor[] = [
       }),
     ],
   ),
-  childEntryResource("expense-spaces", "expense_space_entry", "Entries inside an expense space.", "D"),
+  childEntryResource(
+    "expense-spaces",
+    "expense_space_entry",
+    "Entries inside an expense space.",
+    "D",
+  ),
   plannedResource(
     "emi-tracker",
     "emi-tracker",
@@ -871,7 +972,12 @@ export const cliResources: CliResourceDescriptor[] = [
       }),
     ],
   ),
-  childEntryResource("rain-tracker", "rain_entry", "Rainfall readings tied to an area.", "C"),
+  childEntryResource(
+    "rain-tracker",
+    "rain_entry",
+    "Rainfall readings tied to an area.",
+    "C",
+  ),
   plannedResource(
     "shopping-list",
     "shopping-list",
@@ -1154,7 +1260,8 @@ export const excludedSurfaces: CliExcludedSurface[] = [
   {
     name: "notification-keys",
     summary: "Notification adapter credentials and encryption keys.",
-    reason: "Notification encryption keys and adapter credentials stay in the browser.",
+    reason:
+      "Notification encryption keys and adapter credentials stay in the browser.",
     uiHint: "Open /admin/settings -> Notifications.",
   },
   {
@@ -1172,7 +1279,8 @@ export const excludedSurfaces: CliExcludedSurface[] = [
   {
     name: "expense-space-share-tokens",
     summary: "Public share tokens for expense spaces.",
-    reason: "Creating share tokens grants third-party access and stays in the browser.",
+    reason:
+      "Creating share tokens grants third-party access and stays in the browser.",
     uiHint: "Open /admin/expense-spaces.",
   },
 ];
@@ -1200,7 +1308,9 @@ for (const resource of cliResources) {
   }
 }
 
-export function getCliResource(name: string): CliResourceDescriptor | undefined {
+export function getCliResource(
+  name: string,
+): CliResourceDescriptor | undefined {
   return resourceIndex.get(name);
 }
 
@@ -1229,7 +1339,10 @@ export function cliModuleDescriptors(): CliModuleDescriptor[] {
     )
       ? "available"
       : "planned";
-    if (!existing || (existing.status === "planned" && status === "available")) {
+    if (
+      !existing ||
+      (existing.status === "planned" && status === "available")
+    ) {
       byOwner.set(resource.owner, { slug: resource.owner, status });
     }
   }

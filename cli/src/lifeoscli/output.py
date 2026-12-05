@@ -32,6 +32,9 @@ def escape_text(value: str) -> str:
 def is_machine_output(format_hint: str | None) -> bool:
     if format_hint == "json":
         return True
+    if format_hint == "table":
+        # An explicit --format table always renders a table, even piped.
+        return False
     return not sys.stdout.isatty()
 
 
@@ -59,12 +62,20 @@ def render_table(
         return
 
     def cell(row: dict[str, Any], column: str) -> str:
-        if column.startswith("payload."):
-            value = row.get("payload") or {}
-            key = column.split(".", 1)[1]
-            value = value.get(key) if isinstance(value, dict) else None
+        value: Any = row
+        if "." in column:
+            # Dotted columns walk into nested dicts (payload.date,
+            # settings.monthlyBudget, …).
+            for part in column.split("."):
+                value = value.get(part) if isinstance(value, dict) else None
+                if value is None:
+                    break
         else:
             value = row.get(column)
+            if value is None and isinstance(row.get("payload"), dict):
+                # Bare column names fall back to the record payload so
+                # older catalogs without dotted paths still render.
+                value = row["payload"].get(column)
         if isinstance(value, (dict, list)):
             value = json.dumps(value)
         text = escape_text("" if value is None else str(value))
@@ -138,18 +149,36 @@ def print_record_result(
         emit_json_success(envelope)
         return
     data = envelope.get("data")
-    if isinstance(data, dict):
-        columns = [
-            key for key in ("id", "version", "updated_at", "created_at") if key in data
-        ]
-        render_table([data], columns or ["id"])
-        payload = data.get("payload")
-        if isinstance(payload, dict) and payload:
-            sys.stdout.write("\npayload:\n")
-            for key, value in payload.items():
-                text = json.dumps(value) if isinstance(value, (dict, list)) else str(value)
-                sys.stdout.write(f"  {key}: {escape_text(text)}\n")
-    elif isinstance(data, list):
+    if isinstance(data, list):
         render_table(data, ["id"])
-    else:
+        return
+    if not isinstance(data, dict):
         sys.stdout.write(f"{json.dumps(data, default=str)}\n")
+        return
+
+    # Render every scalar top-level field as a column so records without
+    # id/version (defaults, summary, settings-get) still show real values;
+    # nested dicts and lists become labeled sections underneath.
+    scalar_columns = [
+        key for key, value in data.items() if not isinstance(value, (dict, list))
+    ]
+    render_table([data], scalar_columns or ["id"])
+    for key, value in data.items():
+        if isinstance(value, dict):
+            sys.stdout.write(f"\n{key}:\n")
+            for nested_key, nested_value in value.items():
+                text = (
+                    json.dumps(nested_value, default=str)
+                    if isinstance(nested_value, (dict, list))
+                    else escape_text(str(nested_value))
+                )
+                sys.stdout.write(f"  {key}.{nested_key}: {text}\n")
+        elif isinstance(value, list):
+            sys.stdout.write(f"\n{key}:\n")
+            for item in value:
+                text = (
+                    json.dumps(item, default=str)
+                    if isinstance(item, dict)
+                    else escape_text(str(item))
+                )
+                sys.stdout.write(f"  - {text}\n")

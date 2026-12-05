@@ -95,3 +95,46 @@ def test_missing_credential_points_to_login(fake_keyring, monkeypatch):
         auth.resolve_credentials("default", None)
     assert exc.value.exit_code == 3
     assert "auth login" in str(exc.value)
+
+
+def test_unresponsive_keyring_fails_fast_with_hint():
+    """A hung keyring must raise a clear error, never block the CLI."""
+    import threading
+
+    class HangingKeyring:
+        event = threading.Event()
+
+        def get_password(self, service, account):
+            self.event.wait(30)
+
+        def set_password(self, service, account, password):
+            self.event.wait(30)
+
+    hanging = HangingKeyring()
+    store = auth.CredentialStore(backend=hanging)
+    store.timeout_seconds = 0.2
+    origin = config.canonical_origin("https://lifeos.example")
+
+    with pytest.raises(LocalError) as exc:
+        store.get("default", origin)
+    assert exc.value.exit_code == 3
+    assert "not responding" in str(exc.value)
+    assert "LIFEOS_TOKEN" in str(exc.value)
+
+    with pytest.raises(LocalError) as exc:
+        store.set("default", origin, "lifeos_pat_" + "a" * 43)
+    assert exc.value.exit_code == 3
+    HangingKeyring.event.set()
+
+
+def test_keyring_exception_on_set_is_user_facing():
+    class BrokenKeyring:
+        def set_password(self, service, account, password):
+            raise RuntimeError("backend exploded")
+
+    store = auth.CredentialStore(backend=BrokenKeyring())
+    origin = config.canonical_origin("https://lifeos.example")
+    with pytest.raises(LocalError) as exc:
+        store.set("default", origin, "lifeos_pat_" + "a" * 43)
+    assert exc.value.exit_code == 3
+    assert "backend exploded" in str(exc.value)

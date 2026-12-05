@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 
 from lifeoscli import output
 
@@ -32,12 +33,89 @@ def test_render_table_empty_list_is_success():
     assert "(no results)" in stream.getvalue()
 
 
+def test_table_cells_walk_dotted_paths_and_fall_back_to_payload():
+    stream = io.StringIO()
+    row = {
+        "id": "abc123",
+        "payload": {
+            "date": "2026-12-05T00:00:00.000Z",
+            "type": "expense",
+            "category": "Food",
+            "description": "Lunch",
+            "amount": 180,
+            "currency": "INR",
+        },
+    }
+    output.render_table(
+        [row],
+        ["id", "payload.date", "payload.category", "payload.amount", "currency"],
+        stream=stream,
+    )
+    rendered = stream.getvalue()
+    assert "2026-12-05T00:00:00.000Z"[:37] in rendered or "2026-12-05" in rendered
+    assert "Food" in rendered
+    assert "180" in rendered
+    # Bare names fall back to the payload so old catalogs still render.
+    assert "INR" in rendered
+
+
+def test_record_without_id_renders_scalars_and_nested_sections():
+    stream = io.StringIO()
+    stream.isatty = lambda: True  # force table mode
+    old_stdout = sys.stdout
+    sys.stdout = stream
+    try:
+        output.print_record_result(
+            {
+                "success": True,
+                "data": {
+                    "currency": "USD",
+                    "account": "UPI",
+                    "monthStartDay": 1,
+                    "categories": [{"name": "Food", "subcategories": ["Cafe"]}],
+                },
+                "meta": {"apiVersion": 1, "requestId": "r"},
+            },
+            None,
+        )
+        rendered = stream.getvalue()
+    finally:
+        sys.stdout = old_stdout
+    # Scalars become columns; nested structures become labeled sections.
+    assert "currency" in rendered and "USD" in rendered
+    assert "monthStartDay" in rendered
+    assert "categories:" in rendered
+    assert '"name": "Food"' in rendered or "name" in rendered
+
+
+def test_record_with_nested_settings_renders_dotted_labels():
+    stream = io.StringIO()
+    stream.isatty = lambda: True
+    old_stdout = sys.stdout
+    sys.stdout = stream
+    try:
+        output.print_record_result(
+            {
+                "success": True,
+                "data": {"version": "v1-x", "settings": {"monthlyBudget": 25000}},
+                "meta": {"apiVersion": 1, "requestId": "r"},
+            },
+            None,
+        )
+        rendered = stream.getvalue()
+    finally:
+        sys.stdout = old_stdout
+    assert "version" in rendered
+    assert "settings.monthlyBudget: 25000" in rendered
+
+
 def test_machine_output_detection(monkeypatch):
     import sys
 
-    # Explicit json always wins.
+    # Explicit json always wins; explicit table always loses.
     assert output.is_machine_output("json") is True
-    # A non-tty stdout means machine mode.
+    assert output.is_machine_output("table") is False
+    # A non-tty stdout means machine mode without an explicit hint.
     monkeypatch.setattr(sys.stdout, "isatty", lambda: False, raising=False)
     assert output.is_machine_output(None) is True
 
