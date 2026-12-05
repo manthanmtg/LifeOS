@@ -65,8 +65,8 @@ describe("cli dispatcher", () => {
     delete process.env.LIFEOS_CLI_ENABLED;
   });
 
-  it("returns CLI_DISABLED when the feature flag is off", async () => {
-    delete process.env.LIFEOS_CLI_ENABLED;
+  it("returns CLI_DISABLED when the feature flag is explicitly off", async () => {
+    process.env.LIFEOS_CLI_ENABLED = "false";
     const result = await dispatchCliRequest({
       resource: "expenses",
       action: "list",
@@ -76,6 +76,21 @@ describe("cli dispatcher", () => {
     });
     expect(result.status).toBe(404);
     expect((result.body as any).error.code).toBe("CLI_DISABLED");
+  });
+
+  it("is enabled by default when the flag is unset", async () => {
+    delete process.env.LIFEOS_CLI_ENABLED;
+    const result = await dispatchCliRequest({
+      resource: "expenses",
+      action: "list",
+      request: jsonRequest("http://localhost/api/cli/v1/resources/expenses/list", {
+        token: VALID_TOKEN,
+      }),
+    });
+    // Not CLI_DISABLED — the default is on; this request proceeds to the
+    // adapter (empty store → success).
+    expect(result.status).toBe(200);
+    expect((result.body as any).error?.code).toBeUndefined();
   });
 
   it("rejects missing, cookie-only, mixed and JWT bearer credentials", async () => {
@@ -146,12 +161,59 @@ describe("cli dispatcher", () => {
 
     const planned = await dispatchCliRequest({
       resource: "expenses",
-      action: "export",
+      action: "import",
       request: jsonRequest("http://localhost/x", { token: VALID_TOKEN }),
     });
     expect(planned.status).toBe(501);
     expect((planned.body as any).error.code).toBe("ACTION_PLANNED");
     expect((planned.body as any).error.hint).toContain("wave C");
+  });
+
+  it("emits structured rollout logs without record values", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { digestToken } = await import("../token");
+    vi.mocked(getDb).mockResolvedValue(
+      mockDb({
+        content: new MockCollection(),
+        system: new MockCollection(),
+        cli_credentials: new MockCollection([
+          {
+            _id: "admin",
+            generationId: "gen-1",
+            digest: digestToken(VALID_TOKEN),
+            mode: "write",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            expiresAt: "2099-01-01T00:00:00.000Z",
+            lastUsedAt: null,
+          },
+        ]),
+      }) as any,
+    );
+
+    await dispatchCliRequest({
+      resource: "expenses",
+      action: "create",
+      request: jsonRequest("http://localhost/x", {
+        token: VALID_TOKEN,
+        body: {
+          input: { amount: 42, description: "Secret lunch", category: "Food" },
+        },
+      }),
+    });
+
+    expect(logSpy).toHaveBeenCalled();
+    const line = JSON.parse(logSpy.mock.calls.at(-1)![0] as string);
+    expect(line).toMatchObject({
+      channel: "cli",
+      resource: "expenses",
+      action: "create",
+      result: "ok",
+      status: 201,
+    });
+    expect(line.durationMs).toBeTypeOf("number");
+    // No private record values in the log line.
+    expect(JSON.stringify(line)).not.toContain("Secret lunch");
+    logSpy.mockRestore();
   });
 
   it("reports disabled modules using the existing toggle semantics", async () => {

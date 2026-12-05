@@ -103,13 +103,16 @@ describe("cli catalog", () => {
         "delete",
         "defaults",
         "summary",
+        "export",
+        "settings-get",
+        "settings-update",
       ]),
     );
 
-    // Wave C additions stay planned with their wave recorded.
-    const exportAction = getCliAction("expenses", "export");
-    expect(exportAction?.state).toBe("planned");
-    expect(exportAction?.wave).toBe("C");
+    // The remaining wave C actions stay planned with their wave recorded.
+    const importAction = getCliAction("expenses", "import");
+    expect(importAction?.state).toBe("planned");
+    expect(importAction?.wave).toBe("C");
   });
 
   it("marks wave-B resources as available CRUD", () => {

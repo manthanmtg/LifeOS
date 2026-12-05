@@ -419,6 +419,105 @@ describe("expenses adapter", () => {
       expect((filtered.data as any).currencies).toHaveLength(1);
     });
   });
+
+  describe("export", () => {
+    it("reuses the browser CSV shape over the same filters as list", async () => {
+      const { record } = seedExpense({ subcategory: "Cafe" });
+      const id = "6933a2f4c1b2e8f9a0b3c4d5";
+      content.docs.push({ ...record, _id: id });
+
+      const result = await adapter.export({
+        db,
+        query: new URLSearchParams("from=2026-04-01&to=2026-05-01"),
+        body: null,
+      });
+      const data = result.data as any;
+      expect(data.rowCount).toBe(1);
+      expect(data.filename).toMatch(/lifeos-expenses-\d{4}-\d{2}-\d{2}\.csv/);
+      const lines = data.csv.split("\n");
+      expect(lines[0]).toBe(
+        "Date,Type,Description,Merchant,Amount,Currency,Category,Subcategory,Account,Tags,Receipt URL",
+      );
+      expect(lines[1]).toContain("Auto fare");
+      expect(lines[1]).toContain("2026-04-01");
+    });
+
+    it("rejects results beyond the documented row cap", async () => {
+      for (let i = 0; i < 5001; i += 1) {
+        const { record } = seedExpense({ description: `Row ${i}` });
+        content.docs.push({
+          ...record,
+          _id: `6933a2f4c1b2e8f9a0b${String(i).padStart(6, "0")}`,
+        });
+      }
+      await expect(
+        adapter.export({ db, query: new URLSearchParams(), body: null }),
+      ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
+    });
+  });
+
+  describe("settings", () => {
+    it("returns normalized settings with a CAS version token", async () => {
+      const result = await adapter["settings-get"]({
+        db,
+        query: new URLSearchParams(),
+        body: null,
+      });
+      const data = result.data as any;
+      expect(data.version).toMatch(/^v1-[0-9a-f]{32}$/);
+      expect(data.settings.defaultCurrency).toBe("INR");
+      expect(data.settings.monthStartDay).toBe(1);
+      // Presentation choices are never exposed for CLI mutation.
+      expect(data.settings.theme).toBeUndefined();
+      expect(data.settings.numberFormat).toBeUndefined();
+    });
+
+    it("updates an allowed field via compare-and-set and returns a new version", async () => {
+      const before = await adapter["settings-get"]({ db, query: new URLSearchParams(), body: null });
+      const version = (before.data as any).version;
+
+      const result = await adapter["settings-update"]({
+        db,
+        query: new URLSearchParams(),
+        body: { input: { monthlyBudget: 25000, monthStartDay: 5 }, version },
+      });
+      const data = result.data as any;
+      expect(data.settings.monthlyBudget).toBe(25000);
+      expect(data.settings.monthStartDay).toBe(5);
+      expect(data.settings.defaultCurrency).toBe("INR"); // preserved
+      expect(data.version).not.toBe(version);
+      expect(system.docs[0].expenseSettings.monthStartDay).toBe(5);
+    });
+
+    it("rejects stale versions, unknown fields and invalid values", async () => {
+      const before = await adapter["settings-get"]({ db, query: new URLSearchParams(), body: null });
+      const version = (before.data as any).version;
+
+      await expect(
+        adapter["settings-update"]({
+          db,
+          query: new URLSearchParams(),
+          body: { input: { monthlyBudget: 1 }, version: "v1-" + "0".repeat(32) },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "CONFLICT" } });
+
+      await expect(
+        adapter["settings-update"]({
+          db,
+          query: new URLSearchParams(),
+          body: { input: { theme: "ops" }, version },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "VALIDATION_FAILED" } });
+
+      await expect(
+        adapter["settings-update"]({
+          db,
+          query: new URLSearchParams(),
+          body: { input: { monthStartDay: 40 }, version },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "VALIDATION_FAILED" } });
+    });
+  });
 });
 
 describe("expense date normalization", () => {

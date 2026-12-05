@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
-import { CLI_API_VERSION, cliResponseHeaders, isCliEnabled } from "@/lib/cli/dispatch";
+import {
+  CLI_API_VERSION,
+  assertCompatibleClient,
+  cliResponseHeaders,
+  isCliEnabled,
+} from "@/lib/cli/dispatch";
 import { verifyCliBearer, getCliTokenMetadata } from "@/lib/cli/token";
-import { CliErrors, cliErrorBody } from "@/lib/cli/errors";
+import { CliApiError, CliErrors, cliErrorBody } from "@/lib/cli/errors";
 
 /**
  * GET /api/cli/v1/session — authenticated credential session check.
@@ -17,6 +22,13 @@ export async function GET(request: Request) {
 
   if (!isCliEnabled()) {
     const failure = CliErrors.cliDisabled();
+    return json(cliErrorBody(failure, requestId), failure.failure.status);
+  }
+
+  try {
+    assertCompatibleClient(request);
+  } catch (error) {
+    const failure = error instanceof CliApiError ? error : CliErrors.incompatibleVersion(String(error));
     return json(cliErrorBody(failure, requestId), failure.failure.status);
   }
 

@@ -22,15 +22,18 @@ import {
   projectRecord,
   recordVersion,
   stripUndefinedDeep,
+  subdocumentVersion,
   versionFormatValid,
   type ContentRecord,
 } from "@/lib/cli/version";
 import {
   ExpenseCreateInputSchema,
+  ExpenseSettingsUpdateInputSchema,
   ExpenseSummaryInputSchema,
   ExpenseUpdateInputSchema,
 } from "@/lib/cli/catalog";
 import { normalizeExpenseSettings } from "@/modules/expenses/lib/settings-migration";
+import { expensesToCsv } from "@/modules/expenses/lib/csv";
 
 const EXPENSE_TYPE = "expense";
 
@@ -67,15 +70,20 @@ export interface ExpensesActionContext {
   id?: string;
 }
 
-async function readExpenseSettings(db: Db) {
+async function readExpenseSettings(db: Db): Promise<{
+  raw: unknown;
+  normalized: ReturnType<typeof normalizeExpenseSettings>;
+}> {
   const system = await db
     .collection<{ _id?: string; expenseSettings?: unknown }>("system")
     .findOne({ _id: "global" });
-  const raw =
-    (system as Record<string, unknown> | null)?.expenseSettings ?? undefined;
-  return normalizeExpenseSettings(
-    raw as Parameters<typeof normalizeExpenseSettings>[0],
-  );
+  const raw = system?.expenseSettings ?? undefined;
+  return {
+    raw,
+    normalized: normalizeExpenseSettings(
+      raw as Parameters<typeof normalizeExpenseSettings>[0],
+    ),
+  };
 }
 
 /** Convert a CLI date (YYYY-MM-DD or ISO datetime) to a stored ISO instant. */
@@ -136,57 +144,63 @@ function requireExpense(record: ContentRecord | null): ContentRecord {
   return record;
 }
 
+/** Shared expense list filters (list and export). */
+function parseExpenseFilters(
+  query: URLSearchParams,
+): { filters: Record<string, string>; extraFilter: Record<string, unknown> } {
+  const filters: Record<string, string> = {};
+  for (const key of ["category", "type", "currency", "from", "to"]) {
+    const value = query.get(key);
+    if (value !== null && value !== "") filters[key] = value;
+  }
+  const unknown = [...query.keys()].filter(
+    (key) =>
+      !["category", "type", "currency", "from", "to", "cursor", "limit", "id", "parentId"].includes(
+        key,
+      ),
+  );
+  if (unknown.length > 0) {
+    throw CliErrors.invalidInput(
+      `Unknown filter parameter(s): ${unknown.join(", ")}.`,
+    );
+  }
+  if (filters.type && !["income", "expense"].includes(filters.type)) {
+    throw CliErrors.invalidInput('type must be "income" or "expense".');
+  }
+  if (filters.from && !/^\d{4}-\d{2}-\d{2}$/.test(filters.from)) {
+    throw CliErrors.invalidInput("from must be YYYY-MM-DD.");
+  }
+  if (filters.to && !/^\d{4}-\d{2}-\d{2}$/.test(filters.to)) {
+    throw CliErrors.invalidInput("to must be YYYY-MM-DD.");
+  }
+  if (filters.from && filters.to && filters.from >= filters.to) {
+    throw CliErrors.invalidInput(
+      "The from date must be before the exclusive to date.",
+    );
+  }
+
+  const extraFilter: Record<string, unknown> = {};
+  if (filters.category) extraFilter["payload.category"] = filters.category;
+  if (filters.type) extraFilter["payload.type"] = filters.type;
+  if (filters.currency) extraFilter["payload.currency"] = filters.currency;
+  const dateRange: Record<string, unknown> = {};
+  if (filters.from) {
+    dateRange.$gte = `${filters.from}T00:00:00.000Z`;
+  }
+  if (filters.to) {
+    dateRange.$lt = `${filters.to}T00:00:00.000Z`;
+  }
+  if (Object.keys(dateRange).length > 0) {
+    extraFilter["payload.date"] = dateRange;
+  }
+  return { filters, extraFilter };
+}
+
 export function createExpensesAdapter() {
   return {
     async list(ctx: ExpensesActionContext) {
       const limit = parseLimit(ctx.query.get("limit"));
-      const filters: Record<string, string> = {};
-      for (const key of ["category", "type", "currency", "from", "to"]) {
-        const value = ctx.query.get(key);
-        if (value !== null && value !== "") filters[key] = value;
-      }
-      const unknown = [...ctx.query.keys()].filter(
-        (key) =>
-          !["category", "type", "currency", "from", "to", "cursor", "limit", "id", "parentId"].includes(
-            key,
-          ),
-      );
-      if (unknown.length > 0) {
-        throw CliErrors.invalidInput(
-          `Unknown filter parameter(s): ${unknown.join(", ")}.`,
-        );
-      }
-      if (filters.type && !["income", "expense"].includes(filters.type)) {
-        throw CliErrors.invalidInput(
-          'type must be "income" or "expense".',
-        );
-      }
-      if (filters.from && !/^\d{4}-\d{2}-\d{2}$/.test(filters.from)) {
-        throw CliErrors.invalidInput("from must be YYYY-MM-DD.");
-      }
-      if (filters.to && !/^\d{4}-\d{2}-\d{2}$/.test(filters.to)) {
-        throw CliErrors.invalidInput("to must be YYYY-MM-DD.");
-      }
-      if (filters.from && filters.to && filters.from >= filters.to) {
-        throw CliErrors.invalidInput(
-          "The from date must be before the exclusive to date.",
-        );
-      }
-
-      const extraFilter: Record<string, unknown> = {};
-      if (filters.category) extraFilter["payload.category"] = filters.category;
-      if (filters.type) extraFilter["payload.type"] = filters.type;
-      if (filters.currency) extraFilter["payload.currency"] = filters.currency;
-      const dateRange: Record<string, unknown> = {};
-      if (filters.from) {
-        dateRange.$gte = `${filters.from}T00:00:00.000Z`;
-      }
-      if (filters.to) {
-        dateRange.$lt = `${filters.to}T00:00:00.000Z`;
-      }
-      if (Object.keys(dateRange).length > 0) {
-        extraFilter["payload.date"] = dateRange;
-      }
+      const { filters, extraFilter } = parseExpenseFilters(ctx.query);
 
       const fingerprint = filterFingerprint(filters);
       const cursor = ctx.query.get("cursor")
@@ -234,7 +248,7 @@ export function createExpensesAdapter() {
       const input_ = parsedInput.data;
 
       // Normalized per-installation defaults apply before schema defaults.
-      const settings = await readExpenseSettings(ctx.db);
+      const { normalized: settings } = await readExpenseSettings(ctx.db);
       const currency = input_.currency ?? settings.defaultCurrency;
       const account = input_.account ?? settings.defaultAccount;
 
@@ -385,7 +399,7 @@ export function createExpensesAdapter() {
 
     /** Read-only normalized defaults from system.global.expenseSettings. */
     async defaults(ctx: ExpensesActionContext) {
-      const settings = await readExpenseSettings(ctx.db);
+      const { normalized: settings } = await readExpenseSettings(ctx.db);
       return {
         data: {
           currency: settings.defaultCurrency,
@@ -425,7 +439,7 @@ export function createExpensesAdapter() {
         throw CliErrors.invalidInput("month must be between 01 and 12.");
       }
 
-      const settings = await readExpenseSettings(ctx.db);
+      const { normalized: settings } = await readExpenseSettings(ctx.db);
       const monthStartDay = settings.monthStartDay || 1;
 
       // Period bounds mirror the dashboard period math (stats.toPeriod):
@@ -512,6 +526,127 @@ export function createExpensesAdapter() {
                 .sort((a, b) => b.value - a.value),
             }))
             .sort((a, b) => a.currency.localeCompare(b.currency)),
+        },
+      };
+    },
+
+    /** Read-mode CSV export over the same filters as list (documented cap). */
+    async export(ctx: ExpensesActionContext) {
+      const EXPORT_ROW_CAP = 5000;
+      const { extraFilter } = parseExpenseFilters(ctx.query);
+      const records = (await ctx.db
+        .collection("content")
+        .find({ module_type: EXPENSE_TYPE, ...extraFilter })
+        .sort([["_id", -1 as const]])
+        .limit(EXPORT_ROW_CAP + 1)
+        .toArray()) as ContentRecord[];
+
+      if (records.length > EXPORT_ROW_CAP) {
+        throw CliErrors.invalidInput(
+          `Export exceeds the ${EXPORT_ROW_CAP}-row cap; narrow the date range or filters.`,
+          { details: { cap: EXPORT_ROW_CAP } },
+        );
+      }
+
+      const expenses = records.map((record) => ({
+        _id: String(record._id),
+        payload: record.payload as never,
+        created_at: record.created_at,
+      }));
+      const csv = expensesToCsv(expenses);
+      return {
+        data: {
+          filename: `lifeos-expenses-${new Date().toISOString().slice(0, 10)}.csv`,
+          rowCount: records.length,
+          csv,
+        },
+      };
+    },
+
+    /** Read-only normalized settings with a CAS version token. */
+    async "settings-get"(ctx: ExpensesActionContext) {
+      const { raw, normalized } = await readExpenseSettings(ctx.db);
+      return {
+        data: {
+          version: subdocumentVersion(raw),
+          settings: {
+            monthlyBudget: normalized.monthlyBudget,
+            categoryBudgets: normalized.categoryBudgets,
+            defaultCurrency: normalized.defaultCurrency,
+            defaultAccount: normalized.defaultAccount,
+            monthStartDay: normalized.monthStartDay,
+            categories: normalized.categories.map((category) => ({
+              name: category.name,
+              subcategories: category.subcategories,
+            })),
+          },
+        },
+      };
+    },
+
+    /**
+     * Settings update with a field allowlist and a compare-and-set on the
+     * original expenseSettings subdocument. Presentation choices (theme,
+     * number format) stay in the browser.
+     */
+    async "settings-update"(ctx: ExpensesActionContext) {
+      const submittedVersion = requireVersion(ctx);
+      const input = ctx.body?.input;
+      if (!input || typeof input !== "object" || Array.isArray(input)) {
+        throw CliErrors.invalidInput(
+          "A JSON body with an `input` object is required.",
+        );
+      }
+      const parsed = ExpenseSettingsUpdateInputSchema.safeParse(input);
+      if (!parsed.success) {
+        throw CliErrors.validationFailed(
+          "Settings update failed validation.",
+          zodDetails(parsed.error),
+        );
+      }
+
+      const { raw, normalized } = await readExpenseSettings(ctx.db);
+      if (subdocumentVersion(raw) !== submittedVersion) {
+        throw CliErrors.conflict(
+          "The settings changed since they were observed. Re-read settings-get and retry.",
+        );
+      }
+
+      const merged = {
+        ...normalized,
+        ...(parsed.data as Record<string, unknown>),
+      };
+      // Normalize fills presentation defaults and drops invalid values.
+      const stored = normalizeExpenseSettings(
+        merged as Parameters<typeof normalizeExpenseSettings>[0],
+      );
+
+      const updated = await ctx.db
+        .collection<{ _id?: string; expenseSettings?: unknown }>("system")
+        .findOneAndUpdate(
+          { _id: "global", expenseSettings: raw as never },
+          { $set: { expenseSettings: stored as never } },
+          { returnDocument: "after" },
+        );
+      if (!updated) {
+        throw CliErrors.conflict(
+          "The settings changed since they were observed. Re-read settings-get and retry.",
+        );
+      }
+      return {
+        data: {
+          version: subdocumentVersion(stored),
+          settings: {
+            monthlyBudget: stored.monthlyBudget,
+            categoryBudgets: stored.categoryBudgets,
+            defaultCurrency: stored.defaultCurrency,
+            defaultAccount: stored.defaultAccount,
+            monthStartDay: stored.monthStartDay,
+            categories: stored.categories.map((category) => ({
+              name: category.name,
+              subcategories: category.subcategories,
+            })),
+          },
         },
       };
     },

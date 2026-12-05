@@ -2,7 +2,8 @@
  * Guarded dispatcher for `/api/cli/v1` data operations.
  *
  * Order of checks (authenticate before catalog or id resolution):
- *   1. Feature flag (`LIFEOS_CLI_ENABLED`, off by default) -> CLI_DISABLED
+ *   1. Feature flag (`LIFEOS_CLI_ENABLED`, on by default; set "false" to
+ *      disable) -> CLI_DISABLED
  *   2. Bearer PAT verification (sole credential; cookies are rejected)
  *   3. Catalog resolution (resource, action, eligibility)
  *   4. Module enablement (existing admin module toggles, default enabled)
@@ -42,9 +43,30 @@ const DEFAULT_BODY_LIMIT_BYTES = 256 * 1024;
 
 export const CLI_API_VERSION = 1 as const;
 export const CLI_API_PREFIX = "/api/cli/v1";
+/** Header carrying the client's API major version. */
+export const CLI_VERSION_HEADER = "x-lifeos-cli-version";
 
 export function isCliEnabled(): boolean {
-  return process.env.LIFEOS_CLI_ENABLED === "true";
+  // On by default; deployments explicitly opt out with "false".
+  return process.env.LIFEOS_CLI_ENABLED !== "false";
+}
+
+/**
+ * Reject clients speaking a different API major with 426
+ * INCOMPATIBLE_VERSION. Older clients that omit the header keep working.
+ */
+export function assertCompatibleClient(request: Request): void {
+  const declared = request.headers.get(CLI_VERSION_HEADER)?.trim();
+  if (!declared) return;
+  const major = Number(declared.split(".")[0]);
+  if (Number.isInteger(major) && major !== CLI_API_VERSION) {
+    throw CliErrors.incompatibleVersion(
+      `This client speaks CLI API major version ${major}; the server supports ${CLI_API_VERSION}.`,
+      {
+        hint: "Upgrade lifeoscli (pipx install <server>/api/cli/wheel) or downgrade the server.",
+      },
+    );
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -264,6 +286,30 @@ export interface CliDispatchResult {
   requestId: string;
 }
 
+/** Structured rollout log — counts by action/result/duration, no record values. */
+export function logCliAccess(entry: {
+  requestId: string;
+  resource: string;
+  action: string;
+  status: number;
+  durationMs: number;
+  errorCode?: string;
+}): void {
+  const line: Record<string, unknown> = {
+    channel: "cli",
+    requestId: entry.requestId,
+    resource: entry.resource,
+    action: entry.action,
+    result: entry.status < 400 ? "ok" : "error",
+    status: entry.status,
+    durationMs: entry.durationMs,
+  };
+  if (entry.errorCode) {
+    line.errorCode = entry.errorCode;
+  }
+  console.log(JSON.stringify(line));
+}
+
 export interface DispatchOptions {
   resource: string;
   action: string;
@@ -280,6 +326,8 @@ export async function dispatchCliRequest(
 ): Promise<CliDispatchResult> {
   const requestId = randomUUID();
   const { resource, action } = options;
+  const startedAt = Date.now();
+  let outcome!: CliDispatchResult;
 
   try {
     // 1. Feature flag.
@@ -287,7 +335,10 @@ export async function dispatchCliRequest(
       throw CliErrors.cliDisabled();
     }
 
-    // 2. Authentication.
+    // 2. Client compatibility.
+    assertCompatibleClient(options.request);
+
+    // 3. Authentication.
     const token = extractCliAuthorization(options.request);
     const verified: VerifiedCliToken | null = await verifyCliBearer(token);
     if (!verified) {
@@ -391,7 +442,7 @@ export async function dispatchCliRequest(
 
     const result = await handler({ db, query, body, id, parentId });
 
-    return {
+    outcome = {
       status: result.status ?? 200,
       requestId,
       body: cliSuccessBody(
@@ -400,12 +451,28 @@ export async function dispatchCliRequest(
         result.nextCursor !== undefined ? result.nextCursor : undefined,
       ) as unknown as Record<string, unknown>,
     };
+    return outcome;
   } catch (error) {
-    return {
+    outcome = {
       requestId,
       status: errorStatus(error),
       body: errorEnvelope(error, requestId, { resource, action }),
     };
+    return outcome;
+  } finally {
+    const errorCode =
+      outcome.status >= 400
+        ? ((outcome.body as { error?: { code?: string } }).error?.code ??
+          "UNKNOWN")
+        : undefined;
+    logCliAccess({
+      requestId,
+      resource,
+      action,
+      status: outcome.status,
+      durationMs: Date.now() - startedAt,
+      errorCode,
+    });
   }
 }
 

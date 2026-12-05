@@ -79,6 +79,14 @@ export function versionFormatValid(version: unknown): version is string {
   return typeof version === "string" && /^v1-[0-9a-f]{32}$/.test(version);
 }
 
+/** Version token for a system subdocument (e.g. expenseSettings) used for CAS. */
+export function subdocumentVersion(value: unknown): string {
+  return `v1-${createHash("sha256")
+    .update(stableStringify(value))
+    .digest("hex")
+    .slice(0, 32)}`;
+}
+
 /** 24-hex content id check shared by every adapter. */
 export function contentIdValid(id: unknown): id is string {
   return typeof id === "string" && /^[a-f\d]{24}$/i.test(id);

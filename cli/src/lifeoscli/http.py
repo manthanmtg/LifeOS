@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 
-from . import __version__
+from . import SUPPORTED_API_MAJOR, __version__
 from .errors import (
     CompatibilityError,
     ServerError,
@@ -84,6 +84,7 @@ class CliHttpClient:
                 "Authorization": f"Bearer {token}",
                 "User-Agent": USER_AGENT,
                 "Accept": "application/json",
+                "X-LifeOS-CLI-Version": str(SUPPORTED_API_MAJOR),
             },
             timeout=httpx.Timeout(
                 connect=CONNECT_TIMEOUT, read=READ_TIMEOUT, write=WRITE_TIMEOUT, pool=READ_TIMEOUT

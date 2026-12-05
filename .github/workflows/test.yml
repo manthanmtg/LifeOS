@@ -117,7 +117,8 @@ jobs:
         working-directory: cli
         run: |
           set -euo pipefail
-          pip install dist/lifeoscli-*.whl
+          # Install through the app itself — the same path users take.
+          pip install http://localhost:3091/api/cli/wheel
           export LIFEOS_SERVER=http://localhost:3091
           export LIFEOS_TOKEN=${{ steps.pat.outputs.token }}
           lifeoscli --version

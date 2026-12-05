@@ -4,14 +4,18 @@ Command line client for the [LifeOS](https://github.com/superset-sh/superset) pe
 
 ## Install
 
-**From a running server** (Settings → CLI also shows these commands):
+**From a running server** (Settings → CLI also shows these commands) — the
+wheel ships with the app, so nothing external is involved:
 
 ```sh
-pipx install https://lifeos.example/api/cli/wheel   # redirects to the release wheel
+pipx install https://lifeos.example/api/cli/wheel   # serves the wheel from this deployment
 ```
 
-The server only redirects to the tagged release artifact — it never serves the
-wheel bytes, so installation can't drift from what CI built and verified.
+Check it against the published checksum first, if you like:
+
+```sh
+curl -fsSL https://lifeos.example/api/cli/install-info | python3 -m json.tool
+```
 
 **Development** (from the repository):
 
@@ -20,18 +24,22 @@ python3.11 -m venv .venv
 pip install --editable '.[dev]'
 ```
 
-**Release** (from a tagged wheel artifact):
+**Releasing a new client version** — rebuild and refresh the app-served
+artifacts, then commit them:
 
 ```sh
-pipx install https://github.com/<owner>/<repo>/releases/download/lifeoscli-v1.0.0a1/lifeoscli-1.0.0a1-py3-none-any.whl
+cd cli && python -m build && cp dist/* ../public/cli/
 ```
+
+A test pins `public/cli/` against `cli/pyproject.toml`, so a version bump
+without a refreshed artifact fails CI instead of serving a stale wheel.
 
 Wheels are built in CI from a release tag, verified in an empty environment and published with recorded checksums. No installer service is required.
 
 ## Requirements
 
 - Python 3.11+
-- A LifeOS server with the CLI feature enabled (`LIFEOS_CLI_ENABLED=true`)
+- A LifeOS server with the CLI feature enabled (on by default; set `LIFEOS_CLI_ENABLED=false` to disable)
 - An OS credential store (keyring). There is no plaintext fallback; headless machines use environment variables instead.
 
 ## Create a token
@@ -101,7 +109,7 @@ Human-readable tables go to a terminal; JSON goes to stdout when piped or when `
 
 ## Troubleshooting
 
-- **Exit 8, "did not return the CLI API envelope"** — the deployment does not expose `/api/cli/v1` or `LIFEOS_CLI_ENABLED` is off on the server.
+- **Exit 8, "did not return the CLI API envelope"** — the server URL is wrong, or the deployment explicitly set `LIFEOS_CLI_ENABLED=false`.
 - **Exit 3 after rotation** — the stored token was replaced. Run `auth login` again with a fresh token from Settings.
 - **Exit 6** — the record changed since you observed it. `get` the current record and retry.
 - **Exit 7 on a known action** — the action is planned (see `describe`) or requires the browser; the reason and UI path are printed.

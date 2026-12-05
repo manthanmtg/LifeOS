@@ -239,8 +239,14 @@ def resolve_version_for_mutation(
     action: str,
     record_id: str | None,
     args: Any,
+    input_version: str | None = None,
 ) -> str | None:
-    """Use the observed version; interactive users may fetch and confirm."""
+    """Use the observed version; interactive users may fetch and confirm.
+
+    The version may arrive as an explicit --version flag or as a `version`
+    key inside the --input JSON (popped by the caller); both satisfy the
+    headless requirement.
+    """
     action_entry = find_action(resource_entry, action)
     requires = bool(action_entry and action_entry.get("requiresVersion"))
     if not requires:
@@ -249,10 +255,13 @@ def resolve_version_for_mutation(
     explicit = getattr(args, "version", None)
     if explicit:
         return explicit
+    if isinstance(input_version, str) and input_version:
+        return input_version
     if is_headless():
         raise LocalError(
             2,
-            f"`{action}` requires an explicit --version in headless mode.",
+            f"`{action}` requires an explicit --version (or a `version` key "
+            "inside --input) in headless mode.",
             hint="Run `lifeoscli get " + resource + " ID` to obtain the version.",
         )
     if not record_id:
@@ -460,9 +469,9 @@ def cmd_mutate(args, client, verb: str) -> int:
     if action_entry.get("requiresParentId") and not getattr(args, "parent_id", None):
         raise LocalError(2, f"`{verb}` requires --parent-id.")
 
-    version = resolve_version_for_mutation(client, resource, entry, verb, record_id, args)
-    require_yes(args, verb in DESTRUCTIVE_VERBS)
-
+    # Build input first so a `version` key inside --input can satisfy the
+    # headless version requirement (strict server schemas reject it there,
+    # so it is popped and sent as the body version instead).
     input_obj = None
     if verb in ("create", "update"):
         input_obj = build_input(
@@ -470,6 +479,15 @@ def cmd_mutate(args, client, verb: str) -> int:
         )
         if action_entry.get("inputSchema") and not input_obj:
             raise LocalError(2, f"`{verb}` requires input: typed flags or --input FILE|-.")
+
+    input_version = None
+    if isinstance(input_obj, dict) and "version" in input_obj:
+        input_version = input_obj.pop("version")
+
+    version = resolve_version_for_mutation(
+        client, resource, entry, verb, record_id, args, input_version
+    )
+    require_yes(args, verb in DESTRUCTIVE_VERBS)
 
     body = _build_body(args, resource, verb, record_id, version, input_obj)
     envelope = client.request(
@@ -506,13 +524,24 @@ def cmd_run(args, client) -> int:
     if action_entry.get("requiresParentId") and not getattr(args, "parent_id", None):
         raise LocalError(2, f"`{action}` requires --parent-id.")
 
-    version = resolve_version_for_mutation(client, resource, entry, action, record_id, args)
     declared = [f.get("name", "") for f in action_entry.get("filters", [])]
     filters = filters_from_args(declared, list(getattr(args, "filter", []) or []))
 
     input_obj = load_input_object(getattr(args, "input", None))
     if action_entry.get("inputSchema") and input_obj is None and getattr(args, "input", None):
         raise LocalError(2, "--input must contain a JSON object.")
+
+    input_version = None
+    if isinstance(input_obj, dict) and "version" in input_obj:
+        input_version = input_obj.pop("version")
+
+    version = resolve_version_for_mutation(
+        client, resource, entry, action, record_id, args, input_version
+    )
+
+    input_version = None
+    if isinstance(input_obj, dict) and "version" in input_obj:
+        input_version = input_obj.pop("version")
 
     body = _build_body(args, resource, action, record_id, version, input_obj)
     query = dict(filters)

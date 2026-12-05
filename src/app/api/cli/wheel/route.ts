@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { isCliEnabled } from "@/lib/cli/dispatch";
-import { getWheelUrl } from "@/lib/cli/release";
+import { requestOrigin, wheelPath } from "@/lib/cli/release";
 
 /**
- * GET /api/cli/wheel — convenience redirect to the current release wheel.
+ * GET /api/cli/wheel — install entrypoint.
  *
- * Returns HTTP 302 to the tagged release artifact so `pipx install
- * <server>/api/cli/wheel` works directly. The server never serves the wheel
- * bytes itself: it can't drift from what CI built and verified from the
- * release tag. Gated by the CLI feature flag like the other CLI routes.
+ * Returns HTTP 302 to the wheel asset committed under `public/cli/`, so
+ * `pipx install https://<server>/api/cli/wheel` works with nothing external.
+ * `LIFEOS_CLI_WHEEL_URL` may still point elsewhere (e.g. an internal
+ * mirror). Gated by the CLI feature flag.
  */
-export async function GET() {
+export async function GET(request: Request) {
   if (!isCliEnabled()) {
     return new NextResponse("CLI feature is disabled on this server.\n", {
       status: 404,
@@ -18,7 +18,10 @@ export async function GET() {
     });
   }
 
-  return NextResponse.redirect(getWheelUrl(), {
+  const override = process.env.LIFEOS_CLI_WHEEL_URL?.trim();
+  const target = override ?? `${requestOrigin(request.url, request.headers)}${wheelPath()}`;
+
+  return NextResponse.redirect(target, {
     status: 302,
     headers: {
       "Cache-Control": "private, no-store",

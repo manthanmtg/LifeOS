@@ -143,7 +143,7 @@ export const CliErrors = {
   cliDisabled: () =>
     new CliApiError(
       cliFailure("CLI_DISABLED", "The CLI feature is disabled on this server.", {
-        hint: "Set LIFEOS_CLI_ENABLED=true in the deployment environment to enable it.",
+        hint: "Set LIFEOS_CLI_ENABLED=false to disable it; remove the variable (or set it to any other value) to re-enable.",
       }),
     ),
   incompatibleVersion: (message: string, options: Partial<CliFailure> = {}) =>

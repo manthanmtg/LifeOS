@@ -72,6 +72,32 @@ export const ExpenseSummaryInputSchema = z
   })
   .strict();
 
+/** Settings update allowlist: budgets, categories, defaults, month boundary. */
+export const ExpenseSettingsUpdateInputSchema = z
+  .object({
+    monthlyBudget: z.number().min(0).optional(),
+    categoryBudgets: z.record(z.string().trim().min(1), z.number().min(0)).optional(),
+    defaultCurrency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+    defaultAccount: z
+      .enum(["Cash", "Debit Card", "Credit Card", "Bank Transfer", "UPI", "Other"])
+      .optional(),
+    monthStartDay: z.number().int().min(1).max(28).optional(),
+    categories: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(80),
+          subcategories: z.array(z.string().trim().min(1).max(80)).max(50),
+        }),
+      )
+      .max(100)
+      .optional(),
+  })
+  .strict()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "Provide at least one settings field to update.",
+  );
+
 /* ------------------------------------------------------------------ */
 /* Builders                                                           */
 /* ------------------------------------------------------------------ */
@@ -329,12 +355,27 @@ const expensesResource: CliResourceDescriptor = {
       state: "available",
       inputSchema: toJsonSchemaSafe(ExpenseSummaryInputSchema),
     },
-    plannedAction("export", {
+    {
+      name: "export",
+      verb: "run",
       mode: "read",
-      resource: "expenses",
-      reason: "Ledger CSV export ships in wave C.",
-      wave: "C",
-    }),
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      filters: [
+        { name: "category", description: "Exact category match", type: "string" },
+        { name: "type", description: "Entry direction", type: "enum", values: ["income", "expense"] },
+        { name: "currency", description: "Exact currency code", type: "string" },
+        { name: "from", description: "Inclusive UTC date lower bound (YYYY-MM-DD)", type: "date" },
+        { name: "to", description: "Exclusive UTC date upper bound (YYYY-MM-DD)", type: "date" },
+      ],
+      examples: [
+        {
+          title: "Export a filtered range",
+          command: "lifeoscli run expenses export --filter from 2026-12-01 --filter to 2027-01-01",
+        },
+      ],
+    },
     plannedAction("import-preview", {
       mode: "write",
       resource: "expenses",
@@ -353,18 +394,35 @@ const expensesResource: CliResourceDescriptor = {
       reason: "Recurring auto-post needs the shared sweep service (wave C).",
       wave: "C",
     }),
-    plannedAction("settings-get", {
+    {
+      name: "settings-get",
+      verb: "run",
       mode: "read",
-      resource: "expenses",
-      reason: "Field-scoped budget/settings actions ship in wave C.",
-      wave: "C",
-    }),
-    plannedAction("settings-update", {
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      tableColumns: ["monthlyBudget", "defaultCurrency", "defaultAccount", "monthStartDay"],
+    },
+    {
+      name: "settings-update",
+      verb: "run",
       mode: "write",
-      resource: "expenses",
-      reason: "Field-scoped budget/settings actions ship in wave C.",
-      wave: "C",
-    }),
+      method: "POST",
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(ExpenseSettingsUpdateInputSchema),
+      examples: [
+        {
+          title: "Set the monthly budget",
+          command: "lifeoscli run expenses settings-update --input settings.json",
+          request: {
+            input: { monthlyBudget: 20000 },
+            version: "v1-…",
+          },
+        },
+      ],
+    },
   ],
 };
 

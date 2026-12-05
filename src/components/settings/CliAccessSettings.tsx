@@ -42,7 +42,7 @@ interface InstallInfo {
   wheelUrl: string;
   installCommand: string;
   altInstallCommand: string;
-  checksumsUrl: string | null;
+  wheelSha256: string | null;
 }
 
 type Phase = "loading" | "ready" | "disabled" | "error";
@@ -331,8 +331,12 @@ export function CliAccessSettings() {
               <code className="text-zinc-400">
                 {installInfo.altInstallCommand.split(" ").slice(0, 4).join(" ")}
               </code>{" "}
-              works too. The wheel is a tagged repository release — the server
-              only redirects to it, so it can never drift from what CI verified.
+              works too. The wheel is served by this app — nothing external is
+              involved
+              {installInfo.wheelSha256
+                ? ` (sha256 ${installInfo.wheelSha256.slice(0, 16)}…)`
+                : ""}
+              .
             </p>
           </div>
         )}
