@@ -71,14 +71,30 @@ def form_page(path: str, origin: str, profile: str) -> bytes:
     return page.encode("utf-8")
 
 
-def result_page(success: bool, message: str, profile: str) -> bytes:
-    """The response page after submitting a token."""
-    verdict = (
-        "<p class=\"ok\">Saved credential for profile "
-        f"<code>{html.escape(profile)}</code>. You can close this tab.</p>"
-        if success
-        else f"<p class=\"bad\">{html.escape(message)}</p>"
-    )
+def result_page(
+    success: bool, message: str, profile: str, guidance: str = ""
+) -> bytes:
+    """The response page after submitting a token.
+
+    ``guidance`` is the ready-to-paste export block for keyring-less
+    machines; the page is served locally with no-store and disappears
+    with the login, so this is the token's one-time reveal.
+    """
+    if success:
+        verdict = (
+            "<p class=\"ok\">Saved credential for profile "
+            f"<code>{html.escape(profile)}</code>. You can close this tab.</p>"
+        )
+    elif guidance:
+        verdict = (
+            f"<p class=\"bad\">{html.escape(message)}</p>"
+            "<p>This machine has no working OS keyring. To use this token, run:</p>"
+            f"<pre style=\"background:#18181b;border:1px solid #3f3f46;"
+            f"border-radius:.5rem;padding:.75rem;overflow-x:auto;"
+            f"white-space:pre-wrap\">{html.escape(guidance)}</pre>"
+        )
+    else:
+        verdict = f"<p class=\"bad\">{html.escape(message)}</p>"
     page = (
         "<!doctype html><html><head><meta charset=\"utf-8\">"
         "<title>lifeos login result</title>"
@@ -104,6 +120,7 @@ class _LoginState:
     def __init__(self) -> None:
         self.submitted: str | None = None
         self.error: str | None = None
+        self.guidance: str = ""
         self.finished = False
 
 
@@ -144,11 +161,17 @@ def _make_handler(state: _LoginState, path: str, origin: str, profile: str):
             except Exception as error:  # noqa: BLE001 - the browser must always
                 # get an answer, whatever the failure (invalid token,
                 # transport, storage); the CLI surfaces the same error.
+                guidance = getattr(error, "guidance", "")
                 state.error = str(error) or "The login failed."
+                state.guidance = guidance
                 # Respond before flagging completion: the accept loop closes
                 # the server as soon as finished flips, and the browser must
-                # already have the page in flight.
-                self._respond(result_page(False, state.error, profile), 200)
+                # already have the page in flight. The guidance block (with
+                # the validated token) is the one-time reveal for
+                # keyring-less machines.
+                self._respond(
+                    result_page(False, state.error, profile, guidance), 200
+                )
                 state.finished = True
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return
@@ -201,6 +224,15 @@ def run_browser_login(args) -> int:
 
     if state.submitted is None:
         if state.error:
+            if state.guidance:
+                from .errors import StorageGuidanceError
+
+                raise StorageGuidanceError(
+                    exit_code=3,
+                    message=state.error,
+                    hint="This machine has no working OS keyring; set the environment instead.",
+                    guidance=state.guidance,
+                )
             raise LocalError(3, state.error)
         raise LocalError(2, "Timed out waiting for the browser login (5 minutes).")
 

@@ -242,5 +242,24 @@ def validate_and_store(origin, profile: str, token: str) -> None:
         raise LocalError(3, "The server rejected this token; nothing was saved.")
     require_envelope_success(envelope)
 
-    CredentialStore().set(profile, origin, token)
-    config.save_profile(profile, origin)
+    try:
+        CredentialStore().set(profile, origin, token)
+        config.save_profile(profile, origin)
+    except LocalError as error:
+        # A validated token must not be thrown away on a keyring-less
+        # machine: hand back exact export lines instead. The guidance
+        # carries the token and is only rendered on interactive surfaces.
+        from .errors import StorageGuidanceError
+
+        raise StorageGuidanceError(
+            exit_code=3,
+            message=str(error),
+            hint="This machine has no working OS keyring; set the environment instead.",
+            guidance=(
+                f'export LIFEOS_SERVER="{origin}"\n'
+                f'export LIFEOS_TOKEN="{token}"\n'
+                "LifeOS reads these on every run — paste them into your shell "
+                "profile (or a secrets file your jobs source) to keep the "
+                "login permanent."
+            ),
+        ) from error

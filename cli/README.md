@@ -86,6 +86,8 @@ export LIFEOS_TOKEN=lifeos_pat_...
 
 Never pass a token as a command-line argument. `auth login --token-stdin` accepts one line from an explicitly chosen pipe. `auth login --browser` opens a one-time local page in your default browser: paste the token there, press Submit, and the credential is validated and saved for you — the page exists only on `127.0.0.1`, times out after five minutes, and disappears when the login finishes.
 
+Machines without a working OS keyring (many cloud/headless boxes) are handled, not blocked: the validated token is returned as ready-to-paste `export LIFEOS_SERVER=… LIFEOS_TOKEN=…` lines — on the terminal and on the local page — so you can finish the login by setting the environment instead.
+
 ## Walkthrough
 
 ```sh

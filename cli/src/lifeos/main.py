@@ -497,8 +497,14 @@ def _emit_local_error(error: LocalError, args: argparse.Namespace) -> None:
                 "meta": {"apiVersion": 1, "requestId": "req-local"},
             }
         )
-    else:
-        print(f"error: {error}", file=sys.stderr)
+        return
+    print(f"error: {error}", file=sys.stderr)
+    # Storage guidance carries the validated token; it is only for the
+    # human's own terminal, never for machine mode.
+    guidance = getattr(error, "guidance", "")
+    if guidance:
+        print("\nThis machine has no working OS keyring. To use this token:", file=sys.stderr)
+        print(guidance, file=sys.stderr)
 
 
 def _emit_server_error(error: ServerError, args: argparse.Namespace) -> None:

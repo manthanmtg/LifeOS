@@ -195,3 +195,84 @@ def test_browser_flag_is_documented_in_help() -> None:
     code, out, _err = run_main(["auth", "login", "--help"])
     assert code == 0
     assert "--browser" in out
+
+
+# ---------------------------------------------------------------------------
+# Keyring-less machines: the validated token becomes env-var guidance
+
+
+def test_browser_login_shows_export_guidance_when_keyring_fails(
+    monkeypatch, fake_keyring
+) -> None:
+    """A valid token + broken keyring must not lose the login."""
+    harness = Harness(monkeypatch)
+
+    def broken_store(profile, origin, token):
+        from lifeos.errors import LocalError
+
+        raise LocalError(3, "Could not store the credential in the OS keyring.")
+
+    monkeypatch.setattr(
+        "lifeos.auth.CredentialStore",
+        lambda backend=None: type(
+            "S", (), {"set": staticmethod(broken_store), "get": staticmethod(lambda *a: None), "delete": staticmethod(lambda *a: None)}
+        )(),
+    )
+
+    args = type("A", (), {"server": ORIGIN, "profile": None, "browser": True})()
+    with pytest.raises(LocalError) as error:
+        browser_login.run_browser_login(args)
+
+    assert error.value.exit_code == 3
+    assert "no working OS keyring" in str(error.value)
+    # The browser page carries ready-to-paste export lines WITH the token.
+    page = harness.results[0].content.decode()
+    assert "export LIFEOS_TOKEN=" in page
+    assert VALID_TOKEN in page
+    assert "export LIFEOS_SERVER=" in page
+
+
+def test_guidance_never_leaks_into_machine_output(monkeypatch, fake_keyring) -> None:
+    """--format json on a keyring failure must not contain the token."""
+    import httpx
+
+    from lifeos.auth import validate_and_store
+    from lifeos.errors import StorageGuidanceError
+
+    def handler(request: httpx.Request):
+        if request.url.path.endswith("/session"):
+            return httpx.Response(
+                200,
+                json={
+                    "success": True,
+                    "data": {"mode": "read"},
+                    "meta": {"apiVersion": 1, "requestId": "r"},
+                },
+                headers={"content-type": "application/json"},
+            )
+        raise AssertionError(request.url.path)
+
+    import lifeos.http as http_module
+
+    real_client = http_module.CliHttpClient
+    monkeypatch.setattr(
+        http_module,
+        "CliHttpClient",
+        lambda origin, token: real_client(
+            origin, token, transport=httpx.MockTransport(handler)
+        ),
+    )
+    monkeypatch.setattr(
+        "lifeos.auth.CredentialStore",
+        lambda backend=None: type(
+            "S", (), {"set": staticmethod(lambda *a: (_ for _ in ()).throw(
+                LocalError(3, "no keyring")))}
+        )(),
+    )
+    with pytest.raises(StorageGuidanceError) as error:
+        validate_and_store(ORIGIN, "default", VALID_TOKEN)
+
+    # The message and hint are token-free; only `guidance` holds the token.
+    assert VALID_TOKEN not in str(error.value)
+    assert VALID_TOKEN not in (error.value.hint or "")
+    assert VALID_TOKEN in error.value.guidance

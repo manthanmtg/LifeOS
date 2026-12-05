@@ -137,3 +137,16 @@ class CompatibilityError(Exception):
 class Interrupted(Exception):
     exit_code: int = EXIT_INTERRUPT
     message: str = "Interrupted."
+
+
+@dataclass
+class StorageGuidanceError(LocalError):
+    """The token is valid but the OS keyring refused to store it.
+
+    Carries ready-to-paste export lines (including the token) for the
+    interactive guidance surfaces — terminal stderr and the local browser
+    page. Machine mode (``--format json``) never emits the guidance, so
+    the token cannot leak into a script's captured output.
+    """
+
+    guidance: str = ""
