@@ -38,6 +38,7 @@ import {
   toPeriod,
 } from "../lib/stats";
 import { cn } from "@/lib/utils";
+import { resolveTimeZone } from "../lib/timezone";
 
 const CHART_COLORS = [
   "var(--color-accent)",
@@ -69,17 +70,19 @@ export default function AnalyticsTab({
   const [drillCategory, setDrillCategory] = useState<string | null>(null);
   const sym = currencySymbol(settings.defaultCurrency);
   const fmt = (n: number) => formatNumber(n, settings.numberFormat);
+  const trackIncome = settings.trackIncome !== false;
+  const timeZone = resolveTimeZone(settings);
 
   const years = useMemo(
-    () => availableYears(expenses, settings.monthStartDay || 1),
-    [expenses, settings.monthStartDay],
+    () => availableYears(expenses, settings.monthStartDay || 1, timeZone),
+    [expenses, settings.monthStartDay, timeZone],
   );
   const year = parseInt(selectedYear, 10);
   const monthStartDay = settings.monthStartDay || 1;
 
   const annualStats = useMemo(
-    () => annualMonthlyBreakdown(expenses, year, monthStartDay),
-    [expenses, year, monthStartDay],
+    () => annualMonthlyBreakdown(expenses, year, monthStartDay, timeZone),
+    [expenses, year, monthStartDay, timeZone],
   );
 
   const summary = useMemo(() => {
@@ -93,9 +96,9 @@ export default function AnalyticsTab({
   const yearEntries = useMemo(
     () =>
       expenses.filter(
-        (e) => toPeriod(e.payload.date, monthStartDay).year === year,
+        (e) => toPeriod(e.payload.date, monthStartDay, timeZone).year === year,
       ),
-    [expenses, year, monthStartDay],
+    [expenses, year, monthStartDay, timeZone],
   );
 
   const categoryData = useMemo(
@@ -129,11 +132,19 @@ export default function AnalyticsTab({
             );
             return last >= 0 ? { year, month: last } : { year, month: 11 };
           })();
-    const current = computePeriodStats(expenses, latest, settings);
+    const current = computePeriodStats(
+      expenses,
+      latest,
+      settings,
+      new Date(),
+      timeZone,
+    );
     const previous = computePeriodStats(
       expenses,
       previousPeriod(latest),
       settings,
+      new Date(),
+      timeZone,
     );
     const label = new Date(latest.year, latest.month, 1).toLocaleString(
       "default",
@@ -142,20 +153,28 @@ export default function AnalyticsTab({
       },
     );
     return { label, current, previous };
-  }, [expenses, settings, year, annualStats]);
+  }, [expenses, settings, year, annualStats, timeZone]);
 
   const momRows = [
-    {
-      name: "Income",
-      current: mom.current.income,
-      previous: mom.previous.income,
-    },
+    ...(trackIncome
+      ? ([
+          {
+            name: "Income",
+            current: mom.current.income,
+            previous: mom.previous.income,
+          },
+        ] as const)
+      : []),
     {
       name: "Expense",
       current: mom.current.expense,
       previous: mom.previous.expense,
     },
-    { name: "Net", current: mom.current.net, previous: mom.previous.net },
+    ...(trackIncome
+      ? ([
+          { name: "Net", current: mom.current.net, previous: mom.previous.net },
+        ] as const)
+      : []),
   ] as const;
 
   return (
@@ -217,15 +236,17 @@ export default function AnalyticsTab({
         </div>
       </div>
 
-      {/* Intelligence Grid */}
+      {/* Summary cards */}
       <div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
-        <StatCard
-          label="Income"
-          value={`${sym}${fmt(summary.totalIncome)}`}
-          tone="text-success"
-          icon={TrendingUp}
-          delay={0}
-        />
+        {trackIncome && (
+          <StatCard
+            label="Income"
+            value={`${sym}${fmt(summary.totalIncome)}`}
+            tone="text-success"
+            icon={TrendingUp}
+            delay={0}
+          />
+        )}
         <StatCard
           label="Spending"
           value={`${sym}${fmt(summary.totalExpense)}`}
@@ -233,21 +254,25 @@ export default function AnalyticsTab({
           icon={TrendingDown}
           delay={0.1}
         />
-        <StatCard
-          label="Net cash flow"
-          value={`${summary.netSavings < 0 ? "-" : "+"}${sym}${fmt(Math.abs(summary.netSavings))}`}
-          tone={summary.netSavings >= 0 ? "text-accent" : "text-danger"}
-          icon={Scale}
-          delay={0.2}
-        />
-        <StatCard
-          label="Savings rate"
-          value={`${summary.savingsRate.toFixed(1)}%`}
-          tone="text-zinc-50"
-          icon={Target}
-          delay={0.3}
-          progress={Math.max(0, Math.min(100, summary.savingsRate))}
-        />
+        {trackIncome && (
+          <>
+            <StatCard
+              label="Net cash flow"
+              value={`${summary.netSavings < 0 ? "-" : "+"}${sym}${fmt(Math.abs(summary.netSavings))}`}
+              tone={summary.netSavings >= 0 ? "text-accent" : "text-danger"}
+              icon={Scale}
+              delay={0.2}
+            />
+            <StatCard
+              label="Savings rate"
+              value={`${summary.savingsRate.toFixed(1)}%`}
+              tone="text-zinc-50"
+              icon={Target}
+              delay={0.3}
+              progress={Math.max(0, Math.min(100, summary.savingsRate))}
+            />
+          </>
+        )}
       </div>
 
       {/* MoM comparison */}
@@ -316,7 +341,7 @@ export default function AnalyticsTab({
                     Cash Flow Trend
                   </h3>
                   <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mt-1">
-                    Income vs Expense velocity
+                    Income vs expense by month
                   </p>
                 </div>
               </div>
@@ -391,15 +416,17 @@ export default function AnalyticsTab({
                       }}
                     />
                     <Legend verticalAlign="top" height={36} iconType="circle" />
-                    <Area
-                      name="Income"
-                      type="monotone"
-                      dataKey="income"
-                      stroke={INCOME_COLOR}
-                      strokeWidth={3}
-                      fillOpacity={1}
-                      fill="url(#colorInc)"
-                    />
+                    {trackIncome && (
+                      <Area
+                        name="Income"
+                        type="monotone"
+                        dataKey="income"
+                        stroke={INCOME_COLOR}
+                        strokeWidth={3}
+                        fillOpacity={1}
+                        fill="url(#colorInc)"
+                      />
+                    )}
                     <Area
                       name="Expense"
                       type="monotone"
@@ -418,43 +445,47 @@ export default function AnalyticsTab({
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 flex flex-col relative overflow-hidden">
               <h3 className="text-xl font-black text-zinc-50 tracking-tight mb-2 flex items-center gap-2">
                 <Target className="w-5 h-5 text-accent" aria-hidden="true" />{" "}
-                Efficiency Matrix
+                Monthly Summary
               </h3>
               <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-10">
-                Strategic balance forensics
+                Averages and biggest categories
               </p>
 
               <div className="flex-1 space-y-8">
-                <div>
-                  <div className="flex justify-between items-end mb-3">
-                    <span className="text-xs font-black text-zinc-500 uppercase tracking-widest">
-                      Resources Retained
-                    </span>
-                    <span className="text-lg font-black text-zinc-50 italic">
-                      {fmt(summary.netSavings)} {sym}
-                    </span>
+                {trackIncome && (
+                  <div>
+                    <div className="flex justify-between items-end mb-3">
+                      <span className="text-xs font-black text-zinc-500 uppercase tracking-widest">
+                        Net saved
+                      </span>
+                      <span className="text-lg font-black text-zinc-50 italic">
+                        {fmt(summary.netSavings)} {sym}
+                      </span>
+                    </div>
+                    <div className="h-6 bg-zinc-950 rounded-2xl border border-zinc-800 p-1 flex">
+                      <motion.div
+                        className="bg-accent rounded-xl"
+                        initial={{ width: 0 }}
+                        animate={{
+                          width: `${Math.max(5, Math.min(100, summary.savingsRate))}%`,
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-6 bg-zinc-950 rounded-2xl border border-zinc-800 p-1 flex">
-                    <motion.div
-                      className="bg-accent rounded-xl"
-                      initial={{ width: 0 }}
-                      animate={{
-                        width: `${Math.max(5, Math.min(100, summary.savingsRate))}%`,
-                      }}
-                    />
-                  </div>
-                </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-3xl group">
-                    <p className="text-xs font-black text-zinc-600 uppercase mb-1">
-                      Avg Monthly In
-                    </p>
-                    <p className="text-xl font-black text-success tracking-tighter">
-                      {sym}
-                      {fmt(summary.totalIncome / 12)}
-                    </p>
-                  </div>
+                  {trackIncome && (
+                    <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-3xl group">
+                      <p className="text-xs font-black text-zinc-600 uppercase mb-1">
+                        Avg Monthly In
+                      </p>
+                      <p className="text-xl font-black text-success tracking-tighter">
+                        {sym}
+                        {fmt(summary.totalIncome / 12)}
+                      </p>
+                    </div>
+                  )}
                   <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-3xl group">
                     <p className="text-xs font-black text-zinc-600 uppercase mb-1">
                       Avg Monthly Out
@@ -468,7 +499,7 @@ export default function AnalyticsTab({
 
                 <div className="pt-6 border-t border-zinc-800/50">
                   <h4 className="text-xs font-black text-zinc-500 uppercase tracking-widest mb-4">
-                    Top Targets (Spending)
+                    Top categories
                   </h4>
                   <div className="space-y-4">
                     {categoryData.expense.slice(0, 3).map((item, idx) => (
@@ -510,7 +541,7 @@ export default function AnalyticsTab({
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2">
                   <Layers className="w-5 h-5 text-danger" aria-hidden="true" />{" "}
-                  Expense Forensics
+                  Expense Breakdown
                 </h3>
                 {drillCategory && (
                   <button
@@ -640,74 +671,77 @@ export default function AnalyticsTab({
             </div>
 
             {/* Income Breakdown */}
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 relative">
-              <h3 className="text-xl font-black text-zinc-50 tracking-tight mb-2 flex items-center gap-2">
-                <Layers className="w-5 h-5 text-success" aria-hidden="true" />{" "}
-                Revenue Intelligence
-              </h3>
-              <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-8">
-                Capital source diversification
-              </p>
+            {trackIncome && (
+              <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 relative">
+                <h3 className="text-xl font-black text-zinc-50 tracking-tight mb-2 flex items-center gap-2">
+                  <Layers className="w-5 h-5 text-success" aria-hidden="true" />{" "}
+                  Income Sources
+                </h3>
+                <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-8">
+                  Where income comes from
+                </p>
 
-              <div className="flex flex-col md:flex-row items-center gap-8">
-                <div className="w-full md:w-1/2 h-[250px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={categoryData.income}
-                        innerRadius={60}
-                        outerRadius={90}
-                        paddingAngle={5}
-                        dataKey="value"
-                      >
-                        {categoryData.income.map((_, index) => (
-                          <Cell
-                            key={`cell-${index}`}
-                            fill={CHART_COLORS[index % CHART_COLORS.length]}
-                            stroke="none"
+                <div className="flex flex-col md:flex-row items-center gap-8">
+                  <div className="w-full md:w-1/2 h-[250px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={categoryData.income}
+                          innerRadius={60}
+                          outerRadius={90}
+                          paddingAngle={5}
+                          dataKey="value"
+                        >
+                          {categoryData.income.map((_, index) => (
+                            <Cell
+                              key={`cell-${index}`}
+                              fill={CHART_COLORS[index % CHART_COLORS.length]}
+                              stroke="none"
+                            />
+                          ))}
+                        </Pie>
+                        <ReTooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="w-full md:w-1/2 space-y-4">
+                    {categoryData.income.slice(0, 5).map((cat, i) => (
+                      <div key={cat.name} className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black text-zinc-400 uppercase tracking-tighter">
+                            {cat.name}
+                          </span>
+                          <span className="text-xs font-black text-success">
+                            {summary.totalIncome > 0
+                              ? (
+                                  (cat.value / summary.totalIncome) *
+                                  100
+                                ).toFixed(0)
+                              : 0}
+                            %
+                          </span>
+                        </div>
+                        <div className="h-1 w-full bg-zinc-950 rounded-full overflow-hidden">
+                          <div
+                            className="h-full"
+                            style={{
+                              width: `${summary.totalIncome > 0 ? (cat.value / summary.totalIncome) * 100 : 0}%`,
+                              backgroundColor:
+                                CHART_COLORS[i % CHART_COLORS.length],
+                            }}
                           />
-                        ))}
-                      </Pie>
-                      <ReTooltip />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="w-full md:w-1/2 space-y-4">
-                  {categoryData.income.slice(0, 5).map((cat, i) => (
-                    <div key={cat.name} className="flex flex-col gap-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-black text-zinc-400 uppercase tracking-tighter">
-                          {cat.name}
-                        </span>
-                        <span className="text-xs font-black text-success">
-                          {summary.totalIncome > 0
-                            ? ((cat.value / summary.totalIncome) * 100).toFixed(
-                                0,
-                              )
-                            : 0}
-                          %
-                        </span>
+                        </div>
                       </div>
-                      <div className="h-1 w-full bg-zinc-950 rounded-full overflow-hidden">
-                        <div
-                          className="h-full"
-                          style={{
-                            width: `${summary.totalIncome > 0 ? (cat.value / summary.totalIncome) * 100 : 0}%`,
-                            backgroundColor:
-                              CHART_COLORS[i % CHART_COLORS.length],
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                  {categoryData.income.length === 0 && (
-                    <p className="text-xs font-bold text-zinc-600 italic text-center py-12">
-                      Zero revenue intelligence data
-                    </p>
-                  )}
+                    ))}
+                    {categoryData.income.length === 0 && (
+                      <p className="text-xs font-bold text-zinc-600 italic text-center py-12">
+                        No income data yet
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </motion.div>
         )}
 
@@ -722,11 +756,11 @@ export default function AnalyticsTab({
             <div className="flex items-center justify-between mb-10">
               <div>
                 <h3 className="text-2xl font-black text-zinc-50 tracking-tight flex items-center gap-3">
-                  <Tag className="w-6 h-6 text-accent" aria-hidden="true" /> Tag
-                  Grid
+                  <Tag className="w-6 h-6 text-accent" aria-hidden="true" />{" "}
+                  Tags
                 </h3>
                 <p className="text-zinc-500 text-xs font-bold uppercase tracking-[0.2em] mt-2">
-                  Cross-categorical intensity mapping
+                  Amounts by tag
                 </p>
               </div>
             </div>
@@ -776,7 +810,7 @@ export default function AnalyticsTab({
               {tagData.length === 0 && (
                 <div className="col-span-full py-20 text-center border border-dashed border-zinc-800 rounded-[3rem]">
                   <p className="text-zinc-600 font-bold uppercase tracking-widest italic">
-                    Zero tag footprints detected
+                    No tagged entries yet
                   </p>
                 </div>
               )}

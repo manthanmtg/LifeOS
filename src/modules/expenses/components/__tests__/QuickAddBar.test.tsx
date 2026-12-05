@@ -4,7 +4,10 @@ import QuickAddBar from "../QuickAddBar";
 import type { ExpenseSettings } from "../types";
 
 const settings: ExpenseSettings = {
-  categories: [{ name: "Food", subcategories: [] }, { name: "Other", subcategories: [] }],
+  categories: [
+    { name: "Food", subcategories: [] },
+    { name: "Other", subcategories: [] },
+  ],
   defaultCurrency: "USD",
   defaultAccount: "UPI",
   monthlyBudget: 0,
@@ -12,6 +15,9 @@ const settings: ExpenseSettings = {
   numberFormat: "western",
   theme: "calm",
   monthStartDay: 1,
+  timezone: "",
+  trackIncome: true,
+  trackBudgets: true,
 };
 
 function renderBar(onQuickAdd: ReturnType<typeof vi.fn>) {
@@ -64,6 +70,26 @@ describe("QuickAddBar", () => {
 
     await waitFor(() => expect(onQuickAdd).toHaveBeenCalled());
     expect(onQuickAdd.mock.calls[0][0].type).toBe("income");
+  });
+
+  it("hides the income toggle when income tracking is disabled", () => {
+    const onQuickAdd = vi.fn().mockResolvedValue(true);
+    render(
+      <QuickAddBar
+        settings={{ ...settings, trackIncome: false }}
+        onQuickAdd={
+          onQuickAdd as unknown as (input: unknown) => Promise<boolean>
+        }
+        onOpenForm={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Quick add income" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Quick add expense" }),
+    ).toBeInTheDocument();
   });
 
   it("shows validation errors without calling onQuickAdd", async () => {

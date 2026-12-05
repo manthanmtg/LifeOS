@@ -37,6 +37,7 @@ export default function QuickAddBar({
     () => categoryNames(settings)[0] || "Other",
   );
   const [type, setType] = useState<"income" | "expense">("expense");
+  const trackIncome = settings.trackIncome !== false;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -111,20 +112,22 @@ export default function QuickAddBar({
           >
             <TrendingDown className="w-4 h-4" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            onClick={() => setType("income")}
-            aria-pressed={type === "income"}
-            aria-label="Quick add income"
-            className={cn(
-              "min-h-11 min-w-11 grid place-items-center rounded-lg transition-all",
-              type === "income"
-                ? "bg-zinc-800 text-success"
-                : "text-zinc-600 hover:text-zinc-400",
-            )}
-          >
-            <TrendingUp className="w-4 h-4" aria-hidden="true" />
-          </button>
+          {trackIncome && (
+            <button
+              type="button"
+              onClick={() => setType("income")}
+              aria-pressed={type === "income"}
+              aria-label="Quick add income"
+              className={cn(
+                "min-h-11 min-w-11 grid place-items-center rounded-lg transition-all",
+                type === "income"
+                  ? "bg-zinc-800 text-success"
+                  : "text-zinc-600 hover:text-zinc-400",
+              )}
+            >
+              <TrendingUp className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-[minmax(6rem,0.65fr)_minmax(8rem,1.5fr)_minmax(7rem,1fr)] gap-2">

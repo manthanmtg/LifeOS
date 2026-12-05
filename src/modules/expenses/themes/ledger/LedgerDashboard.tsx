@@ -3,8 +3,13 @@
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ThemeDashboardProps } from "../registry";
-import { currencySymbol, formatExpenseAmount, formatNumber } from "../../lib/format";
+import {
+  currencySymbol,
+  formatExpenseAmount,
+  formatNumber,
+} from "../../lib/format";
 import { periodLabel } from "../../lib/stats";
+import { resolveTimeZone } from "../../lib/timezone";
 import MonthNavigator from "../../components/MonthNavigator";
 import QuickAddBar from "../../components/QuickAddBar";
 import RecurringDueStrip from "../../components/RecurringDueStrip";
@@ -30,10 +35,16 @@ export default function LedgerDashboard({
 }: ThemeDashboardProps) {
   const sym = currencySymbol(settings.defaultCurrency);
   const fmt = (n: number) => formatNumber(n, settings.numberFormat);
+  const trackIncome = settings.trackIncome !== false;
+  const trackBudgets = settings.trackBudgets !== false;
+  const timeZone = resolveTimeZone(settings);
 
   const rows = entries
     .slice()
-    .sort((a, b) => new Date(b.payload.date).getTime() - new Date(a.payload.date).getTime())
+    .sort(
+      (a, b) =>
+        new Date(b.payload.date).getTime() - new Date(a.payload.date).getTime(),
+    )
     .slice(0, 14);
 
   const rule = "border-b border-zinc-800";
@@ -42,7 +53,13 @@ export default function LedgerDashboard({
   return (
     <div className="space-y-5">
       {/* Masthead */}
-      <div className={cn("flex flex-wrap items-end justify-between gap-3", "pb-4", rule)}>
+      <div
+        className={cn(
+          "flex flex-wrap items-end justify-between gap-3",
+          "pb-4",
+          rule,
+        )}
+      >
         <div>
           <p className={label}>{periodLabel(period)}</p>
           <p className="text-3xl font-black tracking-tight text-zinc-50 tabular-nums">
@@ -50,33 +67,69 @@ export default function LedgerDashboard({
             {fmt(stats.expense)}
           </p>
         </div>
-        <MonthNavigator period={period} onChange={onPeriodChange} variant="inline" />
+        <MonthNavigator
+          period={period}
+          onChange={onPeriodChange}
+          variant="inline"
+        />
       </div>
 
       {/* Stat strip */}
-      <div className={cn("grid grid-cols-3 divide-x divide-zinc-800", "pb-4", rule)}>
+      <div
+        className={cn(
+          "grid divide-x divide-zinc-800",
+          trackIncome ? "grid-cols-3" : "grid-cols-2",
+          "pb-4",
+          rule,
+        )}
+      >
         {[
-          { name: "Income", value: `+${sym}${fmt(stats.income)}`, tone: "text-success" },
-          { name: "Spent", value: `${sym}${fmt(stats.expense)}`, tone: "text-zinc-50" },
+          ...(trackIncome
+            ? ([
+                {
+                  name: "Income",
+                  value: `+${sym}${fmt(stats.income)}`,
+                  tone: "text-success",
+                },
+              ] as const)
+            : []),
           {
-            name: "Net",
-            value: `${stats.net >= 0 ? "+" : "−"}${sym}${fmt(Math.abs(stats.net))}`,
-            tone: stats.net >= 0 ? "text-success" : "text-danger",
+            name: "Spent",
+            value: `${sym}${fmt(stats.expense)}`,
+            tone: "text-zinc-50",
           },
+          ...(trackIncome
+            ? ([
+                {
+                  name: "Net",
+                  value: `${stats.net >= 0 ? "+" : "−"}${sym}${fmt(Math.abs(stats.net))}`,
+                  tone: stats.net >= 0 ? "text-success" : "text-danger",
+                },
+              ] as const)
+            : []),
         ].map((col) => (
           <div key={col.name} className="first:pr-4 px-4 first:pl-0 last:pr-0">
             <p className={label}>{col.name}</p>
-            <p className={cn("text-lg font-black tabular-nums tracking-tight", col.tone)}>
+            <p
+              className={cn(
+                "text-lg font-black tabular-nums tracking-tight",
+                col.tone,
+              )}
+            >
               {col.value}
             </p>
           </div>
         ))}
       </div>
 
-      <QuickAddBar settings={settings} onQuickAdd={onQuickAdd} onOpenForm={() => onEdit("")} />
+      <QuickAddBar
+        settings={settings}
+        onQuickAdd={onQuickAdd}
+        onOpenForm={() => onEdit("")}
+      />
 
       {/* Budget hairlines */}
-      {(settings.monthlyBudget > 0 || budgets.length > 0) && (
+      {trackBudgets && (settings.monthlyBudget > 0 || budgets.length > 0) && (
         <div className={cn("pb-4", rule)}>
           {settings.monthlyBudget > 0 && (
             <div className="mb-3">
@@ -92,7 +145,11 @@ export default function LedgerDashboard({
                 <div
                   className={cn(
                     "h-px",
-                    stats.budgetUsage > 100 ? "bg-danger" : stats.budgetUsage > 85 ? "bg-warning" : "bg-zinc-300",
+                    stats.budgetUsage > 100
+                      ? "bg-danger"
+                      : stats.budgetUsage > 85
+                        ? "bg-warning"
+                        : "bg-zinc-300",
                   )}
                   style={{ width: `${Math.min(stats.budgetUsage, 100)}%` }}
                 />
@@ -113,7 +170,11 @@ export default function LedgerDashboard({
                 <div
                   className={cn(
                     "h-px",
-                    b.status === "over" ? "bg-danger" : b.status === "near" ? "bg-warning" : "bg-zinc-300",
+                    b.status === "over"
+                      ? "bg-danger"
+                      : b.status === "near"
+                        ? "bg-warning"
+                        : "bg-zinc-300",
                   )}
                   style={{ width: `${Math.min(b.pct, 100)}%` }}
                 />
@@ -137,7 +198,9 @@ export default function LedgerDashboard({
             <span className={label}>Posting entries…</span>
           </div>
         ) : rows.length === 0 ? (
-          <p className={cn("py-10 text-center", label)}>No entries for this period</p>
+          <p className={cn("py-10 text-center", label)}>
+            No entries for this period
+          </p>
         ) : (
           <ul className="divide-y divide-zinc-800/50">
             {rows.map((e) => {
@@ -149,7 +212,7 @@ export default function LedgerDashboard({
                 >
                   <span className="text-xs text-zinc-600 tabular-nums pt-0.5">
                     {new Date(e.payload.date).toLocaleDateString(undefined, {
-                      timeZone: "UTC",
+                      timeZone,
                       month: "short",
                       day: "numeric",
                     })}
@@ -164,7 +227,9 @@ export default function LedgerDashboard({
                     </span>
                     <span className="text-xs uppercase tracking-widest text-zinc-600">
                       {e.payload.category}
-                      {e.payload.subcategory ? ` › ${e.payload.subcategory}` : ""}
+                      {e.payload.subcategory
+                        ? ` › ${e.payload.subcategory}`
+                        : ""}
                       {e.payload.merchant ? ` · ${e.payload.merchant}` : ""}
                     </span>
                   </button>
@@ -176,7 +241,11 @@ export default function LedgerDashboard({
                       )}
                     >
                       {isIncome ? "+" : ""}
-                      {formatExpenseAmount(e.payload.amount, e.payload.currency || "USD", settings.numberFormat)}
+                      {formatExpenseAmount(
+                        e.payload.amount,
+                        e.payload.currency || "USD",
+                        settings.numberFormat,
+                      )}
                     </span>
                     <button
                       type="button"
@@ -203,7 +272,10 @@ export default function LedgerDashboard({
           ) : (
             <ul className="divide-y divide-zinc-800/50">
               {wallets.map((w) => (
-                <li key={w.name} className="flex justify-between py-1.5 text-xs">
+                <li
+                  key={w.name}
+                  className="flex justify-between py-1.5 text-xs"
+                >
                   <span className="font-bold text-zinc-400">{w.name}</span>
                   <span
                     className={cn(

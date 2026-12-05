@@ -1,4 +1,5 @@
 import type { Expense, ExpenseSettings } from "../components/types";
+import { isValidTimeZone, zonedParts, zonedTimeToUtc } from "./timezone";
 
 export interface Period {
   year: number;
@@ -51,21 +52,47 @@ export interface BudgetProgress {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Shift a date into the billing period it belongs to, honoring monthStartDay. */
-export function toPeriod(dateISO: string, monthStartDay = 1): Period {
+interface DateParts {
+  year: number;
+  month: number; // 0-11
+  day: number;
+}
+
+/**
+ * Calendar parts of a stored ISO instant. With a `timeZone` the instant is
+ * read in that zone; without one the legacy UTC reading is preserved.
+ */
+function partsFor(dateISO: string, timeZone?: string): DateParts {
+  if (timeZone && isValidTimeZone(timeZone)) {
+    const p = zonedParts(dateISO, timeZone);
+    return { year: p.year, month: p.month, day: p.day };
+  }
   const d = new Date(dateISO);
-  if (Number.isNaN(d.getTime())) return { year: 1970, month: 0 };
-  const day = d.getUTCDate();
-  let year = d.getUTCFullYear();
-  let month = d.getUTCMonth();
+  if (Number.isNaN(d.getTime())) return { year: 1970, month: 0, day: 1 };
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth(),
+    day: d.getUTCDate(),
+  };
+}
+
+/** Shift a date into the billing period it belongs to, honoring monthStartDay. */
+export function toPeriod(
+  dateISO: string,
+  monthStartDay = 1,
+  timeZone?: string,
+): Period {
+  const { year, month, day } = partsFor(dateISO, timeZone);
+  let periodYear = year;
+  let periodMonth = month;
   if (day < monthStartDay) {
-    month -= 1;
-    if (month < 0) {
-      month = 11;
-      year -= 1;
+    periodMonth -= 1;
+    if (periodMonth < 0) {
+      periodMonth = 11;
+      periodYear -= 1;
     }
   }
-  return { year, month };
+  return { year: periodYear, month: periodMonth };
 }
 
 export function samePeriod(a: Period, b: Period): boolean {
@@ -100,9 +127,10 @@ export function entriesInPeriod(
   expenses: Expense[],
   period: Period,
   monthStartDay = 1,
+  timeZone?: string,
 ): Expense[] {
   return expenses.filter((e) =>
-    samePeriod(toPeriod(e.payload.date, monthStartDay), period),
+    samePeriod(toPeriod(e.payload.date, monthStartDay, timeZone), period),
   );
 }
 
@@ -117,10 +145,16 @@ export function computePeriodStats(
   period: Period,
   settings: ExpenseSettings,
   today: Date = new Date(),
+  timeZone?: string,
 ): PeriodStats {
   const monthStartDay = settings.monthStartDay || 1;
-  const current = entriesInPeriod(expenses, period, monthStartDay);
-  const prev = entriesInPeriod(expenses, previousPeriod(period), monthStartDay);
+  const current = entriesInPeriod(expenses, period, monthStartDay, timeZone);
+  const prev = entriesInPeriod(
+    expenses,
+    previousPeriod(period),
+    monthStartDay,
+    timeZone,
+  );
 
   const income = sumType(current, "income");
   const expense = sumType(current, "expense");
@@ -129,13 +163,30 @@ export function computePeriodStats(
   const net = income - expense;
   const prevNet = prevIncome - prevExpense;
 
-  const periodStart = Date.UTC(period.year, period.month, monthStartDay);
-  const periodEnd = Date.UTC(period.year, period.month + 1, monthStartDay);
-  const todayStart = Date.UTC(
-    today.getUTCFullYear(),
-    today.getUTCMonth(),
-    today.getUTCDate(),
-  );
+  let periodStart: number;
+  let periodEnd: number;
+  let todayStart: number;
+  if (timeZone && isValidTimeZone(timeZone)) {
+    const startISO = (year: number, month0: number) =>
+      zonedTimeToUtc(
+        `${year}-${String(month0 + 1).padStart(2, "0")}-${String(monthStartDay).padStart(2, "0")}T00:00`,
+        timeZone,
+      );
+    periodStart = Date.parse(startISO(period.year, period.month));
+    // month0+1 may be 12/13 — Date.UTC-style normalization inside the
+    // parser rolls it over to the next year's correct month.
+    periodEnd = Date.parse(startISO(period.year, period.month + 1));
+    const todayParts = partsFor(today.toISOString(), timeZone);
+    todayStart = Date.parse(startISO(todayParts.year, todayParts.month));
+  } else {
+    periodStart = Date.UTC(period.year, period.month, monthStartDay);
+    periodEnd = Date.UTC(period.year, period.month + 1, monthStartDay);
+    todayStart = Date.UTC(
+      today.getUTCFullYear(),
+      today.getUTCMonth(),
+      today.getUTCDate(),
+    );
+  }
   const daysElapsed = Math.max(
     1,
     (Math.min(todayStart, periodEnd) - periodStart) / DAY_MS,
@@ -244,6 +295,7 @@ export function annualMonthlyBreakdown(
   expenses: Expense[],
   year: number,
   monthStartDay = 1,
+  timeZone?: string,
 ): MonthBreakdown[] {
   const months: MonthBreakdown[] = Array.from({ length: 12 }, (_, i) => ({
     name: new Date(year, i, 1).toLocaleString("default", { month: "short" }),
@@ -256,7 +308,7 @@ export function annualMonthlyBreakdown(
     // monthStartDay ≠ 1. Entries belonging to a period that starts in this
     // year are counted here, even if the entry's date spills into a
     // neighboring calendar month.
-    const period = toPeriod(e.payload.date, monthStartDay);
+    const period = toPeriod(e.payload.date, monthStartDay, timeZone);
     if (period.year !== year) continue;
     if ((e.payload.type || "expense") === "income") {
       months[period.month].income += e.payload.amount;
@@ -274,6 +326,7 @@ export function budgetProgress(
   entries: Expense[],
   settings: ExpenseSettings,
 ): BudgetProgress[] {
+  if (settings.trackBudgets === false) return [];
   return settings.categories
     .filter((c) => (settings.categoryBudgets[c.name] || 0) > 0)
     .map((c) => {
@@ -300,10 +353,11 @@ export function budgetProgress(
 export function availableYears(
   expenses: Expense[],
   monthStartDay = 1,
+  timeZone?: string,
 ): number[] {
   const years = new Set<number>([new Date().getFullYear()]);
   for (const e of expenses) {
-    const period = toPeriod(e.payload.date, monthStartDay);
+    const period = toPeriod(e.payload.date, monthStartDay, timeZone);
     if (!Number.isNaN(period.year)) years.add(period.year);
   }
   return [...years].sort((a, b) => b - a);

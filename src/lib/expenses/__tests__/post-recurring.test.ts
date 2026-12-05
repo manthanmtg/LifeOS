@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { ObjectId, type Db } from "mongodb";
 import { describe, expect, it, vi } from "vitest";
+import type { z } from "zod";
 import {
   EXPENSE_SCHEDULE_TYPE,
   ExpenseScheduleInputSchema,
@@ -9,7 +10,7 @@ import { matches } from "@/lib/cli/__tests__/mongo-mock";
 import type { ScheduleDocument } from "../schedules";
 import { postRecurringExpenses } from "../post-recurring";
 
-const input = {
+const input: z.input<typeof ExpenseScheduleInputSchema> = {
   description: "Internet",
   amount: 49,
   currency: "USD",
@@ -20,14 +21,17 @@ const input = {
   active: true,
 };
 
-function fixture() {
+function fixture(overrides: Partial<typeof input> = {}) {
   const doc: ScheduleDocument = {
     _id: new ObjectId(),
     module_type: EXPENSE_SCHEDULE_TYPE,
     updated_at: "2026-01-01T00:00:00.000Z",
     created_at: "2026-01-01T00:00:00.000Z",
     is_public: false,
-    payload: { ...ExpenseScheduleInputSchema.parse(input), billing_day: 31 },
+    payload: {
+      ...ExpenseScheduleInputSchema.parse({ ...input, ...overrides }),
+      billing_day: 31,
+    },
   };
   const posted = new Map<string, Record<string, unknown>>();
   const advance = vi.fn((nextDate: string) => {
@@ -85,6 +89,29 @@ describe("native expense schedules", () => {
       ExpenseScheduleInputSchema.safeParse({ ...input, billing_day: 31 })
         .success,
     ).toBe(false);
+    // Subcategory is optional but must be non-empty when present.
+    expect(
+      ExpenseScheduleInputSchema.safeParse({
+        ...input,
+        subcategory: "Internet",
+      }).success,
+    ).toBe(true);
+    expect(
+      ExpenseScheduleInputSchema.safeParse({ ...input, subcategory: "" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("carries the schedule's subcategory into posted ledger entries", async () => {
+    const { db, posted } = fixture({ subcategory: "Internet" });
+    await postRecurringExpenses(db, new Date("2026-03-31T12:00:00Z"));
+    const payloads = [...posted.values()].map(({ payload }) => payload) as Array<
+      Record<string, unknown>
+    >;
+    expect(payloads.length).toBeGreaterThan(0);
+    for (const payload of payloads) {
+      expect(payload.subcategory).toBe("Internet");
+    }
   });
 
   it("posts each month-end once across simultaneous browser and CLI runs", async () => {

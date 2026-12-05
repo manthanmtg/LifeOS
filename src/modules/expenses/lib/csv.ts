@@ -1,4 +1,8 @@
-import type { Expense, ExpenseSettings, ExpenseType } from "../components/types";
+import type {
+  Expense,
+  ExpenseSettings,
+  ExpenseType,
+} from "../components/types";
 import { ACCOUNTS, type AccountName } from "./format";
 
 /**
@@ -184,7 +188,8 @@ export function parseExpensesCsv(
     }
 
     const description = get(idx.description);
-    if (description.length < 2) errors.push("Description must be at least 2 characters");
+    if (description.length < 2)
+      errors.push("Description must be at least 2 characters");
 
     if (errors.length > 0) {
       invalid.push({ rowNumber, errors });
@@ -197,7 +202,8 @@ export function parseExpensesCsv(
       .toUpperCase()
       .slice(0, 3);
     const category = get(idx.category) || "Other";
-    const account = matchAccount(get(idx.account)) ?? settings.defaultAccount ?? "UPI";
+    const account =
+      matchAccount(get(idx.account)) ?? settings.defaultAccount ?? "UPI";
     const subcategory = get(idx.subcategory);
     const merchant = get(idx.merchant);
     const receipt = get(idx.receipt);
@@ -218,7 +224,9 @@ export function parseExpensesCsv(
       tags,
       date: dateIso as string,
       type,
-      ...(receipt && /^https?:\/\//.test(receipt) ? { receipt_url: receipt } : {}),
+      ...(receipt && /^https?:\/\//.test(receipt)
+        ? { receipt_url: receipt }
+        : {}),
     });
   });
 

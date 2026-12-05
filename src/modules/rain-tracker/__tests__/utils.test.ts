@@ -130,7 +130,7 @@ describe("rain tracker utils", () => {
 
     expect(visible).toHaveLength(1);
     expect(visible[0]?.entry._id).toBe("entry-2");
-    expect(visible[0]?.displayAmount).toBe("8.00");
+    expect(visible[0]?.displayAmount).toBe("8 mm");
   });
 
   it("normalizes missing source labels for visible entries", () => {
@@ -172,9 +172,9 @@ describe("rain tracker utils", () => {
     expect(analytics.prevLast30).toBe(20);
     expect(analytics.maxSingle).toBe(20);
     expect(analytics.rainyDays).toBe(3);
-    expect(analytics.latestEntry?.value).toBe("12.00 mm");
-    expect(analytics.wettestMonth?.value).toBe("20.00 mm");
-    expect(analytics.wettestDay?.value).toBe("20.00 mm");
+    expect(analytics.latestEntry?.value).toBe("12 mm");
+    expect(analytics.wettestMonth?.value).toBe("20 mm");
+    expect(analytics.wettestDay?.value).toBe("20 mm");
     expect(analytics.averageRainyDay?.value).toBe("13.33 mm");
     expect(analytics.drySpell?.value).toBe("9 days");
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -32,6 +32,7 @@ import {
   type ParsedExpenseRow,
 } from "../lib/csv";
 import { formatExpenseAmount, getCategoryColor, ACCOUNTS } from "../lib/format";
+import { resolveTimeZone } from "../lib/timezone";
 import ExpenseForm from "../components/ExpenseForm";
 import ConfirmDialog from "../components/ConfirmDialog";
 
@@ -56,8 +57,16 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
     deleteExpense,
   } = data;
 
+  const trackIncome = settings.trackIncome !== false;
+  const timeZone = resolveTimeZone(settings);
   const { filters, setFilter, clearAll, activeCount, filtered } =
     useExpenseFilters(expenses);
+
+  // Income entries no longer exist in the list when tracking is disabled —
+  // drop a stale "type: income" filter so the ledger can't stay empty.
+  useEffect(() => {
+    if (!trackIncome && filters.type !== "all") setFilter("type", "all");
+  }, [trackIncome, filters.type, setFilter]);
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
@@ -105,7 +114,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
       setFilter(key, value);
       setPage(1);
     },
-    [setFilter],
+    [setFilter, setPage],
   );
 
   const handlePreviewImport = (text: string) => {
@@ -373,20 +382,27 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
-          <SelectFilter
-            id="ledger-type"
-            label="Type"
-            value={filters.type}
-            onChange={(v) =>
-              setFilterAndResetPage("type", v as ExpenseFilterState["type"])
-            }
-            options={[
-              ["all", "All types"],
-              ["expense", "Expense"],
-              ["income", "Income"],
-            ]}
-          />
+        <div
+          className={cn(
+            "grid grid-cols-2 gap-2 md:grid-cols-3",
+            trackIncome ? "xl:grid-cols-5" : "xl:grid-cols-4",
+          )}
+        >
+          {trackIncome && (
+            <SelectFilter
+              id="ledger-type"
+              label="Type"
+              value={filters.type}
+              onChange={(v) =>
+                setFilterAndResetPage("type", v as ExpenseFilterState["type"])
+              }
+              options={[
+                ["all", "All types"],
+                ["expense", "Expense"],
+                ["income", "Income"],
+              ]}
+            />
+          )}
           <SelectFilter
             id="ledger-category"
             label="Category"
@@ -545,7 +561,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
                   >
                     <span className="shrink-0 text-xs tabular-nums text-zinc-400 sm:w-20">
                       {new Date(e.payload.date).toLocaleDateString(undefined, {
-                        timeZone: "UTC",
+                        timeZone,
                       })}
                     </span>
                     <div className="w-full min-w-0">

@@ -47,6 +47,15 @@ export interface ExpenseSettings {
   theme: ExpenseThemeId;
   monthStartDay: number;
   /**
+   * IANA timezone used to interpret entry times and group days/months.
+   * Empty string means "use the device timezone".
+   */
+  timezone: string;
+  /** When false, income entries are hidden and new ones cannot be created. */
+  trackIncome: boolean;
+  /** When false, budget UI (monthly + per-category) is hidden everywhere. */
+  trackBudgets: boolean;
+  /**
    * Highest CATEGORY_SEED_REV whose default categories were merged into
    * `categories`. Absent (treated as 0) in settings saved before the
    * migration existed; bumped automatically on the next load.

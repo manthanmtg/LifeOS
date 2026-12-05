@@ -1038,10 +1038,15 @@ export async function GET(request: Request) {
 
       case "expense": {
         const now = new Date(nowRef);
+        // Income entries are never spending — exclude them from totals so
+        // the "spent this month" widget stays meaningful with income on.
+        const spendingDocs = docs.filter(
+          (doc) => doc.payload.type !== "income",
+        );
         const thisMonth: typeof docs = [];
         const lastMonth: typeof docs = [];
 
-        for (const doc of docs) {
+        for (const doc of spendingDocs) {
           const d = new Date(doc.payload.date);
           if (
             d.getMonth() === now.getMonth() &&

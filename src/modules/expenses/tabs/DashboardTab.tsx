@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { DashboardTabProps } from "../components/types";
 import { useExpenseStats } from "../hooks/useExpenseStats";
 import { toPeriod, type Period } from "../lib/stats";
+import { resolveTimeZone } from "../lib/timezone";
 import type { ExpenseScheduleRecord } from "@/lib/expenses/schedules";
 import type { QuickAddInput, RecurringDueItem } from "../themes/registry";
 import { THEMES } from "../themes/registry";
@@ -23,9 +24,20 @@ export default function DashboardTab({
 }: DashboardTabProps) {
   const { expenses, loading, refetch, createExpense, deleteExpense } = data;
 
+  // Entries are bucketed into billing periods in the configured timezone.
+  const timeZone = resolveTimeZone(settings);
+  const monthStartDay = settings.monthStartDay;
   const [period, setPeriod] = useState<Period>(() =>
-    toPeriod(new Date().toISOString(), settings.monthStartDay),
+    toPeriod(new Date().toISOString(), monthStartDay, timeZone),
   );
+  // Re-anchor the period when the timezone or billing-month setting changes
+  // (adjusting state during render — no effect needed).
+  const anchor = `${monthStartDay}|${timeZone}`;
+  const [lastAnchor, setLastAnchor] = useState(anchor);
+  if (lastAnchor !== anchor) {
+    setLastAnchor(anchor);
+    setPeriod(toPeriod(new Date().toISOString(), monthStartDay, timeZone));
+  }
   const statsBundle = useExpenseStats(expenses, settings, period);
   const [recurring, setRecurring] = useState<RecurringDueItem[]>([]);
 

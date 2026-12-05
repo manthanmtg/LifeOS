@@ -209,6 +209,7 @@ export const ExpenseScheduleInputSchema = z.strictObject({
     currency: true,
     account: true,
     category: true,
+    subcategory: true,
   }).shape,
   billing_cycle: z.enum(["daily", "weekly", "monthly", "quarterly", "yearly"]),
   next_date: z.iso.date(),

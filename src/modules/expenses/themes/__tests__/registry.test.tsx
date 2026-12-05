@@ -17,6 +17,9 @@ const settings: ExpenseSettings = {
   numberFormat: "western",
   theme: "calm",
   monthStartDay: 1,
+  timezone: "",
+  trackIncome: true,
+  trackBudgets: true,
 };
 
 const baseViewModel: ThemeDashboardProps = {

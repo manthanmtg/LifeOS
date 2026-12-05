@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CalendarClock,
   BarChart3,
@@ -75,6 +75,20 @@ export default function ExpensesAdminView() {
   const data = useExpenseData();
   const { refetch } = data;
   const sweep = useRecurringSweep(settingsLoaded);
+
+  // When income tracking is disabled, income entries are hidden entirely:
+  // ledger, dashboards and analytics only ever see expenses.
+  const visibleExpenses = useMemo(
+    () =>
+      settings.trackIncome === false
+        ? data.expenses.filter(({ payload }) => payload.type !== "income")
+        : data.expenses,
+    [data.expenses, settings.trackIncome],
+  );
+  const visibleData = useMemo(
+    () => ({ ...data, expenses: visibleExpenses }),
+    [data, visibleExpenses],
+  );
 
   useEffect(() => {
     if (sweep.result) void refetch();
@@ -218,14 +232,18 @@ export default function ExpensesAdminView() {
               className="w-full"
             >
               {activeTab === "dashboard" && (
-                <DashboardTab data={data} settings={settings} sweep={sweep} />
+                <DashboardTab
+                  data={visibleData}
+                  settings={settings}
+                  sweep={sweep}
+                />
               )}
               {activeTab === "ledger" && (
-                <LedgerTab data={data} settings={settings} />
+                <LedgerTab data={visibleData} settings={settings} />
               )}
               {activeTab === "analytics" && (
                 <AnalyticsTab
-                  expenses={data.expenses.filter(
+                  expenses={visibleExpenses.filter(
                     ({ payload }) =>
                       (payload.currency || "USD") === settings.defaultCurrency,
                   )}

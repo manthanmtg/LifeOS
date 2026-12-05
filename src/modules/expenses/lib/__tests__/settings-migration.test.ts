@@ -97,6 +97,27 @@ describe("normalizeExpenseSettings", () => {
     const settings = normalizeExpenseSettings(migrated({}) as never);
     expect(settings.defaultsMergedRev).toBe(CATEGORY_SEED_REV);
   });
+
+  it("defaults to system-timezone mode with income tracking on", () => {
+    const settings = normalizeExpenseSettings(migrated({}) as never);
+    expect(settings.timezone).toBe("");
+    expect(settings.trackIncome).toBe(true);
+  });
+
+  it("keeps a valid timezone override and disabled income tracking", () => {
+    const settings = normalizeExpenseSettings(
+      migrated({ timezone: "Asia/Kolkata", trackIncome: false }) as never,
+    );
+    expect(settings.timezone).toBe("Asia/Kolkata");
+    expect(settings.trackIncome).toBe(false);
+  });
+
+  it("drops invalid timezone overrides back to system default", () => {
+    const settings = normalizeExpenseSettings(
+      migrated({ timezone: "Mars/Olympus" }) as never,
+    );
+    expect(settings.timezone).toBe("");
+  });
 });
 
 describe("category seed merge", () => {

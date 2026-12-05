@@ -22,6 +22,7 @@ interface ExpenseSettings {
   defaultCurrency: string;
   numberFormat: NumberFormat;
   monthlyBudget: number;
+  trackBudgets?: boolean;
   [key: string]: unknown;
 }
 
@@ -69,7 +70,8 @@ export default memo(function ExpensesWidget() {
   const totalThisMonth = summary?.totalThisMonth ?? 0;
   const trend = summary?.trend ?? 0;
   const topCategory = summary?.topCategory ?? null;
-  const budget = settings.monthlyBudget || 0;
+  const budget =
+    settings.trackBudgets === false ? 0 : settings.monthlyBudget || 0;
   const budgetPercent = budget > 0 ? (totalThisMonth / budget) * 100 : 0;
   const remaining = budget - totalThisMonth;
   const topCategoryLabel = topCategory

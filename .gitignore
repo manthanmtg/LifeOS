@@ -64,3 +64,6 @@ deno.lock
 # local git worktrees
 .worktrees/
 .superpowers/
+
+# Python CLI coverage artifact
+cli/.coverage

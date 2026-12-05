@@ -68,6 +68,9 @@ export async function postRecurringExpenses(db: Db, now = new Date()) {
           description: template.description,
           account: template.account,
           category: template.category,
+          ...(template.subcategory
+            ? { subcategory: template.subcategory }
+            : {}),
           tags: ["recurring"],
           date,
           type: "expense",

@@ -42,6 +42,9 @@ const settings: ExpenseSettings = {
   numberFormat: "western",
   theme: "calm",
   monthStartDay: 1,
+  timezone: "",
+  trackIncome: true,
+  trackBudgets: true,
 };
 
 describe("toPeriod", () => {
@@ -72,6 +75,27 @@ describe("toPeriod", () => {
 
   it("falls back to epoch for invalid dates", () => {
     expect(toPeriod("not-a-date")).toEqual({ year: 1970, month: 0 });
+  });
+
+  it("reads instants in the configured timezone when given", () => {
+    // 2026-06-30T20:00Z is already July 1 in India.
+    expect(toPeriod("2026-06-30T20:00:00.000Z", 1, "Asia/Kolkata")).toEqual({
+      year: 2026,
+      month: 6,
+    });
+    // Same instant stays in June when read as UTC.
+    expect(toPeriod("2026-06-30T20:00:00.000Z")).toEqual({
+      year: 2026,
+      month: 5,
+    });
+  });
+
+  it("honors monthStartDay together with a timezone", () => {
+    // July 1 IST; with monthStartDay=5 it belongs to the June period.
+    expect(toPeriod("2026-06-30T20:00:00.000Z", 5, "Asia/Kolkata")).toEqual({
+      year: 2026,
+      month: 5,
+    });
   });
 });
 
@@ -314,5 +338,19 @@ describe("budgetProgress", () => {
       settings,
     );
     expect(progress[0].status).toBe("over");
+  });
+
+  it("returns nothing when budget tracking is disabled", () => {
+    const progress = budgetProgress(
+      [
+        entry({
+          amount: 380,
+          date: "2026-11-01T10:00:00.000Z",
+          category: "Food",
+        }),
+      ],
+      { ...settings, trackBudgets: false },
+    );
+    expect(progress).toEqual([]);
   });
 });

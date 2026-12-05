@@ -655,6 +655,47 @@ describe("GET /api/widgets/summary", () => {
     });
   });
 
+  it("excludes income entries from the expense widget totals", async () => {
+    mockCollection().toArray.mockResolvedValue([
+      {
+        payload: {
+          amount: 50,
+          category: "Food",
+          date: "2026-04-10T00:00:00.000Z",
+          type: "expense",
+        },
+      },
+      {
+        payload: {
+          amount: 500,
+          category: "Salary",
+          date: "2026-04-05T00:00:00.000Z",
+          type: "income",
+        },
+      },
+      {
+        payload: {
+          amount: 100,
+          category: "Food",
+          date: "2026-03-10T00:00:00.000Z",
+          type: "expense",
+        },
+      },
+    ]);
+
+    const request = createRequest(
+      "http://localhost/api/widgets/summary?module_type=expense",
+    );
+    const response = await GET(request);
+
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    // Only the 50 expense counts toward "spent this month" — the 500
+    // income entry is not spending.
+    expect(data.totalThisMonth).toBe(50);
+    expect(data.topCategory).toEqual(["Food", 50]);
+  });
+
   it("returns basic summary for unknown module type", async () => {
     mockCollection().toArray.mockResolvedValue([{ _id: "1" }, { _id: "2" }]);
 

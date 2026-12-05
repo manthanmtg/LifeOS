@@ -13,6 +13,9 @@ const settings: ExpenseSettings = {
   numberFormat: "indian",
   theme: "calm",
   monthStartDay: 1,
+  timezone: "UTC",
+  trackIncome: true,
+  trackBudgets: true,
 };
 
 describe("ExpenseForm", () => {

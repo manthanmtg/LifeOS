@@ -200,8 +200,8 @@ describe("RainTrackerAdminView", () => {
     expect(screen.getAllByText("South Side").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Main veggie patch").length).toBeGreaterThan(0);
 
-    // Check if entry amount is displayed (15mm)
-    expect(screen.getAllByText("15.00").length).toBeGreaterThan(0);
+    // Check if entry amount is displayed (15 mm)
+    expect(screen.getAllByText("15 mm").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Heavy downpour").length).toBeGreaterThan(0);
 
     fireEvent.change(

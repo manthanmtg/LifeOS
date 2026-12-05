@@ -5,7 +5,11 @@ import { CalendarClock, Plus } from "lucide-react";
 import { ContentListSkeleton } from "@/components/ui/Skeletons";
 import type { ExpenseScheduleRecord } from "@/lib/expenses/schedules";
 import { ACCOUNTS, CURRENCIES } from "../lib/format";
-import { categoryNames, type ExpenseSettings } from "../components/types";
+import {
+  categoryNames,
+  subcategoriesFor,
+  type ExpenseSettings,
+} from "../components/types";
 
 const field =
   "min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-zinc-100";
@@ -61,11 +65,13 @@ export default function SchedulesTab({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    const input = {
+    const input: Record<string, unknown> = {
       ...Object.fromEntries(values),
       amount: Number(values.get("amount")),
       active: values.has("active"),
     };
+    // Empty subcategory means "none" — omit it instead of sending "".
+    if (!input.subcategory) delete input.subcategory;
     const record = editing === "new" ? null : editing;
     setBusy(true);
     setError("");
@@ -87,7 +93,11 @@ export default function SchedulesTab({
         const fresh = await refresh();
         if (fresh) {
           const latest = fresh.find(({ id }) => record.id === id);
-          setEditing(latest?.posting_pending ? null : (latest ?? null));
+          openEditor(
+            latest?.posting_pending
+              ? null
+              : (latest ?? null),
+          );
           setError(
             latest?.posting_pending
               ? "This schedule has pending entries. Post due entries before editing it."
@@ -124,6 +134,21 @@ export default function SchedulesTab({
     ...categoryNames(settings),
     ...(record ? [record.category] : []),
   ]);
+  // The subcategory list follows the currently chosen category. Editing keeps
+  // the record's own category/subcategory even when settings no longer list it.
+  const [formCategory, setFormCategory] = useState("");
+  const categoryValue = formCategory || record?.category || [...categories][0];
+  const subcategoryOptions = [
+    ...new Set([
+      ...subcategoriesFor(settings, categoryValue),
+      ...(record?.subcategory ? [record.subcategory] : []),
+    ]),
+  ];
+
+  function openEditor(value: ExpenseScheduleRecord | "new" | null) {
+    setFormCategory("");
+    setEditing(value);
+  }
 
   return (
     <section className="space-y-5">
@@ -148,7 +173,7 @@ export default function SchedulesTab({
           <button
             className={`${button} border-accent/40 bg-accent/15 text-accent`}
             disabled={busy || !!editing}
-            onClick={() => setEditing("new")}
+            onClick={() => openEditor("new")}
           >
             <Plus size={16} aria-hidden="true" /> New schedule
           </button>
@@ -223,8 +248,24 @@ export default function SchedulesTab({
               className={field}
               name="category"
               defaultValue={record?.category}
+              value={formCategory ? formCategory : undefined}
+              onChange={(e) => setFormCategory(e.target.value)}
             >
               {[...categories].map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm">
+            Subcategory
+            <select
+              className={field}
+              name="subcategory"
+              defaultValue={record?.subcategory ?? ""}
+              key={categoryValue}
+            >
+              <option value="">None</option>
+              {subcategoryOptions.map((value) => (
                 <option key={value}>{value}</option>
               ))}
             </select>
@@ -280,7 +321,7 @@ export default function SchedulesTab({
               className={button}
               type="button"
               disabled={busy}
-              onClick={() => setEditing(null)}
+              onClick={() => openEditor(null)}
             >
               Cancel
             </button>
@@ -327,6 +368,8 @@ export default function SchedulesTab({
                       ? "Active"
                       : "Paused"}{" "}
                   · {schedule.billing_cycle} · {schedule.next_date} ·{" "}
+                  {schedule.category}
+                  {schedule.subcategory ? ` · ${schedule.subcategory}` : ""} ·{" "}
                   {schedule.account}
                 </p>
               </div>
@@ -340,7 +383,7 @@ export default function SchedulesTab({
                 <button
                   className={button}
                   disabled={busy || !!editing || schedule.posting_pending}
-                  onClick={() => setEditing(schedule)}
+                  onClick={() => openEditor(schedule)}
                 >
                   Edit<span className="sr-only"> {schedule.description}</span>
                 </button>

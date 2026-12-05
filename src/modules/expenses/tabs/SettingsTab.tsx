@@ -18,6 +18,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ExpenseSettings, CategoryConfig, Expense } from "../components/types";
 import { THEME_LABELS } from "../themes/registry";
 import { CURRENCIES, ACCOUNTS } from "../lib/format";
+import {
+  resolveTimeZone,
+  systemTimeZone,
+  timeZoneOptions,
+} from "../lib/timezone";
 import ConfirmDialog from "../components/ConfirmDialog";
 
 interface SettingsTabProps {
@@ -37,6 +42,8 @@ export default function SettingsTab({
   const [pendingDeleteCategory, setPendingDeleteCategory] = useState<
     string | null
   >(null);
+  const timeZones = useMemo(() => timeZoneOptions(), []);
+  const systemTz = systemTimeZone();
 
   const handleUpdate = async (updates: Partial<ExpenseSettings>) => {
     setSaving(true);
@@ -109,16 +116,13 @@ export default function SettingsTab({
 
   return (
     <div className="space-y-8">
-      {/* Theme picker */}
+      {/* Theme picker — compact segmented control */}
       <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
-        <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2 mb-2">
-          <Palette className="w-5 h-5 text-accent" aria-hidden="true" /> Theme
+        <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
+          <Palette className="w-4 h-4 text-accent" aria-hidden="true" /> Theme
         </h3>
-        <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-6">
-          Switch the dashboard look anytime
-        </p>
         <div
-          className="grid grid-cols-1 md:grid-cols-3 gap-4"
+          className="mt-3 inline-flex flex-wrap gap-1 p-1 bg-zinc-950 border border-zinc-800 rounded-xl"
           role="radiogroup"
           aria-label="Dashboard theme"
         >
@@ -131,32 +135,16 @@ export default function SettingsTab({
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  title={THEME_LABELS[id].description}
                   onClick={() => handleUpdate({ theme: id })}
                   className={cn(
-                    "text-left p-5 rounded-2xl border transition-all",
+                    "px-3 py-2 rounded-lg text-xs font-bold transition-all",
                     active
-                      ? "bg-accent/10 border-accent shadow-lg shadow-accent/10"
-                      : "bg-zinc-950/50 border-zinc-800 hover:border-zinc-700",
+                      ? "bg-zinc-800 text-zinc-50"
+                      : "text-zinc-500 hover:text-zinc-300",
                   )}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <span
-                      className={cn(
-                        "text-sm font-black uppercase tracking-widest",
-                        active ? "text-accent" : "text-zinc-300",
-                      )}
-                    >
-                      {THEME_LABELS[id].label}
-                    </span>
-                    {active && (
-                      <span className="text-xs font-black uppercase tracking-widest text-accent">
-                        Active
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-zinc-500">
-                    {THEME_LABELS[id].description}
-                  </p>
+                  {THEME_LABELS[id].label}
                 </button>
               );
             },
@@ -172,7 +160,7 @@ export default function SettingsTab({
             Categories &amp; Subcategories
           </h3>
           <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-8">
-            Hierarchical classification system
+            Group entries with optional subcategories
           </p>
 
           <div className="flex gap-3 mb-6">
@@ -242,82 +230,127 @@ export default function SettingsTab({
         <div className="space-y-8">
           {/* Budgets */}
           <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 space-y-6">
-            <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
-              <Target className="w-4 h-4 text-accent" aria-hidden="true" />{" "}
-              Budgets
-            </h3>
-            <div>
-              <label
-                htmlFor="overall-budget"
-                className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1"
-              >
-                Overall Monthly Budget
-              </label>
-              <input
-                id="overall-budget"
-                type="number"
-                min="0"
-                value={settings.monthlyBudget}
-                onChange={(e) =>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
+                <Target className="w-4 h-4 text-accent" aria-hidden="true" />{" "}
+                Budgets
+              </h3>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.trackBudgets !== false}
+                aria-label="Track budgets"
+                onClick={() =>
                   handleUpdate({
-                    monthlyBudget: parseFloat(e.target.value) || 0,
+                    trackBudgets: settings.trackBudgets === false,
                   })
                 }
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
-              />
+                className={cn(
+                  "flex items-center gap-2 px-3 py-1.5 bg-zinc-950 border rounded-xl text-xs font-bold transition-all cursor-pointer",
+                  settings.trackBudgets !== false
+                    ? "border-success/40 text-success"
+                    : "border-zinc-800 text-zinc-500 hover:text-zinc-300",
+                )}
+              >
+                <span
+                  className={cn(
+                    "relative h-4 w-7 shrink-0 rounded-full transition-colors",
+                    settings.trackBudgets !== false
+                      ? "bg-success/40"
+                      : "bg-zinc-700",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "absolute top-0.5 h-3 w-3 rounded-full bg-zinc-50 transition-all",
+                      settings.trackBudgets !== false ? "left-3.5" : "left-0.5",
+                    )}
+                  />
+                </span>
+                {settings.trackBudgets !== false ? "On" : "Off"}
+              </button>
             </div>
-
-            <div className="space-y-3">
-              <p className="text-xs font-black uppercase tracking-widest text-zinc-600 px-1">
-                Per-category budgets
+            {settings.trackBudgets === false && (
+              <p className="text-xs text-zinc-500">
+                Budget tracking is off — budget cards are hidden across the
+                dashboard, analytics and widget. Saved budgets are kept.
               </p>
-              {settings.categories.map((c) => (
-                <div key={c.name} className="flex items-center gap-3">
-                  <span className="flex-1 text-xs font-bold text-zinc-400 truncate">
-                    {c.name}
-                  </span>
-                  <label className="sr-only" htmlFor={`budget-${c.name}`}>
-                    Budget for {c.name}
+            )}
+            {settings.trackBudgets !== false && (
+              <>
+                <div>
+                  <label
+                    htmlFor="overall-budget"
+                    className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1"
+                  >
+                    Overall Monthly Budget
                   </label>
                   <input
-                    id={`budget-${c.name}`}
+                    id="overall-budget"
                     type="number"
                     min="0"
-                    value={settings.categoryBudgets[c.name] ?? ""}
+                    value={settings.monthlyBudget}
                     onChange={(e) =>
                       handleUpdate({
-                        categoryBudgets: {
-                          ...settings.categoryBudgets,
-                          [c.name]: parseFloat(e.target.value) || 0,
-                        },
+                        monthlyBudget: parseFloat(e.target.value) || 0,
                       })
                     }
-                    placeholder="0"
-                    className="w-28 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
                   />
                 </div>
-              ))}
-              {settings.monthlyBudget > 0 &&
-                (() => {
-                  const total = Object.values(settings.categoryBudgets).reduce(
-                    (s, n) => s + n,
-                    0,
-                  );
-                  const pct = Math.round(
-                    (total / settings.monthlyBudget) * 100,
-                  );
-                  return (
-                    <p
-                      className={cn(
-                        "text-xs font-black uppercase tracking-widest",
-                        pct > 100 ? "text-warning" : "text-zinc-600",
-                      )}
-                    >
-                      {pct}% of monthly budget allocated to categories
-                    </p>
-                  );
-                })()}
-            </div>
+
+                <div className="space-y-3">
+                  <p className="text-xs font-black uppercase tracking-widest text-zinc-600 px-1">
+                    Per-category budgets
+                  </p>
+                  {settings.categories.map((c) => (
+                    <div key={c.name} className="flex items-center gap-3">
+                      <span className="flex-1 text-xs font-bold text-zinc-400 truncate">
+                        {c.name}
+                      </span>
+                      <label className="sr-only" htmlFor={`budget-${c.name}`}>
+                        Budget for {c.name}
+                      </label>
+                      <input
+                        id={`budget-${c.name}`}
+                        type="number"
+                        min="0"
+                        value={settings.categoryBudgets[c.name] ?? ""}
+                        onChange={(e) =>
+                          handleUpdate({
+                            categoryBudgets: {
+                              ...settings.categoryBudgets,
+                              [c.name]: parseFloat(e.target.value) || 0,
+                            },
+                          })
+                        }
+                        placeholder="0"
+                        className="w-28 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
+                      />
+                    </div>
+                  ))}
+                  {settings.monthlyBudget > 0 &&
+                    (() => {
+                      const total = Object.values(
+                        settings.categoryBudgets,
+                      ).reduce((s, n) => s + n, 0);
+                      const pct = Math.round(
+                        (total / settings.monthlyBudget) * 100,
+                      );
+                      return (
+                        <p
+                          className={cn(
+                            "text-xs font-black uppercase tracking-widest",
+                            pct > 100 ? "text-warning" : "text-zinc-600",
+                          )}
+                        >
+                          {pct}% of monthly budget allocated to categories
+                        </p>
+                      );
+                    })()}
+                </div>
+              </>
+            )}
           </section>
 
           {/* General */}
@@ -411,6 +444,77 @@ export default function SettingsTab({
                 }
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
               />
+            </div>
+
+            <div>
+              <span className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1">
+                Track Income
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.trackIncome !== false}
+                aria-label="Track income"
+                onClick={() =>
+                  handleUpdate({ trackIncome: settings.trackIncome === false })
+                }
+                className={cn(
+                  "w-full flex items-center justify-between gap-3 bg-zinc-950 border rounded-2xl px-4 py-3 text-sm font-bold transition-all cursor-pointer",
+                  settings.trackIncome !== false
+                    ? "border-success/40 text-success"
+                    : "border-zinc-800 text-zinc-500 hover:text-zinc-300",
+                )}
+              >
+                <span>
+                  {settings.trackIncome !== false
+                    ? "Income tracking on"
+                    : "Expenses only"}
+                </span>
+                <span
+                  className={cn(
+                    "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                    settings.trackIncome !== false
+                      ? "bg-success/40"
+                      : "bg-zinc-700",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "absolute top-0.5 h-4 w-4 rounded-full bg-zinc-50 transition-all",
+                      settings.trackIncome !== false ? "left-4" : "left-0.5",
+                    )}
+                  />
+                </span>
+              </button>
+              <p className="mt-1 px-1 text-xs font-bold uppercase tracking-widest text-zinc-600">
+                When off, income entries are hidden and can&apos;t be added
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="expense-timezone"
+                className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1"
+              >
+                Timezone
+              </label>
+              <select
+                id="expense-timezone"
+                value={settings.timezone}
+                onChange={(e) => handleUpdate({ timezone: e.target.value })}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-4 py-3 text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all cursor-pointer"
+              >
+                <option value="">System default ({systemTz})</option>
+                {timeZones.map((tz) => (
+                  <option key={tz} value={tz}>
+                    {tz}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 px-1 text-xs font-bold uppercase tracking-widest text-zinc-600">
+                Used for entry times and day/month grouping — currently{" "}
+                {resolveTimeZone(settings)}
+              </p>
             </div>
 
             <div>

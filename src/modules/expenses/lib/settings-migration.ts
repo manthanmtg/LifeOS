@@ -27,6 +27,9 @@ export const DEFAULT_EXPENSE_SETTINGS: ExpenseSettings = {
   numberFormat: "western",
   theme: "calm",
   monthStartDay: 1,
+  timezone: "",
+  trackIncome: true,
+  trackBudgets: true,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,6 +106,19 @@ function normalizeNumberFormat(raw: unknown): "western" | "indian" {
 function normalizeMonthStartDay(raw: unknown): number {
   const n = Math.round(Number(raw));
   return Number.isFinite(n) && n >= 1 && n <= 28 ? n : 1;
+}
+
+/** Keep valid IANA timezone strings; anything else means "system default". */
+function normalizeTimeZone(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: trimmed });
+    return trimmed;
+  } catch {
+    return "";
+  }
 }
 
 function normalizeCategoryBudgets(raw: unknown): Record<string, number> {
@@ -200,6 +216,9 @@ export function normalizeExpenseSettings(
     numberFormat: normalizeNumberFormat(raw.numberFormat),
     theme: normalizeTheme(raw.theme),
     monthStartDay: normalizeMonthStartDay(raw.monthStartDay),
+    timezone: normalizeTimeZone(raw.timezone),
+    trackIncome: raw.trackIncome !== false,
+    trackBudgets: raw.trackBudgets !== false,
     defaultsMergedRev,
   };
 }

@@ -72,15 +72,15 @@ export const THEME_LABELS: Record<
   { label: string; description: string }
 > = {
   calm: {
-    label: "Calm Cards",
+    label: "Calm",
     description: "Monthly cash flow, budget progress, and recent activity.",
   },
   ledger: {
-    label: "Editorial Ledger",
+    label: "Ledger",
     description: "Dense typographic tables with thin rules.",
   },
   ops: {
-    label: "Ops Command Center",
+    label: "Ops",
     description: "Dense bento grid with sparklines and tabular numbers.",
   },
 };

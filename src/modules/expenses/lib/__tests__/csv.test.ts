@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Expense, ExpenseSettings } from "../../components/types";
-import {
-  CSV_HEADERS,
-  expensesToCsv,
-  parseCsv,
-  parseExpensesCsv,
-} from "../csv";
+import { CSV_HEADERS, expensesToCsv, parseCsv, parseExpensesCsv } from "../csv";
 
 const settings: ExpenseSettings = {
-  categories: [{ name: "Food", subcategories: [] }, { name: "Other", subcategories: [] }],
+  categories: [
+    { name: "Food", subcategories: [] },
+    { name: "Other", subcategories: [] },
+  ],
   defaultCurrency: "USD",
   defaultAccount: "UPI",
   monthlyBudget: 0,
@@ -16,6 +14,9 @@ const settings: ExpenseSettings = {
   numberFormat: "western",
   theme: "calm",
   monthStartDay: 1,
+  timezone: "",
+  trackIncome: true,
+  trackBudgets: true,
 };
 
 function expense(partial: Partial<Expense["payload"]> = {}): Expense {
@@ -38,7 +39,7 @@ function expense(partial: Partial<Expense["payload"]> = {}): Expense {
 describe("expensesToCsv", () => {
   it("emits the extended header row and escaped cells", () => {
     const csv = expensesToCsv([
-      expense({ description: "Tea, \"green\"", tags: ["pantry", "drink"] }),
+      expense({ description: 'Tea, "green"', tags: ["pantry", "drink"] }),
     ]);
     const [header, row] = csv.split("\n");
     expect(header).toBe(CSV_HEADERS.join(","));
@@ -120,6 +121,10 @@ describe("parseExpensesCsv", () => {
       defaultCurrency: "INR",
       defaultAccount: "Cash",
     });
-    expect(result.valid[0]).toMatchObject({ currency: "INR", account: "Cash", type: "expense" });
+    expect(result.valid[0]).toMatchObject({
+      currency: "INR",
+      account: "Cash",
+      type: "expense",
+    });
   });
 });

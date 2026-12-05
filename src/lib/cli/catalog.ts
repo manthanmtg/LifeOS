@@ -103,6 +103,22 @@ export const ExpenseSettingsUpdateInputSchema = z
       ])
       .optional(),
     monthStartDay: z.number().int().min(1).max(28).optional(),
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .refine((tz) => {
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: tz });
+          return true;
+        } catch {
+          return false;
+        }
+      }, "Unknown IANA timezone")
+      .optional(),
+    trackIncome: z.boolean().optional(),
+    trackBudgets: z.boolean().optional(),
     categories: z
       .array(
         z.object({
@@ -541,8 +557,7 @@ const expensesResource: CliResourceDescriptor = {
       examples: [
         {
           title: "Set the monthly budget",
-          command:
-            "lifeos run expenses settings-update --input settings.json",
+          command: "lifeos run expenses settings-update --input settings.json",
           request: {
             input: { monthlyBudget: 20000 },
             version: "v1-…",

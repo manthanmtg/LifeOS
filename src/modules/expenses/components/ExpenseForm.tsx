@@ -14,7 +14,7 @@ import {
   TrendingUp,
   Repeat,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   Expense,
   ExpenseSettings,
@@ -27,6 +27,12 @@ import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { ACCOUNTS, currencySymbol } from "../lib/format";
+import {
+  nowZonedInput,
+  resolveTimeZone,
+  utcToZonedInput,
+  zonedTimeToUtc,
+} from "../lib/timezone";
 
 interface ExpenseFormProps {
   expenses: Expense[];
@@ -46,6 +52,11 @@ export default function ExpenseForm({
   const currency =
     expenses.find(({ _id }) => _id === editingId)?.payload.currency ??
     settings.defaultCurrency;
+  // Income entries are hidden entirely when tracking is disabled, so the
+  // type toggle (and any income suggestion) only exists while it's on.
+  const trackIncome = settings.trackIncome !== false;
+  // Entered wall-clock times are interpreted in the configured timezone.
+  const timeZone = resolveTimeZone(settings);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [merchant, setMerchant] = useState("");
@@ -58,7 +69,7 @@ export default function ExpenseForm({
   const [subcategory, setSubcategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => nowZonedInput(timeZone));
   const [type, setType] = useState<"income" | "expense">("expense");
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringSourceId, setRecurringSourceId] = useState<
@@ -77,7 +88,6 @@ export default function ExpenseForm({
   const [suggestions, setSuggestions] = useState<
     (Prediction & { type: "income" | "expense" })[]
   >([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
 
   useEffect(() => {
     if (editingId) {
@@ -90,7 +100,7 @@ export default function ExpenseForm({
         setCategory(exp.payload.category);
         setSubcategory(exp.payload.subcategory || "");
         setTags(exp.payload.tags || []);
-        setDate(exp.payload.date.slice(0, 10));
+        setDate(utcToZonedInput(exp.payload.date, timeZone));
         setType(exp.payload.type || "expense");
         setIsRecurring(exp.payload.is_recurring);
         setRecurringSourceId(exp.payload.recurring_source_id);
@@ -113,6 +123,7 @@ export default function ExpenseForm({
     const query = description.toLowerCase();
     const sorted = expenses
       .filter((e) => e.payload.description.toLowerCase().includes(query))
+      .filter((e) => trackIncome || e.payload.type !== "income")
       .reduce(
         (acc, e) => {
           const key = `${e.payload.description}|${e.payload.category}|${e.payload.type || "expense"}`;
@@ -148,8 +159,7 @@ export default function ExpenseForm({
       .map((x) => x.p);
 
     setSuggestions(sorted);
-    setShowSuggestions(sorted.length > 0);
-  }, [description, expenses]);
+  }, [description, expenses, trackIncome]);
 
   const applyPrediction = (p: Prediction & { type: "income" | "expense" }) => {
     setDescription(p.description);
@@ -159,7 +169,6 @@ export default function ExpenseForm({
     setSubcategory(p.subcategory || "");
     setTags(p.tags);
     setType(p.type);
-    setShowSuggestions(false);
   };
 
   const handleAddTag = () => {
@@ -186,8 +195,8 @@ export default function ExpenseForm({
       account,
       category,
       tags,
-      date: new Date(date).toISOString(),
-      type,
+      date: zonedTimeToUtc(date, timeZone),
+      type: trackIncome ? type : "expense",
       is_recurring: isRecurring,
       // Auto-posted entries keep their provenance through edits.
       ...(recurringSourceId ? { recurring_source_id: recurringSourceId } : {}),
@@ -249,14 +258,14 @@ export default function ExpenseForm({
               className="text-2xl font-black text-zinc-50 tracking-tight"
             >
               {editingId
-                ? `Refine ${type === "income" ? "Income" : "Expense"}`
+                ? `Edit ${type === "income" ? "Income" : "Expense"}`
                 : "New Entry"}
             </h2>
             <p
               id="expense-form-description"
               className="text-zinc-500 text-xs font-bold uppercase tracking-widest mt-1"
             >
-              Intelligent Autopilot Active
+              Record a transaction
             </p>
           </div>
           <button
@@ -287,52 +296,54 @@ export default function ExpenseForm({
             </div>
           )}
 
-          {/* Type Toggle */}
-          <div className="flex p-1 bg-zinc-950 border border-zinc-800 rounded-2xl">
-            <button
-              type="button"
-              onClick={() => setType("expense")}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
-                type === "expense"
-                  ? "bg-zinc-800 text-zinc-50 shadow-lg"
-                  : "text-zinc-500 hover:text-zinc-300",
-              )}
-            >
-              <TrendingDown
+          {/* Type Toggle — hidden when income tracking is disabled */}
+          {trackIncome && (
+            <div className="flex p-1 bg-zinc-950 border border-zinc-800 rounded-2xl">
+              <button
+                type="button"
+                onClick={() => setType("expense")}
                 className={cn(
-                  "w-4 h-4 transition-colors",
-                  type === "expense" ? "text-danger" : "text-zinc-500",
+                  "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                  type === "expense"
+                    ? "bg-zinc-800 text-zinc-50 shadow-lg"
+                    : "text-zinc-500 hover:text-zinc-300",
                 )}
-                aria-hidden="true"
-              />
-              Expense
-            </button>
-            <button
-              type="button"
-              onClick={() => setType("income")}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
-                type === "income"
-                  ? "bg-zinc-800 text-zinc-50 shadow-lg"
-                  : "text-zinc-500 hover:text-zinc-300",
-              )}
-            >
-              <TrendingUp
+              >
+                <TrendingDown
+                  className={cn(
+                    "w-4 h-4 transition-colors",
+                    type === "expense" ? "text-danger" : "text-zinc-500",
+                  )}
+                  aria-hidden="true"
+                />
+                Expense
+              </button>
+              <button
+                type="button"
+                onClick={() => setType("income")}
                 className={cn(
-                  "w-4 h-4 transition-colors",
-                  type === "income" ? "text-success" : "text-zinc-500",
+                  "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                  type === "income"
+                    ? "bg-zinc-800 text-zinc-50 shadow-lg"
+                    : "text-zinc-500 hover:text-zinc-300",
                 )}
-                aria-hidden="true"
-              />
-              Income
-            </button>
-          </div>
+              >
+                <TrendingUp
+                  className={cn(
+                    "w-4 h-4 transition-colors",
+                    type === "income" ? "text-success" : "text-zinc-500",
+                  )}
+                  aria-hidden="true"
+                />
+                Income
+              </button>
+            </div>
+          )}
 
           {!editingId && suggestions.length > 0 && (
             <div className="space-y-3">
               <label className="text-xs font-black uppercase tracking-widest text-zinc-600 px-2 block">
-                Frequent Patterns
+                Frequent entries
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {suggestions.slice(0, 4).map((p, i) => (
@@ -421,55 +432,6 @@ export default function ExpenseForm({
                 }
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-4 text-zinc-50 focus:outline-none focus:border-accent transition-all"
               />
-              <AnimatePresence>
-                {showSuggestions && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 5 }}
-                    className="absolute top-full left-0 right-0 z-10 mt-2 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden p-1"
-                  >
-                    {suggestions.map((p, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => applyPrediction(p)}
-                        className="w-full p-3 flex items-center justify-between hover:bg-zinc-800 rounded-xl transition-all group"
-                      >
-                        <div className="flex items-center gap-3">
-                          <Zap
-                            className={cn(
-                              "w-3 h-3",
-                              p.type === "income"
-                                ? "text-success"
-                                : "text-accent",
-                            )}
-                            aria-hidden="true"
-                          />
-                          <span className="text-sm font-bold text-zinc-300 group-hover:text-zinc-50">
-                            {p.description}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={cn(
-                              "text-xs font-black uppercase px-2 py-0.5 rounded-lg border",
-                              p.type === "income"
-                                ? "bg-success/10 text-success border-success/20"
-                                : "bg-zinc-800 text-zinc-500 border-zinc-700",
-                            )}
-                          >
-                            {p.type}
-                          </span>
-                          <span className="text-xs font-black text-zinc-600 uppercase tracking-widest">
-                            {p.category}
-                          </span>
-                        </div>
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
 
             <div>
@@ -580,7 +542,7 @@ export default function ExpenseForm({
                 htmlFor="expense-date"
                 className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
               >
-                Date
+                Date &amp; time
               </label>
               <div className="relative">
                 <Calendar
@@ -589,12 +551,15 @@ export default function ExpenseForm({
                 />
                 <input
                   id="expense-date"
-                  type="date"
+                  type="datetime-local"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
                 />
               </div>
+              <p className="mt-1 px-2 text-xs font-bold uppercase tracking-widest text-zinc-600">
+                Interpreted in {timeZone}
+              </p>
             </div>
 
             <div>

@@ -56,13 +56,22 @@ export default function ConfirmDialog({
           >
             <div className="flex items-start gap-3 mb-4">
               <div className="p-2 bg-danger/10 rounded-xl shrink-0">
-                <TriangleAlert className="w-5 h-5 text-danger" aria-hidden="true" />
+                <TriangleAlert
+                  className="w-5 h-5 text-danger"
+                  aria-hidden="true"
+                />
               </div>
               <div>
-                <h2 id="confirm-dialog-title" className="text-base font-black text-zinc-50">
+                <h2
+                  id="confirm-dialog-title"
+                  className="text-base font-black text-zinc-50"
+                >
                   {title}
                 </h2>
-                <p id="confirm-dialog-message" className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                <p
+                  id="confirm-dialog-message"
+                  className="text-xs text-zinc-400 mt-1 leading-relaxed"
+                >
                   {message}
                 </p>
               </div>

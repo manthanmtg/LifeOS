@@ -12,6 +12,9 @@ const settings: ExpenseSettings = {
   numberFormat: "western",
   theme: "calm",
   monthStartDay: 1,
+  timezone: "UTC",
+  trackIncome: true,
+  trackBudgets: true,
 };
 
 const autoPostedEntry: Expense = {
@@ -103,5 +106,98 @@ describe("ExpenseForm editing", () => {
       />,
     );
     expect(screen.queryByText(/Posted by a schedule/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ExpenseForm date & time", () => {
+  it("hydrates the datetime-local input from the stored instant", () => {
+    render(
+      <ExpenseForm
+        expenses={[autoPostedEntry]}
+        settings={settings}
+        editingId="entry-1"
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    );
+    const input = screen.getByLabelText("Date & time") as HTMLInputElement;
+    expect(input.type).toBe("datetime-local");
+    expect(input.value).toBe("2026-11-01T00:00");
+  });
+
+  it("converts the entered wall-clock time to a UTC instant (settings timezone)", async () => {
+    const onSave = vi.fn().mockResolvedValue(true);
+    const istSettings: ExpenseSettings = {
+      ...settings,
+      timezone: "Asia/Kolkata",
+    };
+    render(
+      <ExpenseForm
+        expenses={[]}
+        settings={istSettings}
+        editingId={null}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Amount"), {
+      target: { value: "5" },
+    });
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Snacks" },
+    });
+    fireEvent.change(screen.getByLabelText("Date & time"), {
+      target: { value: "2026-05-01T14:30" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Entry" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    // 14:30 IST == 09:00 UTC
+    expect(onSave.mock.calls[0][0].date).toBe("2026-05-01T09:00:00.000Z");
+  });
+});
+
+describe("ExpenseForm income tracking toggle", () => {
+  it("hides the income/expense toggle when income tracking is disabled", () => {
+    render(
+      <ExpenseForm
+        expenses={[]}
+        settings={{ ...settings, trackIncome: false }}
+        editingId={null}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Income" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Expense" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("forces new entries to type=expense when income tracking is disabled", async () => {
+    const onSave = vi.fn().mockResolvedValue(true);
+    render(
+      <ExpenseForm
+        expenses={[autoPostedEntry]}
+        settings={{ ...settings, trackIncome: false }}
+        editingId={null}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Amount"), {
+      target: { value: "5" },
+    });
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Snacks" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Entry" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].type).toBe("expense");
   });
 });

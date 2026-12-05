@@ -645,6 +645,9 @@ export function createExpensesAdapter() {
             defaultCurrency: normalized.defaultCurrency,
             defaultAccount: normalized.defaultAccount,
             monthStartDay: normalized.monthStartDay,
+            timezone: normalized.timezone,
+            trackIncome: normalized.trackIncome,
+            trackBudgets: normalized.trackBudgets,
             categories: normalized.categories.map((category) => ({
               name: category.name,
               subcategories: category.subcategories,
@@ -712,6 +715,9 @@ export function createExpensesAdapter() {
             defaultCurrency: stored.defaultCurrency,
             defaultAccount: stored.defaultAccount,
             monthStartDay: stored.monthStartDay,
+            timezone: stored.timezone,
+            trackIncome: stored.trackIncome,
+            trackBudgets: stored.trackBudgets,
             categories: stored.categories.map((category) => ({
               name: category.name,
               subcategories: category.subcategories,

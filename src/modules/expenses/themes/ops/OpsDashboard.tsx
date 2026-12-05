@@ -4,7 +4,11 @@ import { motion } from "framer-motion";
 import { Trash2, Zap, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ThemeDashboardProps } from "../registry";
-import { currencySymbol, formatExpenseAmount, formatNumber } from "../../lib/format";
+import {
+  currencySymbol,
+  formatExpenseAmount,
+  formatNumber,
+} from "../../lib/format";
 import { periodLabel } from "../../lib/stats";
 import MonthNavigator from "../../components/MonthNavigator";
 import QuickAddBar from "../../components/QuickAddBar";
@@ -17,7 +21,10 @@ function Sparkline({ data, color }: { data: number[]; color: string }) {
   const min = Math.min(...data, 0);
   const range = max - min || 1;
   const points = data
-    .map((v, i) => `${(i / (data.length - 1)) * 90},${26 - ((v - min) / range) * 26}`)
+    .map(
+      (v, i) =>
+        `${(i / (data.length - 1)) * 90},${26 - ((v - min) / range) * 26}`,
+    )
     .join(" ");
   return (
     <svg width="90" height="30" viewBox="0 0 90 30" aria-hidden="true">
@@ -47,10 +54,15 @@ export default function OpsDashboard({
 }: ThemeDashboardProps) {
   const sym = currencySymbol(settings.defaultCurrency);
   const fmt = (n: number) => formatNumber(n, settings.numberFormat);
+  const trackIncome = settings.trackIncome !== false;
+  const trackBudgets = settings.trackBudgets !== false;
 
   const rows = entries
     .slice()
-    .sort((a, b) => new Date(b.payload.date).getTime() - new Date(a.payload.date).getTime())
+    .sort(
+      (a, b) =>
+        new Date(b.payload.date).getTime() - new Date(a.payload.date).getTime(),
+    )
     .slice(0, 10);
 
   const panel = "bg-[#111114] border border-[#232329] rounded-xl";
@@ -60,24 +72,44 @@ export default function OpsDashboard({
     <div className="space-y-3">
       {/* Command bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={cn(label, "text-zinc-400")}>{periodLabel(period)} · Spending ops</p>
-        <MonthNavigator period={period} onChange={onPeriodChange} variant="inline" />
+        <p className={cn(label, "text-zinc-400")}>{periodLabel(period)}</p>
+        <MonthNavigator
+          period={period}
+          onChange={onPeriodChange}
+          variant="inline"
+        />
       </div>
 
-      <QuickAddBar settings={settings} onQuickAdd={onQuickAdd} onOpenForm={() => onEdit("")} />
+      <QuickAddBar
+        settings={settings}
+        onQuickAdd={onQuickAdd}
+        onOpenForm={() => onEdit("")}
+      />
 
       {/* Row 1: burn rate + budget */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-3",
+          trackBudgets ? "md:grid-cols-3" : "md:grid-cols-1",
+        )}
+      >
         <motion.div
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          className={cn(panel, "md:col-span-2 p-4 flex items-center justify-between gap-4")}
+          className={cn(
+            panel,
+            trackBudgets ? "md:col-span-2 p-4" : "p-4",
+            "flex items-center justify-between gap-4",
+          )}
         >
           <div>
             <p className={label}>Burn rate</p>
             <p className="text-2xl font-black tabular-nums text-zinc-50 tracking-tight">
               {stats.burnRate ? `${sym}${fmt(stats.burnRate)}` : "—"}
-              <span className="text-xs text-zinc-600 font-black uppercase tracking-widest"> /day</span>
+              <span className="text-xs text-zinc-600 font-black uppercase tracking-widest">
+                {" "}
+                /day
+              </span>
             </p>
             <p className="text-xs font-bold text-zinc-600 uppercase tracking-widest mt-1">
               {stats.expenseTrend === 0
@@ -86,57 +118,83 @@ export default function OpsDashboard({
             </p>
           </div>
           <Sparkline
-            data={[stats.expense * 0.7, stats.expense * 0.85, stats.expense * 1.05, stats.expense]}
+            data={[
+              stats.expense * 0.7,
+              stats.expense * 0.85,
+              stats.expense * 1.05,
+              stats.expense,
+            ]}
             color="var(--color-accent)"
           />
         </motion.div>
 
-        <div className={cn(panel, "p-4")}>
-          <p className={label}>Budget</p>
-          <p
-            className={cn(
-              "text-2xl font-black tabular-nums tracking-tight",
-              stats.budgetUsage > 100 ? "text-danger" : stats.budgetUsage > 85 ? "text-warning" : "text-zinc-50",
+        {trackBudgets && (
+          <div className={cn(panel, "p-4")}>
+            <p className={label}>Budget</p>
+            <p
+              className={cn(
+                "text-2xl font-black tabular-nums tracking-tight",
+                stats.budgetUsage > 100
+                  ? "text-danger"
+                  : stats.budgetUsage > 85
+                    ? "text-warning"
+                    : "text-zinc-50",
+              )}
+            >
+              {settings.monthlyBudget > 0
+                ? `${stats.budgetUsage.toFixed(0)}%`
+                : "—"}
+            </p>
+            {settings.monthlyBudget > 0 && (
+              <div className="h-1 bg-zinc-800 rounded-full mt-2 overflow-hidden">
+                <div
+                  className={cn(
+                    "h-full rounded-full",
+                    stats.budgetUsage > 100
+                      ? "bg-danger"
+                      : stats.budgetUsage > 85
+                        ? "bg-warning"
+                        : "bg-accent",
+                  )}
+                  style={{ width: `${Math.min(stats.budgetUsage, 100)}%` }}
+                />
+              </div>
             )}
-          >
-            {settings.monthlyBudget > 0 ? `${stats.budgetUsage.toFixed(0)}%` : "—"}
-          </p>
-          {settings.monthlyBudget > 0 && (
-            <div className="h-1 bg-zinc-800 rounded-full mt-2 overflow-hidden">
-              <div
-                className={cn(
-                  "h-full rounded-full",
-                  stats.budgetUsage > 100 ? "bg-danger" : stats.budgetUsage > 85 ? "bg-warning" : "bg-accent",
-                )}
-                style={{ width: `${Math.min(stats.budgetUsage, 100)}%` }}
-              />
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Row 2: income / net / recurring due */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className={cn(panel, "p-3")}>
-          <p className={label}>Income</p>
-          <p className="text-lg font-black tabular-nums text-success tracking-tight">
-            +{sym}
-            {fmt(stats.income)}
-          </p>
-        </div>
-        <div className={cn(panel, "p-3")}>
-          <p className={label}>Net</p>
-          <p
-            className={cn(
-              "text-lg font-black tabular-nums tracking-tight",
-              stats.net >= 0 ? "text-zinc-50" : "text-danger",
-            )}
-          >
-            {stats.net >= 0 ? "+" : "−"}
-            {sym}
-            {fmt(Math.abs(stats.net))}
-          </p>
-        </div>
+      <div
+        className={cn(
+          "grid gap-3",
+          trackIncome ? "grid-cols-3" : "grid-cols-2",
+        )}
+      >
+        {trackIncome && (
+          <div className={cn(panel, "p-3")}>
+            <p className={label}>Income</p>
+            <p className="text-lg font-black tabular-nums text-success tracking-tight">
+              +{sym}
+              {fmt(stats.income)}
+            </p>
+          </div>
+        )}
+        {trackIncome && (
+          <div className={cn(panel, "p-3")}>
+            <p className={label}>Net</p>
+            <p
+              className={cn(
+                "text-lg font-black tabular-nums tracking-tight",
+                stats.net >= 0 ? "text-zinc-50" : "text-danger",
+              )}
+            >
+              {stats.net >= 0 ? "+" : "−"}
+              {sym}
+              {fmt(Math.abs(stats.net))}
+            </p>
+          </div>
+        )}
         <div className={cn(panel, "p-3")}>
           <p className={label}>Auto-post due</p>
           <p className="text-lg font-black tabular-nums text-accent tracking-tight">
@@ -148,7 +206,7 @@ export default function OpsDashboard({
       {/* Row 3: category budgets */}
       {budgets.length > 0 && (
         <div className={cn(panel, "p-4")}>
-          <p className={cn(label, "mb-3")}>Category budget telemetry</p>
+          <p className={cn(label, "mb-3")}>Category budgets</p>
           <div className="space-y-2">
             {budgets.map((b) => (
               <div key={b.name} className="flex items-center gap-3">
@@ -159,7 +217,11 @@ export default function OpsDashboard({
                   <div
                     className={cn(
                       "h-full rounded-full",
-                      b.status === "over" ? "bg-danger" : b.status === "near" ? "bg-warning" : "bg-accent",
+                      b.status === "over"
+                        ? "bg-danger"
+                        : b.status === "near"
+                          ? "bg-warning"
+                          : "bg-accent",
                     )}
                     style={{ width: `${Math.min(b.pct, 100)}%` }}
                   />
@@ -167,7 +229,11 @@ export default function OpsDashboard({
                 <span
                   className={cn(
                     "w-28 text-right text-xs font-black tabular-nums uppercase",
-                    b.status === "over" ? "text-danger" : b.status === "near" ? "text-warning" : "text-zinc-500",
+                    b.status === "over"
+                      ? "text-danger"
+                      : b.status === "near"
+                        ? "text-warning"
+                        : "text-zinc-500",
                   )}
                 >
                   {sym}
@@ -190,7 +256,9 @@ export default function OpsDashboard({
               <span className={label}>Streaming…</span>
             </div>
           ) : rows.length === 0 ? (
-            <p className={cn(label, "py-8 text-center")}>No transactions this period</p>
+            <p className={cn(label, "py-8 text-center")}>
+              No transactions this period
+            </p>
           ) : (
             <ul className="divide-y divide-zinc-800/50">
               {rows.map((e) => {
@@ -227,7 +295,11 @@ export default function OpsDashboard({
                         )}
                       >
                         {isIncome ? "+" : "−"}
-                        {formatExpenseAmount(e.payload.amount, e.payload.currency || "USD", settings.numberFormat)}
+                        {formatExpenseAmount(
+                          e.payload.amount,
+                          e.payload.currency || "USD",
+                          settings.numberFormat,
+                        )}
                       </span>
                       <button
                         type="button"

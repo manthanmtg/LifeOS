@@ -16,6 +16,7 @@ import {
   type TagTotal,
   type WalletData,
 } from "../lib/stats";
+import { resolveTimeZone } from "../lib/timezone";
 
 export interface UseExpenseStatsResult {
   /** All entries falling inside the viewed period (monthStartDay-aware). */
@@ -37,10 +38,11 @@ export function useExpenseStats(
   period: Period,
 ): UseExpenseStatsResult {
   const monthStartDay = settings.monthStartDay || 1;
+  const timeZone = resolveTimeZone(settings);
 
   const periodEntries = useMemo(
-    () => entriesInPeriod(expenses, period, monthStartDay),
-    [expenses, period, monthStartDay],
+    () => entriesInPeriod(expenses, period, monthStartDay, timeZone),
+    [expenses, period, monthStartDay, timeZone],
   );
 
   const currencyExpenses = useMemo(
@@ -52,13 +54,20 @@ export function useExpenseStats(
     [expenses, settings.defaultCurrency],
   );
   const currencyEntries = useMemo(
-    () => entriesInPeriod(currencyExpenses, period, monthStartDay),
-    [currencyExpenses, period, monthStartDay],
+    () => entriesInPeriod(currencyExpenses, period, monthStartDay, timeZone),
+    [currencyExpenses, period, monthStartDay, timeZone],
   );
 
   const stats = useMemo(
-    () => computePeriodStats(currencyExpenses, period, settings),
-    [currencyExpenses, period, settings],
+    () =>
+      computePeriodStats(
+        currencyExpenses,
+        period,
+        settings,
+        new Date(),
+        timeZone,
+      ),
+    [currencyExpenses, period, settings, timeZone],
   );
 
   const wallets = useMemo(

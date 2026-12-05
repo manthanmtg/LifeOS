@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import type { ThemeDashboardProps } from "../registry";
 import { formatExpenseAmount } from "../../lib/format";
+import { resolveTimeZone } from "../../lib/timezone";
 import MonthNavigator from "../../components/MonthNavigator";
 import QuickAddBar from "../../components/QuickAddBar";
 import RecurringDueStrip from "../../components/RecurringDueStrip";
@@ -26,7 +27,10 @@ export default function CalmDashboard({
 }: ThemeDashboardProps) {
   const money = (amount: number, currency = settings.defaultCurrency) =>
     formatExpenseAmount(amount, currency, settings.numberFormat);
-  const budget = settings.monthlyBudget;
+  const trackIncome = settings.trackIncome !== false;
+  const trackBudgets = settings.trackBudgets !== false;
+  const timeZone = resolveTimeZone(settings);
+  const budget = trackBudgets ? settings.monthlyBudget : 0;
   const remaining = budget - stats.expense;
   const recent = entries
     .slice()
@@ -59,40 +63,42 @@ export default function CalmDashboard({
               Totals in {settings.defaultCurrency}. All currencies in activity.
             </p>
           )}
-          <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-800 pt-2.5 sm:mt-6 sm:pt-4">
-            <div className="min-w-0">
-              <dt className="flex items-center gap-1.5 text-sm text-zinc-400">
-                <ArrowDownLeft
-                  size={15}
-                  className="text-success"
-                  aria-hidden="true"
-                />{" "}
-                Income
-              </dt>
-              <dd className="mt-1 break-words text-sm font-semibold tabular-nums sm:text-lg text-zinc-100">
-                {money(stats.income)}
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="flex items-center gap-1.5 text-sm text-zinc-400">
-                <ArrowUpRight
-                  size={15}
-                  className="text-accent"
-                  aria-hidden="true"
-                />{" "}
-                Net cash flow
-              </dt>
-              <dd
-                className={cn(
-                  "mt-1 break-words text-sm font-semibold tabular-nums sm:text-lg",
-                  stats.net < 0 ? "text-danger" : "text-zinc-100",
-                )}
-              >
-                {stats.net < 0 ? "−" : ""}
-                {money(Math.abs(stats.net))}
-              </dd>
-            </div>
-          </dl>
+          {trackIncome && (
+            <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-800 pt-2.5 sm:mt-6 sm:pt-4">
+              <div className="min-w-0">
+                <dt className="flex items-center gap-1.5 text-sm text-zinc-400">
+                  <ArrowDownLeft
+                    size={15}
+                    className="text-success"
+                    aria-hidden="true"
+                  />{" "}
+                  Income
+                </dt>
+                <dd className="mt-1 break-words text-sm font-semibold tabular-nums sm:text-lg text-zinc-100">
+                  {money(stats.income)}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="flex items-center gap-1.5 text-sm text-zinc-400">
+                  <ArrowUpRight
+                    size={15}
+                    className="text-accent"
+                    aria-hidden="true"
+                  />{" "}
+                  Net cash flow
+                </dt>
+                <dd
+                  className={cn(
+                    "mt-1 break-words text-sm font-semibold tabular-nums sm:text-lg",
+                    stats.net < 0 ? "text-danger" : "text-zinc-100",
+                  )}
+                >
+                  {stats.net < 0 ? "−" : ""}
+                  {money(Math.abs(stats.net))}
+                </dd>
+              </div>
+            </dl>
+          )}
         </section>
 
         <section
@@ -210,7 +216,11 @@ export default function CalmDashboard({
                           {payload.category} ·{" "}
                           {new Date(payload.date).toLocaleDateString(
                             undefined,
-                            { month: "short", day: "numeric", timeZone: "UTC" },
+                            {
+                              month: "short",
+                              day: "numeric",
+                              timeZone,
+                            },
                           )}
                           {payload.recurring_source_id ? " · Scheduled" : ""}
                         </span>
