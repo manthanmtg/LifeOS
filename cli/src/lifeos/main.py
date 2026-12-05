@@ -120,10 +120,15 @@ def build_parser() -> argparse.ArgumentParser:
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
     login = auth_sub.add_parser(
         "login",
-        help="Validate and store a token.",
+        help="Validate and store a token (--browser to paste it in a browser).",
         parents=[common],
-        usage="%(prog)s --server URL [--token-stdin]",
-        epilog="example: echo <token> | lifeos auth login --token-stdin --server https://life.example",
+        usage="%(prog)s --server URL [--token-stdin] [--browser]",
+        epilog=(
+            "example: echo <token> | lifeos auth login --token-stdin "
+            "--server https://life.example\n"
+            "interactive: lifeos auth login --browser --server https://life.example\n"
+            "(--browser opens a one-time local page; paste the token and submit)"
+        ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     login.add_argument(
