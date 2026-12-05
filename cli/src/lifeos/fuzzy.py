@@ -60,6 +60,18 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos list expenses --filter from <YYYY-MM-DD> --filter to <YYYY-MM-DD>",
         ("date range", "filter dates", "month"),
     ),
+    FuzzyCommand(
+        "lifeos list expenses --filter category <CATEGORY>",
+        ("filter by category", "food only", "transport", "shopping"),
+    ),
+    FuzzyCommand(
+        "lifeos list expenses --filter type <TYPE>",
+        ("income", "earnings", "expense only"),
+    ),
+    FuzzyCommand(
+        "lifeos run expenses defaults",
+        ("categories", "subcategories", "default currency", "month start"),
+    ),
     FuzzyCommand("lifeos get expenses <ID>", ("show one", "record", "details")),
     FuzzyCommand(
         'lifeos create expenses --amount <AMOUNT> --currency <CURRENCY> '
@@ -82,10 +94,30 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos run expenses export --filter from <YYYY-MM-DD> --filter to <YYYY-MM-DD>",
         ("download", "csv", "backup"),
     ),
-    FuzzyCommand("lifeos run expenses settings-get", ("settings", "view config")),
+    FuzzyCommand("lifeos run expenses settings-get", ("settings", "view config", "full settings")),
+    FuzzyCommand(
+        "lifeos run expenses settings-update --input <FILE>",
+        ("edit settings", "manage categories", "change currency"),
+    ),
+    FuzzyCommand(
+        "lifeos run expenses summary --input <FILE>",
+        ("billing month", "totals", "how much spent", "monthly summary"),
+    ),
+    FuzzyCommand(
+        "lifeos run expenses list-schedules",
+        ("see recurring", "show schedules", "subscriptions list"),
+    ),
+    FuzzyCommand(
+        "lifeos run expenses create-schedule --input <FILE>",
+        ("new recurring", "add schedule", "rent", "netflix"),
+    ),
+    FuzzyCommand(
+        "lifeos run expenses update-schedule <ID> --version <VERSION> --input <FILE>",
+        ("edit schedule", "pause recurring", "stop subscription"),
+    ),
     FuzzyCommand(
         "lifeos run expenses post-recurring",
-        ("recurring", "post schedules", "subscriptions"),
+        ("recurring", "post schedules", "run subscriptions now"),
     ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
 )
