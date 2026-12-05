@@ -242,13 +242,13 @@ export default function AnalyticsTab({
               className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4"
             >
               <div className="flex items-center justify-between mb-1">
-                <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">
+                <p className="text-xs font-black uppercase tracking-widest text-zinc-500">
                   {row.name} · {mom.label}
                 </p>
                 {delta !== null && (
                   <span
                     className={cn(
-                      "text-[10px] font-black",
+                      "text-xs font-black",
                       row.name === "Expense"
                         ? delta > 0
                           ? "text-danger"
@@ -266,7 +266,7 @@ export default function AnalyticsTab({
                 {sym}
                 {fmt(row.current)}
               </p>
-              <p className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest mt-0.5">
+              <p className="text-xs font-bold text-zinc-600 uppercase tracking-widest mt-0.5">
                 prev {sym}
                 {fmt(row.previous)}
               </p>
@@ -474,7 +474,7 @@ export default function AnalyticsTab({
                   <button
                     type="button"
                     onClick={() => setDrillCategory(null)}
-                    className="text-[10px] font-black uppercase tracking-widest text-accent hover:text-accent-hover"
+                    className="text-xs font-black uppercase tracking-widest text-accent hover:text-accent-hover"
                   >
                     ← All categories
                   </button>

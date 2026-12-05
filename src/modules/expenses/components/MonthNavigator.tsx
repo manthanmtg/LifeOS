@@ -108,7 +108,7 @@ export default function MonthNavigator({
         <button
           type="button"
           onClick={() => onChange(thisPeriod)}
-          className="px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-accent hover:bg-accent/10 rounded-lg transition-colors"
+          className="px-2.5 py-1 text-xs font-black uppercase tracking-widest text-accent hover:bg-accent/10 rounded-lg transition-colors"
         >
           Today
         </button>

@@ -44,7 +44,7 @@ export default function RecurringDueStrip({
           <Repeat className="w-3 h-3 text-accent" aria-hidden="true" /> Recurring · Auto-post
         </h4>
         {sweep.running && (
-          <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-zinc-500">
+          <span className="flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-zinc-500">
             <RefreshCw className="w-3 h-3 animate-spin" aria-hidden="true" /> Syncing
           </span>
         )}
@@ -85,7 +85,7 @@ export default function RecurringDueStrip({
             >
               <div className="min-w-0">
                 <p className="text-xs font-black text-zinc-200 truncate">{t.name}</p>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-600">
+                <p className="text-xs font-bold uppercase tracking-widest text-zinc-600">
                   {t.billing_cycle} · {dueLabel(t.next_renewal_date)}
                 </p>
               </div>

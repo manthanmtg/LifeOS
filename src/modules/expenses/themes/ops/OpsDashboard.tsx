@@ -54,7 +54,7 @@ export default function OpsDashboard({
     .slice(0, 10);
 
   const panel = "bg-[#111114] border border-[#232329] rounded-xl";
-  const label = "text-[9px] uppercase tracking-[0.18em] text-zinc-500 font-black";
+  const label = "text-xs uppercase tracking-[0.18em] text-zinc-500 font-black";
 
   return (
     <div className="space-y-3">
@@ -77,9 +77,9 @@ export default function OpsDashboard({
             <p className={label}>Burn rate</p>
             <p className="text-2xl font-black tabular-nums text-zinc-50 tracking-tight">
               {stats.burnRate ? `${sym}${fmt(stats.burnRate)}` : "—"}
-              <span className="text-[10px] text-zinc-600 font-black uppercase tracking-widest"> /day</span>
+              <span className="text-xs text-zinc-600 font-black uppercase tracking-widest"> /day</span>
             </p>
-            <p className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest mt-1">
+            <p className="text-xs font-bold text-zinc-600 uppercase tracking-widest mt-1">
               {stats.expenseTrend === 0
                 ? "flat vs last month"
                 : `${stats.expenseTrend > 0 ? "▲" : "▼"} ${Math.abs(stats.expenseTrend).toFixed(0)}% vs last month`}
@@ -152,7 +152,7 @@ export default function OpsDashboard({
           <div className="space-y-2">
             {budgets.map((b) => (
               <div key={b.name} className="flex items-center gap-3">
-                <span className="w-24 shrink-0 text-[10px] font-black uppercase tracking-widest text-zinc-500 truncate">
+                <span className="w-24 shrink-0 text-xs font-black uppercase tracking-widest text-zinc-500 truncate">
                   {b.name}
                 </span>
                 <div className="flex-1 h-1 bg-zinc-800 rounded-full overflow-hidden">
@@ -166,7 +166,7 @@ export default function OpsDashboard({
                 </div>
                 <span
                   className={cn(
-                    "w-28 text-right text-[10px] font-black tabular-nums uppercase",
+                    "w-28 text-right text-xs font-black tabular-nums uppercase",
                     b.status === "over" ? "text-danger" : b.status === "near" ? "text-warning" : "text-zinc-500",
                   )}
                 >
@@ -255,7 +255,7 @@ export default function OpsDashboard({
             ) : (
               <ul className="space-y-1.5">
                 {wallets.map((w) => (
-                  <li key={w.name} className="flex justify-between text-[11px]">
+                  <li key={w.name} className="flex justify-between text-xs">
                     <span className="font-bold text-zinc-500">{w.name}</span>
                     <span
                       className={cn(

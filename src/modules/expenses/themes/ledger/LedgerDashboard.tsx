@@ -37,7 +37,7 @@ export default function LedgerDashboard({
     .slice(0, 14);
 
   const rule = "border-b border-zinc-800";
-  const label = "text-[10px] uppercase tracking-[0.25em] text-zinc-600 font-bold";
+  const label = "text-xs uppercase tracking-[0.25em] text-zinc-600 font-bold";
 
   return (
     <div className="space-y-5">
@@ -161,7 +161,7 @@ export default function LedgerDashboard({
                     <span className="font-bold text-zinc-200 group-hover:text-zinc-50 truncate block">
                       {e.payload.description}
                     </span>
-                    <span className="text-[10px] uppercase tracking-widest text-zinc-600">
+                    <span className="text-xs uppercase tracking-widest text-zinc-600">
                       {e.payload.category}
                       {e.payload.subcategory ? ` › ${e.payload.subcategory}` : ""}
                       {e.payload.merchant ? ` · ${e.payload.merchant}` : ""}

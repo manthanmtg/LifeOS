@@ -100,7 +100,7 @@ export default function CalmDashboard({
       {/* Quick stats */}
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4">
-          <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-1">
+          <p className="text-xs font-black uppercase tracking-widest text-zinc-500 mb-1">
             Income
           </p>
           <p className="text-xl font-black text-success tracking-tight">
@@ -109,7 +109,7 @@ export default function CalmDashboard({
           </p>
         </div>
         <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4">
-          <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-1">
+          <p className="text-xs font-black uppercase tracking-widest text-zinc-500 mb-1">
             Net
           </p>
           <p
@@ -208,7 +208,7 @@ export default function CalmDashboard({
           <button
             type="button"
             onClick={onRefresh}
-            className="text-[10px] font-black uppercase tracking-widest text-accent hover:text-accent-hover"
+            className="text-xs font-black uppercase tracking-widest text-accent hover:text-accent-hover"
           >
             Refresh
           </button>
@@ -239,7 +239,7 @@ export default function CalmDashboard({
                       <p className="text-sm font-bold text-zinc-100 group-hover:text-accent truncate">
                         {e.payload.description}
                       </p>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-600">
+                      <p className="text-xs font-bold uppercase tracking-widest text-zinc-600">
                         {new Date(e.payload.date).toLocaleDateString(undefined, {
                           month: "short",
                           day: "numeric",

@@ -261,7 +261,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
           <h3 className="text-xs font-black uppercase tracking-widest text-zinc-400 flex items-center gap-2">
             <SlidersHorizontal className="w-3.5 h-3.5 text-accent" aria-hidden="true" /> Filters
             {activeCount > 0 && (
-              <span className="px-1.5 py-0.5 bg-accent/15 text-accent rounded-md text-[10px]">
+              <span className="px-1.5 py-0.5 bg-accent/15 text-accent rounded-md text-xs">
                 {activeCount}
               </span>
             )}
@@ -270,7 +270,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
             <button
               type="button"
               onClick={clearAll}
-              className="text-[10px] font-black uppercase tracking-widest text-zinc-500 hover:text-danger transition-colors"
+              className="text-xs font-black uppercase tracking-widest text-zinc-500 hover:text-danger transition-colors"
             >
               Clear all
             </button>
@@ -354,7 +354,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-[10px] font-black uppercase tracking-widest text-zinc-600" htmlFor="ledger-date-from">
+          <label className="text-xs font-black uppercase tracking-widest text-zinc-600" htmlFor="ledger-date-from">
             From
           </label>
           <input
@@ -364,7 +364,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
             onChange={(e) => setFilterAndResetPage("dateFrom", e.target.value)}
             className="bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-accent"
           />
-          <label className="text-[10px] font-black uppercase tracking-widest text-zinc-600" htmlFor="ledger-date-to">
+          <label className="text-xs font-black uppercase tracking-widest text-zinc-600" htmlFor="ledger-date-to">
             To
           </label>
           <input
@@ -394,7 +394,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
                   }
                   setPage(1);
                 }}
-                className="flex items-center gap-1 px-2 py-1 bg-accent/10 border border-accent/20 text-accent rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-accent/20 transition-colors"
+                className="flex items-center gap-1 px-2 py-1 bg-accent/10 border border-accent/20 text-accent rounded-lg text-xs font-black uppercase tracking-widest hover:bg-accent/20 transition-colors"
               >
                 {chip.label}: {chip.value}
                 <X className="w-2.5 h-2.5" aria-hidden="true" />
@@ -441,21 +441,21 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
                       <p className="text-sm font-bold text-zinc-100 group-hover:text-accent truncate">
                         {e.payload.description}
                         {e.payload.recurring_source_id && (
-                          <span className="ml-2 text-[9px] font-black uppercase tracking-widest text-accent">
+                          <span className="ml-2 text-xs font-black uppercase tracking-widest text-accent">
                             auto-post
                           </span>
                         )}
                       </p>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className={cn("text-[10px] font-black uppercase px-1.5 py-0.5 rounded border", colorClass)}>
+                        <span className={cn("text-xs font-black uppercase px-1.5 py-0.5 rounded border", colorClass)}>
                           {e.payload.category}
                         </span>
                         {e.payload.subcategory && (
-                          <span className="text-[10px] font-bold text-zinc-500 uppercase">
+                          <span className="text-xs font-bold text-zinc-500 uppercase">
                             {e.payload.subcategory}
                           </span>
                         )}
-                        <span className="text-[10px] font-bold text-zinc-600 uppercase">
+                        <span className="text-xs font-bold text-zinc-600 uppercase">
                           {e.payload.account || "UPI"}
                         </span>
                       </div>

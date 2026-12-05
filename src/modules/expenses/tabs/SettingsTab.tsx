@@ -144,7 +144,7 @@ export default function SettingsTab({
                     {THEME_LABELS[id].label}
                   </span>
                   {active && (
-                    <span className="text-[10px] font-black uppercase tracking-widest text-accent">
+                    <span className="text-xs font-black uppercase tracking-widest text-accent">
                       Active
                     </span>
                   )}
@@ -209,7 +209,7 @@ export default function SettingsTab({
                       maxLength={80}
                       className="bg-transparent text-sm font-bold text-zinc-200 focus:outline-none focus:text-zinc-50 focus:bg-zinc-900 rounded-lg px-2 py-1 -ml-2 flex-1 min-w-0"
                     />
-                    <span className="text-[10px] font-black uppercase tracking-widest text-zinc-600 shrink-0">
+                    <span className="text-xs font-black uppercase tracking-widest text-zinc-600 shrink-0">
                       {usedCategories.get(cat.name) || 0} entries
                     </span>
                     <button
@@ -300,7 +300,7 @@ export default function SettingsTab({
                   return (
                     <p
                       className={cn(
-                        "text-[10px] font-black uppercase tracking-widest",
+                        "text-xs font-black uppercase tracking-widest",
                         pct > 100 ? "text-warning" : "text-zinc-600",
                       )}
                     >
@@ -481,7 +481,7 @@ function SubcategoryEditor({
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="text-[10px] font-black uppercase tracking-widest text-zinc-600 hover:text-accent transition-colors"
+        className="text-xs font-black uppercase tracking-widest text-zinc-600 hover:text-accent transition-colors"
       >
         Subcategories ({category.subcategories.length}) {expanded ? "▾" : "▸"}
       </button>
@@ -492,7 +492,7 @@ function SubcategoryEditor({
               {category.subcategories.map((sub) => (
                 <span
                   key={sub}
-                  className="flex items-center gap-1 px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-bold text-zinc-300"
+                  className="flex items-center gap-1 px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-bold text-zinc-300"
                 >
                   {sub}
                   <button
@@ -528,7 +528,7 @@ function SubcategoryEditor({
             <button
               type="button"
               onClick={add}
-              className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-[10px] font-black uppercase tracking-widest transition-colors"
+              className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-black uppercase tracking-widest transition-colors"
             >
               Add
             </button>
