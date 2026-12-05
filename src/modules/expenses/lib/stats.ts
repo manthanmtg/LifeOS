@@ -1,0 +1,284 @@
+import type { Expense, ExpenseSettings } from "../components/types";
+
+export interface Period {
+  year: number;
+  month: number; // 0-11
+}
+
+export interface WalletData {
+  name: string;
+  total: number;
+  income: number;
+  expense: number;
+}
+
+export interface PeriodStats {
+  income: number;
+  expense: number;
+  net: number;
+  expenseTrend: number; // % change vs previous period
+  netTrend: number; // % change vs previous period
+  budgetUsage: number; // % of monthly budget
+  burnRate: number | null; // expense per elapsed day, null when no data
+}
+
+export interface CategoryTotal {
+  name: string;
+  value: number;
+}
+
+export interface TagTotal {
+  name: string;
+  income: number;
+  expense: number;
+  total: number;
+}
+
+export interface MonthBreakdown {
+  name: string;
+  income: number;
+  expense: number;
+  net: number;
+}
+
+export interface BudgetProgress {
+  name: string;
+  spent: number;
+  budget: number;
+  pct: number; // 0-∞, only when a budget exists
+  status: "ok" | "near" | "over";
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Shift a date into the billing period it belongs to, honoring monthStartDay. */
+export function toPeriod(dateISO: string, monthStartDay = 1): Period {
+  const d = new Date(dateISO);
+  if (Number.isNaN(d.getTime())) return { year: 1970, month: 0 };
+  const day = d.getDate();
+  let year = d.getFullYear();
+  let month = d.getMonth();
+  if (day < monthStartDay) {
+    month -= 1;
+    if (month < 0) {
+      month = 11;
+      year -= 1;
+    }
+  }
+  return { year, month };
+}
+
+export function samePeriod(a: Period, b: Period): boolean {
+  return a.year === b.year && a.month === b.month;
+}
+
+export function previousPeriod(p: Period): Period {
+  return p.month === 0
+    ? { year: p.year - 1, month: 11 }
+    : { year: p.year, month: p.month - 1 };
+}
+
+export function periodLabel(p: Period): string {
+  return new Date(p.year, p.month, 1).toLocaleString("default", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+/** Local calendar-day timestamp of a stored ISO date (no timezone drift). */
+export function localDay(dateISO: string): Date {
+  const d = new Date(dateISO);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function pctChange(current: number, previous: number): number {
+  if (previous === 0) return 0;
+  return ((current - previous) / Math.abs(previous)) * 100;
+}
+
+export function entriesInPeriod(
+  expenses: Expense[],
+  period: Period,
+  monthStartDay = 1,
+): Expense[] {
+  return expenses.filter((e) =>
+    samePeriod(toPeriod(e.payload.date, monthStartDay), period),
+  );
+}
+
+function sumType(entries: Expense[], type: "income" | "expense"): number {
+  return entries
+    .filter((e) => (e.payload.type || "expense") === type)
+    .reduce((sum, e) => sum + e.payload.amount, 0);
+}
+
+export function computePeriodStats(
+  expenses: Expense[],
+  period: Period,
+  settings: ExpenseSettings,
+  today: Date = new Date(),
+): PeriodStats {
+  const monthStartDay = settings.monthStartDay || 1;
+  const current = entriesInPeriod(expenses, period, monthStartDay);
+  const prev = entriesInPeriod(expenses, previousPeriod(period), monthStartDay);
+
+  const income = sumType(current, "income");
+  const expense = sumType(current, "expense");
+  const prevIncome = sumType(prev, "income");
+  const prevExpense = sumType(prev, "expense");
+  const net = income - expense;
+  const prevNet = prevIncome - prevExpense;
+
+  const isCurrentRealMonth =
+    today.getFullYear() === period.year && today.getMonth() === period.month;
+  const daysElapsed = isCurrentRealMonth
+    ? Math.max(1, Math.ceil((today.getTime() - new Date(period.year, period.month, 1).getTime()) / DAY_MS))
+    : new Date(period.year, period.month + 1, 0).getDate(); // days in month
+
+  return {
+    income,
+    expense,
+    net,
+    expenseTrend: pctChange(expense, prevExpense),
+    netTrend: pctChange(net, prevNet),
+    budgetUsage:
+      settings.monthlyBudget > 0 ? (expense / settings.monthlyBudget) * 100 : 0,
+    burnRate: expense > 0 ? expense / daysElapsed : null,
+  };
+}
+
+export function walletTotals(entries: Expense[]): WalletData[] {
+  const order = [
+    "UPI",
+    "Credit Card",
+    "Debit Card",
+    "Bank Transfer",
+    "Cash",
+    "Other",
+  ];
+  const map = new Map<string, WalletData>();
+  for (const e of entries) {
+    const name = e.payload.account || "UPI";
+    const wallet = map.get(name) ?? { name, total: 0, income: 0, expense: 0 };
+    if ((e.payload.type || "expense") === "income") {
+      wallet.income += e.payload.amount;
+      wallet.total += e.payload.amount;
+    } else {
+      wallet.expense += e.payload.amount;
+      wallet.total -= e.payload.amount;
+    }
+    map.set(name, wallet);
+  }
+  return order
+    .filter((name) => map.has(name))
+    .map((name) => map.get(name) as WalletData);
+}
+
+export function categoryTotals(entries: Expense[]): {
+  income: CategoryTotal[];
+  expense: CategoryTotal[];
+} {
+  const income = new Map<string, number>();
+  const expense = new Map<string, number>();
+  for (const e of entries) {
+    const target = (e.payload.type || "expense") === "income" ? income : expense;
+    target.set(e.payload.category, (target.get(e.payload.category) || 0) + e.payload.amount);
+  }
+  const map = (m: Map<string, number>): CategoryTotal[] =>
+    [...m.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  return { income: map(income), expense: map(expense) };
+}
+
+export function subcategoryTotals(entries: Expense[], category: string): CategoryTotal[] {
+  const totals = new Map<string, number>();
+  for (const e of entries) {
+    if (e.payload.category !== category) continue;
+    const sub = e.payload.subcategory?.trim() || "Uncategorized";
+    totals.set(sub, (totals.get(sub) || 0) + e.payload.amount);
+  }
+  return [...totals.entries()]
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
+}
+
+export function tagTotals(entries: Expense[]): TagTotal[] {
+  const tags = new Map<string, { income: number; expense: number }>();
+  for (const e of entries) {
+    for (const t of e.payload.tags || []) {
+      const entry = tags.get(t) ?? { income: 0, expense: 0 };
+      if ((e.payload.type || "expense") === "income") {
+        entry.income += e.payload.amount;
+      } else {
+        entry.expense += e.payload.amount;
+      }
+      tags.set(t, entry);
+    }
+  }
+  return [...tags.entries()]
+    .map(([name, data]) => ({
+      name,
+      income: data.income,
+      expense: data.expense,
+      total: data.income + data.expense,
+    }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 15);
+}
+
+export function annualMonthlyBreakdown(expenses: Expense[], year: number): MonthBreakdown[] {
+  const months: MonthBreakdown[] = Array.from({ length: 12 }, (_, i) => ({
+    name: new Date(year, i, 1).toLocaleString("default", { month: "short" }),
+    income: 0,
+    expense: 0,
+    net: 0,
+  }));
+  for (const e of expenses) {
+    const d = new Date(e.payload.date);
+    if (d.getFullYear() !== year) continue;
+    if ((e.payload.type || "expense") === "income") {
+      months[d.getMonth()].income += e.payload.amount;
+    } else {
+      months[d.getMonth()].expense += e.payload.amount;
+    }
+  }
+  months.forEach((m) => {
+    m.net = m.income - m.expense;
+  });
+  return months;
+}
+
+export function budgetProgress(
+  entries: Expense[],
+  settings: ExpenseSettings,
+): BudgetProgress[] {
+  return settings.categories
+    .filter((c) => (settings.categoryBudgets[c.name] || 0) > 0)
+    .map((c) => {
+      const budget = settings.categoryBudgets[c.name];
+      const spent = entries
+        .filter(
+          (e) =>
+            e.payload.category === c.name &&
+            (e.payload.type || "expense") === "expense",
+        )
+        .reduce((sum, e) => sum + e.payload.amount, 0);
+      const pct = (spent / budget) * 100;
+      return {
+        name: c.name,
+        spent,
+        budget,
+        pct,
+        status: pct > 100 ? "over" : pct > 85 ? "near" : "ok",
+      } as BudgetProgress;
+    });
+}
+
+/** Years present in the data, plus the current year, descending. */
+export function availableYears(expenses: Expense[]): number[] {
+  const years = new Set<number>([new Date().getFullYear()]);
+  for (const e of expenses) {
+    const y = new Date(e.payload.date).getFullYear();
+    if (!Number.isNaN(y)) years.add(y);
+  }
+  return [...years].sort((a, b) => b - a);
+}

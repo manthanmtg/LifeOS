@@ -187,6 +187,12 @@ export const ExpenseSchema = z.object({
   date: z.string().datetime("Must be a valid ISO Date string"),
   type: z.enum(["income", "expense"]).default("expense"),
   is_recurring: z.boolean().default(false),
+  recurring_source_id: z
+    .string()
+    .trim()
+    .min(1, "Recurring source id is required when provided")
+    .max(100)
+    .optional(),
   receipt_url: z
     .string()
     .trim()
@@ -515,6 +521,13 @@ export const RecurringExpenseSchema = z.object({
     .max(2048, "Expense URL is too long")
     .optional(),
   is_active: z.boolean().default(true),
+  auto_post: z.boolean().default(false),
+  last_auto_post: z
+    .object({
+      period_key: z.string().trim().min(1).max(80),
+      posted_at: z.string().datetime("Must be a valid ISO Date"),
+    })
+    .optional(),
   enable_reminders: z.boolean().default(true),
   notifications: NotificationPreferencesSchema.optional(),
   notes: z.string().trim().min(1).max(2000).optional(),
