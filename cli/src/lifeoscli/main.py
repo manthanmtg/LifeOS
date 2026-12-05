@@ -31,6 +31,37 @@ from .errors import (
 from .http import CliHttpClient
 
 
+def _hint_for(message: str) -> str:
+    """A concrete next step for common argparse failures."""
+    lowered = message.lower()
+    if "required: id" in lowered:
+        return (
+            "e.g. `lifeoscli get expenses <record-id>` — "
+            "find ids with `lifeoscli list expenses`."
+        )
+    if "required" in lowered and "resource" in lowered:
+        return "run `lifeoscli modules` to see available resources."
+    if "required" in lowered and "action" in lowered:
+        return "run `lifeoscli describe <resource>` to see available actions."
+    if "invalid choice" in lowered:
+        return "run `lifeoscli modules` to list resources and actions."
+    if "unrecognized arguments" in lowered:
+        return "run `lifeoscli --help` or `lifeoscli <command> --help`."
+    return ""
+
+
+class HintArgumentParser(argparse.ArgumentParser):
+    """Argparse errors that end with a concrete next step, not just usage."""
+
+    def error(self, message: str) -> None:  # type: ignore[override]
+        self.print_usage(sys.stderr)
+        text = f"{self.prog}: error: {message}\n"
+        hint = _hint_for(message)
+        if hint:
+            text += f"hint: {hint}\n"
+        self.exit(2, text)
+
+
 def build_parser() -> argparse.ArgumentParser:
     # Subcommand-level options use SUPPRESS defaults so a flag given before
     # the subcommand (parsed by the main parser) is not clobbered, and
@@ -40,18 +71,27 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--profile", default=argparse.SUPPRESS)
     common.add_argument("--server", default=argparse.SUPPRESS)
 
-    parser = argparse.ArgumentParser(
+    parser = HintArgumentParser(
         prog="lifeoscli",
         description="Command line client for the LifeOS CLI API.",
         parents=[common],
     )
     parser.add_argument("--version", action="version", version=f"lifeoscli {__version__}")
 
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(
+        dest="command", required=True, parser_class=HintArgumentParser
+    )
 
     auth = sub.add_parser("auth", help="Credential management.", parents=[common])
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
-    login = auth_sub.add_parser("login", help="Validate and store a token.", parents=[common])
+    login = auth_sub.add_parser(
+        "login",
+        help="Validate and store a token.",
+        parents=[common],
+        usage="%(prog)s --server URL [--token-stdin]",
+        epilog="example: echo <token> | lifeoscli auth login --token-stdin --server https://life.example",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     login.add_argument(
         "--token-stdin",
         action="store_true",
@@ -60,24 +100,86 @@ def build_parser() -> argparse.ArgumentParser:
     auth_sub.add_parser("status", help="Show the current credential state.", parents=[common])
     auth_sub.add_parser("logout", help="Remove the stored credential.", parents=[common])
 
-    sub.add_parser("modules", help="List modules and their CLI status.", parents=[common])
+    sub.add_parser(
+        "modules",
+        help="List modules and their CLI status.",
+        parents=[common],
+        epilog="agent tip: use --format json and branch on each module's status.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
 
-    describe = sub.add_parser("describe", help="Describe a resource or action.", parents=[common])
+    describe = sub.add_parser(
+        "describe",
+        help="Describe a resource or action.",
+        parents=[common],
+        usage="%(prog)s RESOURCE [ACTION]",
+        epilog="example: lifeoscli describe expenses update",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     describe.add_argument("resource")
     describe.add_argument("action", nargs="?", default=None)
 
-    list_p = sub.add_parser("list", help="List records of a resource.", parents=[common])
+    list_p = sub.add_parser(
+        "list",
+        help="List records of a resource.",
+        parents=[common],
+        usage="%(prog)s RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor CURSOR]",
+        epilog=(
+            "examples:\n"
+            "  lifeoscli list expenses --format json\n"
+            "  lifeoscli list expenses --filter from 2026-12-01 --filter to 2027-01-01\n"
+            "discover resources: lifeoscli modules"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     list_p.add_argument("resource")
     list_p.add_argument("--filter", action="append", nargs=2, metavar=("KEY", "VALUE"))
     list_p.add_argument("--limit", type=int, default=None)
     list_p.add_argument("--cursor", default=None)
 
-    get_p = sub.add_parser("get", help="Get one record by id.", parents=[common])
+    get_p = sub.add_parser(
+        "get",
+        help="Get one record by id.",
+        parents=[common],
+        usage="%(prog)s RESOURCE ID",
+        epilog=(
+            "example: lifeoscli get expenses 6933a2f4c1b2e8f9a0b3c4d5\n"
+            "find ids first: lifeoscli list expenses"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     get_p.add_argument("resource")
     get_p.add_argument("id")
 
-    for verb in ("create", "update", "delete"):
-        verb_p = sub.add_parser(verb, help=f"{verb.title()} a record.", parents=[common])
+    for verb, usage_line, epilog in (
+        (
+            "create",
+            "%(prog)s RESOURCE [--input FILE|- | TYPED-FLAGS...]",
+            "examples:\n"
+            "  lifeoscli create expenses --amount 180 --currency INR \\\n"
+            '    --description "Lunch" --category Food --date 2026-12-05\n'
+            "typed flags: lifeoscli describe expenses create",
+        ),
+        (
+            "update",
+            "%(prog)s RESOURCE ID --version VERSION [--input FILE|- | TYPED-FLAGS...]",
+            "example: lifeoscli update expenses <id> --category Dining --version <observed>\n"
+            "get the version first: lifeoscli get expenses <id>",
+        ),
+        (
+            "delete",
+            "%(prog)s RESOURCE ID --version VERSION [--yes]",
+            "example: lifeoscli delete expenses <id> --version <observed> --yes",
+        ),
+    ):
+        verb_p = sub.add_parser(
+            verb,
+            help=f"{verb.title()} a record.",
+            parents=[common],
+            usage=usage_line,
+            epilog=epilog,
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+        )
         verb_p.add_argument("resource")
         if verb in ("update", "delete"):
             verb_p.add_argument("id", nargs="?", default=None)
@@ -88,7 +190,19 @@ def build_parser() -> argparse.ArgumentParser:
             verb_p.add_argument("--yes", action="store_true")
         verb_p.set_defaults(flags={})
 
-    run_p = sub.add_parser("run", help="Run a named action on a resource.", parents=[common])
+    run_p = sub.add_parser(
+        "run",
+        help="Run a named action on a resource.",
+        parents=[common],
+        usage="%(prog)s RESOURCE ACTION [ID]",
+        epilog=(
+            "examples:\n"
+            "  lifeoscli run expenses export --filter from 2026-12-01 --filter to 2027-01-01\n"
+            "  lifeoscli run expenses settings-get\n"
+            "list actions: lifeoscli describe <resource>"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     run_p.add_argument("resource")
     run_p.add_argument("action")
     run_p.add_argument("id", nargs="?", default=None)
