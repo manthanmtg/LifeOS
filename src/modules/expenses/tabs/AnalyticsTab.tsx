@@ -38,6 +38,7 @@ import {
   previousPeriod,
   subcategoryTotals,
   tagTotals,
+  toPeriod,
 } from "../lib/stats";
 import { cn } from "@/lib/utils";
 
@@ -72,12 +73,16 @@ export default function AnalyticsTab({
   const sym = currencySymbol(settings.defaultCurrency);
   const fmt = (n: number) => formatNumber(n, settings.numberFormat);
 
-  const years = useMemo(() => availableYears(expenses), [expenses]);
+  const years = useMemo(
+    () => availableYears(expenses, settings.monthStartDay || 1),
+    [expenses, settings.monthStartDay],
+  );
   const year = parseInt(selectedYear, 10);
+  const monthStartDay = settings.monthStartDay || 1;
 
   const annualStats = useMemo(
-    () => annualMonthlyBreakdown(expenses, year),
-    [expenses, year],
+    () => annualMonthlyBreakdown(expenses, year, monthStartDay),
+    [expenses, year, monthStartDay],
   );
 
   const summary = useMemo(() => {
@@ -88,30 +93,28 @@ export default function AnalyticsTab({
     return { totalIncome, totalExpense, netSavings, savingsRate };
   }, [annualStats]);
 
-  const categoryData = useMemo(
-    () => categoryTotals(expenses.filter((e) => new Date(e.payload.date).getFullYear() === year)),
-    [expenses, year],
+  const yearEntries = useMemo(
+    () =>
+      expenses.filter(
+        (e) => toPeriod(e.payload.date, monthStartDay).year === year,
+      ),
+    [expenses, year, monthStartDay],
   );
+
+  const categoryData = useMemo(() => categoryTotals(yearEntries), [yearEntries]);
 
   const drillSubcategories = useMemo(
     () =>
       drillCategory
         ? subcategoryTotals(
-            expenses.filter(
-              (e) =>
-                e.payload.category === drillCategory &&
-                new Date(e.payload.date).getFullYear() === year,
-            ),
+            yearEntries.filter((e) => e.payload.category === drillCategory),
             drillCategory,
           )
         : [],
-    [expenses, drillCategory, year],
+    [yearEntries, drillCategory],
   );
 
-  const tagData = useMemo(
-    () => tagTotals(expenses.filter((e) => new Date(e.payload.date).getFullYear() === year)),
-    [expenses, year],
-  );
+  const tagData = useMemo(() => tagTotals(yearEntries), [yearEntries]);
 
   // Month-over-month for the latest active month of the selected year.
   const mom = useMemo(() => {

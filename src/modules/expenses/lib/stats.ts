@@ -225,7 +225,11 @@ export function tagTotals(entries: Expense[]): TagTotal[] {
     .slice(0, 15);
 }
 
-export function annualMonthlyBreakdown(expenses: Expense[], year: number): MonthBreakdown[] {
+export function annualMonthlyBreakdown(
+  expenses: Expense[],
+  year: number,
+  monthStartDay = 1,
+): MonthBreakdown[] {
   const months: MonthBreakdown[] = Array.from({ length: 12 }, (_, i) => ({
     name: new Date(year, i, 1).toLocaleString("default", { month: "short" }),
     income: 0,
@@ -233,12 +237,16 @@ export function annualMonthlyBreakdown(expenses: Expense[], year: number): Month
     net: 0,
   }));
   for (const e of expenses) {
-    const d = new Date(e.payload.date);
-    if (d.getFullYear() !== year) continue;
+    // Bucket by billing period so analytics match the dashboard when
+    // monthStartDay ≠ 1. Entries belonging to a period that starts in this
+    // year are counted here, even if the entry's date spills into a
+    // neighboring calendar month.
+    const period = toPeriod(e.payload.date, monthStartDay);
+    if (period.year !== year) continue;
     if ((e.payload.type || "expense") === "income") {
-      months[d.getMonth()].income += e.payload.amount;
+      months[period.month].income += e.payload.amount;
     } else {
-      months[d.getMonth()].expense += e.payload.amount;
+      months[period.month].expense += e.payload.amount;
     }
   }
   months.forEach((m) => {
@@ -273,12 +281,12 @@ export function budgetProgress(
     });
 }
 
-/** Years present in the data, plus the current year, descending. */
-export function availableYears(expenses: Expense[]): number[] {
+/** Years that have at least one billing period of data, plus the current year, descending. */
+export function availableYears(expenses: Expense[], monthStartDay = 1): number[] {
   const years = new Set<number>([new Date().getFullYear()]);
   for (const e of expenses) {
-    const y = new Date(e.payload.date).getFullYear();
-    if (!Number.isNaN(y)) years.add(y);
+    const period = toPeriod(e.payload.date, monthStartDay);
+    if (!Number.isNaN(period.year)) years.add(period.year);
   }
   return [...years].sort((a, b) => b - a);
 }

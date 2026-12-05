@@ -20,12 +20,20 @@ export interface CreateExpenseInput {
   receipt_url?: string;
 }
 
+export interface CreateExpenseOptions {
+  /** Skip the full refetch after creating (batch imports refresh once at the end). */
+  refetch?: boolean;
+}
+
 export interface UseExpenseDataResult {
   expenses: Expense[];
   loading: boolean;
   error: string | null;
   refetch: () => Promise<void>;
-  createExpense: (input: CreateExpenseInput) => Promise<Expense | null>;
+  createExpense: (
+    input: CreateExpenseInput,
+    options?: CreateExpenseOptions,
+  ) => Promise<Expense | null>;
   updateExpense: (
     id: string,
     input: Partial<CreateExpenseInput>,
@@ -83,7 +91,10 @@ export function useExpenseData(): UseExpenseDataResult {
   }, [refetch]);
 
   const createExpense = useCallback(
-    async (input: CreateExpenseInput): Promise<Expense | null> => {
+    async (
+      input: CreateExpenseInput,
+      options: CreateExpenseOptions = {},
+    ): Promise<Expense | null> => {
       try {
         const res = await fetch("/api/content", {
           method: "POST",
@@ -98,7 +109,9 @@ export function useExpenseData(): UseExpenseDataResult {
         if (!res.ok) {
           throw new Error(data.error || "Failed to save entry");
         }
-        await refetch();
+        if (options.refetch !== false) {
+          await refetch();
+        }
         return data.data ?? null;
       } catch (err) {
         console.error("Failed to create expense:", err);

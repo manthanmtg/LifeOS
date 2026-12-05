@@ -54,6 +54,9 @@ export default function ExpenseForm({
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [type, setType] = useState<"income" | "expense">("expense");
   const [isRecurring, setIsRecurring] = useState(false);
+  const [recurringSourceId, setRecurringSourceId] = useState<string | undefined>(
+    undefined,
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [autoPosted, setAutoPosted] = useState(false);
@@ -83,8 +86,13 @@ export default function ExpenseForm({
         setDate(exp.payload.date.slice(0, 10));
         setType(exp.payload.type || "expense");
         setIsRecurring(exp.payload.is_recurring);
+        setRecurringSourceId(exp.payload.recurring_source_id);
         setAutoPosted(!!exp.payload.recurring_source_id);
       }
+    } else {
+      // Fresh entry: clear any provenance carried over from a previous edit.
+      setRecurringSourceId(undefined);
+      setAutoPosted(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingId]);
@@ -173,6 +181,8 @@ export default function ExpenseForm({
       date: new Date(date).toISOString(),
       type,
       is_recurring: isRecurring,
+      // Auto-posted entries keep their provenance through edits.
+      ...(recurringSourceId ? { recurring_source_id: recurringSourceId } : {}),
       ...(normalizedMerchant ? { merchant: normalizedMerchant } : {}),
       ...(normalizedSubcategory ? { subcategory: normalizedSubcategory } : {}),
     };

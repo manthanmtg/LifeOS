@@ -47,7 +47,7 @@ const PAGE_SIZE = 50;
  * CSV import/export, inline edit/delete.
  */
 export default function LedgerTab({ data, settings }: LedgerTabProps) {
-  const { expenses, loading, createExpense, updateExpense, deleteExpense } = data;
+  const { expenses, loading, refetch, createExpense, updateExpense, deleteExpense } = data;
   const sym = currencySymbol(settings.defaultCurrency);
   const fmt = (n: number) => formatNumber(n, settings.numberFormat);
 
@@ -109,10 +109,12 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
     let ok = 0;
     let failed = 0;
     for (const row of importResult.parsed.valid) {
-      const created = await createExpense(row);
+      // Batch mode: one refetch after the loop instead of one per row.
+      const created = await createExpense(row, { refetch: false });
       if (created) ok += 1;
       else failed += 1;
     }
+    await refetch();
     setImporting(false);
     setImportDone(
       failed === 0

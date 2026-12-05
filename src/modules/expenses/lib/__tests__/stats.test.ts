@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Expense, ExpenseSettings } from "../../components/types";
 import {
   annualMonthlyBreakdown,
+  availableYears,
   budgetProgress,
   categoryTotals,
   computePeriodStats,
@@ -170,6 +171,42 @@ describe("annualMonthlyBreakdown", () => {
     ], 2026);
     expect(months).toHaveLength(12);
     expect(months[2]).toMatchObject({ income: 500, expense: 200, net: 300 });
+  });
+
+  it("honors monthStartDay when bucketing periods", () => {
+    // With monthStartDay=10, a Jan 5 entry belongs to the December period.
+    const months = annualMonthlyBreakdown([
+      entry({ amount: 90, date: "2026-01-05T10:00:00.000Z" }),
+      entry({ amount: 10, date: "2026-01-15T10:00:00.000Z" }),
+    ], 2026, 10);
+    expect(months[0].expense).toBe(10); // Jan period only gets the Jan 15 entry
+    // The Jan 5 entry lands in the Dec-2025 period, outside this chart.
+  });
+
+  it("attributes prior-calendar-month entries to their period year", () => {
+    const months = annualMonthlyBreakdown([
+      entry({ amount: 90, date: "2027-01-05T10:00:00.000Z" }),
+    ], 2026, 10);
+    expect(months[11].expense).toBe(90); // Dec 2026 period
+  });
+});
+
+describe("availableYears", () => {
+  it("includes the current year even without data and sorts descending", () => {
+    const years = availableYears(
+      [entry({ amount: 1, date: "2023-06-01T10:00:00.000Z" })],
+      1,
+    );
+    expect(years[0]).toBe(new Date().getFullYear());
+    expect(years).toContain(2023);
+  });
+
+  it("derives years from billing periods when monthStartDay shifts entries", () => {
+    const years = availableYears(
+      [entry({ amount: 1, date: "2027-01-05T10:00:00.000Z" })],
+      10,
+    );
+    expect(years).toContain(2026); // Jan 5 2027 → Dec 2026 period
   });
 });
 

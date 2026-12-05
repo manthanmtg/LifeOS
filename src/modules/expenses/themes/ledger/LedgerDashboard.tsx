@@ -46,7 +46,7 @@ export default function LedgerDashboard({
         <div>
           <p className={label}>{periodLabel(period)}</p>
           <p className="text-3xl font-black tracking-tight text-zinc-50 tabular-nums">
-            {stats.expense > 0 ? "—" : ""} {sym}
+            {sym}
             {fmt(stats.expense)}
           </p>
         </div>

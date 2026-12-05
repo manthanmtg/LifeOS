@@ -36,6 +36,30 @@ export async function POST() {
       .find({ module_type: "recurring_expense" })
       .toArray();
 
+    // Guard against duplicates across concurrent sweeps or a crash between
+    // insert and template update: index every already-posted (source, date)
+    // pair once and skip matching inserts.
+    const templateIds = templates.map((doc) => String(doc._id));
+    const postedPairs = new Set<string>();
+    if (templateIds.length > 0) {
+      const posted = await contentColl
+        .find({
+          module_type: "expense",
+          "payload.recurring_source_id": { $in: templateIds },
+        })
+        .project({ "payload.recurring_source_id": 1, "payload.date": 1 })
+        .toArray();
+      for (const entry of posted) {
+        const source = entry.payload?.recurring_source_id;
+        const date = entry.payload?.date;
+        if (typeof source === "string" && typeof date === "string") {
+          postedPairs.add(`${source}|${date.slice(0, 10)}`);
+        }
+      }
+    }
+    const alreadyPosted = (sourceId: string, dateISO: string) =>
+      postedPairs.has(`${sourceId}|${dateISO.slice(0, 10)}`);
+
     const now = new Date();
     let created = 0;
     let skipped = 0;
@@ -62,6 +86,7 @@ export async function POST() {
 
         let templateCreated = 0;
         for (const dateISO of due.post) {
+          if (alreadyPosted(String(doc._id), dateISO)) continue;
           const payload = ExpenseSchema.parse({
             amount: template.cost,
             currency: template.currency,

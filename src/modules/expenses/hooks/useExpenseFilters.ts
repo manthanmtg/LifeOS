@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useState } from "react";
 import type { Expense, ExpenseType } from "../components/types";
-import { entriesInPeriod, type Period } from "../lib/stats";
 
 export interface ExpenseFilterState {
   search: string;
@@ -118,13 +117,4 @@ export function useExpenseFilters(
   }, [expenses, filters]);
 
   return { filters, setFilter, clearAll, activeCount, filtered };
-}
-
-/** Convenience: restrict to a dashboard period before applying text filters. */
-export function filterPeriodEntries(
-  expenses: Expense[],
-  period: Period,
-  monthStartDay: number,
-): Expense[] {
-  return entriesInPeriod(expenses, period, monthStartDay);
 }
