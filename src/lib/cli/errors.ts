@@ -110,8 +110,8 @@ export const CliErrors = {
         resource,
         hint:
           suggestions.length > 0
-            ? `Closest names: ${suggestions.join(", ")}. Run \`lifeoscli modules\` for discovery.`
-            : "Run `lifeoscli modules` for discovery.",
+            ? `Closest names: ${suggestions.join(", ")}. Run \`lifeos modules\` for discovery.`
+            : "Run `lifeos modules` for discovery.",
       }),
     ),
   actionUnknown: (resource: string, action: string, suggestions: string[]) =>
@@ -124,8 +124,8 @@ export const CliErrors = {
           action,
           hint:
             suggestions.length > 0
-              ? `Closest actions: ${suggestions.join(", ")}. Run \`lifeoscli describe ${resource}\`.`
-              : `Run \`lifeoscli describe ${resource}\`.`,
+              ? `Closest actions: ${suggestions.join(", ")}. Run \`lifeos describe ${resource}\`.`
+              : `Run \`lifeos describe ${resource}\`.`,
         },
       ),
     ),

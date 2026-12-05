@@ -35,13 +35,13 @@ class _Store:
         self._backend = backend
 
     def get(self, profile, origin):
-        return self._backend.get_password("lifeoscli", f"{profile}@{origin}")
+        return self._backend.get_password("lifeos", f"{profile}@{origin}")
 
     def set(self, profile, origin, token):
-        self._backend.set_password("lifeoscli", f"{profile}@{origin}", token)
+        self._backend.set_password("lifeos", f"{profile}@{origin}", token)
 
     def delete(self, profile, origin):
-        self._backend.delete_password("lifeoscli", f"{profile}@{origin}")
+        self._backend.delete_password("lifeos", f"{profile}@{origin}")
 
 
 @pytest.fixture()
@@ -49,7 +49,7 @@ def fake_keyring(monkeypatch) -> tuple[FakeKeyring, _Store]:
     backend = FakeKeyring()
     store = _Store(backend)
     monkeypatch.setattr(
-        "lifeoscli.auth.CredentialStore",
+        "lifeos.auth.CredentialStore",
         lambda backend=None: store,
     )
     return backend, store
@@ -89,7 +89,7 @@ def run_main(argv: list[str], monkeypatch=None, stdin=None):
     """Run main() in-process with redirected stdin/stdout capture."""
     import io
 
-    from lifeoscli.main import main
+    from lifeos.main import main
 
     stdout, stderr = io.StringIO(), io.StringIO()
     old_stdin = sys.stdin

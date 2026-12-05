@@ -1,4 +1,4 @@
-"""`lifeoscli update` — self-update from the configured server.
+"""`lifeos update` — self-update from the configured server.
 
 Fetches the server's public install metadata, compares versions, downloads
 the wheel, verifies its SHA-256 against the server-published checksum, and
@@ -145,7 +145,7 @@ def cmd_update_self(args) -> int:
                 }
             )
         else:
-            print(f"lifeoscli {installed} is already up to date with {origin}.")
+            print(f"lifeos {installed} is already up to date with {origin}.")
         return 0
 
     if getattr(args, "check", False):
@@ -166,7 +166,7 @@ def cmd_update_self(args) -> int:
             )
         else:
             print(f"Update available: server has {server_version}, installed {installed}.")
-            print("Run `lifeoscli update` (without --check) to install it, or:")
+            print("Run `lifeos update` (without --check) to install it, or:")
             print(f"  pipx install --force {info.get('wheelUrl')}")
         return 0
 
@@ -196,6 +196,6 @@ def cmd_update_self(args) -> int:
             }
         )
     else:
-        print(f"Updated to lifeoscli {server_version}. Restart running shells/CI jobs.")
+        print(f"Updated to lifeos {server_version}. Restart running shells/CI jobs.")
         print("Tokens are unaffected: credentials live in the OS keyring and on the server.")
     return 0

@@ -26,7 +26,7 @@ from .errors import (
 )
 
 API_PREFIX = "/api/cli/v1"
-USER_AGENT = f"lifeoscli/{__version__}"
+USER_AGENT = f"lifeos/{__version__}"
 CONNECT_TIMEOUT = 5.0
 READ_TIMEOUT = 30.0
 WRITE_TIMEOUT = 30.0

@@ -1,4 +1,4 @@
-# Implementing lifeoscli
+# Implementing lifeos
 
 > **Status (Dec 2026) — design document, partially superseded by the implementation.**
 > The server alpha (waves A+B), the Python client, PAT lifecycle, discovery and
@@ -11,7 +11,7 @@
 > early. Expenses `import`/`import-preview`/`auto-post` and the wave C/D domain
 > adapters remain future work exactly as sequenced below.
 
-**Decision.** Ship one Python command, `lifeoscli`, against the existing Next.js server. The administrator creates one personal access token (PAT) in LifeOS Settings and uses it from a terminal or CI. Ship a complete Expenses ledger workflow first. The final release covers the eligible actions in every registered module, including modules with a mix of supported and browser-only operations.
+**Decision.** Ship one Python command, `lifeos`, against the existing Next.js server. The administrator creates one personal access token (PAT) in LifeOS Settings and uses it from a terminal or CI. Ship a complete Expenses ledger workflow first. The final release covers the eligible actions in every registered module, including modules with a mix of supported and browser-only operations.
 
 The baseline is LifeOS commit `66e07c6`. Everything described as a CLI command, CLI endpoint or PAT below is proposed work. Start with these three contracts, in order.
 

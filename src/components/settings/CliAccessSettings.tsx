@@ -283,7 +283,7 @@ export function CliAccessSettings() {
             CLI Access
           </h2>
           <p className="text-xs text-zinc-500 mt-0.5">
-            One personal access token for the lifeoscli command line. Rotating
+            One personal access token for the lifeos command line. Rotating
             or revoking it immediately invalidates every copy.
           </p>
         </div>
@@ -331,7 +331,7 @@ export function CliAccessSettings() {
                 },
                 {
                   key: "login",
-                  text: `lifeoscli auth login --server ${window.location.origin}`,
+                  text: `lifeos auth login --server ${window.location.origin}`,
                   alt: null,
                 },
               ] as const
@@ -660,7 +660,7 @@ export function CliAccessSettings() {
                   onClick={() =>
                     void copyText(
                       "login-example",
-                      `lifeoscli auth login --server ${window.location.origin} --token-stdin <<'EOF'\n${revealed}\nEOF`,
+                      `lifeos auth login --server ${window.location.origin} --token-stdin <<'EOF'\n${revealed}\nEOF`,
                     )
                   }
                   aria-label="Copy login example"
@@ -674,7 +674,7 @@ export function CliAccessSettings() {
                 </button>
               </p>
               <p>
-                lifeoscli auth login --server {window.location.origin}{" "}
+                lifeos auth login --server {window.location.origin}{" "}
                 --token-stdin {"<<'EOF'"}
               </p>
               <p className="select-text">{revealed}</p>
@@ -727,25 +727,25 @@ function CliHelpModal({
       title: "Install (first time)",
       steps: [
         info.installCommand,
-        `lifeoscli auth login --server ${serverOrigin}`,
-        "lifeoscli auth status",
+        `lifeos auth login --server ${serverOrigin}`,
+        "lifeos auth status",
       ],
     },
     {
       title: "Update an existing install",
       steps: [
-        "lifeoscli update-self",
+        "lifeos update-self",
         // Fallback for installs the CLI cannot touch in place.
         `pipx install --force ${info.wheelUrl}`,
       ],
     },
     {
       title: "Check what you have",
-      steps: ["lifeoscli --version", "lifeoscli auth status"],
+      steps: ["lifeos --version", "lifeos auth status"],
     },
     {
       title: "Uninstall",
-      steps: ["pipx uninstall lifeoscli"],
+      steps: ["pipx uninstall lifeos"],
     },
   ];
 
@@ -771,7 +771,7 @@ function CliHelpModal({
               CLI lifecycle
             </h3>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Install, update, verify, or remove the lifeoscli client. The wheel
+              Install, update, verify, or remove the lifeos client. The wheel
               is served by this app; nothing external is involved.
             </p>
           </div>

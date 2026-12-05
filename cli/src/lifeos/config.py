@@ -1,7 +1,7 @@
 """Named profiles and origin validation.
 
 Nonsecret profile metadata lives under the OS configuration directory.
-Secrets are resolved separately by :mod:`lifeoscli.auth` through the OS
+Secrets are resolved separately by :mod:`lifeos.auth` through the OS
 credential store — there is deliberately no plaintext fallback.
 """
 
@@ -27,7 +27,7 @@ def config_dir() -> str:
         return os.path.join(override, "profiles")
     from platformdirs import user_config_dir
 
-    return os.path.join(user_config_dir("lifeoscli"), "profiles")
+    return os.path.join(user_config_dir("lifeos"), "profiles")
 
 
 def profile_path(profile: str) -> str:

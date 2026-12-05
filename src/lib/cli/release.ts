@@ -19,17 +19,17 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 /** Mirrors `cli/pyproject.toml` `project.version`. */
-export const CLI_CLIENT_VERSION = "1.0.0a4";
+export const CLI_CLIENT_VERSION = "1.0.0a5";
 
 /** Static asset directory (relative to the server origin). */
 export const CLI_ASSET_DIR = "/cli";
 
 export function wheelFilename(version: string = CLI_CLIENT_VERSION): string {
-  return `lifeoscli-${version}-py3-none-any.whl`;
+  return `lifeos-${version}-py3-none-any.whl`;
 }
 
 export function sdistFilename(version: string = CLI_CLIENT_VERSION): string {
-  return `lifeoscli-${version}.tar.gz`;
+  return `lifeos-${version}.tar.gz`;
 }
 
 export function wheelPath(version: string = CLI_CLIENT_VERSION): string {

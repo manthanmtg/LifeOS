@@ -1,4 +1,4 @@
-"""`lifeoscli update-self` behaviour: check, apply, and checksum refusal."""
+"""`lifeos update-self` behaviour: check, apply, and checksum refusal."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import hashlib
 import httpx
 import pytest
 
-from lifeoscli import update
-from lifeoscli.errors import CompatibilityError, LocalError, TransportError
+from lifeos import update
+from lifeos.errors import CompatibilityError, LocalError, TransportError
 
 ORIGIN = "https://lifeos.example"
 
@@ -16,7 +16,7 @@ ORIGIN = "https://lifeos.example"
 def install_info(version: str, wheel_bytes: bytes):
     return {
         "version": version,
-        "wheelUrl": f"{ORIGIN}/cli/lifeoscli-{version}-py3-none-any.whl",
+        "wheelUrl": f"{ORIGIN}/cli/lifeos-{version}-py3-none-any.whl",
         "wheelSha256": hashlib.sha256(wheel_bytes).hexdigest(),
     }
 

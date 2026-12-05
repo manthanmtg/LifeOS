@@ -88,12 +88,12 @@ describe("GET /api/cli/wheel", () => {
   });
 
   it("prefers an explicit override", async () => {
-    process.env.LIFEOS_CLI_WHEEL_URL = "https://mirror.example/lifeoscli.whl";
+    process.env.LIFEOS_CLI_WHEEL_URL = "https://mirror.example/lifeos.whl";
     const response = await getWheel(
       new Request("http://localhost:3091/api/cli/wheel"),
     );
     expect(response.headers.get("location")).toBe(
-      "https://mirror.example/lifeoscli.whl",
+      "https://mirror.example/lifeos.whl",
     );
   });
 

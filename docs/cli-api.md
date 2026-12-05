@@ -149,8 +149,8 @@ the billing day for the schedule. Pass schedule fields as the JSON input
 object for CLI create and update commands.
 
 ```sh
-lifeoscli run expenses list-schedules --format json
-lifeoscli run expenses create-schedule --input schedule.json
-lifeoscli run expenses update-schedule "$schedule_id" --version "$version" --input schedule.json
-lifeoscli run expenses post-recurring
+lifeos run expenses list-schedules --format json
+lifeos run expenses create-schedule --input schedule.json
+lifeos run expenses update-schedule "$schedule_id" --version "$version" --input schedule.json
+lifeos run expenses post-recurring
 ```

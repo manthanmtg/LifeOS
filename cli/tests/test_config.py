@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from lifeoscli import config
-from lifeoscli.errors import LocalError
+from lifeos import config
+from lifeos.errors import LocalError
 
 
 def test_canonical_origin_accepts_https_and_defaults_ports():

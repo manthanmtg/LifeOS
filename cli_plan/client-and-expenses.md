@@ -2,18 +2,18 @@
 
 ## Install and sign in
 
-Place the Python project in `cli/` alongside the Next application. Use Python 3.11+, a `src/lifeoscli/` package, setuptools and a console script `lifeoscli = lifeoscli.main:main` in `pyproject.toml`. Use argparse for the fixed grammar, httpx for transport, platformdirs for profiles and keyring for interactive credentials. Keep business rules and persistence in TypeScript. Development install is `pipx install --editable ./cli` from the repository. For the create/update/delete walkthrough, choose read/write when creating the PAT in Settings. Copy the returned expense ID and version into the shell variables used below, refreshing the version after the update. Release users install the wheel with `pipx install <wheel-path>`.
+Place the Python project in `cli/` alongside the Next application. Use Python 3.11+, a `src/lifeos/` package, setuptools and a console script `lifeos = lifeos.main:main` in `pyproject.toml`. Use argparse for the fixed grammar, httpx for transport, platformdirs for profiles and keyring for interactive credentials. Keep business rules and persistence in TypeScript. Development install is `pipx install --editable ./cli` from the repository. For the create/update/delete walkthrough, choose read/write when creating the PAT in Settings. Copy the returned expense ID and version into the shell variables used below, refreshing the version after the update. Release users install the wheel with `pipx install <wheel-path>`.
 
 ```sh
-lifeoscli auth login --server https://lifeos.example
-lifeoscli auth status
-lifeoscli modules --format json
-lifeoscli describe expenses
-lifeoscli create expenses --amount 180 --currency INR --description "Lunch" --category Food --date 2026-12-05
-lifeoscli list expenses --from 2026-12-01 --to 2027-01-01 --format json
-lifeoscli get expenses "$expense_id"
-lifeoscli update expenses "$expense_id" --category Dining --version "$version"
-lifeoscli delete expenses "$expense_id" --version "$version" --yes
+lifeos auth login --server https://lifeos.example
+lifeos auth status
+lifeos modules --format json
+lifeos describe expenses
+lifeos create expenses --amount 180 --currency INR --description "Lunch" --category Food --date 2026-12-05
+lifeos list expenses --from 2026-12-01 --to 2027-01-01 --format json
+lifeos get expenses "$expense_id"
+lifeos update expenses "$expense_id" --category Dining --version "$version"
+lifeos delete expenses "$expense_id" --version "$version" --yes
 ```
 
 Login prompts with echo disabled. For headless use, supply `LIFEOS_SERVER` and `LIFEOS_TOKEN` together from the job's secret store. `auth login --token-stdin` accepts one line from an explicitly chosen pipe. Never accept a token argument. Validate credentials with GET session before saving. Bind every credential to a canonical origin (scheme, hostname, effective port). Reject userinfo, paths other than root, queries, fragments and remote HTTP. Permit HTTP only on literal loopback or localhost. Refuse redirects including during login and retain TLS verification. Escape terminal control characters in remote content, errors and filenames.

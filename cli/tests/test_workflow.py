@@ -8,9 +8,9 @@ import httpx
 import pytest
 from conftest import VALID_TOKEN, json_response, load_fixture, make_transport, run_main
 
-from lifeoscli import commands
-from lifeoscli.errors import LocalError
-from lifeoscli.http import CliHttpClient
+from lifeos import commands
+from lifeos.errors import LocalError
+from lifeos.http import CliHttpClient
 
 ORIGIN = "https://lifeos.example"
 
@@ -46,7 +46,7 @@ def capabilities_ok(request: httpx.Request):
 def test_help_and_version_work_offline():
     code, out, err = run_main(["--version"])
     assert code == 0
-    assert out.startswith("lifeoscli")
+    assert out.startswith("lifeos")
 
 
 def test_missing_credentials_exit_3(monkeypatch):
@@ -73,7 +73,7 @@ def test_modules_json_uses_fixture(fake_keyring, monkeypatch):
             return capabilities_ok(request)
         raise AssertionError("unexpected call")
 
-    from lifeoscli import main as main_module
+    from lifeos import main as main_module
 
     real_client = CliHttpClient
 
@@ -99,7 +99,7 @@ def test_describe_shows_planned_reason(fake_keyring, monkeypatch):
     def handler(request: httpx.Request):
         return capabilities_ok(request)
 
-    from lifeoscli import main as main_module
+    from lifeos import main as main_module
 
     real_client = CliHttpClient
 
@@ -122,7 +122,7 @@ def test_describe_shows_planned_reason(fake_keyring, monkeypatch):
 
 
 def test_typed_expense_flags_build_wire_input():
-    from lifeoscli.commands import build_input
+    from lifeos.commands import build_input
 
     input_obj = build_input(
         "expenses",
@@ -156,13 +156,13 @@ def test_typed_expense_flags_build_wire_input():
     with pytest.raises(LocalError):
         # Duplicate JSON keys are rejected.
         commands.load_input_object.__globals__  # noqa: B018
-        from lifeoscli.commands import _parse_json_object
+        from lifeos.commands import _parse_json_object
 
         _parse_json_object('{"amount": 1, "amount": 2}', "-")
 
 
 def test_generic_input_rejects_unknown_options():
-    from lifeoscli.commands import build_input
+    from lifeos.commands import build_input
 
     with pytest.raises(LocalError) as excinfo:
         build_input("todo", "create", {"--banana": ["yes"]}, None)
@@ -193,7 +193,7 @@ def test_headless_delete_requires_version_and_yes(fake_keyring, monkeypatch):
     def handler(request: httpx.Request):
         return capabilities_ok(request)
 
-    from lifeoscli import main as main_module
+    from lifeos import main as main_module
 
     class FakeClient(CliHttpClient):
         def __init__(self, *args, **kwargs):
@@ -214,7 +214,7 @@ def test_machine_error_envelope_goes_to_stderr(fake_keyring, monkeypatch):
     def handler(request: httpx.Request):
         return envelope(load_fixture("error.ineligible.json"), status=422)
 
-    from lifeoscli import main as main_module
+    from lifeos import main as main_module
 
     class FakeClient(CliHttpClient):
         def __init__(self, *args, **kwargs):
@@ -252,7 +252,7 @@ def test_action_planned_exit_7(fake_keyring, monkeypatch):
             status=501,
         )
 
-    from lifeoscli import main as main_module
+    from lifeos import main as main_module
 
     class FakeClient(CliHttpClient):
         def __init__(self, *args, **kwargs):
@@ -283,7 +283,7 @@ def test_list_json_with_pagination_fixture(fake_keyring, monkeypatch):
             }
         )
 
-    from lifeoscli import main as main_module
+    from lifeos import main as main_module
 
     class FakeClient(CliHttpClient):
         def __init__(self, *args, **kwargs):
@@ -340,7 +340,7 @@ def test_create_workflow_roundtrip(fake_keyring, monkeypatch, tmp_path):
             )
         raise AssertionError(f"unexpected path {path}")
 
-    from lifeoscli import main as main_module
+    from lifeos import main as main_module
 
     class FakeClient(CliHttpClient):
         def __init__(self, *args, **kwargs):

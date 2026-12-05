@@ -1,4 +1,4 @@
-"""Exit codes and error types for lifeoscli.
+"""Exit codes and error types for lifeos.
 
 The CLI exit table mirrors the server failure contract in
 ``src/lib/cli/errors.ts`` so callers can distinguish a rejected operation

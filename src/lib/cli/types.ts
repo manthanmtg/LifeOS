@@ -36,7 +36,7 @@ export interface CliFilterDescriptor {
 /** A single example request/response pair shown by `describe`. */
 export interface CliExample {
   title: string;
-  /** CLI grammar form, e.g. `lifeoscli list expenses --from 2026-12-01`. */
+  /** CLI grammar form, e.g. `lifeos list expenses --from 2026-12-01`. */
   command: string;
   /** Example request body for POST actions. */
   request?: unknown;

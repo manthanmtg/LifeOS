@@ -3,8 +3,8 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lifeoscli"
-version = "1.0.0a4"
+name = "lifeos"
+version = "1.0.0a5"
 description = "Command line client for the LifeOS personal-access-token API."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -33,7 +33,7 @@ dev = [
 ]
 
 [project.scripts]
-lifeoscli = "lifeoscli.main:main"
+lifeos = "lifeos.main:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

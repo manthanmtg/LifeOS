@@ -311,7 +311,7 @@ const expensesResource: CliResourceDescriptor = {
         {
           title: "List December entries",
           command:
-            "lifeoscli list expenses --from 2026-12-01 --to 2027-01-01 --format json",
+            "lifeos list expenses --from 2026-12-01 --to 2027-01-01 --format json",
           response: {
             success: true,
             data: [
@@ -344,7 +344,7 @@ const expensesResource: CliResourceDescriptor = {
       examples: [
         {
           title: "Fetch one expense",
-          command: 'lifeoscli get expenses "$expense_id"',
+          command: 'lifeos get expenses "$expense_id"',
         },
       ],
     },
@@ -360,7 +360,7 @@ const expensesResource: CliResourceDescriptor = {
         {
           title: "Create an expense",
           command:
-            'lifeoscli create expenses --amount 180 --currency INR --description "Lunch" --category Food --date 2026-12-05',
+            'lifeos create expenses --amount 180 --currency INR --description "Lunch" --category Food --date 2026-12-05',
           request: {
             input: {
               amount: 180,
@@ -433,7 +433,7 @@ const expensesResource: CliResourceDescriptor = {
       examples: [
         {
           title: "Post due recurring expenses",
-          command: "lifeoscli run expenses post-recurring",
+          command: "lifeos run expenses post-recurring",
         },
       ],
     },
@@ -493,7 +493,7 @@ const expensesResource: CliResourceDescriptor = {
         {
           title: "Export a filtered range",
           command:
-            "lifeoscli run expenses export --filter from 2026-12-01 --filter to 2027-01-01",
+            "lifeos run expenses export --filter from 2026-12-01 --filter to 2027-01-01",
         },
       ],
     },
@@ -542,7 +542,7 @@ const expensesResource: CliResourceDescriptor = {
         {
           title: "Set the monthly budget",
           command:
-            "lifeoscli run expenses settings-update --input settings.json",
+            "lifeos run expenses settings-update --input settings.json",
           request: {
             input: { monthlyBudget: 20000 },
             version: "v1-…",

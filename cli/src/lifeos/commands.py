@@ -1,11 +1,11 @@
 """Command implementations: capability lookup, typed flags, generic JSON.
 
 Grammar owned by ``main.py``:
-    lifeoscli auth login|status|logout
-    lifeoscli modules
-    lifeoscli describe RESOURCE [ACTION]
-    lifeoscli list|get|create|update|delete RESOURCE [ID]
-    lifeoscli run RESOURCE ACTION [ID]
+    lifeos auth login|status|logout
+    lifeos modules
+    lifeos describe RESOURCE [ACTION]
+    lifeos list|get|create|update|delete RESOURCE [ID]
+    lifeos run RESOURCE ACTION [ID]
 
 Business rules and persistence stay in TypeScript on the server; this
 module maps typed flags (for the Expenses adapter) and generic
@@ -121,7 +121,7 @@ def build_input(
             raise LocalError(
                 2,
                 f"Unknown option(s): {', '.join(unmapped)}. "
-                "Run `lifeoscli describe " + resource + "` for the typed flags.",
+                "Run `lifeos describe " + resource + "` for the typed flags.",
             )
         typed = {}
         for flag, values in flags.items():
@@ -262,7 +262,7 @@ def resolve_version_for_mutation(
             2,
             f"`{action}` requires an explicit --version (or a `version` key "
             "inside --input) in headless mode.",
-            hint="Run `lifeoscli get " + resource + " ID` to obtain the version.",
+            hint="Run `lifeos get " + resource + " ID` to obtain the version.",
         )
     if not record_id:
         raise LocalError(2, f"`{action}` requires a record id.")

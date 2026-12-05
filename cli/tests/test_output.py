@@ -6,7 +6,7 @@ import io
 import json
 import sys
 
-from lifeoscli import output
+from lifeos import output
 
 
 def test_escape_text_translates_control_characters():
@@ -123,7 +123,7 @@ def test_machine_output_detection(monkeypatch):
 def test_missing_required_envelope_field_is_compatible_exit():
     import pytest
 
-    from lifeoscli.errors import CompatibilityError
+    from lifeos.errors import CompatibilityError
 
     with pytest.raises(CompatibilityError):
         output.require_envelope_success({"success": True, "data": 1})

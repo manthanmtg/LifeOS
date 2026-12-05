@@ -36,17 +36,17 @@ def _hint_for(message: str) -> str:
     lowered = message.lower()
     if "required: id" in lowered:
         return (
-            "e.g. `lifeoscli get expenses <record-id>` — "
-            "find ids with `lifeoscli list expenses`."
+            "e.g. `lifeos get expenses <record-id>` — "
+            "find ids with `lifeos list expenses`."
         )
     if "required" in lowered and "resource" in lowered:
-        return "run `lifeoscli modules` to see available resources."
+        return "run `lifeos modules` to see available resources."
     if "required" in lowered and "action" in lowered:
-        return "run `lifeoscli describe <resource>` to see available actions."
+        return "run `lifeos describe <resource>` to see available actions."
     if "invalid choice" in lowered:
-        return "run `lifeoscli modules` to list resources and actions."
+        return "run `lifeos modules` to list resources and actions."
     if "unrecognized arguments" in lowered:
-        return "run `lifeoscli --help` or `lifeoscli <command> --help`."
+        return "run `lifeos --help` or `lifeos <command> --help`."
     return ""
 
 
@@ -72,11 +72,11 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--server", default=argparse.SUPPRESS)
 
     parser = HintArgumentParser(
-        prog="lifeoscli",
+        prog="lifeos",
         description="Command line client for the LifeOS CLI API.",
         parents=[common],
     )
-    parser.add_argument("--version", action="version", version=f"lifeoscli {__version__}")
+    parser.add_argument("--version", action="version", version=f"lifeos {__version__}")
 
     sub = parser.add_subparsers(
         dest="command", required=True, parser_class=HintArgumentParser
@@ -89,7 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validate and store a token.",
         parents=[common],
         usage="%(prog)s --server URL [--token-stdin]",
-        epilog="example: echo <token> | lifeoscli auth login --token-stdin --server https://life.example",
+        epilog="example: echo <token> | lifeos auth login --token-stdin --server https://life.example",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     login.add_argument(
@@ -113,7 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Describe a resource or action.",
         parents=[common],
         usage="%(prog)s RESOURCE [ACTION]",
-        epilog="example: lifeoscli describe expenses update",
+        epilog="example: lifeos describe expenses update",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     describe.add_argument("resource")
@@ -126,9 +126,9 @@ def build_parser() -> argparse.ArgumentParser:
         usage="%(prog)s RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor CURSOR]",
         epilog=(
             "examples:\n"
-            "  lifeoscli list expenses --format json\n"
-            "  lifeoscli list expenses --filter from 2026-12-01 --filter to 2027-01-01\n"
-            "discover resources: lifeoscli modules"
+            "  lifeos list expenses --format json\n"
+            "  lifeos list expenses --filter from 2026-12-01 --filter to 2027-01-01\n"
+            "discover resources: lifeos modules"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -143,8 +143,8 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[common],
         usage="%(prog)s RESOURCE ID",
         epilog=(
-            "example: lifeoscli get expenses 6933a2f4c1b2e8f9a0b3c4d5\n"
-            "find ids first: lifeoscli list expenses"
+            "example: lifeos get expenses 6933a2f4c1b2e8f9a0b3c4d5\n"
+            "find ids first: lifeos list expenses"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -156,20 +156,20 @@ def build_parser() -> argparse.ArgumentParser:
             "create",
             "%(prog)s RESOURCE [--input FILE|- | TYPED-FLAGS...]",
             "examples:\n"
-            "  lifeoscli create expenses --amount 180 --currency INR \\\n"
+            "  lifeos create expenses --amount 180 --currency INR \\\n"
             '    --description "Lunch" --category Food --date 2026-12-05\n'
-            "typed flags: lifeoscli describe expenses create",
+            "typed flags: lifeos describe expenses create",
         ),
         (
             "update",
             "%(prog)s RESOURCE ID --version VERSION [--input FILE|- | TYPED-FLAGS...]",
-            "example: lifeoscli update expenses <id> --category Dining --version <observed>\n"
-            "get the version first: lifeoscli get expenses <id>",
+            "example: lifeos update expenses <id> --category Dining --version <observed>\n"
+            "get the version first: lifeos get expenses <id>",
         ),
         (
             "delete",
             "%(prog)s RESOURCE ID --version VERSION [--yes]",
-            "example: lifeoscli delete expenses <id> --version <observed> --yes",
+            "example: lifeos delete expenses <id> --version <observed> --yes",
         ),
     ):
         verb_p = sub.add_parser(
@@ -197,9 +197,9 @@ def build_parser() -> argparse.ArgumentParser:
         usage="%(prog)s RESOURCE ACTION [ID]",
         epilog=(
             "examples:\n"
-            "  lifeoscli run expenses export --filter from 2026-12-01 --filter to 2027-01-01\n"
-            "  lifeoscli run expenses settings-get\n"
-            "list actions: lifeoscli describe <resource>"
+            "  lifeos run expenses export --filter from 2026-12-01 --filter to 2027-01-01\n"
+            "  lifeos run expenses settings-get\n"
+            "list actions: lifeos describe <resource>"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -215,7 +215,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     update_p = sub.add_parser(
         "update-self",
-        help="Update lifeoscli itself from the server (verified wheel).",
+        help="Update lifeos itself from the server (verified wheel).",
         parents=[common],
     )
     update_p.add_argument(

@@ -121,16 +121,16 @@ jobs:
           pip install http://localhost:3091/api/cli/wheel
           export LIFEOS_SERVER=http://localhost:3091
           export LIFEOS_TOKEN=${{ steps.pat.outputs.token }}
-          lifeoscli --version
-          lifeoscli auth status --format json
-          created=$(lifeoscli create expenses --amount 18 --currency USD \
+          lifeos --version
+          lifeos auth status --format json
+          created=$(lifeos create expenses --amount 18 --currency USD \
             --description "CI smoke" --category Food --date 2026-01-02 --format json)
           expense_id=$(echo "$created" | python3 -c 'import json,sys;print(json.load(sys.stdin)["data"]["id"])')
           version=$(echo "$created" | python3 -c 'import json,sys;print(json.load(sys.stdin)["data"]["version"])')
-          lifeoscli list expenses --from 2026-01-01 --to 2026-02-01 --format json | grep -q "$expense_id"
-          updated=$(lifeoscli update expenses "$expense_id" --category Dining --version "$version" --format json)
+          lifeos list expenses --from 2026-01-01 --to 2026-02-01 --format json | grep -q "$expense_id"
+          updated=$(lifeos update expenses "$expense_id" --category Dining --version "$version" --format json)
           new_version=$(echo "$updated" | python3 -c 'import json,sys;print(json.load(sys.stdin)["data"]["version"])')
-          lifeoscli delete expenses "$expense_id" --version "$new_version" --yes --format json
+          lifeos delete expenses "$expense_id" --version "$new_version" --yes --format json
       - name: Rotate, verify revocation, then revoke
         if: always()
         run: |
@@ -142,7 +142,7 @@ jobs:
             -H 'Content-Type: application/json' \
             -H 'Origin: http://localhost:3091' \
             -d "{\"expectedGeneration\":\"$generation\"}"
-          if lifeoscli auth status --format json >/dev/null 2>&1; then
+          if lifeos auth status --format json >/dev/null 2>&1; then
             echo "token should have been revoked"; exit 1
           fi
       - name: Never retain credentials as artifacts

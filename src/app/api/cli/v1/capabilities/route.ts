@@ -43,7 +43,7 @@ export async function GET(request: Request) {
   const header = request.headers.get("authorization");
   if (!header || !header.startsWith("Bearer ")) {
     const failure = CliErrors.invalidToken(
-      "Missing personal access token. Run `lifeoscli auth login` first.",
+      "Missing personal access token. Run `lifeos auth login` first.",
     );
     return json(cliErrorBody(failure, requestId), failure.failure.status);
   }

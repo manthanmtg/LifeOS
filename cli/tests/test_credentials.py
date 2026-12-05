@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from lifeoscli import auth, config
-from lifeoscli.errors import LocalError
+from lifeos import auth, config
+from lifeos.errors import LocalError
 
 VALID_TOKEN = "lifeos_pat_" + "a" * 43
 
@@ -14,7 +14,7 @@ def test_precedence_profile_then_env_then_default(fake_keyring, monkeypatch):
     backend, _store = fake_keyring
     origin = config.canonical_origin("https://lifeos.example")
     config.save_profile("default", origin)
-    backend.store[("lifeoscli", f"default@{origin}")] = VALID_TOKEN
+    backend.store[("lifeos", f"default@{origin}")] = VALID_TOKEN
 
     credentials = auth.resolve_credentials("default", None)
     assert credentials.source == "keyring"
@@ -27,12 +27,12 @@ def test_explicit_server_overrides_saved_origin_for_one_call(fake_keyring):
     saved = config.canonical_origin("https://lifeos.example")
     other = config.canonical_origin("https://staging.example")
     config.save_profile("default", saved)
-    backend.store[("lifeoscli", f"default@{other}")] = VALID_TOKEN
+    backend.store[("lifeos", f"default@{other}")] = VALID_TOKEN
 
     credentials = auth.resolve_credentials("default", str(other))
     assert str(credentials.origin) == "https://staging.example"
     # The saved origin keeps its own (empty) secret slot.
-    assert backend.store.get(("lifeoscli", f"default@{saved}")) is None
+    assert backend.store.get(("lifeos", f"default@{saved}")) is None
 
 
 def test_secrets_are_bound_to_profile_and_origin(fake_keyring):

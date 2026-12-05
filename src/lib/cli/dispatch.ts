@@ -63,7 +63,7 @@ export function assertCompatibleClient(request: Request): void {
     throw CliErrors.incompatibleVersion(
       `This client speaks CLI API major version ${major}; the server supports ${CLI_API_VERSION}.`,
       {
-        hint: "Upgrade lifeoscli (pipx install <server>/api/cli/wheel) or downgrade the server.",
+        hint: "Upgrade lifeos (pipx install <server>/api/cli/wheel) or downgrade the server.",
       },
     );
   }
@@ -143,7 +143,7 @@ export function extractCliAuthorization(request: Request): string | null {
   }
   if (!header || !header.startsWith("Bearer ")) {
     throw CliErrors.invalidToken(
-      "Missing personal access token. Run `lifeoscli auth login` or set LIFEOS_TOKEN.",
+      "Missing personal access token. Run `lifeos auth login` or set LIFEOS_TOKEN.",
     );
   }
   const token = header.slice("Bearer ".length).trim();

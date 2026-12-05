@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from . import config
 from .errors import LocalError
 
-KEYRING_SERVICE = "lifeoscli"
+KEYRING_SERVICE = "lifeos"
 TOKEN_ENV = "LIFEOS_TOKEN"
 SERVER_ENV = "LIFEOS_SERVER"
 PROFILE_ENV = "LIFEOS_PROFILE"
@@ -172,7 +172,7 @@ def resolve_origin(
     raise LocalError(
         3,
         "No server is configured for this profile.",
-        hint="Run `lifeoscli auth login --server <url>` or set LIFEOS_SERVER.",
+        hint="Run `lifeos auth login --server <url>` or set LIFEOS_SERVER.",
     )
 
 
@@ -203,7 +203,7 @@ def resolve_credentials(
         3,
         "No personal access token found for this profile and server.",
         hint=(
-            "Run `lifeoscli auth login`, or set both LIFEOS_SERVER and "
+            "Run `lifeos auth login`, or set both LIFEOS_SERVER and "
             "LIFEOS_TOKEN for headless use."
         ),
     )

@@ -5,8 +5,8 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from lifeoscli import http as cli_http
-from lifeoscli.errors import (
+from lifeos import http as cli_http
+from lifeos.errors import (
     CompatibilityError,
     ServerError,
     TransportError,
@@ -52,7 +52,7 @@ def test_success_envelope_returns_data():
 
 
 def test_failed_envelope_raises_server_error_with_exit_mapping():
-    from lifeoscli.errors import EXIT_CODES
+    from lifeos.errors import EXIT_CODES
 
     client = make_client(
         lambda request: httpx.Response(

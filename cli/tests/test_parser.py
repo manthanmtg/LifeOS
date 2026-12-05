@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from lifeoscli.main import build_parser
+from lifeos.main import build_parser
 
 
 def test_missing_id_error_includes_concrete_hint(capsys):
@@ -13,7 +13,7 @@ def test_missing_id_error_includes_concrete_hint(capsys):
         parser.parse_known_args(["get", "expenses"])
     assert excinfo.value.code == 2
     err = capsys.readouterr().err
-    assert "usage: lifeoscli get RESOURCE ID" in err
+    assert "usage: lifeos get RESOURCE ID" in err
     assert "hint:" in err
     assert "list expenses" in err
 
@@ -42,5 +42,5 @@ def test_help_shows_usage_and_examples(capsys):
         parser.parse_known_args(["get", "--help"])
     assert excinfo.value.code == 0
     out = capsys.readouterr().out
-    assert "usage: lifeoscli get RESOURCE ID" in out
-    assert "example: lifeoscli get expenses" in out
+    assert "usage: lifeos get RESOURCE ID" in out
+    assert "example: lifeos get expenses" in out

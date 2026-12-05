@@ -11,7 +11,7 @@ import { CliApiError, CliErrors, cliErrorBody } from "@/lib/cli/errors";
 /**
  * GET /api/cli/v1/session — authenticated credential session check.
  * Returns the API major version, the credential generation, its mode and
- * expiry. Used by `lifeoscli auth login` to validate before saving and by
+ * expiry. Used by `lifeos auth login` to validate before saving and by
  * `auth status` afterwards. Responses are always private and no-store.
  */
 export async function GET(request: Request) {
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   const header = request.headers.get("authorization");
   if (!header || !header.startsWith("Bearer ")) {
     const failure = CliErrors.invalidToken(
-      "Missing personal access token. Run `lifeoscli auth login` or set LIFEOS_TOKEN.",
+      "Missing personal access token. Run `lifeos auth login` or set LIFEOS_TOKEN.",
     );
     return json(cliErrorBody(failure, requestId), failure.failure.status);
   }

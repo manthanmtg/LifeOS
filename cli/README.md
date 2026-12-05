@@ -1,4 +1,4 @@
-# lifeoscli
+# lifeos
 
 Command line client for the [LifeOS](https://github.com/superset-sh/superset) personal-access-token API (`/api/cli/v1`).
 
@@ -9,14 +9,14 @@ wheel ships with the app, so nothing external is involved. Note pipx requires
 the URL to end in `.whl`, so it targets the served asset directly:
 
 ```sh
-pipx install https://lifeos.example/cli/lifeoscli-1.0.0a1-py3-none-any.whl
+pipx install https://lifeos.example/cli/lifeos-1.0.0a1-py3-none-any.whl
 ```
 
 `/api/cli/wheel` is a redirect entrypoint for curl-based flows (it always
 points at the current build):
 
 ```sh
-curl -fsSL https://lifeos.example/api/cli/wheel -o lifeoscli.whl
+curl -fsSL https://lifeos.example/api/cli/wheel -o lifeos.whl
 ```
 
 Check it against the published checksum first, if you like:
@@ -61,8 +61,8 @@ One active token exists per installation. Rotating or revoking it immediately in
 ## Sign in
 
 ```sh
-lifeoscli auth login --server https://lifeos.example
-lifeoscli auth status
+lifeos auth login --server https://lifeos.example
+lifeos auth status
 ```
 
 Login prompts with echo disabled and validates the token against `GET /api/cli/v1/session` before saving. For headless use, set both variables from your job's secret store:
@@ -77,13 +77,13 @@ Never pass a token as a command-line argument. `auth login --token-stdin` accept
 ## Walkthrough
 
 ```sh
-lifeoscli modules --format json
-lifeoscli describe expenses
-lifeoscli create expenses --amount 180 --currency INR --description "Lunch" --category Food --date 2026-12-05
-lifeoscli list expenses --from 2026-12-01 --to 2027-01-01 --format json
-lifeoscli get expenses "$expense_id"
-lifeoscli update expenses "$expense_id" --category Dining --version "$version"
-lifeoscli delete expenses "$expense_id" --version "$version" --yes
+lifeos modules --format json
+lifeos describe expenses
+lifeos create expenses --amount 180 --currency INR --description "Lunch" --category Food --date 2026-12-05
+lifeos list expenses --from 2026-12-01 --to 2027-01-01 --format json
+lifeos get expenses "$expense_id"
+lifeos update expenses "$expense_id" --category Dining --version "$version"
+lifeos delete expenses "$expense_id" --version "$version" --yes
 ```
 
 ## Using the CLI as an automation or agent
@@ -91,11 +91,11 @@ lifeoscli delete expenses "$expense_id" --version "$version" --yes
 The CLI is designed to be driven by scripts and AI agents, not just humans.
 Follow this order and nothing requires reading source code:
 
-1. **Install** — `pipx install https://<server>/cli/lifeoscli-<version>-py3-none-any.whl`
+1. **Install** — `pipx install https://<server>/cli/lifeos-<version>-py3-none-any.whl`
    (pipx requires the `.whl` extension, so target the asset directly), or read
    `GET /api/cli/install-info` for the version, checksum and exact commands.
-2. **Discover before acting** — `lifeoscli modules` shows every module's
-   status (`available` / `planned`) and `lifeoscli describe RESOURCE [ACTION]`
+2. **Discover before acting** — `lifeos modules` shows every module's
+   status (`available` / `planned`) and `lifeos describe RESOURCE [ACTION]`
    shows the method, required flags (`--version`, `--parent-id`), declared
    filters, JSON Schema of the input and examples. `GET /api/cli/v1/capabilities`
    returns the same contract as one machine-readable document.
@@ -124,13 +124,13 @@ Follow this order and nothing requires reading source code:
 
 ## Grammar
 
-- `lifeoscli auth login|status|logout`
-- `lifeoscli modules`
-- `lifeoscli describe RESOURCE [ACTION]`
-- `lifeoscli list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
-- `lifeoscli get RESOURCE ID`
-- `lifeoscli create|update|delete RESOURCE [ID]` — typed flags for `expenses`, or `--input FILE|-` with a JSON object for any resource
-- `lifeoscli run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
+- `lifeos auth login|status|logout`
+- `lifeos modules`
+- `lifeos describe RESOURCE [ACTION]`
+- `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
+- `lifeos get RESOURCE ID`
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, or `--input FILE|-` with a JSON object for any resource
+- `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 
 Updates and deletes use the observed `version` token. Interactive sessions fetch and confirm it; headless scripts must pass `--version` explicitly. Destructive commands require `--yes` when input or output is redirected.
 
@@ -139,8 +139,8 @@ Updates and deletes use the observed `version` token. Interactive sessions fetch
 The client can update itself from the same server:
 
 ```sh
-lifeoscli update-self            # verified download + in-place reinstall
-lifeoscli update-self --check    # report only
+lifeos update-self            # verified download + in-place reinstall
+lifeos update-self --check    # report only
 ```
 
 It compares your version against the server's, streams the wheel, verifies

@@ -21,11 +21,11 @@ const ACTIVE_METADATA = {
 
 const INSTALL_INFO = {
   version: "1.0.0a1",
-  wheelUrl: "https://example.com/cli/lifeoscli-1.0.0a1-py3-none-any.whl",
+  wheelUrl: "https://example.com/cli/lifeos-1.0.0a1-py3-none-any.whl",
   installCommand:
-    "pipx install https://example.com/cli/lifeoscli-1.0.0a1-py3-none-any.whl",
+    "pipx install https://example.com/cli/lifeos-1.0.0a1-py3-none-any.whl",
   altInstallCommand:
-    "python -m pip install https://example.com/cli/lifeoscli-1.0.0a1-py3-none-any.whl",
+    "python -m pip install https://example.com/cli/lifeos-1.0.0a1-py3-none-any.whl",
   wheelSha256: "a".repeat(64),
 };
 

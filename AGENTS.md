@@ -146,9 +146,9 @@ Every data-fetching component must show a rich skeleton/shimmer loading state �
 
 When adding a new module, ensure both its `Widget.tsx` and `AdminView.tsx` follow this pattern. If a new page route is added, create a corresponding `loading.tsx`.
 
-### CLI (lifeoscli)
+### CLI (lifeos)
 
-The repo ships a Python CLI (`cli/`, package `lifeoscli`) backed by first-party server routes (`/api/cli/v1/*`). Full agent-facing usage guide: `cli/README.md` ("Using the CLI as an automation or agent"). Wire contract as implemented: `docs/cli-api.md` — that document and `cli/README.md` are authoritative; `cli_plan/` is the original design plan and is stale where noted.
+The repo ships a Python CLI (`cli/`, package `lifeos`) backed by first-party server routes (`/api/cli/v1/*`). Full agent-facing usage guide: `cli/README.md` ("Using the CLI as an automation or agent"). Wire contract as implemented: `docs/cli-api.md` — that document and `cli/README.md` are authoritative; `cli_plan/` is the original design plan and is stale where noted.
 
 **File map**
 
