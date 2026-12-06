@@ -2,7 +2,7 @@ import { LendingLoanSchema } from "@/modules/lending/model";
 import { z } from "zod";
 import { NotificationPreferencesSchema } from "@/lib/notifications/schemas";
 
-const CalendarDateSchema = z
+export const CalendarDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be YYYY-MM-DD")
   .refine((value) => {
