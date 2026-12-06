@@ -196,3 +196,10 @@ normalized to mm. `run analytics` accepts `area_id`, optional inclusive ISO
 `from`/`to` bounds, and a display `unit`; it returns the browser's area
 analytics. `run settings-get` and version-checked `run settings-update` expose
 `defaultUnit` and `chartType`. Area deletion retains its readings.
+
+Whiteboard supports `list`, `get`, `create`, `update`, and `delete` using
+`whiteboard` records. Payloads include metadata and the serialized canvas
+`elements`, `app_state`, and `files`. Use `lifeos run whiteboard duplicate
+<ID>` to create a private copy and `lifeos run whiteboard set-visibility <ID>
+--input visibility.json --version <version>` with `{"is_public": true}` or
+`false` to change public visibility. Drawing interactively uses the browser.

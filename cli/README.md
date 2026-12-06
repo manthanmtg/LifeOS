@@ -285,3 +285,10 @@ optional ISO datetime `from` and `to` bounds, and optional display `unit`
 (`mm`, `cm`, `in`, `in-cents`, or `cents`). Preferences are available through
 `settings-get` and version-checked `settings-update`. Deleting an area leaves
 its readings intact, matching the browser.
+
+Whiteboard supports `list`, `get`, `create`, `update`, and `delete` using
+`whiteboard` records. Payloads include metadata and the serialized canvas
+`elements`, `app_state`, and `files`. Use `lifeos run whiteboard duplicate
+<ID>` to create a private copy and `lifeos run whiteboard set-visibility <ID>
+--input visibility.json --version <version>` with `{"is_public": true}` or
+`false` to change public visibility. Drawing interactively uses the browser.

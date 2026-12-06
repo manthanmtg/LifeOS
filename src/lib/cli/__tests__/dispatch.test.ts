@@ -65,6 +65,70 @@ describe("cli dispatcher", () => {
     delete process.env.LIFEOS_CLI_ENABLED;
   });
 
+  it("manages whiteboards including duplication and visibility", async () => {
+    const call = (action: string, body?: unknown, id?: string) =>
+      dispatchCliRequest({
+        resource: "whiteboard",
+        action,
+        request: jsonRequest(`http://localhost/x${id ? `?id=${id}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+    const created = (
+      await call("create", {
+        input: { name: "Ideas", elements: [{ id: "one" }] },
+      })
+    ).body as any;
+    expect(created.data.payload.name).toBe("Ideas");
+    const id = created.data.id;
+    expect((await call("list")).status).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(200);
+    expect((await call("create", { input: { name: "" } })).status).toBe(422);
+    const updated = (
+      await call(
+        "update",
+        { version: created.data.version, input: { is_favorite: true } },
+        id,
+      )
+    ).body as any;
+    expect(updated.data.payload.is_favorite).toBe(true);
+    expect(
+      (
+        await call(
+          "update",
+          { version: created.data.version, input: { name: "Stale" } },
+          id,
+        )
+      ).status,
+    ).toBe(409);
+    const copy = (await call("duplicate", {}, id)).body as any;
+    expect(copy.data.payload.name).toBe("Copy of Ideas");
+    expect(copy.data.payload.is_favorite).toBe(false);
+    expect(copy.data.payload.elements).toEqual([{ id: "one" }]);
+    const published = (
+      await call(
+        "set-visibility",
+        { version: updated.data.version, input: { is_public: true } },
+        id,
+      )
+    ).body as any;
+    expect(published.data.is_public).toBe(true);
+    expect(
+      (
+        await call(
+          "set-visibility",
+          { version: updated.data.version, input: { is_public: false } },
+          id,
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (await call("delete", { version: published.data.version }, id)).status,
+    ).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(404);
+  });
+
   it("manages rain areas, readings, analytics and preferences", async () => {
     const call = (
       resource: string,
