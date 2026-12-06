@@ -1,3 +1,4 @@
+import { HabitCheckInSchema, HabitSettingsSchema } from "./adapters/habits";
 import { CompassMoveSchema } from "./adapters/compass";
 import { WhiteboardVisibilitySchema } from "./adapters/whiteboard";
 /**
@@ -983,29 +984,58 @@ export const cliResources: CliResourceDescriptor[] = [
     ],
   ),
   calculatorsResource,
-  plannedResource(
-    "habits",
-    "habits",
-    "habit",
-    "Track routines, streaks, and habit consistency.",
-    "C",
-    [
-      plannedAction("check-in", {
-        mode: "write",
+  {
+    ...contentResource({
+      resource: "habits",
+      contentType: "habit",
+      summary: "Track routines, streaks, and habit consistency.",
+    }),
+    actions: [
+      ...contentResource({
         resource: "habits",
-        reason: "Calendar check-in ships with the wave C service.",
-        wave: "C",
+        contentType: "habit",
+        summary: "Habit records.",
+      }).actions,
+      {
+        name: "metrics",
+        verb: "run",
+        mode: "read",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(HabitCheckInSchema),
+      },
+      ...(["check-in", "undo-check-in"] as const).map((name) => ({
+        name,
+        verb: "run" as const,
+        mode: "write" as const,
+        method: "POST" as const,
+        outputKind: "record" as const,
+        state: "available" as const,
         requiresId: true,
-      }),
-      plannedAction("undo-check-in", {
+        requiresVersion: true,
+        inputSchema: toJsonSchemaSafe(HabitCheckInSchema),
+      })),
+      {
+        name: "settings-get",
+        verb: "run",
+        mode: "read",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+      },
+      {
+        name: "settings-update",
+        verb: "run",
         mode: "write",
-        resource: "habits",
-        reason: "Calendar check-in reversal ships with the wave C service.",
-        wave: "C",
-        requiresId: true,
-      }),
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        requiresVersion: true,
+        inputSchema: toJsonSchemaSafe(HabitSettingsSchema),
+      },
     ],
-  ),
+  },
   plannedResource(
     "analytics",
     "analytics",

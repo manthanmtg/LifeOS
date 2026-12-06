@@ -176,6 +176,98 @@ describe("cli dispatcher", () => {
     expect((await call("get", undefined, id)).status).toBe(404);
   });
 
+  it("manages habits, check-ins, and settings with version checks", async () => {
+    const call = (action: string, body?: unknown, id?: string) =>
+      dispatchCliRequest({
+        resource: "habits",
+        action,
+        request: jsonRequest(`http://localhost/x${id ? `?id=${id}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+    const created = (
+      await call("create", { input: { name: "Walk", target_count: 2 } })
+    ).body as any;
+    const id = created.data.id;
+    expect((await call("list")).status).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(200);
+    const metrics = (await call("metrics", { input: { date: "2026-02-01" } }))
+      .body as any;
+    expect(metrics.data.totalHabits).toBe(1);
+    expect((await call("create", { input: { name: "" } })).status).toBe(422);
+    expect(
+      (
+        await call(
+          "check-in",
+          { version: created.data.version, input: { date: "2026-02-30" } },
+          id,
+        )
+      ).status,
+    ).toBe(422);
+    const first = (
+      await call(
+        "check-in",
+        { version: created.data.version, input: { date: "2026-02-01" } },
+        id,
+      )
+    ).body as any;
+    expect(first.data.payload.completions).toEqual([
+      { date: "2026-02-01", count: 1 },
+    ]);
+    expect(
+      (
+        await call(
+          "check-in",
+          { version: created.data.version, input: { date: "2026-02-01" } },
+          id,
+        )
+      ).status,
+    ).toBe(409);
+    const second = (
+      await call(
+        "check-in",
+        { version: first.data.version, input: { date: "2026-02-01" } },
+        id,
+      )
+    ).body as any;
+    expect(second.data.payload.completions[0].count).toBe(2);
+    const undone = (
+      await call(
+        "undo-check-in",
+        { version: second.data.version, input: { date: "2026-02-01" } },
+        id,
+      )
+    ).body as any;
+    expect(undone.data.payload.completions).toEqual([]);
+    const updated = (
+      await call(
+        "update",
+        { version: undone.data.version, input: { name: "Run" } },
+        id,
+      )
+    ).body as any;
+    expect(
+      (await call("delete", { version: updated.data.version }, id)).status,
+    ).toBe(200);
+    const settings = (await call("settings-get", {})).body as any;
+    const changed = (
+      await call("settings-update", {
+        version: settings.data.version,
+        input: { defaultTarget: 3 },
+      })
+    ).body as any;
+    expect(changed.data.settings.defaultTarget).toBe(3);
+    expect(
+      (
+        await call("settings-update", {
+          version: settings.data.version,
+          input: { defaultTarget: 4 },
+        })
+      ).status,
+    ).toBe(409);
+  });
+
   it("manages compass tasks and moves them with optimistic concurrency", async () => {
     const call = (action: string, body?: unknown, id?: string) =>
       dispatchCliRequest({

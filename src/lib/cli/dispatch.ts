@@ -1,3 +1,4 @@
+import { createHabitsAdapter } from "./adapters/habits";
 import { createBlogAdapter } from "./adapters/blog";
 import { createCompassAdapter } from "./adapters/compass";
 import { createWhiteboardAdapter } from "./adapters/whiteboard";
@@ -105,6 +106,7 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
   for (const [resource, adapter] of [
     ["blog", createBlogAdapter()],
     ["compass", createCompassAdapter()],
+    ["habits", createHabitsAdapter()],
     ["whiteboard", createWhiteboardAdapter()],
     ["rain-tracker", createRainAdapter()],
     ["rain-tracker.entries", createRainEntryAdapter()],
