@@ -1,5 +1,6 @@
 import { createHabitsAdapter } from "./adapters/habits";
 import { createBlogAdapter } from "./adapters/blog";
+import { createBookshelfAdapter } from "./adapters/bookshelf";
 import { createCompassAdapter } from "./adapters/compass";
 import { createWhiteboardAdapter } from "./adapters/whiteboard";
 import {
@@ -97,7 +98,6 @@ const contentBackedResources = [
   "health",
   "people",
   "reading",
-  "bookshelf",
   "ideas",
   "snippets",
   "todo",
@@ -109,6 +109,7 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
   const handlers = new Map<string, AdapterAction>();
   for (const [resource, adapter] of [
     ["blog", createBlogAdapter()],
+    ["bookshelf", createBookshelfAdapter()],
     ["compass", createCompassAdapter()],
     ["habits", createHabitsAdapter()],
     ["whiteboard", createWhiteboardAdapter()],

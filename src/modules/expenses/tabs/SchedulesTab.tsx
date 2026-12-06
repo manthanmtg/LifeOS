@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { CalendarClock, Plus } from "lucide-react";
+import { CalendarClock, Plus, Trash2 } from "lucide-react";
 import { ContentListSkeleton } from "@/components/ui/Skeletons";
+import ConfirmDialog from "../components/ConfirmDialog";
 import type { ExpenseScheduleRecord } from "@/lib/expenses/schedules";
 import { ACCOUNTS, CURRENCIES } from "../lib/format";
 import {
@@ -45,6 +46,8 @@ export default function SchedulesTab({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [deleteTarget, setDeleteTarget] =
+    useState<ExpenseScheduleRecord | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -70,8 +73,9 @@ export default function SchedulesTab({
       amount: Number(values.get("amount")),
       active: values.has("active"),
     };
-    // Empty subcategory means "none" — omit it instead of sending "".
+    // Empty subcategory or merchant means "none" — omit them instead of "".
     if (!input.subcategory) delete input.subcategory;
+    if (!input.merchant) delete input.merchant;
     const record = editing === "new" ? null : editing;
     setBusy(true);
     setError("");
@@ -100,6 +104,34 @@ export default function SchedulesTab({
               : "The schedule changed. Review the latest values before saving again.",
           );
         }
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!deleteTarget) return;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      await request("schedules", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: deleteTarget.id,
+          version: deleteTarget.version,
+        }),
+      });
+      setDeleteTarget(null);
+      setStatus("Schedule deleted.");
+      await refresh();
+    } catch (err) {
+      setError((err as Error).message);
+      if ((err as { status?: number }).status === 409) {
+        setDeleteTarget(null);
+        await refresh();
       }
     } finally {
       setBusy(false);
@@ -207,6 +239,16 @@ export default function SchedulesTab({
               minLength={2}
               maxLength={200}
               defaultValue={record?.description}
+            />
+          </label>
+          <label className="space-y-1 text-sm">
+            Merchant
+            <input
+              className={field}
+              name="merchant"
+              maxLength={100}
+              placeholder="Optional — e.g. Amazon"
+              defaultValue={record?.merchant ?? ""}
             />
           </label>
           <label className="space-y-1 text-sm">
@@ -365,9 +407,9 @@ export default function SchedulesTab({
                       : "Paused"}{" "}
                   · {schedule.billing_cycle} · {schedule.next_date} ·{" "}
                   {schedule.category}
-                  {schedule.subcategory
-                    ? ` · ${schedule.subcategory}`
-                    : ""} · {schedule.account}
+                  {schedule.subcategory ? ` · ${schedule.subcategory}` : ""}
+                  {schedule.merchant ? ` · ${schedule.merchant}` : ""} ·{" "}
+                  {schedule.account}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -384,11 +426,32 @@ export default function SchedulesTab({
                 >
                   Edit<span className="sr-only"> {schedule.description}</span>
                 </button>
+                <button
+                  className={`${button} border-danger/40 text-danger hover:bg-danger-muted`}
+                  disabled={busy || !!editing}
+                  onClick={() => setDeleteTarget(schedule)}
+                  aria-label={`Delete schedule ${schedule.description}`}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  <span className="sr-only">Delete {schedule.description}</span>
+                </button>
               </div>
             </li>
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete schedule"
+        message={
+          deleteTarget
+            ? `Delete "${deleteTarget.description}"? Already posted entries stay in the ledger.`
+            : ""
+        }
+        confirmLabel="Delete"
+        onConfirm={() => void remove()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </section>
   );
 }

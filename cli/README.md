@@ -150,7 +150,7 @@ Follow this order and nothing requires reading source code:
 - `lifeos describe RESOURCE [ACTION]`
 - `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
 - `lifeos get RESOURCE ID`
-- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, and `rain-tracker.entries`, or `--input FILE|-` with a JSON object for any resource
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, and `bookshelf`, or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
 - `lifeos tui` — interactive full-screen app (see below)
@@ -180,7 +180,7 @@ face, never a second permission path.
   pagination (`n` next, `p` previous).
 - **Detail** — every field of one record; `e` opens the edit form,
   `d` opens the delete confirmation.
-- **Forms** — typed fields for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, and `rain-tracker.entries` (the same flag map the
+- **Forms** — typed fields for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, and `bookshelf` (the same flag map the
   classic grammar uses) and a JSON editor for generic resources;
   server validation errors render inline. Updates send only what you
   changed plus the observed `version`.
@@ -330,3 +330,11 @@ Named actions:
 - `lifeos run wishlist settings-get` and `lifeos run wishlist settings-update --version <version> --input settings.json` manage `defaultCurrency`, `numberFormat`, and `categories`.
 - `lifeos run wishlist.items mark-purchased <ID> --version <version>` marks a wish `purchased` and records `purchased_at` (optional `purchased_price`).
 - `lifeos run wishlist.items move <ID> --version <version> --input '{"list_name":"Birthday","create_list_if_missing":true}'` moves a wish by `list_id`, `list_name` (with optional auto-creation), or `{"list_id": null}` to unassign it.
+
+### Bookshelf
+
+`bookshelf` (`book`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with both typed flags and `--input FILE|-` JSON support:
+
+- `list` filters: `status` (`want_to_read`/`reading`/`completed`/`abandoned`), `tag` (case-insensitive exact tag match), `rating` (`1`–`5`), and `search` (case-insensitive substring across title, author, ISBN, summary, notes, and tags).
+- Typed flags: `--title`, `--author`, `--status`, `--current-page`, `--total-pages`, `--rating`, `--isbn`, `--cover-url`, `--started-at`, `--finished-at`, `--summary`, `--notes`, `--tag` (repeatable). `started_at` and `finished_at` accept `YYYY-MM-DD` or ISO datetimes.
+- Named actions: version-checked `update-progress <ID>` (updates `current_page`, optional `total_pages` and `status`, auto-advancing `want_to_read` → `reading` and `current_page == total_pages` → `completed`), `settings-get`, and version-checked `settings-update` (`defaultStatus`, `yearlyGoal`).

@@ -91,12 +91,29 @@ RAIN_ENTRY_FLAGS: dict[str, tuple[str, str]] = {
     "--notes": ("notes", "string"),
 }
 
+BOOKSHELF_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--author": ("author", "string"),
+    "--status": ("status", "string"),
+    "--current-page": ("current_page", "nonneg-int"),
+    "--total-pages": ("total_pages", "pos-int"),
+    "--rating": ("rating", "pos-int"),
+    "--isbn": ("isbn", "string"),
+    "--cover-url": ("cover_url", "string"),
+    "--started-at": ("started_at", "string"),
+    "--finished-at": ("finished_at", "string"),
+    "--summary": ("summary", "string"),
+    "--notes": ("notes", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
     "wishlist": WISHLIST_FLAGS,
     "wishlist.items": WISHLIST_ITEM_FLAGS,
     "rain-tracker": RAIN_AREA_FLAGS,
     "rain-tracker.entries": RAIN_ENTRY_FLAGS,
+    "bookshelf": BOOKSHELF_FLAGS,
 }
 
 # Destructive grammar verbs.
@@ -150,6 +167,34 @@ def parse_bool_flag(text: str) -> bool:
     if normalized in ("false", "0", "no"):
         return False
     raise LocalError(2, f"Invalid boolean value: {text!r} (use true or false).")
+
+
+def parse_pos_int(text: str) -> int:
+    """Parse a positive integer flag value."""
+    raw = text.strip()
+    if not raw or (raw[0] == "+" and len(raw) == 1):
+        raise LocalError(2, f"Invalid integer: {text!r}")
+    try:
+        value = int(raw, 10)
+    except ValueError as error:
+        raise LocalError(2, f"Invalid integer: {text!r}") from error
+    if value <= 0:
+        raise LocalError(2, "Integer must be greater than 0.")
+    return value
+
+
+def parse_nonneg_int(text: str) -> int:
+    """Parse a non-negative integer flag value."""
+    raw = text.strip()
+    if not raw or (raw[0] == "+" and len(raw) == 1):
+        raise LocalError(2, f"Invalid integer: {text!r}")
+    try:
+        value = int(raw, 10)
+    except ValueError as error:
+        raise LocalError(2, f"Invalid integer: {text!r}") from error
+    if value < 0:
+        raise LocalError(2, "Integer cannot be negative.")
+    return value
 
 
 def load_input_object(spec: str | None) -> dict[str, Any] | None:
@@ -219,6 +264,14 @@ def build_input(
                 if len(values) != 1:
                     raise LocalError(2, f"{flag} must be given exactly once.")
                 typed[field] = parse_nonneg_number(values[0])
+            elif kind == "pos-int":
+                if len(values) != 1:
+                    raise LocalError(2, f"{flag} must be given exactly once.")
+                typed[field] = parse_pos_int(values[0])
+            elif kind == "nonneg-int":
+                if len(values) != 1:
+                    raise LocalError(2, f"{flag} must be given exactly once.")
+                typed[field] = parse_nonneg_int(values[0])
             elif kind == "boolean":
                 if len(values) != 1:
                     raise LocalError(2, f"{flag} must be given exactly once.")

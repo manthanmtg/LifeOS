@@ -207,6 +207,7 @@ export const ExpenseScheduleInputSchema = z.strictObject({
     description: true,
     amount: true,
     currency: true,
+    merchant: true,
     account: true,
     category: true,
     subcategory: true,
@@ -582,7 +583,7 @@ const ReadingItemSchema = z.object({
 });
 
 // --- 6. BOOKSHELF ---
-const BookSchema = z.object({
+export const BookSchema = z.object({
   title: z.string().trim().min(1, "Book title is required").max(300),
   author: z.string().trim().min(1, "Author is required").max(200),
   isbn: z.string().trim().min(1).max(20).optional(),

@@ -391,6 +391,160 @@ describe("expenses adapter", () => {
     });
   });
 
+  describe("schedules", () => {
+    const scheduleId = "6933a2f4c1b2e8f9a0b3c4d7";
+
+    function seedSchedule(overrides: Record<string, unknown> = {}) {
+      const now = "2026-04-01T10:00:00.000Z";
+      const record = {
+        module_type: "expense_schedule",
+        is_public: false,
+        created_at: now,
+        updated_at: now,
+        payload: {
+          description: "Internet",
+          amount: 49,
+          currency: "INR",
+          merchant: "Airtel",
+          account: "Credit Card",
+          category: "Utilities",
+          billing_cycle: "monthly",
+          next_date: "2026-05-01",
+          active: true,
+          billing_day: 1,
+          ...overrides,
+        },
+      };
+      return { record, version: record.updated_at };
+    }
+
+    it("creates schedules with an optional merchant and rejects empty ones", async () => {
+      const created = await adapter["create-schedule"]({
+        db,
+        query: new URLSearchParams(),
+        body: {
+          input: {
+            description: "Internet",
+            amount: 49,
+            currency: "INR",
+            merchant: "Airtel",
+            account: "Credit Card",
+            category: "Utilities",
+            billing_cycle: "monthly",
+            next_date: "2026-05-01",
+          },
+        },
+      });
+      expect((created.data as any).merchant).toBe("Airtel");
+
+      // Omitting merchant keeps the key absent (no BSON null in storage).
+      const bare = await adapter["create-schedule"]({
+        db,
+        query: new URLSearchParams(),
+        body: {
+          input: {
+            description: "Rent",
+            amount: 900,
+            currency: "INR",
+            account: "Bank Transfer",
+            category: "Housing",
+            billing_cycle: "monthly",
+            next_date: "2026-05-01",
+          },
+        },
+      });
+      expect("merchant" in (bare.data as any)).toBe(false);
+
+      await expect(
+        adapter["create-schedule"]({
+          db,
+          query: new URLSearchParams(),
+          body: {
+            input: {
+              description: "Bad",
+              amount: 49,
+              currency: "INR",
+              merchant: "",
+              account: "Credit Card",
+              category: "Utilities",
+              billing_cycle: "monthly",
+              next_date: "2026-05-01",
+            },
+          },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "VALIDATION_FAILED" } });
+    });
+
+    it("lists and updates schedules, flowing the version from list output", async () => {
+      const seeded = seedSchedule();
+      content.docs.push({ ...seeded.record, _id: scheduleId });
+
+      const listed = await adapter["list-schedules"]({
+        db,
+        query: new URLSearchParams(),
+        body: null,
+      });
+      const schedules = (listed.data as any).schedules;
+      expect(schedules).toHaveLength(1);
+      expect(schedules[0].merchant).toBe("Airtel");
+      expect(schedules[0].version).toBe(seeded.version);
+
+      // billing_day is server-owned and must not be sent back.
+      const { billing_day: _omitted, ...input } = seeded.record.payload;
+      const updated = await adapter["update-schedule"]({
+        db,
+        query: new URLSearchParams(),
+        id: scheduleId,
+        body: {
+          version: seeded.version,
+          input: { ...input, merchant: "New ISP" },
+        },
+      });
+      expect((updated.data as any).merchant).toBe("New ISP");
+    });
+
+    it("deletes a schedule by id and version, rejecting stale versions", async () => {
+      const seeded = seedSchedule();
+      content.docs.push({ ...seeded.record, _id: scheduleId });
+
+      await expect(
+        adapter["delete-schedule"]({
+          db,
+          query: new URLSearchParams(),
+          id: scheduleId,
+          body: { version: "2026-04-01T09:00:00.000Z" },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "CONFLICT" } });
+      expect(content.docs).toHaveLength(1);
+
+      // A schedule reserved for posting cannot be deleted.
+      const reserved = {
+        ...seeded.record,
+        _id: "6933a2f4c1b2e8f9a0b3c4d8",
+        pending_post: { id: "batch", dates: [], next_date: "2026-05-01" },
+      };
+      content.docs.push(reserved);
+      await expect(
+        adapter["delete-schedule"]({
+          db,
+          query: new URLSearchParams(),
+          id: "6933a2f4c1b2e8f9a0b3c4d8",
+          body: { version: seeded.version },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "CONFLICT" } });
+
+      const result = await adapter["delete-schedule"]({
+        db,
+        query: new URLSearchParams(),
+        id: scheduleId,
+        body: { version: seeded.version },
+      });
+      expect(result.data).toEqual({ id: scheduleId, deleted: true });
+      expect(content.docs).toHaveLength(1);
+      expect(content.docs[0]._id).toBe("6933a2f4c1b2e8f9a0b3c4d8");
+    });
+  });
+
   describe("defaults", () => {
     it("reads normalized settings, handling legacy shapes", async () => {
       system.docs[0].expenseSettings = {

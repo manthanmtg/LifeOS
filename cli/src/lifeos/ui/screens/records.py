@@ -606,7 +606,15 @@ class ActionsModal(ModalScreen):
         self.dismiss((action, self._record))
 
 
-_TIMESTAMP_COLUMNS = ("updated_at", "created_at", "date", "target_date", "purchased_at")
+_TIMESTAMP_COLUMNS = (
+    "updated_at",
+    "created_at",
+    "date",
+    "target_date",
+    "purchased_at",
+    "started_at",
+    "finished_at",
+)
 
 
 def _raw_cell(record: dict[str, Any], column: str) -> Any:

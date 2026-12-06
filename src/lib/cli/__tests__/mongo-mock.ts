@@ -67,6 +67,10 @@ export function matches(query: Doc, doc: Doc): boolean {
           if (op === "$ne" && eq(value, operand)) return false;
           if (op === "$in" && !(operand as any[]).some((v) => eq(value, v)))
             return false;
+          if (op === "$exists") {
+            const present = value !== undefined;
+            if (present !== operand) return false;
+          }
         }
         continue;
       }
@@ -107,9 +111,13 @@ export class MockCollection {
     const collection = this;
     let current = collection.docs.filter((doc) => matches(query, doc));
     const chain = {
-      sort(spec: [string, 1 | -1][] = [["_id", -1]]) {
+      sort(spec: [string, 1 | -1][] | Record<string, 1 | -1> = [["_id", -1]]) {
         const sorted = [...current];
-        for (const [field, direction] of spec.reverse()) {
+        // Mongo accepts both the array-of-pairs and object spec forms.
+        const pairs: [string, 1 | -1][] = Array.isArray(spec)
+          ? [...spec].reverse()
+          : Object.entries(spec);
+        for (const [field, direction] of pairs) {
           sorted.sort((a, b) => {
             const av = normalize(getPath(a, field));
             const bv = normalize(getPath(b, field));

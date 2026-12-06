@@ -23,7 +23,9 @@ from ...commands import (
     RESOURCE_FLAG_MAP,
     parse_bool_flag,
     parse_decimal_amount,
+    parse_nonneg_int,
     parse_nonneg_number,
+    parse_pos_int,
 )
 from ...errors import CompatibilityError, ServerError, TransportError
 from ...errors import LocalError as LocalCliError
@@ -130,11 +132,13 @@ class FormScreen(Screen):
                         hint = f"({'|'.join(str(v) for v in enum_vals)})"
                     elif kind in ("number", "nonneg-number"):
                         hint = "(number)"
+                    elif kind in ("pos-int", "nonneg-int"):
+                        hint = "(integer)"
                     elif kind == "boolean":
                         hint = "(true/false)"
                     elif kind == "repeat-string":
                         hint = "(comma separated)"
-                    elif field in ("date", "target_date"):
+                    elif field in ("date", "target_date") or field.endswith("_at"):
                         hint = "(YYYY-MM-DD)"
                     else:
                         hint = ""
@@ -200,6 +204,16 @@ class FormScreen(Screen):
                 return parse_nonneg_number(text) == float(original)
             except (ValueError, TypeError, LocalCliError):
                 return False
+        if kind == "pos-int":
+            try:
+                return parse_pos_int(text) == int(original)
+            except (ValueError, TypeError, LocalCliError):
+                return False
+        if kind == "nonneg-int":
+            try:
+                return parse_nonneg_int(text) == int(original)
+            except (ValueError, TypeError, LocalCliError):
+                return False
         if kind == "boolean":
             try:
                 return parse_bool_flag(text) is bool(original)
@@ -258,6 +272,10 @@ class FormScreen(Screen):
                     values[field] = parse_decimal_amount(text)
                 elif kind == "nonneg-number":
                     values[field] = parse_nonneg_number(text)
+                elif kind == "pos-int":
+                    values[field] = parse_pos_int(text)
+                elif kind == "nonneg-int":
+                    values[field] = parse_nonneg_int(text)
                 elif kind == "boolean":
                     values[field] = parse_bool_flag(text)
                 else:

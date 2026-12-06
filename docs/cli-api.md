@@ -251,3 +251,16 @@ Wishlist exposes guarded CRUD for `wishlist` (`wishlist_list`) and
   `purchased_at`, optional `purchased_price`) and version-checked `move`
   (`list_id`, `null` to unassign, or `list_name` with optional
   `create_list_if_missing`).
+
+### Bookshelf
+
+`bookshelf` (`book`) exposes guarded CRUD (`list`, `get`, `create`, `update`,
+`delete`) with `list` filters `status` (`want_to_read`, `reading`,
+`completed`, `abandoned`), `tag`, `rating` (`1`–`5`), and `search`
+(case-insensitive substring across `title`, `author`, `isbn`, `summary`,
+`notes`, and `tags`). `started_at` and `finished_at` accept `YYYY-MM-DD` or
+ISO datetimes; `current_page` must not exceed `total_pages`; and omitted
+`status` on `create` uses `bookshelfSettings.defaultStatus`. Named actions:
+version-checked `update-progress` (`current_page`, optional `total_pages`,
+`status`), `settings-get`, and version-checked `settings-update`
+(`defaultStatus`, `yearlyGoal`).

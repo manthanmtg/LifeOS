@@ -213,6 +213,38 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos run rain-tracker settings-update --version <VERSION> --input <FILE>",
         ("update rain settings", "change rain unit", "rain chart type"),
     ),
+    FuzzyCommand(
+        "lifeos list bookshelf",
+        ("books", "library", "reading list", "shelf"),
+    ),
+    FuzzyCommand(
+        "lifeos list bookshelf --filter status reading",
+        ("currently reading", "books in progress", "reading now"),
+    ),
+    FuzzyCommand(
+        'lifeos list bookshelf --filter search "<TEXT>"',
+        ("search books", "find book", "find author"),
+    ),
+    FuzzyCommand(
+        'lifeos create bookshelf --title "<TEXT>" --author "<TEXT>" --status <STATUS>',
+        ("add book", "new book", "save book", "track book"),
+    ),
+    FuzzyCommand(
+        "lifeos update bookshelf <ID> --version <VERSION> --current-page <PAGE>",
+        ("update page", "reading progress", "bookmark"),
+    ),
+    FuzzyCommand(
+        "lifeos run bookshelf update-progress <ID> --version <VERSION> --input <FILE>",
+        ("book progress", "finish book", "log pages"),
+    ),
+    FuzzyCommand(
+        "lifeos run bookshelf settings-get",
+        ("bookshelf settings", "reading goal", "yearly goal"),
+    ),
+    FuzzyCommand(
+        "lifeos run bookshelf settings-update --version <VERSION> --input <FILE>",
+        ("update reading goal", "default book status"),
+    ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
     FuzzyCommand("lifeos tui", ("dashboard", "interactive", "browse app")),
 )

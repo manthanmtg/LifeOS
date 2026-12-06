@@ -51,6 +51,23 @@ export async function createExpenseSchedule(db: Db, input: ScheduleInput) {
   return scheduleRecord({ ...doc, _id: result.insertedId });
 }
 
+export async function deleteExpenseSchedule(
+  db: Db,
+  id: string,
+  version: string,
+) {
+  if (!ObjectId.isValid(id)) return null;
+  const deleted = await db
+    .collection<ScheduleDocument>("content")
+    .findOneAndDelete({
+      _id: new ObjectId(id),
+      module_type: EXPENSE_SCHEDULE_TYPE,
+      updated_at: version,
+      pending_post: { $exists: false },
+    });
+  return deleted ? scheduleRecord(deleted) : null;
+}
+
 export async function updateExpenseSchedule(
   db: Db,
   id: string,

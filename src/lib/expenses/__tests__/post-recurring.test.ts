@@ -100,6 +100,14 @@ describe("native expense schedules", () => {
       ExpenseScheduleInputSchema.safeParse({ ...input, subcategory: "" })
         .success,
     ).toBe(false);
+    // Merchant is optional but must be non-empty when present.
+    expect(
+      ExpenseScheduleInputSchema.safeParse({ ...input, merchant: "Airtel" })
+        .success,
+    ).toBe(true);
+    expect(
+      ExpenseScheduleInputSchema.safeParse({ ...input, merchant: "" }).success,
+    ).toBe(false);
   });
 
   it("carries the schedule's subcategory into posted ledger entries", async () => {
@@ -111,6 +119,29 @@ describe("native expense schedules", () => {
     expect(payloads.length).toBeGreaterThan(0);
     for (const payload of payloads) {
       expect(payload.subcategory).toBe("Internet");
+    }
+  });
+
+  it("carries the schedule's merchant into posted ledger entries", async () => {
+    const { db, posted } = fixture({ merchant: "Airtel" });
+    await postRecurringExpenses(db, new Date("2026-03-31T12:00:00Z"));
+    const payloads = [...posted.values()].map(
+      ({ payload }) => payload,
+    ) as Array<Record<string, unknown>>;
+    expect(payloads.length).toBeGreaterThan(0);
+    for (const payload of payloads) {
+      expect(payload.merchant).toBe("Airtel");
+    }
+  });
+
+  it("posts schedules without a merchant and keeps the key absent", async () => {
+    const { db, posted } = fixture();
+    await postRecurringExpenses(db, new Date("2026-03-31T12:00:00Z"));
+    expect(posted.size).toBeGreaterThan(0);
+    for (const row of posted.values()) {
+      expect("merchant" in (row.payload as Record<string, unknown>)).toBe(
+        false,
+      );
     }
   });
 

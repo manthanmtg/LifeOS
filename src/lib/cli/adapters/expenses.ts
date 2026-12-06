@@ -13,6 +13,7 @@ import { ObjectId } from "mongodb";
 import { ExpenseSchema, ExpenseScheduleInputSchema } from "@/lib/schemas";
 import {
   createExpenseSchedule,
+  deleteExpenseSchedule,
   listExpenseSchedules,
   updateExpenseSchedule,
 } from "@/lib/expenses/schedules";
@@ -357,6 +358,21 @@ export function createExpensesAdapter() {
     },
     async "post-recurring"(ctx: ExpensesActionContext) {
       return { data: await postRecurringExpenses(ctx.db) };
+    },
+    async "delete-schedule"(ctx: ExpensesActionContext) {
+      const id = ctx.id;
+      const version = ctx.body?.version;
+      if (!id || !version || !Number.isFinite(Date.parse(version))) {
+        throw CliErrors.invalidInput(
+          "Provide a schedule ID and the version from list-schedules.",
+        );
+      }
+      const deleted = await deleteExpenseSchedule(ctx.db, id, version);
+      if (!deleted)
+        throw CliErrors.conflict(
+          "Schedule changed or already deleted. Run list-schedules and try again.",
+        );
+      return { data: { id, deleted: true } };
     },
 
     async list(ctx: ExpensesActionContext) {

@@ -4,6 +4,7 @@ import { ApiError, ApiSuccess, ApiValidationError } from "@/lib/api-response";
 import { ExpenseScheduleInputSchema } from "@/lib/schemas";
 import {
   createExpenseSchedule,
+  deleteExpenseSchedule,
   listExpenseSchedules,
   updateExpenseSchedule,
 } from "@/lib/expenses/schedules";
@@ -53,5 +54,24 @@ export async function PUT(request: Request) {
       : ApiError("Schedule changed. Reload it and try again.", 409);
   } catch {
     return ApiError("Could not update schedule", 500);
+  }
+}
+
+const DeleteSchema = z.strictObject({
+  id: z.string().regex(/^[0-9a-f]{24}$/i),
+  version: z.iso.datetime(),
+});
+
+export async function DELETE(request: Request) {
+  const parsed = DeleteSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return ApiValidationError(parsed.error.flatten());
+  try {
+    const { id, version } = parsed.data;
+    const deleted = await deleteExpenseSchedule(await getDb(), id, version);
+    return deleted
+      ? ApiSuccess({ id, deleted: true })
+      : ApiError("Schedule changed. Reload it and try again.", 409);
+  } catch {
+    return ApiError("Could not delete schedule", 500);
   }
 }

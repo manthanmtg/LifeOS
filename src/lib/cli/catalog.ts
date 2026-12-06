@@ -1,3 +1,9 @@
+import {
+  BookCreateInputSchema,
+  BookProgressInputSchema,
+  BookUpdateInputSchema,
+  BookshelfSettingsInputSchema,
+} from "./adapters/bookshelf";
 import { HabitCheckInSchema, HabitSettingsSchema } from "./adapters/habits";
 import { CompassMoveSchema } from "./adapters/compass";
 import { WhiteboardVisibilitySchema } from "./adapters/whiteboard";
@@ -517,6 +523,23 @@ const expensesResource: CliResourceDescriptor = {
       ],
     },
     {
+      name: "delete-schedule",
+      verb: "run",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a recurring expense schedule",
+          command:
+            'lifeos run expenses delete-schedule "$schedule_id" --version "$version"',
+        },
+      ],
+    },
+    {
       name: "post-recurring",
       verb: "run",
       mode: "write",
@@ -702,11 +725,6 @@ const WAVE_B_RESOURCES: Array<{
     resource: "reading",
     contentType: "reading_item",
     summary: "Reading queue for articles, papers, videos, and podcasts.",
-  },
-  {
-    resource: "bookshelf",
-    contentType: "book",
-    summary: "Books read, reading progress, and future reading list.",
   },
   {
     resource: "ideas",
@@ -935,6 +953,178 @@ const childEntryResource = (
 export const cliResources: CliResourceDescriptor[] = [
   expensesResource,
   ...WAVE_B_RESOURCES.map(contentResource),
+  {
+    name: "bookshelf",
+    owner: "bookshelf",
+    contentType: "book",
+    summary: "Books read, reading progress, and future reading list.",
+    actions: [
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.title",
+          "payload.author",
+          "payload.status",
+          "payload.current_page",
+          "payload.total_pages",
+          "payload.rating",
+        ],
+        filters: [
+          {
+            name: "status",
+            description: "Reading status",
+            type: "enum",
+            values: ["want_to_read", "reading", "completed", "abandoned"],
+          },
+          {
+            name: "tag",
+            description: "Exact tag match (case-insensitive)",
+            type: "string",
+          },
+          {
+            name: "rating",
+            description: "Exact rating (1-5)",
+            type: "string",
+          },
+          {
+            name: "search",
+            description:
+              "Case-insensitive search across title, author, isbn, summary, notes, and tags",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "List books currently being read",
+            command:
+              "lifeos list bookshelf --filter status reading --format json",
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Fetch one book",
+            command: 'lifeos get bookshelf "$book_id"',
+          },
+        ],
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(BookCreateInputSchema),
+        examples: [
+          {
+            title: "Add a book to the shelf",
+            command:
+              'lifeos create bookshelf --title "Dune" --author "Frank Herbert" --status reading --total-pages 412',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(BookUpdateInputSchema),
+        examples: [
+          {
+            title: "Update reading progress or rating",
+            command:
+              'lifeos update bookshelf "$book_id" --version "$version" --current-page 120 --rating 5',
+          },
+        ],
+      },
+      {
+        name: "delete",
+        verb: "delete",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "value",
+        state: "available",
+        examples: [
+          {
+            title: "Delete a book",
+            command:
+              'lifeos delete bookshelf "$book_id" --version "$version" --yes',
+          },
+        ],
+      },
+      {
+        name: "update-progress",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(BookProgressInputSchema),
+        examples: [
+          {
+            title: "Update page progress and auto-update status",
+            command:
+              'lifeos run bookshelf update-progress "$book_id" --version "$version" --input \'{"current_page":200}\'',
+          },
+        ],
+      },
+      {
+        name: "settings-get",
+        verb: "run",
+        mode: "read",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        tableColumns: ["settings.defaultStatus", "settings.yearlyGoal"],
+        examples: [
+          {
+            title: "Fetch default book status and yearly reading goal",
+            command: "lifeos run bookshelf settings-get --format json",
+          },
+        ],
+      },
+      {
+        name: "settings-update",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(BookshelfSettingsInputSchema),
+        examples: [
+          {
+            title: "Update yearly reading goal or default status",
+            command:
+              'lifeos run bookshelf settings-update --version "$version" --input \'{"yearlyGoal":24,"defaultStatus":"reading"}\'',
+          },
+        ],
+      },
+    ],
+  },
   plannedResource(
     "recurring-expenses",
     "recurring-expenses",

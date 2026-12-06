@@ -109,6 +109,7 @@ describe("cli catalog", () => {
         "list-schedules",
         "create-schedule",
         "update-schedule",
+        "delete-schedule",
         "post-recurring",
       ]),
     );
@@ -221,6 +222,27 @@ describe("cli catalog", () => {
       "from",
       "to",
       "search",
+    ]);
+
+    const bookshelfList = getCliAction("bookshelf", "list");
+    expect(bookshelfList?.tableColumns).toEqual([
+      "id",
+      "payload.title",
+      "payload.author",
+      "payload.status",
+      "payload.current_page",
+      "payload.total_pages",
+      "payload.rating",
+    ]);
+    expect(bookshelfList?.filters?.map((f) => f.name)).toEqual([
+      "status",
+      "tag",
+      "rating",
+      "search",
+    ]);
+    expect(getCliAction("bookshelf", "settings-get")?.tableColumns).toEqual([
+      "settings.defaultStatus",
+      "settings.yearlyGoal",
     ]);
   });
 
