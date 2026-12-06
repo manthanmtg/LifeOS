@@ -65,6 +65,64 @@ describe("cli dispatcher", () => {
     delete process.env.LIFEOS_CLI_ENABLED;
   });
 
+  it("manages people with interactions and attachments through versioned CRUD", async () => {
+    const call = (action: string, body?: unknown, id?: string) =>
+      dispatchCliRequest({
+        resource: "people",
+        action,
+        request: jsonRequest(`http://localhost/x${id ? `?id=${id}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+    const created = (await call("create", { input: { name: "Alex" } }))
+      .body as any;
+    expect(created.data.payload.name).toBe("Alex");
+    const id = created.data.id;
+    expect((await call("list")).status).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(200);
+    expect((await call("create", { input: { name: "" } })).status).toBe(422);
+    const updated = (
+      await call(
+        "update",
+        {
+          version: created.data.version,
+          input: {
+            is_favorite: true,
+            interactions: [{ date: "2026-01-02", type: "call" }],
+            last_contacted: "2026-01-02",
+            documents: [
+              {
+                id: "doc",
+                name: "Document",
+                filename: "doc.txt",
+                content_type: "text/plain",
+                data: "a".repeat(300000),
+                size: 225000,
+              },
+            ],
+          },
+        },
+        id,
+      )
+    ).body as any;
+    expect(updated.data.payload.interactions[0].type).toBe("call");
+    expect(updated.data.payload.documents[0].data).toHaveLength(300000);
+    expect(
+      (
+        await call(
+          "update",
+          { version: created.data.version, input: { name: "Stale" } },
+          id,
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (await call("delete", { version: updated.data.version }, id)).status,
+    ).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(404);
+  });
+
   it("manages compass tasks and moves them with optimistic concurrency", async () => {
     const call = (action: string, body?: unknown, id?: string) =>
       dispatchCliRequest({

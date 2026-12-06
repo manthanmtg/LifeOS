@@ -186,6 +186,10 @@ lifeos run expenses update-schedule "$schedule_id" --version "$version" --input 
 lifeos run expenses post-recurring
 ```
 
+### People
+
+`people` supports list, get, create, update, and delete for contacts. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing interactions, set `last_contacted` to the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
+
 ### Maintenance
 
 `maintenance` supports private schema-backed CRUD and the `log-completion` and `due-schedule` run actions. `log-completion` requires an ID and observed version and accepts optional `completed_at` (ISO datetime), `cost`, `vendor`, and `notes`; it appends history and updates the task schedule. `due-schedule` accepts optional `limit` and `cursor` in `input` and returns paginated records with a computed `effective_status` and `meta.nextCursor`. CRUD exposes the complete task payload, including history, tags and reminders.

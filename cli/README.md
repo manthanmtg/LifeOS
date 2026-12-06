@@ -271,6 +271,10 @@ Human-readable tables go to a terminal; JSON goes to stdout when piped or when `
 - **Exit 7 on a known action** — the action is planned (see `describe`) or requires the browser; the reason and UI path are printed.
 - **Keyring unavailable** — the CLI never falls back to plaintext; use `LIFEOS_SERVER` + `LIFEOS_TOKEN` from your secret manager.
 
+### People
+
+`people` supports list, get, create, update, and delete for contacts. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing interactions, set `last_contacted` to the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
+
 ### Maintenance
 
 Use `lifeos list maintenance` and `lifeos get maintenance ID --format json` to inspect tasks and their history. Create or edit fields with `lifeos create maintenance --input task.json` and `lifeos update maintenance ID --version VERSION --input changes.json`; delete with the observed version. `lifeos describe maintenance create` shows the schema. Recurring schedules and initial history follow the admin form.
