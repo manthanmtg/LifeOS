@@ -107,6 +107,60 @@ BOOKSHELF_FLAGS: dict[str, tuple[str, str]] = {
     "--tag": ("tags", "repeat-string"),
 }
 
+HEALTH_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--type": ("type", "string"),
+    "--relation": ("relation", "string"),
+    "--date-of-birth": ("date_of_birth", "string"),
+    "--blood-group": ("blood_group", "string"),
+    "--gender": ("gender", "string"),
+    "--emergency-contact": ("emergency_contact", "string"),
+    "--insurance-info": ("insurance_info", "string"),
+    "--allergy": ("allergies", "repeat-string"),
+    "--notes": ("notes", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+WHITEBOARD_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--description": ("description", "string"),
+    "--color": ("color_label", "string"),
+    "--favorite": ("is_favorite", "boolean"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+COMPASS_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--status": ("status", "string"),
+    "--priority": ("priority", "string"),
+    "--target-date": ("target_date", "string"),
+    "--description": ("description", "string"),
+    "--tag": ("category_tags", "repeat-string"),
+}
+
+IDEAS_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--description": ("description", "string"),
+    "--notes": ("notes", "string"),
+    "--category": ("category", "string"),
+    "--status": ("status", "string"),
+    "--priority": ("priority", "string"),
+    "--promoted": ("promoted_to_portfolio", "boolean"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+READING_FLAGS: dict[str, tuple[str, str]] = {
+    "--url": ("url", "string"),
+    "--title": ("title", "string"),
+    "--source-domain": ("source_domain", "string"),
+    "--priority": ("priority", "string"),
+    "--type": ("type", "string"),
+    "--read": ("is_read", "boolean"),
+    "--read-at": ("read_at", "string"),
+    "--notes": ("notes", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
     "wishlist": WISHLIST_FLAGS,
@@ -114,6 +168,11 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "rain-tracker": RAIN_AREA_FLAGS,
     "rain-tracker.entries": RAIN_ENTRY_FLAGS,
     "bookshelf": BOOKSHELF_FLAGS,
+    "health": HEALTH_FLAGS,
+    "whiteboard": WHITEBOARD_FLAGS,
+    "compass": COMPASS_FLAGS,
+    "ideas": IDEAS_FLAGS,
+    "reading": READING_FLAGS,
 }
 
 # Destructive grammar verbs.

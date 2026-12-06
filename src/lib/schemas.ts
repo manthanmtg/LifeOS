@@ -561,7 +561,7 @@ export const RecurringExpenseSchema = z.object({
 });
 
 // --- 5. READING QUEUE ---
-const ReadingItemSchema = z.object({
+export const ReadingItemSchema = z.object({
   url: z.string().trim().url("Must be a valid URL").max(2048),
   title: z.string().trim().min(1, "Title is required").max(500),
   source_domain: z.string().trim().min(1).max(200).optional(),

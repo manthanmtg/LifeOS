@@ -244,6 +244,85 @@ describe("cli catalog", () => {
       "settings.defaultStatus",
       "settings.yearlyGoal",
     ]);
+
+    const healthList = getCliAction("health", "list");
+    expect(healthList?.tableColumns).toEqual([
+      "id",
+      "payload.name",
+      "payload.type",
+      "updated_at",
+    ]);
+    expect(healthList?.filters?.map((f) => f.name)).toEqual(["type", "search"]);
+
+    const whiteboardList = getCliAction("whiteboard", "list");
+    expect(whiteboardList?.tableColumns).toEqual([
+      "id",
+      "payload.name",
+      "payload.color_label",
+      "payload.is_favorite",
+      "is_public",
+      "updated_at",
+    ]);
+    expect(whiteboardList?.filters?.map((f) => f.name)).toEqual([
+      "favorite",
+      "color",
+      "tag",
+      "public",
+      "search",
+    ]);
+
+    const compassList = getCliAction("compass", "list");
+    expect(compassList?.tableColumns).toEqual([
+      "id",
+      "payload.title",
+      "payload.status",
+      "payload.priority",
+      "payload.target_date",
+      "updated_at",
+    ]);
+    expect(compassList?.filters?.map((f) => f.name)).toEqual([
+      "status",
+      "priority",
+      "tag",
+      "search",
+    ]);
+
+    const ideasList = getCliAction("ideas", "list");
+    expect(ideasList?.tableColumns).toEqual([
+      "id",
+      "payload.title",
+      "payload.status",
+      "payload.priority",
+      "payload.category",
+      "payload.promoted_to_portfolio",
+      "updated_at",
+    ]);
+    expect(ideasList?.filters?.map((f) => f.name)).toEqual([
+      "status",
+      "priority",
+      "category",
+      "tag",
+      "promoted",
+      "search",
+    ]);
+
+    const readingList = getCliAction("reading", "list");
+    expect(readingList?.tableColumns).toEqual([
+      "id",
+      "payload.title",
+      "payload.type",
+      "payload.priority",
+      "payload.is_read",
+      "payload.source_domain",
+      "updated_at",
+    ]);
+    expect(readingList?.filters?.map((f) => f.name)).toEqual([
+      "read",
+      "priority",
+      "type",
+      "tag",
+      "search",
+    ]);
   });
 
   it("publishes input schemas for typed create/update actions", () => {

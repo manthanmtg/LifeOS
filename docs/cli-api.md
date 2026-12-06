@@ -116,7 +116,7 @@ fingerprint}`. Reuse with different filters or across resources → 400.
 ## Body limits
 
 - POST bodies are capped at 256 KiB, except health profile writes, which allow 15 MiB for embedded documents and photos (`INPUT_TOO_LARGE`, 413). Bodies are streamed and bounded before parsing.
-- Health lists return profile name and type only; get retrieves the full private profile. Updates replace supplied top-level arrays, so fetch the profile and preserve sibling records when editing them.
+- Health lists return profile name and type only (filterable by `type` and `search`); get retrieves the full private profile. `date_of_birth` accepts `YYYY-MM-DD` or ISO datetimes. Updates replace supplied top-level arrays, so fetch the profile and preserve sibling records when editing them.
 - Expenses `export` caps at 5,000 rows; narrow the filters to export more.
 
 ## Module gating
@@ -214,22 +214,11 @@ display `unit`; it returns the browser's area analytics. `run settings-get` and
 version-checked `run settings-update` expose `defaultUnit` and `chartType`. Area
 deletion retains its readings.
 
-Whiteboard supports `list`, `get`, `create`, `update`, and `delete` using
-`whiteboard` records. Payloads include metadata and the serialized canvas
-`elements`, `app_state`, and `files`. Use `lifeos run whiteboard duplicate
-<ID>` to create a private copy and `lifeos run whiteboard set-visibility <ID>
---input visibility.json --version <version>` with `{"is_public": true}` or
-`false` to change public visibility. Drawing interactively uses the browser.
+Whiteboard supports `list` (filters: `favorite`, `color`, `tag`, `public`, `search`), `get`, `create`, `update`, and `delete` using `whiteboard` records. Payloads include metadata and the serialized canvas `elements`, `app_state`, and `files`. Use `lifeos run whiteboard duplicate <ID>` to create a private copy and `lifeos run whiteboard set-visibility <ID> --input visibility.json --version <version>` with `{"is_public": true}` or `false` to change public visibility. Drawing interactively uses the browser.
 
 ### Compass
 
-`compass` exposes task list, get, create, update and delete. The task payload
-includes status, description, priority, target date, tags, links, comments and
-checklist items; update replaces any supplied array, so retrieve the task first
-to preserve existing entries. Use `lifeos run compass move <ID> --version <version> --input move.json`
-with `{"status":"done"}` and the observed version to move a task between
-`backlog`, `in_progress`, `review`, and `done`. Writes use the same validation
-and optimistic concurrency protections as other content resources.
+`compass` exposes task `list` (filters: `status` in `backlog`/`in_progress`/`review`/`done`, `priority` in `p1`–`p5`, `tag`, `search`), `get`, `create`, `update`, and `delete` (`target_date` accepts `YYYY-MM-DD` or ISO datetimes). The task payload includes status, description, priority, target date, tags, links, comments and checklist items; update replaces any supplied array, so retrieve the task first to preserve existing entries. Use `lifeos run compass move <ID> --version <version> --input move.json` with `{"status":"done"}` and the observed version to move a task between `backlog`, `in_progress`, `review`, and `done`. Writes use the same validation and optimistic concurrency protections as other content resources.
 
 ### Wishlist
 
@@ -264,3 +253,23 @@ ISO datetimes; `current_page` must not exceed `total_pages`; and omitted
 version-checked `update-progress` (`current_page`, optional `total_pages`,
 `status`), `settings-get`, and version-checked `settings-update`
 (`defaultStatus`, `yearlyGoal`).
+
+### Ideas
+
+`ideas` (`idea`) exposes guarded CRUD (`list`, `get`, `create`, `update`,
+`delete`) with `list` filters `status` (`raw`, `exploring`, `archived`),
+`priority` (`high`, `medium`, `low`), `category`, `tag` (case-insensitive exact
+tag match), `promoted` (`true`/`false`), and `search` (case-insensitive
+substring across `title`, `description`, `notes`, `category`, and `tags`).
+`promoted_at` accepts `YYYY-MM-DD` or ISO datetimes and defaults to the current
+UTC timestamp when `promoted_to_portfolio` is set to `true` without it.
+
+### Reading
+
+`reading` (`reading_item`) exposes guarded CRUD (`list`, `get`, `create`, `update`,
+`delete`) with `list` filters `read` (`true`/`false`), `priority` (`high`,
+`medium`, `low`), `type`, `tag` (case-insensitive exact tag match), and `search`
+(case-insensitive substring across `title`, `source_domain`, `type`, `notes`,
+and `tags`). `source_domain` is extracted from `url` when omitted, and
+`read_at` accepts `YYYY-MM-DD` or ISO datetimes (defaulting to the current UTC
+timestamp when `is_read` is set to `true` without it).

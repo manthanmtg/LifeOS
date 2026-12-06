@@ -8,8 +8,8 @@
  * mode before any handler runs.
  */
 
-import type { Db } from "mongodb";
-import type { ZodTypeAny } from "zod";
+import { ObjectId, type Db } from "mongodb";
+import { z, type ZodTypeAny } from "zod";
 import { SchemaRegistry } from "@/lib/schemas";
 import type { ContentDocument } from "@/lib/types";
 import { CliErrors, zodDetails } from "@/lib/cli/errors";
@@ -17,6 +17,7 @@ import {
   conditionFilter,
   contentIdValid,
   decodeCursor,
+  encodeCursor,
   fetchContentPage,
   filterFingerprint,
   parseLimit,
@@ -25,6 +26,7 @@ import {
   stripUndefinedDeep,
   versionFormatValid,
   type ContentRecord,
+  type CursorPayload,
 } from "@/lib/cli/version";
 
 /** Fields never writable through ordinary CLI record access. */
@@ -61,6 +63,151 @@ function getSchema(config: ContentAdapterConfig): ZodTypeAny {
     );
   }
   return schema;
+}
+
+const CALENDAR_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Schema for CLI date inputs: `YYYY-MM-DD` or ISO datetime with offset. */
+export const CliDateInputSchema = z
+  .string()
+  .trim()
+  .refine((value) => {
+    if (CALENDAR_DATE_RE.test(value)) {
+      const probe = new Date(`${value}T00:00:00.000Z`);
+      return (
+        !Number.isNaN(probe.getTime()) &&
+        probe.toISOString().slice(0, 10) === value
+      );
+    }
+    return (
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) &&
+      /Z$|[+-]\d{2}:\d{2}$/.test(value) &&
+      !Number.isNaN(new Date(value).getTime())
+    );
+  }, "Use YYYY-MM-DD or an ISO datetime with an offset.");
+
+/** Normalize a CLI date (`YYYY-MM-DD` or ISO datetime with offset) to UTC ISO. */
+export function normalizeCliDate(
+  value: string,
+  edge: "start" | "end" = "start",
+): string {
+  const trimmed = value.trim();
+  if (CALENDAR_DATE_RE.test(trimmed)) {
+    const probe = new Date(`${trimmed}T00:00:00.000Z`);
+    if (
+      Number.isNaN(probe.getTime()) ||
+      probe.toISOString().slice(0, 10) !== trimmed
+    ) {
+      throw CliErrors.invalidInput(`"${value}" is not a real calendar date.`);
+    }
+    return edge === "end"
+      ? `${trimmed}T23:59:59.999Z`
+      : `${trimmed}T00:00:00.000Z`;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime()) || !/Z$|[+-]\d{2}:\d{2}$/.test(trimmed)) {
+    throw CliErrors.invalidInput(
+      `"${value}" must be YYYY-MM-DD or an ISO datetime with an offset.`,
+    );
+  }
+  return parsed.toISOString();
+}
+
+/** Parse a boolean query filter (`true` / `false`). */
+export function parseBooleanFilter(
+  name: string,
+  raw: string | undefined,
+): boolean | undefined {
+  if (raw === undefined) return undefined;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "true") return true;
+  if (normalized === "false") return false;
+  throw CliErrors.invalidInput(`${name} must be true or false.`);
+}
+
+export function docIdString(rawId: unknown): string {
+  if (typeof rawId === "string") return rawId;
+  if (rawId instanceof ObjectId) return rawId.toHexString();
+  if (
+    typeof rawId === "object" &&
+    rawId !== null &&
+    "buffer" in rawId &&
+    (rawId as { buffer: unknown }).buffer instanceof Uint8Array
+  ) {
+    return new ObjectId((rawId as { buffer: Uint8Array }).buffer).toHexString();
+  }
+  return String(rawId);
+}
+
+export function withNormalizedId(record: ContentRecord): ContentRecord {
+  const idStr = docIdString(record._id);
+  return contentIdValid(idStr)
+    ? { ...record, _id: new ObjectId(idStr) }
+    : record;
+}
+
+/** Keyset-paginate pre-filtered records in descending `_id` order. */
+export function paginateFilteredRecords(
+  records: ContentRecord[],
+  options: {
+    resource: string;
+    limit: number;
+    cursor?: CursorPayload;
+    fingerprint: string;
+    project?: (record: ContentRecord) => ReturnType<typeof projectRecord>;
+  },
+) {
+  const sorted = [...records]
+    .map(withNormalizedId)
+    .sort((a, b) => docIdString(b._id).localeCompare(docIdString(a._id)));
+  const afterCursor = options.cursor
+    ? sorted.filter((record) => docIdString(record._id) < options.cursor!.k)
+    : sorted;
+  const page = afterCursor.slice(0, options.limit);
+  const hasMore = afterCursor.length > options.limit;
+  const nextCursor =
+    hasMore && page.length > 0
+      ? encodeCursor({
+          v: 1,
+          r: options.resource,
+          k: docIdString(page[page.length - 1]._id),
+          f: options.fingerprint,
+        })
+      : null;
+  const projector = options.project ?? projectRecord;
+  return {
+    data: page.map(projector),
+    nextCursor,
+  };
+}
+
+/** Check whether any string field or tag matches a case-insensitive substring. */
+export function matchesSearchFields(
+  fields: unknown[],
+  needle: string | undefined,
+): boolean {
+  if (!needle) return true;
+  const normalized = needle.trim().toLocaleLowerCase("en-US");
+  if (!normalized) return true;
+  return fields.some(
+    (field) =>
+      typeof field === "string" &&
+      field.toLocaleLowerCase("en-US").includes(normalized),
+  );
+}
+
+/** Check whether a tags array contains an exact case-insensitive tag match. */
+export function hasMatchingTag(
+  tags: unknown,
+  needle: string | undefined,
+): boolean {
+  if (!needle) return true;
+  if (!Array.isArray(tags)) return false;
+  const normalized = needle.trim().toLocaleLowerCase("en-US");
+  return tags.some(
+    (tag) =>
+      typeof tag === "string" && tag.toLocaleLowerCase("en-US") === normalized,
+  );
 }
 
 /** Validate declared list filters against the resource's filter table. */

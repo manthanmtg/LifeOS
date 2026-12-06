@@ -5,8 +5,25 @@ import {
   BookshelfSettingsInputSchema,
 } from "./adapters/bookshelf";
 import { HabitCheckInSchema, HabitSettingsSchema } from "./adapters/habits";
-import { CompassMoveSchema } from "./adapters/compass";
-import { WhiteboardVisibilitySchema } from "./adapters/whiteboard";
+import {
+  HealthCreateInputSchema,
+  HealthUpdateInputSchema,
+} from "./adapters/health";
+import { IdeaCreateInputSchema, IdeaUpdateInputSchema } from "./adapters/ideas";
+import {
+  ReadingCreateInputSchema,
+  ReadingUpdateInputSchema,
+} from "./adapters/reading";
+import {
+  CompassCreateInputSchema,
+  CompassMoveSchema,
+  CompassUpdateInputSchema,
+} from "./adapters/compass";
+import {
+  WhiteboardCreateInputSchema,
+  WhiteboardUpdateInputSchema,
+  WhiteboardVisibilitySchema,
+} from "./adapters/whiteboard";
 import {
   WishlistEnsureInputSchema,
   WishlistItemCreateInputSchema,
@@ -717,21 +734,6 @@ const WAVE_B_RESOURCES: Array<{
   summary: string;
 }> = [
   {
-    resource: "health",
-    contentType: "health_profile",
-    summary: "Private health profiles and their medical records.",
-  },
-  {
-    resource: "reading",
-    contentType: "reading_item",
-    summary: "Reading queue for articles, papers, videos, and podcasts.",
-  },
-  {
-    resource: "ideas",
-    contentType: "idea",
-    summary: "Capture ideas, concepts, and rough explorations.",
-  },
-  {
     resource: "snippets",
     contentType: "snippet",
     summary: "Reusable code snippets and technical references.",
@@ -813,11 +815,134 @@ const whiteboardResource: CliResourceDescriptor = {
   summary: "Freeform notes, sketches, and visual thinking space.",
   contentType: "whiteboard_note",
   actions: [
-    ...contentResource({
-      resource: "whiteboard",
-      contentType: "whiteboard_note",
-      summary: "Whiteboard records.",
-    }).actions,
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.name",
+        "payload.color_label",
+        "payload.is_favorite",
+        "is_public",
+        "updated_at",
+      ],
+      filters: [
+        {
+          name: "favorite",
+          description: "Filter by favorite state",
+          type: "enum",
+          values: ["true", "false"],
+        },
+        {
+          name: "color",
+          description: "Color label",
+          type: "enum",
+          values: [
+            "none",
+            "red",
+            "blue",
+            "green",
+            "yellow",
+            "purple",
+            "orange",
+          ],
+        },
+        {
+          name: "tag",
+          description: "Exact tag match (case-insensitive)",
+          type: "string",
+        },
+        {
+          name: "public",
+          description: "Filter by public visibility",
+          type: "enum",
+          values: ["true", "false"],
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across name, description, color label, and tags",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List favorite whiteboards",
+          command:
+            "lifeos list whiteboard --filter favorite true --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch a whiteboard record",
+          command: 'lifeos get whiteboard "$board_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(WhiteboardCreateInputSchema),
+      examples: [
+        {
+          title: "Create a whiteboard note",
+          command:
+            'lifeos create whiteboard --name "System Architecture" --color blue --favorite true',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(WhiteboardUpdateInputSchema),
+      examples: [
+        {
+          title: "Rename or recolor a whiteboard",
+          command:
+            'lifeos update whiteboard "$board_id" --version "$version" --color green',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a whiteboard",
+          command:
+            'lifeos delete whiteboard "$board_id" --version "$version" --yes',
+        },
+      ],
+    },
     {
       name: "duplicate",
       verb: "run",
@@ -826,6 +951,12 @@ const whiteboardResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       requiresId: true,
+      examples: [
+        {
+          title: "Create a private copy of a whiteboard",
+          command: 'lifeos run whiteboard duplicate "$board_id"',
+        },
+      ],
     },
     {
       name: "set-visibility",
@@ -837,6 +968,13 @@ const whiteboardResource: CliResourceDescriptor = {
       requiresId: true,
       requiresVersion: true,
       inputSchema: toJsonSchemaSafe(WhiteboardVisibilitySchema),
+      examples: [
+        {
+          title: "Make a whiteboard public",
+          command:
+            'lifeos run whiteboard set-visibility "$board_id" --version "$version" --input \'{"is_public":true}\'',
+        },
+      ],
     },
     ineligibleAction("draw", {
       mode: "write",
@@ -946,12 +1084,381 @@ const childEntryResource = (
   }),
 });
 
+const healthResource: CliResourceDescriptor = {
+  name: "health",
+  owner: "health",
+  summary: "Private health profiles and their medical records.",
+  contentType: "health_profile",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: ["id", "payload.name", "payload.type", "updated_at"],
+      filters: [
+        {
+          name: "type",
+          description: "Profile type",
+          type: "enum",
+          values: ["self", "family", "pet"],
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across name, relation, blood group, allergies, notes, and tags",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List family health profiles",
+          command: "lifeos list health --filter type family --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch a full private health profile",
+          command: 'lifeos get health "$profile_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(HealthCreateInputSchema),
+      examples: [
+        {
+          title: "Create a health profile",
+          command:
+            'lifeos create health --name "Alex" --type self --blood-group O+ --date-of-birth 1995-04-12',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(HealthUpdateInputSchema),
+      examples: [
+        {
+          title: "Update health profile allergies or emergency contact",
+          command:
+            'lifeos update health "$profile_id" --version "$version" --allergy pollen --emergency-contact "+1-555-0100"',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a health profile",
+          command:
+            'lifeos delete health "$profile_id" --version "$version" --yes',
+        },
+      ],
+    },
+  ],
+};
+
+const ideasResource: CliResourceDescriptor = {
+  name: "ideas",
+  owner: "ideas",
+  summary: "Capture ideas, concepts, and rough explorations.",
+  contentType: "idea",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.title",
+        "payload.status",
+        "payload.priority",
+        "payload.category",
+        "payload.promoted_to_portfolio",
+        "updated_at",
+      ],
+      filters: [
+        {
+          name: "status",
+          description: "Idea status",
+          type: "enum",
+          values: ["raw", "exploring", "archived"],
+        },
+        {
+          name: "priority",
+          description: "Idea priority",
+          type: "enum",
+          values: ["high", "medium", "low"],
+        },
+        {
+          name: "category",
+          description: "Exact category match",
+          type: "string",
+        },
+        {
+          name: "tag",
+          description: "Exact tag match (case-insensitive)",
+          type: "string",
+        },
+        {
+          name: "promoted",
+          description: "Filter by portfolio promotion status",
+          type: "enum",
+          values: ["true", "false"],
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across title, description, notes, category, and tags",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List ideas currently being explored",
+          command: "lifeos list ideas --filter status exploring --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one idea",
+          command: 'lifeos get ideas "$idea_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(IdeaCreateInputSchema),
+      examples: [
+        {
+          title: "Capture a new idea",
+          command:
+            'lifeos create ideas --title "Offline Sync" --category Architecture --priority high --status exploring',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(IdeaUpdateInputSchema),
+      examples: [
+        {
+          title: "Update idea status or promote to portfolio",
+          command:
+            'lifeos update ideas "$idea_id" --version "$version" --status exploring --promoted true',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete an idea",
+          command: 'lifeos delete ideas "$idea_id" --version "$version" --yes',
+        },
+      ],
+    },
+  ],
+};
+
+const readingResource: CliResourceDescriptor = {
+  name: "reading",
+  owner: "reading",
+  summary: "Reading queue for articles, papers, videos, and podcasts.",
+  contentType: "reading_item",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.title",
+        "payload.type",
+        "payload.priority",
+        "payload.is_read",
+        "payload.source_domain",
+        "updated_at",
+      ],
+      filters: [
+        {
+          name: "read",
+          description: "Filter by read state",
+          type: "enum",
+          values: ["true", "false"],
+        },
+        {
+          name: "priority",
+          description: "Queue priority",
+          type: "enum",
+          values: ["high", "medium", "low"],
+        },
+        {
+          name: "type",
+          description: "Item type slug (e.g. article, paper, video, podcast)",
+          type: "string",
+        },
+        {
+          name: "tag",
+          description: "Exact tag match (case-insensitive)",
+          type: "string",
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across title, source domain, type, notes, and tags",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List unread high-priority items",
+          command:
+            "lifeos list reading --filter read false --filter priority high --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one reading queue item",
+          command: 'lifeos get reading "$item_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(ReadingCreateInputSchema),
+      examples: [
+        {
+          title: "Save an article to the reading queue",
+          command:
+            'lifeos create reading --url "https://example.com/post" --title "Distributed Systems" --type article --priority high',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(ReadingUpdateInputSchema),
+      examples: [
+        {
+          title: "Mark a reading item as read",
+          command:
+            'lifeos update reading "$item_id" --version "$version" --read true',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a reading item",
+          command:
+            'lifeos delete reading "$item_id" --version "$version" --yes',
+        },
+      ],
+    },
+  ],
+};
+
 /* ------------------------------------------------------------------ */
 /* Resource table (mirrors coverage.md rows)                          */
 /* ------------------------------------------------------------------ */
 
 export const cliResources: CliResourceDescriptor[] = [
   expensesResource,
+  healthResource,
+  ideasResource,
+  readingResource,
   ...WAVE_B_RESOURCES.map(contentResource),
   {
     name: "bookshelf",
@@ -1347,17 +1854,125 @@ export const cliResources: CliResourceDescriptor[] = [
     ],
   ),
   {
-    ...contentResource({
-      resource: "compass",
-      contentType: "compass_task",
-      summary: "Project navigation, current focus, and directional planning.",
-    }),
+    name: "compass",
+    owner: "compass",
+    contentType: "compass_task",
+    summary: "Project navigation, current focus, and directional planning.",
     actions: [
-      ...contentResource({
-        resource: "compass",
-        contentType: "compass_task",
-        summary: "Compass tasks.",
-      }).actions,
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.title",
+          "payload.status",
+          "payload.priority",
+          "payload.target_date",
+          "updated_at",
+        ],
+        filters: [
+          {
+            name: "status",
+            description: "Board column status",
+            type: "enum",
+            values: ["backlog", "in_progress", "review", "done"],
+          },
+          {
+            name: "priority",
+            description: "Task priority",
+            type: "enum",
+            values: ["p1", "p2", "p3", "p4", "p5"],
+          },
+          {
+            name: "tag",
+            description: "Exact category tag match (case-insensitive)",
+            type: "string",
+          },
+          {
+            name: "search",
+            description:
+              "Case-insensitive search across title, description, and category tags",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "List tasks currently in progress",
+            command:
+              "lifeos list compass --filter status in_progress --format json",
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Fetch one compass task",
+            command: 'lifeos get compass "$task_id"',
+          },
+        ],
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(CompassCreateInputSchema),
+        examples: [
+          {
+            title: "Create a compass task",
+            command:
+              'lifeos create compass --title "Ship v2 API" --priority p1 --status in_progress --target-date 2026-12-20',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(CompassUpdateInputSchema),
+        examples: [
+          {
+            title: "Update priority or target date",
+            command:
+              'lifeos update compass "$task_id" --version "$version" --priority p2 --target-date 2026-12-24',
+          },
+        ],
+      },
+      {
+        name: "delete",
+        verb: "delete",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "value",
+        state: "available",
+        examples: [
+          {
+            title: "Delete a compass task",
+            command:
+              'lifeos delete compass "$task_id" --version "$version" --yes',
+          },
+        ],
+      },
       {
         name: "move",
         verb: "run",
@@ -1368,6 +1983,13 @@ export const cliResources: CliResourceDescriptor[] = [
         requiresId: true,
         requiresVersion: true,
         inputSchema: toJsonSchemaSafe(CompassMoveSchema),
+        examples: [
+          {
+            title: "Move a task across board columns",
+            command:
+              'lifeos run compass move "$task_id" --version "$version" --input \'{"status":"done"}\'',
+          },
+        ],
       },
     ],
   },

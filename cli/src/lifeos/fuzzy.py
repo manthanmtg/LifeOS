@@ -245,6 +245,98 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos run bookshelf settings-update --version <VERSION> --input <FILE>",
         ("update reading goal", "default book status"),
     ),
+    FuzzyCommand(
+        "lifeos list health",
+        ("health profiles", "medical profiles", "family health", "pet health"),
+    ),
+    FuzzyCommand(
+        "lifeos list health --filter type <TYPE>",
+        ("filter health profiles", "family profiles", "pet profiles"),
+    ),
+    FuzzyCommand(
+        "lifeos get health <ID>",
+        ("inspect health profile", "medications", "vaccinations", "lab results"),
+    ),
+    FuzzyCommand(
+        'lifeos create health --name "<TEXT>" --type <TYPE> --blood-group <GROUP>',
+        ("new health profile", "add profile", "add patient"),
+    ),
+    FuzzyCommand(
+        'lifeos update health <ID> --version <VERSION> --emergency-contact "<TEXT>"',
+        ("edit health profile", "update allergies", "update blood group"),
+    ),
+    FuzzyCommand(
+        "lifeos list whiteboard",
+        ("whiteboards", "sketches", "diagrams", "canvas notes"),
+    ),
+    FuzzyCommand(
+        "lifeos list whiteboard --filter favorite true",
+        ("favorite whiteboards", "starred boards"),
+    ),
+    FuzzyCommand(
+        'lifeos create whiteboard --name "<TEXT>" --color <COLOR>',
+        ("new whiteboard", "add sketch", "add diagram"),
+    ),
+    FuzzyCommand(
+        "lifeos run whiteboard duplicate <ID>",
+        ("copy whiteboard", "clone whiteboard", "duplicate board"),
+    ),
+    FuzzyCommand(
+        "lifeos run whiteboard set-visibility <ID> --version <VERSION> --input <FILE>",
+        ("publish whiteboard", "share whiteboard", "make whiteboard public"),
+    ),
+    FuzzyCommand(
+        "lifeos list compass",
+        ("kanban", "compass tasks", "board tasks", "roadmap"),
+    ),
+    FuzzyCommand(
+        "lifeos list compass --filter status in_progress",
+        ("in progress tasks", "active tasks", "kanban column"),
+    ),
+    FuzzyCommand(
+        'lifeos create compass --title "<TEXT>" --priority <PRIORITY> --status <STATUS>',
+        ("new compass task", "add kanban card", "add board task"),
+    ),
+    FuzzyCommand(
+        "lifeos update compass <ID> --version <VERSION> --priority <PRIORITY>",
+        ("edit compass task", "reprioritize task", "change target date"),
+    ),
+    FuzzyCommand(
+        "lifeos run compass move <ID> --version <VERSION> --input <FILE>",
+        ("move kanban card", "move task column", "mark task done"),
+    ),
+    FuzzyCommand(
+        "lifeos list ideas",
+        ("ideas", "brainstorm", "concepts", "notes"),
+    ),
+    FuzzyCommand(
+        "lifeos list ideas --filter status exploring",
+        ("exploring ideas", "active ideas", "raw ideas"),
+    ),
+    FuzzyCommand(
+        'lifeos create ideas --title "<TEXT>" --category <CATEGORY> --priority <PRIORITY>',
+        ("new idea", "capture idea", "add concept"),
+    ),
+    FuzzyCommand(
+        "lifeos update ideas <ID> --version <VERSION> --status <STATUS>",
+        ("edit idea", "archive idea", "promote idea"),
+    ),
+    FuzzyCommand(
+        "lifeos list reading",
+        ("reading queue", "bookmarks", "articles to read", "saved links"),
+    ),
+    FuzzyCommand(
+        "lifeos list reading --filter read false",
+        ("unread articles", "reading backlog", "to read"),
+    ),
+    FuzzyCommand(
+        'lifeos create reading --url "<URL>" --title "<TEXT>" --type <TYPE> --priority <PRIORITY>',
+        ("save article", "bookmark link", "add to reading queue"),
+    ),
+    FuzzyCommand(
+        "lifeos update reading <ID> --version <VERSION> --read true",
+        ("mark read", "finish article", "mark reading item read"),
+    ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
     FuzzyCommand("lifeos tui", ("dashboard", "interactive", "browse app")),
 )

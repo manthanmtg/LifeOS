@@ -138,7 +138,7 @@ class FormScreen(Screen):
                         hint = "(true/false)"
                     elif kind == "repeat-string":
                         hint = "(comma separated)"
-                    elif field in ("date", "target_date") or field.endswith("_at"):
+                    elif field in ("date", "target_date", "date_of_birth") or field.endswith("_at"):
                         hint = "(YYYY-MM-DD)"
                     else:
                         hint = ""

@@ -1,4 +1,7 @@
 import { createHabitsAdapter } from "./adapters/habits";
+import { createHealthAdapter } from "./adapters/health";
+import { createIdeasAdapter } from "./adapters/ideas";
+import { createReadingAdapter } from "./adapters/reading";
 import { createBlogAdapter } from "./adapters/blog";
 import { createBookshelfAdapter } from "./adapters/bookshelf";
 import { createCompassAdapter } from "./adapters/compass";
@@ -95,10 +98,7 @@ type AdapterAction = (ctx: {
 }) => Promise<{ data: unknown; nextCursor?: string | null; status?: number }>;
 
 const contentBackedResources = [
-  "health",
   "people",
-  "reading",
-  "ideas",
   "snippets",
   "todo",
   "binge",
@@ -112,6 +112,9 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["bookshelf", createBookshelfAdapter()],
     ["compass", createCompassAdapter()],
     ["habits", createHabitsAdapter()],
+    ["health", createHealthAdapter()],
+    ["ideas", createIdeasAdapter()],
+    ["reading", createReadingAdapter()],
     ["whiteboard", createWhiteboardAdapter()],
     ["rain-tracker", createRainAdapter()],
     ["rain-tracker.entries", createRainEntryAdapter()],

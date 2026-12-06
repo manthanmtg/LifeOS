@@ -150,7 +150,7 @@ Follow this order and nothing requires reading source code:
 - `lifeos describe RESOURCE [ACTION]`
 - `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
 - `lifeos get RESOURCE ID`
-- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, and `bookshelf`, or `--input FILE|-` with a JSON object for any resource
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, and `reading`, or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
 - `lifeos tui` — interactive full-screen app (see below)
@@ -159,7 +159,7 @@ Updates and deletes use the observed `version` token. Interactive sessions fetch
 
 ### Health profiles
 
-`lifeos list health` lists private profile summaries; `lifeos get health ID --format json` retrieves the full profile. Create profiles with `lifeos create health --input profile.json` and update or delete them using the observed version. The profile schema includes conditions, medications, vaccinations, visits, lab results, measurements, documents, and photos. To edit a nested record, get the profile and supply the complete updated array in `--input`; other top-level fields are preserved. Embedded files are represented by the schema's attachment objects, and health request bodies are limited to 15 MiB. `lifeos describe health create` shows the full schema.
+`lifeos list health` lists private profile summaries (filterable by `type` in `self`/`family`/`pet` and `search`); `lifeos get health ID --format json` retrieves the full profile. Create or update scalar fields with typed flags (`--name`, `--type`, `--relation`, `--date-of-birth`, `--blood-group`, `--gender`, `--emergency-contact`, `--insurance-info`, `--allergy`, `--notes`, `--tag`) or `--input profile.json` (`date_of_birth` accepts `YYYY-MM-DD` or ISO datetimes). The profile schema includes conditions, medications, vaccinations, visits, lab results, measurements, documents, and photos. To edit a nested record, get the profile and supply the complete updated array in `--input`; other top-level fields are preserved. Embedded files are represented by the schema's attachment objects, and health request bodies are limited to 15 MiB. `lifeos describe health create` shows the full schema.
 
 ## Interactive TUI
 
@@ -180,7 +180,7 @@ face, never a second permission path.
   pagination (`n` next, `p` previous).
 - **Detail** — every field of one record; `e` opens the edit form,
   `d` opens the delete confirmation.
-- **Forms** — typed fields for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, and `bookshelf` (the same flag map the
+- **Forms** — typed fields for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, and `reading` (the same flag map the
   classic grammar uses) and a JSON editor for generic resources;
   server validation errors render inline. Updates send only what you
   changed plus the observed `version`.
@@ -298,22 +298,11 @@ optional inclusive `from` and `to` bounds (`YYYY-MM-DD` or ISO datetime), and
 optional display `unit` (`mm`, `cm`, `in`, `in-cents`, or `cents`). Preferences
 are available through `settings-get` and version-checked `settings-update`.
 
-Whiteboard supports `list`, `get`, `create`, `update`, and `delete` using
-`whiteboard` records. Payloads include metadata and the serialized canvas
-`elements`, `app_state`, and `files`. Use `lifeos run whiteboard duplicate
-<ID>` to create a private copy and `lifeos run whiteboard set-visibility <ID>
---input visibility.json --version <version>` with `{"is_public": true}` or
-`false` to change public visibility. Drawing interactively uses the browser.
+Whiteboard supports `list` (filters: `favorite`, `color`, `tag`, `public`, `search`), `get`, `create`, `update`, and `delete` using `whiteboard` records with typed flags (`--name`, `--description`, `--color`, `--favorite`, `--tag`) or `--input FILE|-`. Payloads include metadata and the serialized canvas `elements`, `app_state`, and `files`. Use `lifeos run whiteboard duplicate <ID>` to create a private copy and `lifeos run whiteboard set-visibility <ID> --input visibility.json --version <version>` with `{"is_public": true}` or `false` to change public visibility. Drawing interactively uses the browser.
 
 ### Compass
 
-`compass` exposes task list, get, create, update and delete. The task payload
-includes status, description, priority, target date, tags, links, comments and
-checklist items; update replaces any supplied array, so retrieve the task first
-to preserve existing entries. Use `lifeos run compass move <ID> --version <version> --input move.json`
-with `{"status":"done"}` and the observed version to move a task between
-`backlog`, `in_progress`, `review`, and `done`. Writes use the same validation
-and optimistic concurrency protections as other content resources.
+`compass` exposes task `list` (filters: `status`, `priority`, `tag`, `search`), `get`, `create`, `update`, and `delete` with typed flags (`--title`, `--status`, `--priority`, `--target-date`, `--description`, `--tag`) or `--input FILE|-` (`target_date` accepts `YYYY-MM-DD` or ISO datetimes). The task payload includes status, description, priority, target date, tags, links, comments and checklist items; update replaces any supplied array, so retrieve the task first to preserve existing entries. Use `lifeos run compass move <ID> --version <version> --input move.json` with `{"status":"done"}` and the observed version to move a task between `backlog`, `in_progress`, `review`, and `done`. Writes use the same validation and optimistic concurrency protections as other content resources.
 
 ### Wishlist
 
@@ -338,3 +327,17 @@ Named actions:
 - `list` filters: `status` (`want_to_read`/`reading`/`completed`/`abandoned`), `tag` (case-insensitive exact tag match), `rating` (`1`–`5`), and `search` (case-insensitive substring across title, author, ISBN, summary, notes, and tags).
 - Typed flags: `--title`, `--author`, `--status`, `--current-page`, `--total-pages`, `--rating`, `--isbn`, `--cover-url`, `--started-at`, `--finished-at`, `--summary`, `--notes`, `--tag` (repeatable). `started_at` and `finished_at` accept `YYYY-MM-DD` or ISO datetimes.
 - Named actions: version-checked `update-progress <ID>` (updates `current_page`, optional `total_pages` and `status`, auto-advancing `want_to_read` → `reading` and `current_page == total_pages` → `completed`), `settings-get`, and version-checked `settings-update` (`defaultStatus`, `yearlyGoal`).
+
+### Ideas
+
+`ideas` (`idea`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--title`, `--description`, `--notes`, `--category`, `--status`, `--priority`, `--promoted`, `--tag`) or `--input FILE|-`:
+
+- `list` filters: `status` (`raw`/`exploring`/`archived`), `priority` (`high`/`medium`/`low`), `category`, `tag` (case-insensitive exact match), `promoted` (`true`/`false`), and `search` (case-insensitive substring across title, description, notes, category, and tags).
+- Setting `--promoted true` (or `promoted_to_portfolio: true`) without `promoted_at` records `promoted_at` automatically.
+
+### Reading
+
+`reading` (`reading_item`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--url`, `--title`, `--source-domain`, `--priority`, `--type`, `--read`, `--read-at`, `--notes`, `--tag`) or `--input FILE|-`:
+
+- `list` filters: `read` (`true`/`false`), `priority` (`high`/`medium`/`low`), `type` (slug such as `article`, `paper`, `video`, `podcast`), `tag` (case-insensitive exact match), and `search` (case-insensitive substring across title, source domain, type, notes, and tags).
+- `source_domain` is derived from `url` when omitted, and setting `--read true` (or `is_read: true`) without `read_at` records `read_at` automatically.
