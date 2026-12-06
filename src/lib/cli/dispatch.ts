@@ -36,6 +36,7 @@ import {
 } from "./catalog";
 import { verifyCliBearer, type VerifiedCliToken } from "./token";
 import { createContentAdapter } from "./adapters/content";
+import { createRainAdapter, createRainEntryAdapter } from "./adapters/rain";
 import { createMaintenanceAdapter } from "./adapters/maintenance";
 import { createExpensesAdapter } from "./adapters/expenses";
 
@@ -97,6 +98,13 @@ const contentBackedResources = [
 
 function buildHandlerIndex(): Map<string, AdapterAction> {
   const handlers = new Map<string, AdapterAction>();
+  for (const [resource, adapter] of [
+    ["rain-tracker", createRainAdapter()],
+    ["rain-tracker.entries", createRainEntryAdapter()],
+  ] as const) {
+    for (const [action, implementation] of Object.entries(adapter))
+      handlers.set(`${resource}:${action}`, implementation as AdapterAction);
+  }
   const maintenance = createMaintenanceAdapter();
   for (const [actionName, implementation] of Object.entries(maintenance)) {
     handlers.set(`maintenance:${actionName}`, implementation as AdapterAction);

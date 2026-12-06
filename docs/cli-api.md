@@ -189,3 +189,10 @@ lifeos run expenses post-recurring
 ### Maintenance
 
 `maintenance` supports private schema-backed CRUD and the `log-completion` and `due-schedule` run actions. `log-completion` requires an ID and observed version and accepts optional `completed_at` (ISO datetime), `cost`, `vendor`, and `notes`; it appends history and updates the task schedule. `due-schedule` accepts optional `limit` and `cursor` in `input` and returns paginated records with a computed `effective_status` and `meta.nextCursor`. CRUD exposes the complete task payload, including history, tags and reminders.
+
+Rain Tracker provides guarded CRUD for `rain-tracker` areas and
+`rain-tracker.entries` readings. Reading amounts supplied in mm, cm, or in are
+normalized to mm. `run analytics` accepts `area_id`, optional inclusive ISO
+`from`/`to` bounds, and a display `unit`; it returns the browser's area
+analytics. `run settings-get` and version-checked `run settings-update` expose
+`defaultUnit` and `chartType`. Area deletion retains its readings.

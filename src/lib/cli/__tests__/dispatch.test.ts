@@ -45,7 +45,7 @@ describe("cli dispatcher", () => {
     vi.mocked(getDb).mockResolvedValue(
       mockDb({
         content: new MockCollection(),
-        system: new MockCollection(),
+        system: new MockCollection([{ _id: "global" }]),
         cli_credentials: new MockCollection([
           {
             _id: "admin",
@@ -63,6 +63,90 @@ describe("cli dispatcher", () => {
 
   afterEach(() => {
     delete process.env.LIFEOS_CLI_ENABLED;
+  });
+
+  it("manages rain areas, readings, analytics and preferences", async () => {
+    const call = (
+      resource: string,
+      action: string,
+      body?: unknown,
+      id?: string,
+    ) =>
+      dispatchCliRequest({
+        resource,
+        action,
+        request: jsonRequest(`http://localhost/x${id ? `?id=${id}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+    const area = (
+      await call("rain-tracker", "create", { input: { name: "Garden" } })
+    ).body as any;
+    const id = area.data.id;
+    const reading = (
+      await call("rain-tracker.entries", "create", {
+        input: {
+          area_id: id,
+          date: "2026-01-01T00:00:00.000Z",
+          rainfall_amount: 1,
+          rainfall_unit: "in",
+        },
+      })
+    ).body as any;
+    expect(reading.data.payload.rainfall_amount).toBe(25.4);
+    expect((await call("rain-tracker.entries", "list")).status).toBe(200);
+    expect(
+      (await call("rain-tracker.entries", "get", undefined, reading.data.id))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          "rain-tracker.entries",
+          "update",
+          { version: reading.data.version, input: { rainfall_amount: -1 } },
+          reading.data.id,
+        )
+      ).status,
+    ).toBe(422);
+    const analytics = await call("rain-tracker", "analytics", {
+      input: { area_id: id, unit: "mm" },
+    });
+    expect((analytics.body as any).data.total).toBe(25.4);
+    expect(
+      (await call("rain-tracker", "analytics", { input: { area_id: "bad" } }))
+        .status,
+    ).toBe(400);
+    const settings = (await call("rain-tracker", "settings-get", {}))
+      .body as any;
+    const updated = await call("rain-tracker", "settings-update", {
+      version: settings.data.version,
+      input: { defaultUnit: "in" },
+    });
+    expect((updated.body as any).data.settings.defaultUnit).toBe("in");
+    expect(
+      (
+        await call("rain-tracker", "settings-update", {
+          version: settings.data.version,
+          input: { chartType: "area" },
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await call(
+          "rain-tracker.entries",
+          "delete",
+          { version: reading.data.version },
+          reading.data.id,
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await call("rain-tracker", "delete", { version: area.data.version }, id))
+        .status,
+    ).toBe(200);
   });
 
   it("manages private health profiles and nested records through guarded CRUD", async () => {

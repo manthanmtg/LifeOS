@@ -14,6 +14,10 @@
 
 import { z } from "zod";
 import {
+  RainAnalyticsInputSchema,
+  RainSettingsInputSchema,
+} from "./adapters/rain";
+import {
   MaintenanceCompletionSchema,
   MaintenanceScheduleSchema,
 } from "./adapters/maintenance";
@@ -1013,27 +1017,55 @@ export const cliResources: CliResourceDescriptor[] = [
       }),
     ],
   ),
-  plannedResource(
-    "rain-tracker",
-    "rain-tracker",
-    "rain_area",
-    "Monitor rainfall across areas and precipitation patterns.",
-    "C",
-    [
-      plannedAction("analytics", {
-        mode: "read",
+  {
+    ...contentResource({
+      resource: "rain-tracker",
+      contentType: "rain_area",
+      summary: "Rainfall tracking areas.",
+    }),
+    actions: [
+      ...contentResource({
         resource: "rain-tracker",
-        reason: "Area/date analytics ships in wave C.",
-        wave: "C",
-      }),
+        contentType: "rain_area",
+        summary: "Rainfall tracking areas.",
+      }).actions,
+      {
+        name: "analytics",
+        verb: "run",
+        mode: "read",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(RainAnalyticsInputSchema),
+      },
+      {
+        name: "settings-get",
+        verb: "run",
+        mode: "read",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+      },
+      {
+        name: "settings-update",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        requiresVersion: true,
+        inputSchema: toJsonSchemaSafe(RainSettingsInputSchema),
+      },
     ],
-  ),
-  childEntryResource(
-    "rain-tracker",
-    "rain_entry",
-    "Rainfall readings tied to an area.",
-    "C",
-  ),
+  },
+  {
+    ...contentResource({
+      resource: "rain-tracker.entries",
+      contentType: "rain_entry",
+      summary: "Rainfall readings tied to an area.",
+    }),
+    owner: "rain-tracker",
+  },
   plannedResource(
     "shopping-list",
     "shopping-list",
