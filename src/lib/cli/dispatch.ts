@@ -44,7 +44,7 @@ import { createExpensesAdapter } from "./adapters/expenses";
 
 /** Default body cap before buffering oversized payloads (256 KiB). */
 const DEFAULT_BODY_LIMIT_BYTES = 256 * 1024;
-// Health profiles can contain base64 documents and photos, within MongoDB’s document limit.
+// Health profiles and contacts can contain base64 documents and photos.
 const HEALTH_BODY_LIMIT_BYTES = 15 * 1024 * 1024;
 
 export const CLI_API_VERSION = 1 as const;
@@ -89,6 +89,7 @@ type AdapterAction = (ctx: {
 
 const contentBackedResources = [
   "health",
+  "people",
   "reading",
   "bookshelf",
   "ideas",
@@ -449,7 +450,7 @@ export async function dispatchCliRequest(
     const text = await readBoundedBody(options.request, {
       limitBytes:
         options.bodyLimitBytes ??
-        (resource === "health"
+        (resource === "health" || resource === "people"
           ? HEALTH_BODY_LIMIT_BYTES
           : DEFAULT_BODY_LIMIT_BYTES),
     });

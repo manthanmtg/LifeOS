@@ -1170,13 +1170,11 @@ export const cliResources: CliResourceDescriptor[] = [
       }),
     ],
   ),
-  plannedResource(
-    "people",
-    "people",
-    "person",
-    "Personal CRM for contacts, relationships, and notes.",
-    "C",
-  ),
+  contentResource({
+    resource: "people",
+    contentType: "person",
+    summary: "Personal CRM for contacts, relationships, and notes.",
+  }),
   plannedResource(
     "vehicle",
     "vehicle",
