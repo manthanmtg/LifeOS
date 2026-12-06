@@ -276,3 +276,12 @@ Human-readable tables go to a terminal; JSON goes to stdout when piped or when `
 Use `lifeos list maintenance` and `lifeos get maintenance ID --format json` to inspect tasks and their history. Create or edit fields with `lifeos create maintenance --input task.json` and `lifeos update maintenance ID --version VERSION --input changes.json`; delete with the observed version. `lifeos describe maintenance create` shows the schema. Recurring schedules and initial history follow the admin form.
 
 Record service with `lifeos run maintenance log-completion ID --version VERSION --input completion.json`; the JSON object can contain `completed_at` (ISO datetime), `cost`, `vendor`, and `notes`. The action appends history and advances recurring schedules. `lifeos run maintenance due-schedule --input schedule.json --format json` returns a page of tasks with `effective_status` calculated as in the admin view. The optional JSON fields `limit` and `cursor` control pagination; use `meta.nextCursor` for the next page. Results retain the standard record order.
+
+Rain Tracker exposes area CRUD as `rain-tracker` and reading CRUD as
+`rain-tracker.entries`. Reading input accepts `rainfall_unit` of `mm`, `cm`,
+or `in` and stores amounts in millimeters, as the browser does. Use
+`lifeos run rain-tracker analytics --input analytics.json` with an `area_id`,
+optional ISO datetime `from` and `to` bounds, and optional display `unit`
+(`mm`, `cm`, `in`, `in-cents`, or `cents`). Preferences are available through
+`settings-get` and version-checked `settings-update`. Deleting an area leaves
+its readings intact, matching the browser.
