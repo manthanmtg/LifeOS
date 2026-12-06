@@ -1,3 +1,4 @@
+import { BlogCreateInputSchema, BlogUpdateInputSchema } from "./adapters/blog";
 import {
   BookCreateInputSchema,
   BookProgressInputSchema,
@@ -11,14 +12,27 @@ import {
 } from "./adapters/health";
 import { IdeaCreateInputSchema, IdeaUpdateInputSchema } from "./adapters/ideas";
 import {
+  PersonCreateInputSchema,
+  PersonUpdateInputSchema,
+} from "./adapters/people";
+import {
   ReadingCreateInputSchema,
   ReadingUpdateInputSchema,
 } from "./adapters/reading";
+import {
+  SnippetCreateInputSchema,
+  SnippetUpdateInputSchema,
+} from "./adapters/snippets";
+import { TodoCreateInputSchema, TodoUpdateInputSchema } from "./adapters/todo";
 import {
   CompassCreateInputSchema,
   CompassMoveSchema,
   CompassUpdateInputSchema,
 } from "./adapters/compass";
+import {
+  CropHistoryCreateInputSchema,
+  CropHistoryUpdateInputSchema,
+} from "./adapters/crop-history";
 import {
   WhiteboardCreateInputSchema,
   WhiteboardUpdateInputSchema,
@@ -60,7 +74,9 @@ import {
 } from "./adapters/rain";
 import {
   MaintenanceCompletionSchema,
+  MaintenanceCreateInputSchema,
   MaintenanceScheduleSchema,
+  MaintenanceUpdateInputSchema,
 } from "./adapters/maintenance";
 import type {
   CliActionDescriptor,
@@ -734,24 +750,9 @@ const WAVE_B_RESOURCES: Array<{
   summary: string;
 }> = [
   {
-    resource: "snippets",
-    contentType: "snippet",
-    summary: "Reusable code snippets and technical references.",
-  },
-  {
-    resource: "todo",
-    contentType: "todo",
-    summary: "Task capture, prioritization, and completion flow.",
-  },
-  {
     resource: "binge",
     contentType: "binge_item",
     summary: "Track shows, movies, watchlists, and viewing progress.",
-  },
-  {
-    resource: "crop-history",
-    contentType: "crop_history",
-    summary: "Farm records, crop cycles, and seasonal history.",
   },
 ];
 
@@ -1450,6 +1451,364 @@ const readingResource: CliResourceDescriptor = {
   ],
 };
 
+const todoResource: CliResourceDescriptor = {
+  name: "todo",
+  owner: "todo",
+  summary: "Task capture, prioritization, and completion flow.",
+  contentType: "todo",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.title",
+        "payload.completed",
+        "payload.due_date",
+        "payload.completed_at",
+        "updated_at",
+      ],
+      filters: [
+        {
+          name: "completed",
+          description: "Filter by completion status",
+          type: "enum",
+          values: ["true", "false"],
+        },
+        {
+          name: "from",
+          description:
+            "Inclusive due_date lower bound (YYYY-MM-DD or ISO datetime)",
+          type: "date",
+        },
+        {
+          name: "to",
+          description:
+            "Inclusive due_date upper bound (YYYY-MM-DD or ISO datetime)",
+          type: "date",
+        },
+        {
+          name: "search",
+          description: "Case-insensitive search across title and notes",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List incomplete tasks",
+          command: "lifeos list todo --filter completed false --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one todo item",
+          command: 'lifeos get todo "$todo_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(TodoCreateInputSchema),
+      examples: [
+        {
+          title: "Add a todo task with a due date",
+          command:
+            'lifeos create todo --title "Renew passport" --due-date 2026-12-20',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(TodoUpdateInputSchema),
+      examples: [
+        {
+          title: "Mark a todo task complete",
+          command:
+            'lifeos update todo "$todo_id" --version "$version" --completed true',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a todo task",
+          command: 'lifeos delete todo "$todo_id" --version "$version" --yes',
+        },
+      ],
+    },
+  ],
+};
+
+const snippetsResource: CliResourceDescriptor = {
+  name: "snippets",
+  owner: "snippets",
+  summary: "Reusable code snippets and technical references.",
+  contentType: "snippet",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.title",
+        "payload.language",
+        "payload.is_favorite",
+        "payload.description",
+        "updated_at",
+      ],
+      filters: [
+        {
+          name: "language",
+          description: "Exact language match (case-insensitive)",
+          type: "string",
+        },
+        {
+          name: "favorite",
+          description: "Filter by favorite status",
+          type: "enum",
+          values: ["true", "false"],
+        },
+        {
+          name: "tag",
+          description: "Exact tag match (case-insensitive)",
+          type: "string",
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across title, language, description, code, and tags",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List favorite TypeScript snippets",
+          command:
+            "lifeos list snippets --filter language typescript --filter favorite true --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one code snippet",
+          command: 'lifeos get snippets "$snippet_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(SnippetCreateInputSchema),
+      examples: [
+        {
+          title: "Save a shell snippet",
+          command:
+            'lifeos create snippets --title "Find large files" --language bash --code "du -sh * | sort -h"',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(SnippetUpdateInputSchema),
+      examples: [
+        {
+          title: "Favorite a snippet",
+          command:
+            'lifeos update snippets "$snippet_id" --version "$version" --favorite true',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a snippet",
+          command:
+            'lifeos delete snippets "$snippet_id" --version "$version" --yes',
+        },
+      ],
+    },
+  ],
+};
+
+const cropHistoryResource: CliResourceDescriptor = {
+  name: "crop-history",
+  owner: "crop-history",
+  summary: "Farm records, crop cycles, and seasonal history.",
+  contentType: "crop_history",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.crop_id",
+        "payload.schedule_period",
+        "payload.notes",
+        "updated_at",
+      ],
+      filters: [
+        {
+          name: "crop_id",
+          description: "Exact crop identifier match",
+          type: "string",
+        },
+        {
+          name: "schedule_period",
+          description: "Exact schedule period match",
+          type: "string",
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across crop id, schedule period, and notes",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List records for one crop",
+          command:
+            "lifeos list crop-history --filter crop_id wheat-2026 --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one crop history record",
+          command: 'lifeos get crop-history "$record_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(CropHistoryCreateInputSchema),
+      examples: [
+        {
+          title: "Create a crop period record",
+          command:
+            'lifeos create crop-history --crop-id wheat-2026 --schedule-period "2026-Q4" --notes "Initial sowing"',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(CropHistoryUpdateInputSchema),
+      examples: [
+        {
+          title: "Update crop period notes",
+          command:
+            'lifeos update crop-history "$record_id" --version "$version" --notes "Harvest complete"',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a crop history record",
+          command:
+            'lifeos delete crop-history "$record_id" --version "$version" --yes',
+        },
+      ],
+    },
+  ],
+};
+
 /* ------------------------------------------------------------------ */
 /* Resource table (mirrors coverage.md rows)                          */
 /* ------------------------------------------------------------------ */
@@ -1459,6 +1818,9 @@ export const cliResources: CliResourceDescriptor[] = [
   healthResource,
   ideasResource,
   readingResource,
+  snippetsResource,
+  todoResource,
+  cropHistoryResource,
   ...WAVE_B_RESOURCES.map(contentResource),
   {
     name: "bookshelf",
@@ -2354,11 +2716,136 @@ export const cliResources: CliResourceDescriptor[] = [
       }),
     ],
   ),
-  contentResource({
-    resource: "people",
+  {
+    name: "people",
+    owner: "people",
     contentType: "person",
     summary: "Personal CRM for contacts, relationships, and notes.",
-  }),
+    actions: [
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.name",
+          "payload.relationship",
+          "payload.company",
+          "payload.last_contacted",
+          "payload.is_favorite",
+          "updated_at",
+        ],
+        filters: [
+          {
+            name: "relationship",
+            description: "Relationship type",
+            type: "enum",
+            values: [
+              "family",
+              "friend",
+              "colleague",
+              "acquaintance",
+              "mentor",
+              "client",
+              "other",
+            ],
+          },
+          {
+            name: "favorite",
+            description: "Filter by favorite status",
+            type: "enum",
+            values: ["true", "false"],
+          },
+          {
+            name: "tag",
+            description: "Exact tag match (case-insensitive)",
+            type: "string",
+          },
+          {
+            name: "search",
+            description:
+              "Case-insensitive search across name, relationship, company, role, email, phone, notes, interests, and tags",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "List favorite contacts",
+            command: "lifeos list people --filter favorite true --format json",
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Fetch one contact",
+            command: 'lifeos get people "$person_id"',
+          },
+        ],
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(PersonCreateInputSchema),
+        examples: [
+          {
+            title: "Create a contact",
+            command:
+              'lifeos create people --name "Alex Rivera" --relationship colleague --company Acme',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(PersonUpdateInputSchema),
+        examples: [
+          {
+            title: "Update contact role or last contacted date",
+            command:
+              'lifeos update people "$person_id" --version "$version" --last-contacted 2026-12-05',
+          },
+        ],
+      },
+      {
+        name: "delete",
+        verb: "delete",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "value",
+        state: "available",
+        examples: [
+          {
+            title: "Delete a contact",
+            command:
+              'lifeos delete people "$person_id" --version "$version" --yes',
+          },
+        ],
+      },
+    ],
+  },
   plannedResource(
     "vehicle",
     "vehicle",
@@ -2393,17 +2880,158 @@ export const cliResources: CliResourceDescriptor[] = [
     ],
   ),
   {
-    ...contentResource({
-      resource: "maintenance",
-      contentType: "maintenance_task",
-      summary: "Maintenance schedules, repair tasks, and service reminders.",
-    }),
+    name: "maintenance",
+    owner: "maintenance",
+    contentType: "maintenance_task",
+    summary: "Maintenance schedules, repair tasks, and service reminders.",
     actions: [
-      ...contentResource({
-        resource: "maintenance",
-        contentType: "maintenance_task",
-        summary: "Maintenance schedules, repair tasks, and service reminders.",
-      }).actions,
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.name",
+          "payload.category",
+          "payload.status",
+          "payload.priority",
+          "payload.next_due",
+          "payload.is_recurring",
+          "updated_at",
+        ],
+        filters: [
+          {
+            name: "status",
+            description: "Task status",
+            type: "enum",
+            values: ["upcoming", "overdue", "completed", "skipped"],
+          },
+          {
+            name: "category",
+            description: "Maintenance category",
+            type: "enum",
+            values: [
+              "home",
+              "appliance",
+              "vehicle",
+              "electronics",
+              "plumbing",
+              "electrical",
+              "hvac",
+              "garden",
+              "cleaning",
+              "insurance",
+              "subscription",
+              "other",
+            ],
+          },
+          {
+            name: "priority",
+            description: "Task priority",
+            type: "enum",
+            values: ["high", "medium", "low"],
+          },
+          {
+            name: "service_type",
+            description: "Self-serviced or managed",
+            type: "enum",
+            values: ["self", "managed"],
+          },
+          {
+            name: "recurring",
+            description: "Filter by recurring schedule",
+            type: "enum",
+            values: ["true", "false"],
+          },
+          {
+            name: "tag",
+            description: "Exact tag match (case-insensitive)",
+            type: "string",
+          },
+          {
+            name: "search",
+            description:
+              "Case-insensitive search across name, description, category, notes, and tags",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "List overdue maintenance tasks",
+            command:
+              "lifeos list maintenance --filter status overdue --format json",
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Fetch one maintenance task",
+            command: 'lifeos get maintenance "$task_id"',
+          },
+        ],
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(MaintenanceCreateInputSchema),
+        examples: [
+          {
+            title: "Create a recurring maintenance task",
+            command:
+              'lifeos create maintenance --name "AC Filter" --category hvac --frequency-months 3 --next-due 2026-12-20',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(MaintenanceUpdateInputSchema),
+        examples: [
+          {
+            title: "Update priority or next due date",
+            command:
+              'lifeos update maintenance "$task_id" --version "$version" --priority high --next-due 2026-12-24',
+          },
+        ],
+      },
+      {
+        name: "delete",
+        verb: "delete",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "value",
+        state: "available",
+        examples: [
+          {
+            title: "Delete a maintenance task",
+            command:
+              'lifeos delete maintenance "$task_id" --version "$version" --yes',
+          },
+        ],
+      },
       {
         name: "log-completion",
         verb: "run",
@@ -2414,6 +3042,13 @@ export const cliResources: CliResourceDescriptor[] = [
         outputKind: "record",
         state: "available",
         inputSchema: toJsonSchemaSafe(MaintenanceCompletionSchema),
+        examples: [
+          {
+            title: "Log task service completion and advance schedule",
+            command:
+              'lifeos run maintenance log-completion "$task_id" --version "$version" --input \'{"completed_at":"2026-12-06","cost":500}\'',
+          },
+        ],
       },
       {
         name: "due-schedule",
@@ -2423,6 +3058,13 @@ export const cliResources: CliResourceDescriptor[] = [
         outputKind: "list",
         state: "available",
         inputSchema: toJsonSchemaSafe(MaintenanceScheduleSchema),
+        examples: [
+          {
+            title: "Inspect tasks with computed effective_status",
+            command:
+              "lifeos run maintenance due-schedule --input '{}' --format json",
+          },
+        ],
       },
     ],
   },
@@ -2842,29 +3484,151 @@ export const cliResources: CliResourceDescriptor[] = [
     ],
   },
   {
-    ...contentResource({
-      resource: "blog",
-      contentType: "blog_post",
-      summary: "Posts, drafts, publishing, and long-form writing.",
-    }),
+    name: "blog",
+    owner: "blog",
+    contentType: "blog_post",
+    summary: "Posts, drafts, publishing, and long-form writing.",
     actions: [
-      ...contentResource({
-        resource: "blog",
-        contentType: "blog_post",
-        summary: "Posts, drafts, publishing, and long-form writing.",
-      }).actions,
-      ...["publish", "unpublish"].map(
-        (name): CliActionDescriptor => ({
-          name,
-          verb: "run",
-          mode: "write",
-          method: "POST",
-          outputKind: "record",
-          state: "available",
-          requiresId: true,
-          requiresVersion: true,
-        }),
-      ),
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.title",
+          "payload.slug",
+          "payload.status",
+          "payload.published_at",
+          "payload.estimated_reading_time",
+          "updated_at",
+        ],
+        filters: [
+          {
+            name: "status",
+            description: "Post publication status",
+            type: "enum",
+            values: ["draft", "published", "archived"],
+          },
+          {
+            name: "tag",
+            description: "Exact tag match (case-insensitive)",
+            type: "string",
+          },
+          {
+            name: "search",
+            description:
+              "Case-insensitive search across title, slug, SEO description, content, and tags",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "List published blog posts",
+            command: "lifeos list blog --filter status published --format json",
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Fetch one blog post",
+            command: 'lifeos get blog "$post_id"',
+          },
+        ],
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(BlogCreateInputSchema),
+        examples: [
+          {
+            title: "Create a draft blog post",
+            command:
+              'lifeos create blog --title "Hello World" --slug hello-world --content "First post"',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(BlogUpdateInputSchema),
+        examples: [
+          {
+            title: "Update post tags or SEO description",
+            command:
+              'lifeos update blog "$post_id" --version "$version" --seo-description "Short summary" --tag release',
+          },
+        ],
+      },
+      {
+        name: "delete",
+        verb: "delete",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "value",
+        state: "available",
+        examples: [
+          {
+            title: "Delete a blog post",
+            command: 'lifeos delete blog "$post_id" --version "$version" --yes',
+          },
+        ],
+      },
+      {
+        name: "publish",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        requiresId: true,
+        requiresVersion: true,
+        examples: [
+          {
+            title: "Publish a blog post",
+            command: 'lifeos run blog publish "$post_id" --version "$version"',
+          },
+        ],
+      },
+      {
+        name: "unpublish",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        requiresId: true,
+        requiresVersion: true,
+        examples: [
+          {
+            title: "Archive a published blog post",
+            command:
+              'lifeos run blog unpublish "$post_id" --version "$version"',
+          },
+        ],
+      },
     ],
   },
   plannedResource(

@@ -112,11 +112,11 @@ def test_missing_input_error_generic_resource() -> None:
             "required": ["title"],
         }
     )
-    text = str(commands.missing_input_error("create", "snippets", entry))
-    assert "`create` on `snippets` needs input." in text
+    text = str(commands.missing_input_error("create", "generic_notes", entry))
+    assert "`create` on `generic_notes` needs input." in text
     assert "Required fields: title" in text
-    assert "lifeos create snippets --input FILE|-" in text
-    assert "lifeos describe snippets create" in text
+    assert "lifeos create generic_notes --input FILE|-" in text
+    assert "lifeos describe generic_notes create" in text
     assert "Example:" not in text
 
 
@@ -134,7 +134,7 @@ def test_missing_input_error_skips_non_string_examples() -> None:
         inputSchema={"type": "object", "required": ["x"], "properties": {}},
         examples=[{"title": "no command here"}],
     )
-    text = str(commands.missing_input_error("create", "snippets", entry))
+    text = str(commands.missing_input_error("create", "generic_notes", entry))
     assert "Required fields: x" in text
     assert "Example:" not in text
 

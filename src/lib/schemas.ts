@@ -508,7 +508,7 @@ export const ExpenseSpaceDocumentRenameSchema = z
   .strict();
 
 // --- 3. BLOG POSTS ---
-const BlogPostSchema = z.object({
+export const BlogPostSchema = z.object({
   title: z.string().trim().min(3, "Post title is required").max(200),
   slug: z
     .string()
@@ -791,7 +791,7 @@ export const EmiLoanSchema = z.object({
 });
 
 // --- 11. CROP HISTORY ---
-const CropHistorySchema = z.object({
+export const CropHistorySchema = z.object({
   crop_id: z.string().trim().min(1, "Crop ID is required").max(100),
   schedule_period: z
     .string()
@@ -807,7 +807,7 @@ const CropHistorySchema = z.object({
   notes: z.string().trim().max(2000).optional(),
 });
 
-const TodoSchema = z.object({
+export const TodoSchema = z.object({
   title: z.string().trim().min(1, "Task title is required").max(200),
   notes: z.string().trim().max(2000).optional(),
   due_date: z.string().datetime().optional(),

@@ -161,6 +161,75 @@ READING_FLAGS: dict[str, tuple[str, str]] = {
     "--tag": ("tags", "repeat-string"),
 }
 
+TODO_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--notes": ("notes", "string"),
+    "--due-date": ("due_date", "string"),
+    "--completed": ("completed", "boolean"),
+    "--completed-at": ("completed_at", "string"),
+    "--order": ("order", "nonneg-int"),
+}
+
+PEOPLE_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--relationship": ("relationship", "string"),
+    "--phone": ("phone", "string"),
+    "--email": ("email", "string"),
+    "--company": ("company", "string"),
+    "--role": ("role", "string"),
+    "--birthday": ("birthday", "string"),
+    "--favorite": ("is_favorite", "boolean"),
+    "--last-contacted": ("last_contacted", "string"),
+    "--notes": ("notes", "string"),
+    "--interest": ("interests", "repeat-string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+BLOG_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--slug": ("slug", "string"),
+    "--content": ("content", "string"),
+    "--status": ("status", "string"),
+    "--published-at": ("published_at", "string"),
+    "--cover-image-url": ("cover_image_url", "string"),
+    "--reading-time": ("estimated_reading_time", "pos-int"),
+    "--seo-description": ("seo_description", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+SNIPPETS_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--code": ("code", "string"),
+    "--language": ("language", "string"),
+    "--description": ("description", "string"),
+    "--favorite": ("is_favorite", "boolean"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+MAINTENANCE_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--description": ("description", "string"),
+    "--category": ("category", "string"),
+    "--service-type": ("service_type", "string"),
+    "--frequency-months": ("frequency_months", "pos-int"),
+    "--last-completed": ("last_completed", "string"),
+    "--next-due": ("next_due", "string"),
+    "--estimated-cost": ("estimated_cost", "nonneg-number"),
+    "--currency": ("currency", "string"),
+    "--priority": ("priority", "string"),
+    "--status": ("status", "string"),
+    "--recurring": ("is_recurring", "boolean"),
+    "--reminder-enabled": ("reminder_enabled", "boolean"),
+    "--notes": ("notes", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+CROP_HISTORY_FLAGS: dict[str, tuple[str, str]] = {
+    "--crop-id": ("crop_id", "string"),
+    "--schedule-period": ("schedule_period", "string"),
+    "--notes": ("notes", "string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
     "wishlist": WISHLIST_FLAGS,
@@ -173,6 +242,12 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "compass": COMPASS_FLAGS,
     "ideas": IDEAS_FLAGS,
     "reading": READING_FLAGS,
+    "todo": TODO_FLAGS,
+    "people": PEOPLE_FLAGS,
+    "blog": BLOG_FLAGS,
+    "snippets": SNIPPETS_FLAGS,
+    "maintenance": MAINTENANCE_FLAGS,
+    "crop-history": CROP_HISTORY_FLAGS,
 }
 
 # Destructive grammar verbs.

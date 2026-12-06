@@ -150,7 +150,7 @@ Follow this order and nothing requires reading source code:
 - `lifeos describe RESOURCE [ACTION]`
 - `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
 - `lifeos get RESOURCE ID`
-- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, and `reading`, or `--input FILE|-` with a JSON object for any resource
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, and `crop-history`, or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
 - `lifeos tui` — interactive full-screen app (see below)
@@ -180,7 +180,7 @@ face, never a second permission path.
   pagination (`n` next, `p` previous).
 - **Detail** — every field of one record; `e` opens the edit form,
   `d` opens the delete confirmation.
-- **Forms** — typed fields for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, and `reading` (the same flag map the
+- **Forms** — typed fields for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, and `crop-history` (the same flag map the
   classic grammar uses) and a JSON editor for generic resources;
   server validation errors render inline. Updates send only what you
   changed plus the observed `version`.
@@ -277,15 +277,15 @@ Human-readable tables go to a terminal; JSON goes to stdout when piped or when `
 
 Habits supports `list`, `get`, `create`, `update`, and `delete` for habit records, including completion history. Use `lifeos run habits check-in <ID>` with an input object containing a calendar `date` and an observed version to increment that day's count up to the target. `undo-check-in` removes the day's completion. `metrics` returns dashboard statistics for an input calendar `date`. `settings-get` and `settings-update` manage habit defaults and display preferences with a settings version. Discover input schemas with `lifeos describe habits ACTION`.
 
-`blog` supports list, get, create, update, and delete for posts, including Markdown, tags, SEO fields, and draft, published, or archived status. Create and update accept the schema shown by `lifeos describe blog create`. Use `lifeos run blog publish <ID>` or `lifeos run blog unpublish <ID>` with the observed version; unpublish archives the post. Publishing sets the publication date if absent and preserves an existing date. Created posts are eligible for public display when published. Browser-only editing conveniences remain available in the admin UI.
+`blog` supports `list` (filters: `status` in `draft`/`published`/`archived`, `tag`, `search`), `get`, `create`, `update`, and `delete` for posts with typed flags (`--title`, `--slug`, `--content`, `--status`, `--published-at`, `--cover-image-url`, `--reading-time`, `--seo-description`, `--tag`) or `--input FILE|-` (`published_at` accepts `YYYY-MM-DD` or ISO datetimes). Use `lifeos run blog publish <ID>` or `lifeos run blog unpublish <ID>` with the observed version; unpublish archives the post. Publishing sets the publication date if absent and preserves an existing date. Created posts are eligible for public display when published. Browser-only editing conveniences remain available in the admin UI.
 
-`people` supports list, get, create, update, and delete for contacts. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing interactions, set `last_contacted` to the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
+`people` supports `list` (filters: `relationship`, `favorite`, `tag`, `search`), `get`, `create`, `update`, and `delete` for contacts with typed flags (`--name`, `--relationship`, `--phone`, `--email`, `--company`, `--role`, `--birthday`, `--favorite`, `--last-contacted`, `--notes`, `--interest`, `--tag`) or `--input FILE|-`. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing `interactions` without specifying `last_contacted`, the server derives `last_contacted` from the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
 
 ### Maintenance
 
-Use `lifeos list maintenance` and `lifeos get maintenance ID --format json` to inspect tasks and their history. Create or edit fields with `lifeos create maintenance --input task.json` and `lifeos update maintenance ID --version VERSION --input changes.json`; delete with the observed version. `lifeos describe maintenance create` shows the schema. Recurring schedules and initial history follow the admin form.
+Use `lifeos list maintenance` (filters: `status`, `category`, `priority`, `service_type`, `recurring`, `tag`, `search`) and `lifeos get maintenance ID --format json` to inspect tasks and their history. Create or edit fields with typed flags (`--name`, `--description`, `--category`, `--service-type`, `--frequency-months`, `--last-completed`, `--next-due`, `--estimated-cost`, `--currency`, `--priority`, `--status`, `--recurring`, `--reminder-enabled`, `--notes`, `--tag`) or `--input FILE|-` (`lifeos create maintenance --input task.json` / `lifeos update maintenance ID --version VERSION --input changes.json`); delete with the observed version. `lifeos describe maintenance create` shows the schema. Recurring schedules and initial history follow the admin form.
 
-Record service with `lifeos run maintenance log-completion ID --version VERSION --input completion.json`; the JSON object can contain `completed_at` (ISO datetime), `cost`, `vendor`, and `notes`. The action appends history and advances recurring schedules. `lifeos run maintenance due-schedule --input schedule.json --format json` returns a page of tasks with `effective_status` calculated as in the admin view. The optional JSON fields `limit` and `cursor` control pagination; use `meta.nextCursor` for the next page. Results retain the standard record order.
+Record service with `lifeos run maintenance log-completion ID --version VERSION --input completion.json`; the JSON object can contain `completed_at` (`YYYY-MM-DD` or ISO datetime), `cost`, `vendor`, and `notes`. The action appends history and advances recurring schedules. `lifeos run maintenance due-schedule --input schedule.json --format json` returns a page of tasks with `effective_status` calculated as in the admin view. The optional JSON fields `limit` and `cursor` control pagination; use `meta.nextCursor` for the next page. Results retain the standard record order.
 
 Rain Tracker exposes area CRUD as `rain-tracker` and reading CRUD as
 `rain-tracker.entries` with both typed flags and `--input FILE|-` JSON support:
@@ -341,3 +341,22 @@ Named actions:
 
 - `list` filters: `read` (`true`/`false`), `priority` (`high`/`medium`/`low`), `type` (slug such as `article`, `paper`, `video`, `podcast`), `tag` (case-insensitive exact match), and `search` (case-insensitive substring across title, source domain, type, notes, and tags).
 - `source_domain` is derived from `url` when omitted, and setting `--read true` (or `is_read: true`) without `read_at` records `read_at` automatically.
+
+### Todo
+
+`todo` (`todo`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--title`, `--notes`, `--due-date`, `--completed`, `--completed-at`, `--order`) or `--input FILE|-`:
+
+- `list` filters: `completed` (`true`/`false`), `from` / `to` (inclusive `due_date` bounds in `YYYY-MM-DD` or ISO datetime), and `search` (case-insensitive substring across title and notes).
+- `due_date` and `completed_at` accept `YYYY-MM-DD` or ISO datetimes, and setting `--completed true` without `completed_at` records `completed_at` automatically.
+
+### Snippets
+
+`snippets` (`snippet`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--title`, `--code`, `--language`, `--description`, `--favorite`, `--tag`) or `--input FILE|-`:
+
+- `list` filters: `language` (case-insensitive exact match), `favorite` (`true`/`false`), `tag` (case-insensitive exact match), and `search` (case-insensitive substring across title, language, description, code, and tags).
+
+### Crop History
+
+`crop-history` (`crop_history`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--crop-id`, `--schedule-period`, `--notes`) or `--input FILE|-` (use `--input` to supply `source_data` and `summary_data` maps):
+
+- `list` filters: `crop_id` (exact match), `schedule_period` (exact match), and `search` (case-insensitive substring across `crop_id`, `schedule_period`, and `notes`).

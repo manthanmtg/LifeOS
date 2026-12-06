@@ -196,13 +196,13 @@ lifeos run expenses post-recurring
 
 Habits supports `list`, `get`, `create`, `update`, and `delete` for habit records, including completion history. Use `lifeos run habits check-in <ID>` with an input object containing a calendar `date` and an observed version to increment that day's count up to the target. `undo-check-in` removes the day's completion. `metrics` returns dashboard statistics for an input calendar `date`. `settings-get` and `settings-update` manage habit defaults and display preferences with a settings version. Discover input schemas with `lifeos describe habits ACTION`.
 
-`blog` supports list, get, create, update, and delete for posts, including Markdown, tags, SEO fields, and draft, published, or archived status. Create and update accept the schema shown by `lifeos describe blog create`. Use `lifeos run blog publish <ID>` or `lifeos run blog unpublish <ID>` with the observed version; unpublish archives the post. Publishing sets the publication date if absent and preserves an existing date. Created posts are eligible for public display when published. Browser-only editing conveniences remain available in the admin UI.
+`blog` supports `list` (filters: `status` in `draft`/`published`/`archived`, `tag`, `search`), `get`, `create`, `update`, and `delete` for posts, including Markdown, tags, SEO fields, and draft, published, or archived status (`published_at` accepts `YYYY-MM-DD` or ISO datetimes). Create and update accept the schema shown by `lifeos describe blog create`. Use `lifeos run blog publish <ID>` or `lifeos run blog unpublish <ID>` with the observed version; unpublish archives the post. Publishing sets the publication date if absent and preserves an existing date. Created posts are eligible for public display when published. Browser-only editing conveniences remain available in the admin UI.
 
-`people` supports list, get, create, update, and delete for contacts. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing interactions, set `last_contacted` to the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
+`people` supports `list` (filters: `relationship`, `favorite`, `tag`, `search`), `get`, `create`, `update`, and `delete` for contacts. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing `interactions` without specifying `last_contacted`, the server derives `last_contacted` from the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
 
 ### Maintenance
 
-`maintenance` supports private schema-backed CRUD and the `log-completion` and `due-schedule` run actions. `log-completion` requires an ID and observed version and accepts optional `completed_at` (ISO datetime), `cost`, `vendor`, and `notes`; it appends history and updates the task schedule. `due-schedule` accepts optional `limit` and `cursor` in `input` and returns paginated records with a computed `effective_status` and `meta.nextCursor`. CRUD exposes the complete task payload, including history, tags and reminders.
+`maintenance` supports private schema-backed CRUD (`list` filters: `status`, `category`, `priority`, `service_type`, `recurring`, `tag`, `search`) and the `log-completion` and `due-schedule` run actions. `log-completion` requires an ID and observed version and accepts optional `completed_at` (`YYYY-MM-DD` or ISO datetime), `cost`, `vendor`, and `notes`; it appends history and updates the task schedule. `due-schedule` accepts optional `limit` and `cursor` in `input` and returns paginated records with a computed `effective_status` and `meta.nextCursor`. CRUD exposes the complete task payload, including history, tags and reminders.
 
 Rain Tracker provides guarded CRUD for `rain-tracker` areas (list filters:
 `active`, `search`) and `rain-tracker.entries` readings (list filters:
@@ -273,3 +273,27 @@ UTC timestamp when `promoted_to_portfolio` is set to `true` without it.
 and `tags`). `source_domain` is extracted from `url` when omitted, and
 `read_at` accepts `YYYY-MM-DD` or ISO datetimes (defaulting to the current UTC
 timestamp when `is_read` is set to `true` without it).
+
+### Todo
+
+`todo` (`todo`) exposes guarded CRUD (`list`, `get`, `create`, `update`,
+`delete`) with `list` filters `completed` (`true`/`false`), `from`/`to`
+(inclusive `due_date` bounds), and `search` (case-insensitive substring across
+`title` and `notes`). `due_date` and `completed_at` accept `YYYY-MM-DD` or ISO
+datetimes, and setting `completed: true` without `completed_at` records the
+current UTC timestamp automatically.
+
+### Snippets
+
+`snippets` (`snippet`) exposes guarded CRUD (`list`, `get`, `create`, `update`,
+`delete`) with `list` filters `language` (case-insensitive exact match),
+`favorite` (`true`/`false`), `tag` (case-insensitive exact tag match), and
+`search` (case-insensitive substring across `title`, `language`, `description`,
+`code`, and `tags`).
+
+### Crop History
+
+`crop-history` (`crop_history`) exposes guarded CRUD (`list`, `get`, `create`,
+`update`, `delete`) with `list` filters `crop_id` (exact match),
+`schedule_period` (exact match), and `search` (case-insensitive substring across
+`crop_id`, `schedule_period`, and `notes`).

@@ -606,15 +606,30 @@ class ActionsModal(ModalScreen):
         self.dismiss((action, self._record))
 
 
-_TIMESTAMP_COLUMNS = (
+_TIMESTAMP_COLUMNS = {
     "updated_at",
     "created_at",
     "date",
     "target_date",
+    "due_date",
     "purchased_at",
     "started_at",
     "finished_at",
-)
+    "completed_at",
+    "published_at",
+    "last_completed",
+    "next_due",
+    "birthday",
+    "last_contacted",
+}
+
+
+def _is_timestamp_column(tail: str) -> bool:
+    return (
+        tail in _TIMESTAMP_COLUMNS
+        or tail.startswith("date_")
+        or tail.endswith(("_date", "_at"))
+    )
 
 
 def _raw_cell(record: dict[str, Any], column: str) -> Any:
@@ -643,7 +658,7 @@ def _generic_cells(record: dict[str, Any], columns: list[str]) -> list[str]:
         raw = _raw_cell(record, column)
         if isinstance(raw, bool):
             cells.append("Yes" if raw else "No")
-        elif tail in _TIMESTAMP_COLUMNS:
+        elif _is_timestamp_column(tail):
             text = cell_text(record, column)
             cells.append(
                 human_date(text)

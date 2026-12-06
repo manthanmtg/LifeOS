@@ -323,6 +323,106 @@ describe("cli catalog", () => {
       "tag",
       "search",
     ]);
+
+    const todoList = getCliAction("todo", "list");
+    expect(todoList?.tableColumns).toEqual([
+      "id",
+      "payload.title",
+      "payload.completed",
+      "payload.due_date",
+      "payload.completed_at",
+      "updated_at",
+    ]);
+    expect(todoList?.filters?.map((f) => f.name)).toEqual([
+      "completed",
+      "from",
+      "to",
+      "search",
+    ]);
+
+    const peopleList = getCliAction("people", "list");
+    expect(peopleList?.tableColumns).toEqual([
+      "id",
+      "payload.name",
+      "payload.relationship",
+      "payload.company",
+      "payload.last_contacted",
+      "payload.is_favorite",
+      "updated_at",
+    ]);
+    expect(peopleList?.filters?.map((f) => f.name)).toEqual([
+      "relationship",
+      "favorite",
+      "tag",
+      "search",
+    ]);
+
+    const blogList = getCliAction("blog", "list");
+    expect(blogList?.tableColumns).toEqual([
+      "id",
+      "payload.title",
+      "payload.slug",
+      "payload.status",
+      "payload.published_at",
+      "payload.estimated_reading_time",
+      "updated_at",
+    ]);
+    expect(blogList?.filters?.map((f) => f.name)).toEqual([
+      "status",
+      "tag",
+      "search",
+    ]);
+
+    const snippetsList = getCliAction("snippets", "list");
+    expect(snippetsList?.tableColumns).toEqual([
+      "id",
+      "payload.title",
+      "payload.language",
+      "payload.is_favorite",
+      "payload.description",
+      "updated_at",
+    ]);
+    expect(snippetsList?.filters?.map((f) => f.name)).toEqual([
+      "language",
+      "favorite",
+      "tag",
+      "search",
+    ]);
+
+    const maintenanceList = getCliAction("maintenance", "list");
+    expect(maintenanceList?.tableColumns).toEqual([
+      "id",
+      "payload.name",
+      "payload.category",
+      "payload.status",
+      "payload.priority",
+      "payload.next_due",
+      "payload.is_recurring",
+      "updated_at",
+    ]);
+    expect(maintenanceList?.filters?.map((f) => f.name)).toEqual([
+      "status",
+      "category",
+      "priority",
+      "service_type",
+      "recurring",
+      "tag",
+      "search",
+    ]);
+
+    const cropList = getCliAction("crop-history", "list");
+    expect(cropList?.tableColumns).toEqual([
+      "id",
+      "payload.crop_id",
+      "payload.schedule_period",
+      "payload.notes",
+      "updated_at",
+    ]);
+    expect(cropList?.filters?.map((f) => f.name)).toEqual([
+      "crop_id",
+      "schedule_period",
+      "search",
+    ]);
   });
 
   it("publishes input schemas for typed create/update actions", () => {

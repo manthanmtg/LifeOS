@@ -337,6 +337,110 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos update reading <ID> --version <VERSION> --read true",
         ("mark read", "finish article", "mark reading item read"),
     ),
+    FuzzyCommand(
+        "lifeos list todo",
+        ("todos", "tasks", "checklist", "to do"),
+    ),
+    FuzzyCommand(
+        "lifeos list todo --filter completed false",
+        ("open todos", "pending tasks", "incomplete todos"),
+    ),
+    FuzzyCommand(
+        'lifeos create todo --title "<TEXT>" --due-date <YYYY-MM-DD>',
+        ("add todo", "new task", "remind me"),
+    ),
+    FuzzyCommand(
+        "lifeos update todo <ID> --version <VERSION> --completed true",
+        ("complete todo", "finish task", "check off todo"),
+    ),
+    FuzzyCommand(
+        "lifeos list people",
+        ("contacts", "crm", "friends", "colleagues", "address book"),
+    ),
+    FuzzyCommand(
+        "lifeos list people --filter favorite true",
+        ("favorite contacts", "starred people", "close friends"),
+    ),
+    FuzzyCommand(
+        'lifeos create people --name "<TEXT>" --relationship <RELATIONSHIP>',
+        ("add contact", "new person", "save contact"),
+    ),
+    FuzzyCommand(
+        "lifeos update people <ID> --version <VERSION> --last-contacted <YYYY-MM-DD>",
+        ("edit contact", "update last contacted", "log catch up"),
+    ),
+    FuzzyCommand(
+        "lifeos list blog",
+        ("blog posts", "articles", "drafts", "writing"),
+    ),
+    FuzzyCommand(
+        "lifeos list blog --filter status published",
+        ("published posts", "live blog posts"),
+    ),
+    FuzzyCommand(
+        'lifeos create blog --title "<TEXT>" --slug <SLUG> --content "<TEXT>"',
+        ("new blog post", "write post", "create draft"),
+    ),
+    FuzzyCommand(
+        "lifeos run blog publish <ID> --version <VERSION>",
+        ("publish post", "go live", "publish blog"),
+    ),
+    FuzzyCommand(
+        "lifeos run blog unpublish <ID> --version <VERSION>",
+        ("unpublish post", "archive post", "take down post"),
+    ),
+    FuzzyCommand(
+        "lifeos list snippets",
+        ("code snippets", "snippets", "saved code"),
+    ),
+    FuzzyCommand(
+        "lifeos list snippets --filter language <LANGUAGE>",
+        ("filter snippets", "typescript snippets", "python snippets", "bash snippets"),
+    ),
+    FuzzyCommand(
+        'lifeos create snippets --title "<TEXT>" --language <LANGUAGE> --code "<TEXT>"',
+        ("new snippet", "save code snippet", "add snippet"),
+    ),
+    FuzzyCommand(
+        "lifeos update snippets <ID> --version <VERSION> --favorite true",
+        ("favorite snippet", "star snippet", "edit snippet"),
+    ),
+    FuzzyCommand(
+        "lifeos list maintenance",
+        ("maintenance tasks", "repairs", "upkeep", "service schedule"),
+    ),
+    FuzzyCommand(
+        "lifeos list maintenance --filter status overdue",
+        ("overdue maintenance", "due repairs"),
+    ),
+    FuzzyCommand(
+        'lifeos create maintenance --name "<TEXT>" --category <CATEGORY> --frequency-months <INT>',
+        ("new maintenance task", "add repair", "add service reminder"),
+    ),
+    FuzzyCommand(
+        "lifeos run maintenance due-schedule",
+        ("due schedule", "effective status", "upcoming maintenance"),
+    ),
+    FuzzyCommand(
+        "lifeos run maintenance log-completion <ID> --version <VERSION> --input <FILE>",
+        ("complete maintenance", "log service", "record repair"),
+    ),
+    FuzzyCommand(
+        "lifeos list crop-history",
+        ("crop history", "farm records", "harvest records", "crop cycles"),
+    ),
+    FuzzyCommand(
+        "lifeos list crop-history --filter crop_id <CROP_ID>",
+        ("filter crop history", "records for crop"),
+    ),
+    FuzzyCommand(
+        'lifeos create crop-history --crop-id <CROP_ID> --schedule-period "<TEXT>"',
+        ("new crop record", "add harvest period", "log crop cycle"),
+    ),
+    FuzzyCommand(
+        'lifeos update crop-history <ID> --version <VERSION> --notes "<TEXT>"',
+        ("edit crop record", "update crop notes"),
+    ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
     FuzzyCommand("lifeos tui", ("dashboard", "interactive", "browse app")),
 )

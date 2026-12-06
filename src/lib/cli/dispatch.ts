@@ -1,10 +1,14 @@
 import { createHabitsAdapter } from "./adapters/habits";
 import { createHealthAdapter } from "./adapters/health";
 import { createIdeasAdapter } from "./adapters/ideas";
+import { createPeopleAdapter } from "./adapters/people";
 import { createReadingAdapter } from "./adapters/reading";
+import { createSnippetsAdapter } from "./adapters/snippets";
+import { createTodoAdapter } from "./adapters/todo";
 import { createBlogAdapter } from "./adapters/blog";
 import { createBookshelfAdapter } from "./adapters/bookshelf";
 import { createCompassAdapter } from "./adapters/compass";
+import { createCropHistoryAdapter } from "./adapters/crop-history";
 import { createWhiteboardAdapter } from "./adapters/whiteboard";
 import {
   createWishlistAdapter,
@@ -97,13 +101,7 @@ type AdapterAction = (ctx: {
   parentId?: string;
 }) => Promise<{ data: unknown; nextCursor?: string | null; status?: number }>;
 
-const contentBackedResources = [
-  "people",
-  "snippets",
-  "todo",
-  "binge",
-  "crop-history",
-] as const;
+const contentBackedResources = ["binge"] as const;
 
 function buildHandlerIndex(): Map<string, AdapterAction> {
   const handlers = new Map<string, AdapterAction>();
@@ -111,10 +109,14 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["blog", createBlogAdapter()],
     ["bookshelf", createBookshelfAdapter()],
     ["compass", createCompassAdapter()],
+    ["crop-history", createCropHistoryAdapter()],
     ["habits", createHabitsAdapter()],
     ["health", createHealthAdapter()],
     ["ideas", createIdeasAdapter()],
+    ["people", createPeopleAdapter()],
     ["reading", createReadingAdapter()],
+    ["snippets", createSnippetsAdapter()],
+    ["todo", createTodoAdapter()],
     ["whiteboard", createWhiteboardAdapter()],
     ["rain-tracker", createRainAdapter()],
     ["rain-tracker.entries", createRainEntryAdapter()],
