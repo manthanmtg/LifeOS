@@ -157,6 +157,10 @@ Follow this order and nothing requires reading source code:
 
 Updates and deletes use the observed `version` token. Interactive sessions fetch and confirm it; headless scripts must pass `--version` explicitly. Destructive commands require `--yes` when input or output is redirected.
 
+### Health profiles
+
+`lifeos list health` lists private profile summaries; `lifeos get health ID --format json` retrieves the full profile. Create profiles with `lifeos create health --input profile.json` and update or delete them using the observed version. The profile schema includes conditions, medications, vaccinations, visits, lab results, measurements, documents, and photos. To edit a nested record, get the profile and supply the complete updated array in `--input`; other top-level fields are preserved. Embedded files are represented by the schema's attachment objects, and health request bodies are limited to 15 MiB. `lifeos describe health create` shows the full schema.
+
 ## Interactive TUI
 
 ```sh

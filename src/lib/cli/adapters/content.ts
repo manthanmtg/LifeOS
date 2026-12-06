@@ -128,7 +128,18 @@ export function createContentAdapter(config: ContentAdapterConfig) {
         cursor,
         fingerprint,
       });
-      return { data: records.map(projectRecord), nextCursor };
+      return {
+        data: records.map((record) => {
+          const projected = projectRecord(record);
+          if (config.resource !== "health") return projected;
+          const payload = record.payload as Record<string, unknown>;
+          return {
+            ...projected,
+            payload: { name: payload.name, type: payload.type },
+          };
+        }),
+        nextCursor,
+      };
     },
 
     async get(ctx: ContentActionContext) {
