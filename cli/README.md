@@ -270,3 +270,9 @@ Human-readable tables go to a terminal; JSON goes to stdout when piped or when `
 - **Exit 6** — the record changed since you observed it. `get` the current record and retry.
 - **Exit 7 on a known action** — the action is planned (see `describe`) or requires the browser; the reason and UI path are printed.
 - **Keyring unavailable** — the CLI never falls back to plaintext; use `LIFEOS_SERVER` + `LIFEOS_TOKEN` from your secret manager.
+
+### Maintenance
+
+Use `lifeos list maintenance` and `lifeos get maintenance ID --format json` to inspect tasks and their history. Create or edit fields with `lifeos create maintenance --input task.json` and `lifeos update maintenance ID --version VERSION --input changes.json`; delete with the observed version. `lifeos describe maintenance create` shows the schema. Recurring schedules and initial history follow the admin form.
+
+Record service with `lifeos run maintenance log-completion ID --version VERSION --input completion.json`; the JSON object can contain `completed_at` (ISO datetime), `cost`, `vendor`, and `notes`. The action appends history and advances recurring schedules. `lifeos run maintenance due-schedule --input schedule.json --format json` returns a page of tasks with `effective_status` calculated as in the admin view. The optional JSON fields `limit` and `cursor` control pagination; use `meta.nextCursor` for the next page. Results retain the standard record order.

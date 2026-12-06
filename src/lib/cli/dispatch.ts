@@ -36,6 +36,7 @@ import {
 } from "./catalog";
 import { verifyCliBearer, type VerifiedCliToken } from "./token";
 import { createContentAdapter } from "./adapters/content";
+import { createMaintenanceAdapter } from "./adapters/maintenance";
 import { createExpensesAdapter } from "./adapters/expenses";
 
 /** Default body cap before buffering oversized payloads (256 KiB). */
@@ -96,6 +97,10 @@ const contentBackedResources = [
 
 function buildHandlerIndex(): Map<string, AdapterAction> {
   const handlers = new Map<string, AdapterAction>();
+  const maintenance = createMaintenanceAdapter();
+  for (const [actionName, implementation] of Object.entries(maintenance)) {
+    handlers.set(`maintenance:${actionName}`, implementation as AdapterAction);
+  }
   const expenses = createExpensesAdapter();
   for (const [actionName, implementation] of Object.entries(expenses)) {
     handlers.set(`expenses:${actionName}`, implementation as AdapterAction);
