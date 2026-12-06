@@ -13,6 +13,10 @@
  */
 
 import { z } from "zod";
+import {
+  MaintenanceCompletionSchema,
+  MaintenanceScheduleSchema,
+} from "./adapters/maintenance";
 import type {
   CliActionDescriptor,
   CliActionState,
@@ -1145,29 +1149,40 @@ export const cliResources: CliResourceDescriptor[] = [
       }),
     ],
   ),
-  plannedResource(
-    "maintenance",
-    "maintenance",
-    "maintenance_task",
-    "Maintenance schedules, repair tasks, and service reminders.",
-    "C",
-    [
-      plannedAction("log-completion", {
-        mode: "write",
+  {
+    ...contentResource({
+      resource: "maintenance",
+      contentType: "maintenance_task",
+      summary: "Maintenance schedules, repair tasks, and service reminders.",
+    }),
+    actions: [
+      ...contentResource({
         resource: "maintenance",
-        reason: "Completion logging ships with the wave C service.",
-        wave: "C",
+        contentType: "maintenance_task",
+        summary: "Maintenance schedules, repair tasks, and service reminders.",
+      }).actions,
+      {
+        name: "log-completion",
+        verb: "run",
+        mode: "write",
+        method: "POST",
         requiresId: true,
         requiresVersion: true,
-      }),
-      plannedAction("due-schedule", {
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(MaintenanceCompletionSchema),
+      },
+      {
+        name: "due-schedule",
+        verb: "run",
         mode: "read",
-        resource: "maintenance",
-        reason: "Due schedule read ships with the wave C service.",
-        wave: "C",
-      }),
+        method: "POST",
+        outputKind: "list",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(MaintenanceScheduleSchema),
+      },
     ],
-  ),
+  },
   whiteboardResource,
   plannedResource(
     "slides",

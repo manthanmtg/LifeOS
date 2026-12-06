@@ -110,6 +110,88 @@ describe("cli dispatcher", () => {
     expect((await call("create", { input: { name: "" } })).status).toBe(422);
   });
 
+  it("manages maintenance tasks and records recurring completions safely", async () => {
+    const call = (action: string, body?: unknown, id?: string) =>
+      dispatchCliRequest({
+        resource: "maintenance",
+        action,
+        request: jsonRequest(`http://localhost/x${id ? `?id=${id}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+    const created = await call("create", {
+      input: { name: "Filter", frequency_months: 3, next_due: "2020-01-01" },
+    });
+    expect(created.status).toBe(201);
+    const task = (created.body as any).data;
+    expect((await call("list")).status).toBe(200);
+    expect((await call("get", undefined, task.id)).status).toBe(200);
+    const schedule = await call("due-schedule", { input: {} });
+    expect((schedule.body as any).data[0].effective_status).toBe("overdue");
+    const completed = await call(
+      "log-completion",
+      {
+        version: task.version,
+        input: {
+          completed_at: "2026-01-15T00:00:00.000Z",
+          cost: 12,
+          vendor: "Shop",
+        },
+      },
+      task.id,
+    );
+    expect(completed.status).toBe(200);
+    const payload = (completed.body as any).data.payload;
+    expect(payload.next_due).toBe("2026-04-15T00:00:00.000Z");
+    expect(payload.history[0]).toMatchObject({ cost: 12, vendor: "Shop" });
+    expect(
+      (
+        await call(
+          "log-completion",
+          { version: task.version, input: {} },
+          task.id,
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await call(
+          "log-completion",
+          {
+            version: (completed.body as any).data.version,
+            input: { cost: -1 },
+          },
+          task.id,
+        )
+      ).status,
+    ).toBe(422);
+    const updated = await call(
+      "update",
+      {
+        version: (completed.body as any).data.version,
+        input: { is_recurring: false },
+      },
+      task.id,
+    );
+    const once = await call(
+      "log-completion",
+      { version: (updated.body as any).data.version, input: {} },
+      task.id,
+    );
+    expect((once.body as any).data.payload.status).toBe("completed");
+    expect(
+      (
+        await call(
+          "delete",
+          { version: (once.body as any).data.version },
+          task.id,
+        )
+      ).status,
+    ).toBe(200);
+    expect((await call("create", { input: { name: "" } })).status).toBe(422);
+  });
+
   it("accepts health attachment payloads larger than the default body cap", async () => {
     const result = await dispatchCliRequest({
       resource: "health",
