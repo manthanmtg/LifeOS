@@ -521,6 +521,14 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos list portfolio",
         ("profile", "bio", "portfolio"),
     ),
+    FuzzyCommand(
+        "lifeos list binge",
+        ("movies", "series", "anime", "watchlist", "shows"),
+    ),
+    FuzzyCommand(
+        'lifeos create binge --title "<TEXT>" --type <TYPE> --status <STATUS>',
+        ("add movie", "add show", "add anime", "track watch"),
+    ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
     FuzzyCommand("lifeos tui", ("dashboard", "interactive", "browse app")),
 )

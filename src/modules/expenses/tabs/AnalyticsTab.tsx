@@ -102,19 +102,16 @@ export default function AnalyticsTab({
   );
 
   const categoryData = useMemo(
-    () => categoryTotals(yearEntries),
-    [yearEntries],
+    () => categoryTotals(yearEntries, settings.categories),
+    [yearEntries, settings.categories],
   );
 
   const drillSubcategories = useMemo(
     () =>
       drillCategory
-        ? subcategoryTotals(
-            yearEntries.filter((e) => e.payload.category === drillCategory),
-            drillCategory,
-          )
+        ? subcategoryTotals(yearEntries, drillCategory, settings.categories)
         : [],
-    [yearEntries, drillCategory],
+    [yearEntries, drillCategory, settings.categories],
   );
 
   const tagData = useMemo(() => tagTotals(yearEntries), [yearEntries]);

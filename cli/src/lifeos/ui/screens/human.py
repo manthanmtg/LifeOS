@@ -110,6 +110,7 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "parent_id": "Parent folder",
     "ownership_status": "Ownership",
     "brand": "Brand",
+    "poster_url": "Poster URL",
 }
 
 _STATUS_FIELDS = {"status", "effective_status", "type"}

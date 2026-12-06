@@ -1,6 +1,6 @@
 # lifeos
 
-Command line client for the [LifeOS](https://github.com/superset-sh/superset) personal-access-token API (`/api/cli/v1`).
+Command line client for the LifeOS personal-access-token API (`/api/cli/v1`).
 
 ## Install
 
@@ -150,7 +150,7 @@ Follow this order and nothing requires reading source code:
 - `lifeos describe RESOURCE [ACTION]`
 - `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
 - `lifeos get RESOURCE ID`
-- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, and `crop-history`, or `--input FILE|-` with a JSON object for any resource
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for all editable LifeOS modules (`expenses`, `binge`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`), or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
 - `lifeos tui` — interactive full-screen app (see below)
@@ -180,7 +180,7 @@ face, never a second permission path.
   pagination (`n` next, `p` previous).
 - **Detail** — every field of one record; `e` opens the edit form,
   `d` opens the delete confirmation.
-- **Forms** — typed fields for every editable LifeOS module (`expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`; the same flag map the classic grammar uses) and a JSON editor for generic resources;
+- **Forms** — typed fields for every editable LifeOS module (`expenses`, `binge`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`; the same flag map the classic grammar uses) and a JSON editor for generic resources;
   server validation errors render inline. Updates send only what you
   changed plus the observed `version`.
 - **Delete** — requires typing `delete` and always carries the

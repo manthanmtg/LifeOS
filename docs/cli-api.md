@@ -316,3 +316,9 @@ current UTC timestamp automatically.
 - `slides` (`deck`): CRUD (`visibility` synced with `is_public`) plus `link`, `upload`, `download`, and `set-visibility`.
 - `bills` (`bill`) and `bills.folders` (`bill_folder`): CRUD, bill `move`, `folders` overview, and folder cycle-safe `move` + cascade unfile.
 - `warranty` (`warranty_item`): CRUD (with `delete` ineligible) plus `archive` and `unarchive`.
+
+### Binge, Authentication Parity & Expenses Summary
+
+- `binge` (`binge_item`): CRUD with typed flags (`--title`, `--type`, `--status`, `--rating`, `--genre`, `--platform`, `--year`, `--poster-url`, `--recommended-by`, `--rewatched`, `--rewatch-count`, `--current-season`, `--current-episode`, `--total-seasons`, `--notes`) and `--input`.
+- `GET /api/cli/v1/session` and `GET /api/cli/v1/capabilities` enforce the same bearer extraction rules as `/api/cli/v1/resources/*` (cookies, browser JWTs, and mixed credentials are rejected with `401 INVALID_TOKEN`).
+- `lifeos run expenses summary` aggregates categories canonically via `canonicalExpenseCategory` to match the web Analytics and Budgets views.

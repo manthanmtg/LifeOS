@@ -3,6 +3,7 @@ import {
   CLI_API_VERSION,
   assertCompatibleClient,
   cliResponseHeaders,
+  extractCliAuthorization,
   isCliEnabled,
 } from "@/lib/cli/dispatch";
 import { verifyCliBearer } from "@/lib/cli/token";
@@ -48,18 +49,19 @@ export async function GET(request: Request) {
     return json(cliErrorBody(failure, requestId), failure.failure.status);
   }
 
-  const header = request.headers.get("authorization");
-  if (!header || !header.startsWith("Bearer ")) {
-    const failure = CliErrors.invalidToken(
-      "Missing personal access token. Run `lifeos auth login` first.",
-    );
+  let token: string | null;
+  try {
+    token = extractCliAuthorization(request);
+  } catch (error) {
+    const failure =
+      error instanceof CliApiError
+        ? error
+        : CliErrors.invalidToken("Invalid authorization header.");
     return json(cliErrorBody(failure, requestId), failure.failure.status);
   }
 
   try {
-    const verified = await verifyCliBearer(
-      header.slice("Bearer ".length).trim(),
-    );
+    const verified = await verifyCliBearer(token);
     if (!verified) {
       const failure = CliErrors.invalidToken(
         "This personal access token is invalid, expired or revoked. Create a new one in Settings -> CLI Access.",

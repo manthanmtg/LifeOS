@@ -379,8 +379,27 @@ WARRANTY_FLAGS: dict[str, tuple[str, str]] = {
     "--notes": ("notes", "string"),
 }
 
+BINGE_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--type": ("type", "string"),
+    "--status": ("status", "string"),
+    "--rating": ("rating", "pos-int"),
+    "--genre": ("genre", "string"),
+    "--platform": ("platform", "string"),
+    "--year": ("year", "pos-int"),
+    "--poster-url": ("poster_url", "string"),
+    "--recommended-by": ("recommended_by", "string"),
+    "--rewatched": ("rewatched", "boolean"),
+    "--rewatch-count": ("rewatch_count", "nonneg-int"),
+    "--current-season": ("current_season", "pos-int"),
+    "--current-episode": ("current_episode", "pos-int"),
+    "--total-seasons": ("total_seasons", "pos-int"),
+    "--notes": ("notes", "string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
+    "binge": BINGE_FLAGS,
     "wishlist": WISHLIST_FLAGS,
     "wishlist.items": WISHLIST_ITEM_FLAGS,
     "rain-tracker": RAIN_AREA_FLAGS,
@@ -738,7 +757,9 @@ def find_resource(catalog: dict[str, Any], resource: str) -> dict[str, Any] | No
     return None
 
 
-def find_action(resource_entry: dict[str, Any], action: str) -> dict[str, Any] | None:
+def find_action(resource_entry: dict[str, Any] | None, action: str) -> dict[str, Any] | None:
+    if resource_entry is None:
+        return None
     for entry in resource_entry.get("actions", []):
         if entry.get("name") == action:
             return entry
@@ -1014,9 +1035,13 @@ def cmd_mutate(args, client, verb: str) -> int:
     # Unknown resources fall through to the server (RESOURCE_UNKNOWN).
 
     record_id = getattr(args, "id", None)
-    if action_entry.get("requiresId") and not record_id:
+    if action_entry and action_entry.get("requiresId") and not record_id:
         raise LocalError(2, f"`{verb}` requires a record id.")
-    if action_entry.get("requiresParentId") and not getattr(args, "parent_id", None):
+    if (
+        action_entry
+        and action_entry.get("requiresParentId")
+        and not getattr(args, "parent_id", None)
+    ):
         raise LocalError(2, f"`{verb}` requires --parent-id.")
 
     # Build input first so a `version` key inside --input can satisfy the
@@ -1027,7 +1052,7 @@ def cmd_mutate(args, client, verb: str) -> int:
         input_obj = build_input(
             resource, verb, dict(getattr(args, "flags", {}) or {}), getattr(args, "input", None)
         )
-        if action_entry.get("inputSchema") and not input_obj:
+        if action_entry and action_entry.get("inputSchema") and not input_obj:
             raise missing_input_error(verb, resource, action_entry)
 
     input_version = None
@@ -1069,16 +1094,35 @@ def cmd_run(args, client) -> int:
     # Unknown resources fall through to the server (RESOURCE_UNKNOWN).
 
     record_id = getattr(args, "id", None)
-    if action_entry.get("requiresId") and not record_id:
+    if action_entry and action_entry.get("requiresId") and not record_id:
         raise LocalError(2, f"`{action}` requires a record id.")
-    if action_entry.get("requiresParentId") and not getattr(args, "parent_id", None):
+    if (
+        action_entry
+        and action_entry.get("requiresParentId")
+        and not getattr(args, "parent_id", None)
+    ):
         raise LocalError(2, f"`{action}` requires --parent-id.")
 
-    declared = [f.get("name", "") for f in action_entry.get("filters", [])]
+    extra_flags = dict(getattr(args, "flags", {}) or {})
+    if extra_flags:
+        raise LocalError(
+            2,
+            f"Unknown option(s) for `run`: {', '.join(extra_flags)}. "
+            "Use --input FILE|- or --filter KEY VALUE.",
+        )
+
+    declared = [
+        f.get("name", "") for f in (action_entry.get("filters", []) if action_entry else [])
+    ]
     filters = filters_from_args(declared, list(getattr(args, "filter", []) or []))
 
     input_obj = load_input_object(getattr(args, "input", None))
-    if action_entry.get("inputSchema") and input_obj is None and getattr(args, "input", None):
+    if (
+        action_entry
+        and action_entry.get("inputSchema")
+        and input_obj is None
+        and getattr(args, "input", None)
+    ):
         raise LocalError(2, "--input must contain a JSON object.")
 
     input_version = None
@@ -1089,14 +1133,10 @@ def cmd_run(args, client) -> int:
         client, resource, entry, action, record_id, args, input_version
     )
 
-    input_version = None
-    if isinstance(input_obj, dict) and "version" in input_obj:
-        input_version = input_obj.pop("version")
-
     body = _build_body(args, resource, action, record_id, version, input_obj)
     query = dict(filters)
     path = f"/resources/{resource}/{action}"
-    method = action_entry.get("method", "POST")
+    method = action_entry.get("method", "POST") if action_entry else "POST"
     envelope = client.request(
         method, path, json_body=body if method == "POST" else None, query=query
     )

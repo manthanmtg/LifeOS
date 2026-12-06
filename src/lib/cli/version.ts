@@ -9,7 +9,7 @@
  */
 
 import { createHash } from "node:crypto";
-import type { Db, WithId, Document } from "mongodb";
+import { ObjectId, type Db, type WithId, type Document } from "mongodb";
 import type { ContentDocument } from "@/lib/types";
 import { CliErrors } from "./errors";
 
@@ -206,7 +206,7 @@ export async function fetchContentPage(
   };
 
   if (options.cursor) {
-    filter._id = { $lt: options.cursor.k };
+    filter._id = { $lt: new ObjectId(options.cursor.k) };
   }
 
   const collection = db.collection<ContentRecord>("content");

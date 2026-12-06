@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CATEGORY_SEED_REV,
+  canonicalExpenseCategory,
+  canonicalExpenseSubcategory,
   mergeCategorySeeds,
   normalizeExpenseSettings,
 } from "../settings-migration";
@@ -135,14 +137,47 @@ describe("category seed merge", () => {
 
   it("unions missing default subcategories into existing categories", () => {
     const settings = normalizeExpenseSettings({
-      categories: [{ name: "Food", subcategories: ["Street Food", "Snacks"] }],
+      categories: [
+        {
+          name: "Food",
+          subcategories: ["Street Food", "Coffee & Tea", "Coffee & Snacks"],
+        },
+      ],
     } as never);
     const food = settings.categories.find((c) => c.name === "Food");
     expect(food?.subcategories).toContain("Street Food"); // custom kept
     expect(food?.subcategories).toContain("Groceries"); // default added
     expect(food?.subcategories).toContain("Dining Out");
-    expect(food?.subcategories).toContain("Coffee & Snacks");
-    expect(food?.subcategories).not.toContain("Snacks"); // superseded default replaced
+    expect(food?.subcategories).toContain("Snacks");
+    expect(food?.subcategories).toContain("Drinks");
+    expect(food?.subcategories).not.toContain("Coffee & Tea"); // superseded default replaced
+    expect(food?.subcategories).not.toContain("Coffee & Snacks"); // superseded default replaced
+  });
+
+  it("migrates rev-3 Food Coffee & Snacks to Snacks and Drinks", () => {
+    const settings = normalizeExpenseSettings({
+      defaultsMergedRev: 3,
+      categories: [
+        {
+          name: "Food",
+          subcategories: [
+            "Groceries",
+            "Dining Out",
+            "Delivery",
+            "Coffee & Snacks",
+          ],
+        },
+      ],
+    } as never);
+    const food = settings.categories.find((c) => c.name === "Food");
+    expect(food?.subcategories).toEqual([
+      "Groceries",
+      "Dining Out",
+      "Delivery",
+      "Snacks",
+      "Drinks",
+    ]);
+    expect(settings.defaultsMergedRev).toBe(CATEGORY_SEED_REV);
   });
 
   it("consolidates legacy rev-2 categories and category budgets while preserving custom subcategories", () => {
@@ -242,5 +277,65 @@ describe("category seed merge", () => {
     ]);
     const twice = mergeCategorySeeds(once);
     expect(twice).toEqual(once);
+  });
+});
+
+describe("canonical expense category & subcategory resolution", () => {
+  it("maps legacy consolidated categories and normalizes casing", () => {
+    expect(canonicalExpenseCategory("Health")).toBe("Health & Care");
+    expect(canonicalExpenseCategory("Personal Care")).toBe("Health & Care");
+    expect(canonicalExpenseCategory("Home Maintenance")).toBe("Housing");
+    expect(canonicalExpenseCategory("Tech/Recurring")).toBe("Subscriptions");
+    expect(canonicalExpenseCategory("Childcare")).toBe("Family & Pets");
+    expect(canonicalExpenseCategory("Pet Care")).toBe("Family & Pets");
+    expect(canonicalExpenseCategory("Taxes")).toBe("Taxes & Fees");
+    expect(canonicalExpenseCategory("Fees & Charges")).toBe("Taxes & Fees");
+    expect(canonicalExpenseCategory("Gifts/Donations")).toBe(
+      "Gifts & Donations",
+    );
+    expect(canonicalExpenseCategory("Business Expenses")).toBe("Business");
+    expect(canonicalExpenseCategory("food")).toBe("Food");
+  });
+
+  it("maps unambiguous legacy subcategories across categories", () => {
+    expect(canonicalExpenseSubcategory("Food", "Coffee & Tea")).toBe("Drinks");
+    expect(canonicalExpenseSubcategory("Food", "Bakery")).toBe("Snacks");
+    expect(canonicalExpenseSubcategory("Food", "snacks")).toBe("Snacks");
+    expect(canonicalExpenseSubcategory("Transportation", "Parking")).toBe(
+      "Parking & Tolls",
+    );
+    expect(canonicalExpenseSubcategory("Transportation", "Tolls")).toBe(
+      "Parking & Tolls",
+    );
+    expect(canonicalExpenseSubcategory("Utilities", "Water")).toBe(
+      "Water & Gas",
+    );
+    expect(canonicalExpenseSubcategory("Utilities", "Mobile Bill")).toBe(
+      "Mobile",
+    );
+    expect(canonicalExpenseSubcategory("Health", "Doctor")).toBe(
+      "Doctor & Labs",
+    );
+    expect(canonicalExpenseSubcategory("Personal Care", "Grooming")).toBe(
+      "Grooming & Salon",
+    );
+    expect(canonicalExpenseSubcategory("Pet Care", "Grooming")).toBe(
+      "Vet & Grooming",
+    );
+    expect(canonicalExpenseSubcategory("Tech/Recurring", "Cloud Storage")).toBe(
+      "Cloud & Hosting",
+    );
+    expect(canonicalExpenseSubcategory("Taxes", "VAT/GST")).toBe("GST / VAT");
+    expect(canonicalExpenseSubcategory("Fees & Charges", "ATM Charges")).toBe(
+      "Bank & Service Fees",
+    );
+  });
+
+  it("respects an explicitly configured custom category over legacy maps", () => {
+    const custom = [{ name: "Health", subcategories: ["Checkup"] }];
+    expect(canonicalExpenseCategory("health", custom)).toBe("Health");
+    expect(canonicalExpenseSubcategory("Health", "checkup", custom)).toBe(
+      "Checkup",
+    );
   });
 });

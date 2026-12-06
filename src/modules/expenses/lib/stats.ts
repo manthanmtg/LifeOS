@@ -1,4 +1,12 @@
-import type { Expense, ExpenseSettings } from "../components/types";
+import type {
+  CategoryConfig,
+  Expense,
+  ExpenseSettings,
+} from "../components/types";
+import {
+  canonicalExpenseCategory,
+  canonicalExpenseSubcategory,
+} from "./settings-migration";
 import { isValidTimeZone, zonedParts, zonedTimeToUtc } from "./timezone";
 
 export interface Period {
@@ -231,40 +239,65 @@ export function walletTotals(entries: Expense[]): WalletData[] {
     .map((name) => map.get(name) as WalletData);
 }
 
-export function categoryTotals(entries: Expense[]): {
+export function categoryTotals(
+  entries: Expense[],
+  settingsCategories?: CategoryConfig[],
+): {
   income: CategoryTotal[];
   expense: CategoryTotal[];
 } {
-  const income = new Map<string, number>();
-  const expense = new Map<string, number>();
+  const income = new Map<string, CategoryTotal>();
+  const expense = new Map<string, CategoryTotal>();
   for (const e of entries) {
     const target =
       (e.payload.type || "expense") === "income" ? income : expense;
-    target.set(
-      e.payload.category,
-      (target.get(e.payload.category) || 0) + e.payload.amount,
-    );
+    const name =
+      canonicalExpenseCategory(e.payload.category, settingsCategories) ||
+      "Other";
+    const key = name.toLowerCase();
+    const existing = target.get(key);
+    if (existing) {
+      existing.value += e.payload.amount;
+    } else {
+      target.set(key, { name, value: e.payload.amount });
+    }
   }
-  const map = (m: Map<string, number>): CategoryTotal[] =>
-    [...m.entries()]
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value);
-  return { income: map(income), expense: map(expense) };
+  const sortDesc = (m: Map<string, CategoryTotal>): CategoryTotal[] =>
+    [...m.values()].sort((a, b) => b.value - a.value);
+  return { income: sortDesc(income), expense: sortDesc(expense) };
 }
 
 export function subcategoryTotals(
   entries: Expense[],
   category: string,
+  settingsCategories?: CategoryConfig[],
 ): CategoryTotal[] {
-  const totals = new Map<string, number>();
+  const targetCat = canonicalExpenseCategory(
+    category,
+    settingsCategories,
+  ).toLowerCase();
+  const totals = new Map<string, CategoryTotal>();
   for (const e of entries) {
-    if (e.payload.category !== category) continue;
-    const sub = e.payload.subcategory?.trim() || "Uncategorized";
-    totals.set(sub, (totals.get(sub) || 0) + e.payload.amount);
+    const entryCat = canonicalExpenseCategory(
+      e.payload.category,
+      settingsCategories,
+    ).toLowerCase();
+    if (entryCat !== targetCat) continue;
+    const name =
+      canonicalExpenseSubcategory(
+        e.payload.category,
+        e.payload.subcategory,
+        settingsCategories,
+      ) || "Uncategorized";
+    const key = name.toLowerCase();
+    const existing = totals.get(key);
+    if (existing) {
+      existing.value += e.payload.amount;
+    } else {
+      totals.set(key, { name, value: e.payload.amount });
+    }
   }
-  return [...totals.entries()]
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value);
+  return [...totals.values()].sort((a, b) => b.value - a.value);
 }
 
 export function tagTotals(entries: Expense[]): TagTotal[] {
@@ -331,10 +364,14 @@ export function budgetProgress(
     .filter((c) => (settings.categoryBudgets[c.name] || 0) > 0)
     .map((c) => {
       const budget = settings.categoryBudgets[c.name];
+      const targetKey = c.name.toLowerCase();
       const spent = entries
         .filter(
           (e) =>
-            e.payload.category === c.name &&
+            canonicalExpenseCategory(
+              e.payload.category,
+              settings.categories,
+            ).toLowerCase() === targetKey &&
             (e.payload.type || "expense") === "expense",
         )
         .reduce((sum, e) => sum + e.payload.amount, 0);

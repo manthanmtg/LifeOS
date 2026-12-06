@@ -14,8 +14,7 @@ import pytest
 from conftest import VALID_TOKEN, run_main
 from fake_server import FakeServer
 
-from lifeos import commands
-from lifeos.auth import CredentialStore
+from lifeos import auth, commands
 from lifeos.config import canonical_origin, save_profile
 from lifeos.http import CliHttpClient
 from lifeos.main import _hint_for
@@ -521,7 +520,7 @@ def test_auth_status_and_logout(fake_keyring, monkeypatch) -> None:
         ),
     )
     save_profile("default", canonical_origin(ORIGIN))
-    CredentialStore().set("default", canonical_origin(ORIGIN), VALID_TOKEN)
+    auth.CredentialStore().set("default", canonical_origin(ORIGIN), VALID_TOKEN)
     code, out, err = run_main(["auth", "status", "--format", "table"])
     assert code == 0, err
     assert "default" in out and "backup-cron" in out
@@ -586,7 +585,7 @@ def test_auth_logout_success(fake_keyring, monkeypatch) -> None:
         ),
     )
     save_profile("default", canonical_origin(ORIGIN))
-    CredentialStore().set("default", canonical_origin(ORIGIN), VALID_TOKEN)
+    auth.CredentialStore().set("default", canonical_origin(ORIGIN), VALID_TOKEN)
     code, out, err = run_main(["auth", "status", "--format", "table"])
     assert code == 0, err
 
@@ -666,3 +665,60 @@ def test_run_tui_closes_client_on_app_error(monkeypatch) -> None:
     with pytest.raises(RuntimeError):
         ui.run_tui(object())
     assert closed == [True]
+
+
+def test_unknown_resource_falls_through_on_mutate_and_run(fake_keyring, monkeypatch) -> None:
+    """Unknown resources reach the server instead of crashing locally on None."""
+    server_argv(None)
+    server = FakeServer()
+    monkeypatch.setattr(
+        "lifeos.main.CliHttpClient",
+        lambda origin, token: CliHttpClient(origin, token, transport=server.transport()),
+    )
+
+    code, _out, err = run_main(["create", "bogus", "--input", "-"], stdin='{"a":1}')
+    assert code == 2
+    assert "unknown /resources/bogus/create" in err
+
+    code2, _out2, err2 = run_main(["run", "bogus", "sync"])
+    assert code2 == 2
+    assert "unknown /resources/bogus/sync" in err2
+
+
+def test_run_rejects_stray_typed_flags(fake_keyring, monkeypatch) -> None:
+    server_argv(None)
+    server = FakeServer()
+    server.capabilities["data"]["resources"][0]["actions"].append(
+        {"name": "ping", "verb": "run", "method": "POST", "state": "available"}
+    )
+    monkeypatch.setattr(
+        "lifeos.main.CliHttpClient",
+        lambda origin, token: CliHttpClient(origin, token, transport=server.transport()),
+    )
+    code, _out, err = run_main(["run", "expenses", "ping", "--amount", "10"])
+    assert code == 2
+    assert "Unknown option(s) for `run`" in err
+
+
+def test_binge_typed_flags_build_input() -> None:
+    payload = commands.build_input(
+        "binge",
+        "create",
+        {
+            "--title": ["Andor"],
+            "--type": ["series"],
+            "--status": ["watching"],
+            "--rating": ["10"],
+            "--rewatched": ["false"],
+            "--current-season": ["2"],
+        },
+        None,
+    )
+    assert payload == {
+        "title": "Andor",
+        "type": "series",
+        "status": "watching",
+        "rating": 10,
+        "rewatched": False,
+        "current_season": 2,
+    }

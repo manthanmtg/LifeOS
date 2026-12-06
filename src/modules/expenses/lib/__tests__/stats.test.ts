@@ -243,6 +243,89 @@ describe("categoryTotals / subcategoryTotals", () => {
       { name: "Uncategorized", value: 25 },
     ]);
   });
+
+  it("merges legacy consolidated categories, subcategories, and case variants", () => {
+    const catTotals = categoryTotals([
+      entry({
+        amount: 100,
+        date: "2026-11-01T10:00:00.000Z",
+        category: "Health",
+      }),
+      entry({
+        amount: 50,
+        date: "2026-11-02T10:00:00.000Z",
+        category: "Personal Care",
+      }),
+      entry({
+        amount: 25,
+        date: "2026-11-03T10:00:00.000Z",
+        category: "health & care",
+      }),
+    ]);
+    expect(catTotals.expense).toEqual([{ name: "Health & Care", value: 175 }]);
+
+    const foodSubs = subcategoryTotals(
+      [
+        entry({
+          amount: 40,
+          date: "2026-11-01T10:00:00.000Z",
+          category: "Food",
+          subcategory: "Coffee & Tea",
+        }),
+        entry({
+          amount: 60,
+          date: "2026-11-02T10:00:00.000Z",
+          category: "Food",
+          subcategory: "Drinks",
+        }),
+        entry({
+          amount: 30,
+          date: "2026-11-03T10:00:00.000Z",
+          category: "Food",
+          subcategory: "snacks",
+        }),
+        entry({
+          amount: 20,
+          date: "2026-11-04T10:00:00.000Z",
+          category: "Food",
+          subcategory: "Bakery",
+        }),
+      ],
+      "Food",
+    );
+    expect(foodSubs).toEqual([
+      { name: "Drinks", value: 100 },
+      { name: "Snacks", value: 50 },
+    ]);
+
+    const healthSubs = subcategoryTotals(
+      [
+        entry({
+          amount: 80,
+          date: "2026-11-01T10:00:00.000Z",
+          category: "Health",
+          subcategory: "Doctor",
+        }),
+        entry({
+          amount: 40,
+          date: "2026-11-02T10:00:00.000Z",
+          category: "Health & Care",
+          subcategory: "Lab Tests",
+        }),
+        entry({
+          amount: 30,
+          date: "2026-11-03T10:00:00.000Z",
+          category: "Personal Care",
+          subcategory: "Grooming",
+        }),
+      ],
+      "Health & Care",
+    );
+    expect(healthSubs).toEqual([
+      { name: "Doctor & Labs", value: 120 },
+      { name: "Grooming & Salon", value: 30 },
+    ]);
+  });
 });
 
 describe("annualMonthlyBreakdown", () => {

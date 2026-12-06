@@ -32,6 +32,10 @@ import {
   type ParsedExpenseRow,
 } from "../lib/csv";
 import { formatExpenseAmount, getCategoryColor, ACCOUNTS } from "../lib/format";
+import {
+  canonicalExpenseCategory,
+  canonicalExpenseSubcategory,
+} from "../lib/settings-migration";
 import { resolveTimeZone } from "../lib/timezone";
 import ExpenseForm from "../components/ExpenseForm";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -60,7 +64,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
   const trackIncome = settings.trackIncome !== false;
   const timeZone = resolveTimeZone(settings);
   const { filters, setFilter, clearAll, activeCount, filtered } =
-    useExpenseFilters(expenses);
+    useExpenseFilters(expenses, {}, settings.categories);
 
   // Income entries no longer exist in the list when tracking is disabled —
   // drop a stale "type: income" filter so the ledger can't stay empty.
@@ -92,12 +96,15 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
 
   const filterCategories = useMemo(() => {
     const configured = categoryNames(settings);
-    const seen = new Set(configured);
+    const seen = new Set(configured.map((c) => c.toLowerCase()));
     const extra: string[] = [];
     for (const e of expenses) {
-      const cat = e.payload.category;
-      if (cat && !seen.has(cat)) {
-        seen.add(cat);
+      const cat = canonicalExpenseCategory(
+        e.payload.category,
+        settings.categories,
+      );
+      if (cat && !seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
         extra.push(cat);
       }
     }
@@ -107,14 +114,23 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
 
   const activeSubcategories = useMemo(() => {
     if (filters.category === "all") return [];
+    const targetKey = filters.category.toLowerCase();
     const configured = subcategoriesFor(settings, filters.category);
-    const seen = new Set(configured);
+    const seen = new Set(configured.map((s) => s.toLowerCase()));
     const extra: string[] = [];
     for (const e of expenses) {
-      if (e.payload.category !== filters.category) continue;
-      const sub = e.payload.subcategory;
-      if (sub && !seen.has(sub)) {
-        seen.add(sub);
+      const entryCat = canonicalExpenseCategory(
+        e.payload.category,
+        settings.categories,
+      );
+      if (entryCat.toLowerCase() !== targetKey) continue;
+      const sub = canonicalExpenseSubcategory(
+        e.payload.category,
+        e.payload.subcategory,
+        settings.categories,
+      );
+      if (sub && !seen.has(sub.toLowerCase())) {
+        seen.add(sub.toLowerCase());
         extra.push(sub);
       }
     }

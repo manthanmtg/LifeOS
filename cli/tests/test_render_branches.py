@@ -116,6 +116,7 @@ def test_wants_rich_tolerates_streams_without_isatty() -> None:
 def test_spinner_on_tty_writes_something_to_stderr(monkeypatch) -> None:
     import sys
 
+    monkeypatch.setenv("TERM", "xterm-256color")
     stream = tty_stream()
     monkeypatch.setattr(sys, "stderr", stream, raising=False)
     with render.spinner("loading…"):

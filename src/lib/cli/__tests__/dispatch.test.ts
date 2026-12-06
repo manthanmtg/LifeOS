@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
+import { ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchCliRequest, parseCliBody, readBoundedBody } from "../dispatch";
 import { digestToken } from "../token";
@@ -1176,5 +1177,44 @@ describe("parseCliBody", () => {
     expect(() => parseCliBody("nope")).toThrow();
     expect(() => parseCliBody(JSON.stringify({ input: "string" }))).toThrow();
     expect(() => parseCliBody(JSON.stringify({ version: 5 }))).toThrow();
+  });
+
+  it("queries fetchContentPage cursors with BSON ObjectId", async () => {
+    const { fetchContentPage, encodeCursor, filterFingerprint } =
+      await import("../version");
+    let capturedFilter: Record<string, unknown> | null = null;
+    const cursorChain = {
+      sort: () => cursorChain,
+      limit: () => cursorChain,
+      toArray: async () => [],
+    };
+    const fakeDb = {
+      collection: () => ({
+        find: (filter: Record<string, unknown>) => {
+          capturedFilter = filter;
+          return cursorChain;
+        },
+      }),
+    };
+    const key = "6933a2f4c1b2e8f9a0b3c4d5";
+    await fetchContentPage(fakeDb as never, {
+      resource: "todo",
+      moduleType: "todo",
+      limit: 10,
+      fingerprint: filterFingerprint({}),
+      cursor: {
+        v: 1,
+        r: "todo",
+        k: key,
+        f: filterFingerprint({}),
+      },
+    });
+    expect(capturedFilter).not.toBeNull();
+    const lt = (capturedFilter as unknown as { _id: { $lt: unknown } })._id.$lt;
+    expect(lt).toBeInstanceOf(ObjectId);
+    expect(String(lt)).toBe(key);
+    expect(
+      encodeCursor({ v: 1, r: "todo", k: key, f: "0".repeat(16) }),
+    ).toBeTruthy();
   });
 });

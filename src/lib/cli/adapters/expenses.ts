@@ -41,7 +41,10 @@ import {
   ExpenseSummaryInputSchema,
   ExpenseUpdateInputSchema,
 } from "@/lib/cli/catalog";
-import { normalizeExpenseSettings } from "@/modules/expenses/lib/settings-migration";
+import {
+  canonicalExpenseCategory,
+  normalizeExpenseSettings,
+} from "@/modules/expenses/lib/settings-migration";
 import { expensesToCsv } from "@/modules/expenses/lib/csv";
 
 const EXPENSE_TYPE = "expense";
@@ -703,7 +706,11 @@ export function createExpensesAdapter() {
           bucket.income += amount;
         } else {
           bucket.expense += amount;
-          const category = String(record.payload.category || "Other");
+          const category =
+            canonicalExpenseCategory(
+              String(record.payload.category || "Other"),
+              settings.categories,
+            ) || "Other";
           bucket.categories.set(
             category,
             (bucket.categories.get(category) ?? 0) + amount,

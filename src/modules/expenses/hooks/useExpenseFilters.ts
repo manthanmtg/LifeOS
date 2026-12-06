@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import type { Expense, ExpenseType } from "../components/types";
+import type { CategoryConfig, Expense, ExpenseType } from "../components/types";
+import {
+  canonicalExpenseCategory,
+  canonicalExpenseSubcategory,
+} from "../lib/settings-migration";
 
 export interface ExpenseFilterState {
   search: string;
@@ -46,6 +50,7 @@ export interface UseExpenseFiltersResult {
 export function useExpenseFilters(
   expenses: Expense[],
   initial: Partial<ExpenseFilterState> = {},
+  settingsCategories?: CategoryConfig[],
 ): UseExpenseFiltersResult {
   const [filters, setFilters] = useState<ExpenseFilterState>({
     ...EMPTY_FILTERS,
@@ -101,11 +106,22 @@ export function useExpenseFilters(
         }
         if (filters.type !== "all" && (p.type || "expense") !== filters.type)
           return false;
-        if (filters.category !== "all" && p.category !== filters.category)
+        const entryCat = canonicalExpenseCategory(
+          p.category,
+          settingsCategories,
+        );
+        if (
+          filters.category !== "all" &&
+          entryCat.toLowerCase() !== filters.category.toLowerCase()
+        )
           return false;
         if (
           filters.subcategory !== "all" &&
-          (p.subcategory || "") !== filters.subcategory
+          canonicalExpenseSubcategory(
+            p.category,
+            p.subcategory,
+            settingsCategories,
+          ).toLowerCase() !== filters.subcategory.toLowerCase()
         ) {
           return false;
         }
@@ -128,7 +144,7 @@ export function useExpenseFilters(
           new Date(b.payload.date).getTime() -
           new Date(a.payload.date).getTime(),
       );
-  }, [expenses, filters]);
+  }, [expenses, filters, settingsCategories]);
 
   return { filters, setFilter, clearAll, activeCount, filtered };
 }

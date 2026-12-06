@@ -57,6 +57,10 @@ def fake_keyring(monkeypatch) -> tuple[FakeKeyring, _Store]:
         "lifeos.auth.CredentialStore",
         lambda backend=None: store,
     )
+    monkeypatch.setattr(
+        "lifeos.main.CredentialStore",
+        lambda backend=None: store,
+    )
     return backend, store
 
 

@@ -3,6 +3,7 @@ import {
   CLI_API_VERSION,
   assertCompatibleClient,
   cliResponseHeaders,
+  extractCliAuthorization,
   isCliEnabled,
 } from "@/lib/cli/dispatch";
 import { verifyCliBearer } from "@/lib/cli/token";
@@ -36,16 +37,16 @@ export async function GET(request: Request) {
     return json(cliErrorBody(failure, requestId), failure.failure.status);
   }
 
-  // Session accepts only an explicit Authorization bearer PAT; a cookie
-  // alone, a JWT in the bearer header or both credentials together fail.
-  const header = request.headers.get("authorization");
-  if (!header || !header.startsWith("Bearer ")) {
-    const failure = CliErrors.invalidToken(
-      "Missing personal access token. Run `lifeos auth login` or set LIFEOS_TOKEN.",
-    );
+  let token: string | null;
+  try {
+    token = extractCliAuthorization(request);
+  } catch (error) {
+    const failure =
+      error instanceof CliApiError
+        ? error
+        : CliErrors.invalidToken("Invalid authorization header.");
     return json(cliErrorBody(failure, requestId), failure.failure.status);
   }
-  const token = header.slice("Bearer ".length).trim();
 
   try {
     const verified = await verifyCliBearer(token);

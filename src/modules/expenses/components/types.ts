@@ -133,7 +133,7 @@ export const DEFAULT_CATEGORIES: CategoryConfig[] = [
   },
   {
     name: "Food",
-    subcategories: ["Groceries", "Dining Out", "Delivery", "Coffee & Snacks"],
+    subcategories: ["Groceries", "Dining Out", "Delivery", "Snacks", "Drinks"],
   },
   {
     name: "Transportation",

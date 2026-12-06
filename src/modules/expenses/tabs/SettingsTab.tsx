@@ -18,6 +18,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ExpenseSettings, CategoryConfig, Expense } from "../components/types";
 import { THEME_LABELS } from "../themes/registry";
 import { CURRENCIES, ACCOUNTS } from "../lib/format";
+import { canonicalExpenseCategory } from "../lib/settings-migration";
 import {
   resolveTimeZone,
   systemTimeZone,
@@ -57,10 +58,14 @@ export default function SettingsTab({
   const usedCategories = useMemo(() => {
     const counts = new Map<string, number>();
     for (const e of expenses) {
-      counts.set(e.payload.category, (counts.get(e.payload.category) || 0) + 1);
+      const cat = canonicalExpenseCategory(
+        e.payload.category,
+        settings.categories,
+      );
+      counts.set(cat, (counts.get(cat) || 0) + 1);
     }
     return counts;
-  }, [expenses]);
+  }, [expenses, settings.categories]);
 
   const addCategory = () => {
     const cat = newCategory.trim();

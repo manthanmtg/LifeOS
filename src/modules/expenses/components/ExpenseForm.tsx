@@ -28,6 +28,10 @@ import { cn } from "@/lib/utils";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { ACCOUNTS, currencySymbol } from "../lib/format";
 import {
+  canonicalExpenseCategory,
+  canonicalExpenseSubcategory,
+} from "../lib/settings-migration";
+import {
   nowZonedInput,
   resolveTimeZone,
   utcToZonedInput,
@@ -126,7 +130,16 @@ export default function ExpenseForm({
       .filter((e) => trackIncome || e.payload.type !== "income")
       .reduce(
         (acc, e) => {
-          const key = `${e.payload.description}|${e.payload.category}|${e.payload.type || "expense"}`;
+          const cat = canonicalExpenseCategory(
+            e.payload.category,
+            settings.categories,
+          );
+          const sub = canonicalExpenseSubcategory(
+            e.payload.category,
+            e.payload.subcategory,
+            settings.categories,
+          );
+          const key = `${e.payload.description}|${cat}|${e.payload.type || "expense"}`;
           const existing = acc.find((x) => x.key === key);
           if (existing) {
             existing.count++;
@@ -138,8 +151,8 @@ export default function ExpenseForm({
                 description: e.payload.description,
                 merchant: e.payload.merchant,
                 account: e.payload.account || "UPI",
-                category: e.payload.category,
-                subcategory: e.payload.subcategory,
+                category: cat,
+                ...(sub ? { subcategory: sub } : {}),
                 tags: e.payload.tags || [],
                 type: e.payload.type || "expense",
                 frequency: 1,
@@ -159,7 +172,7 @@ export default function ExpenseForm({
       .map((x) => x.p);
 
     setSuggestions(sorted);
-  }, [description, expenses, trackIncome]);
+  }, [description, expenses, trackIncome, settings.categories]);
 
   const applyPrediction = (p: Prediction & { type: "income" | "expense" }) => {
     setDescription(p.description);

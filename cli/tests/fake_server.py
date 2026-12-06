@@ -8,6 +8,7 @@ the TUI sends — the same shapes ``cmd_mutate`` produces.
 
 from __future__ import annotations
 
+import copy
 import json
 from typing import Any
 
@@ -153,7 +154,11 @@ class FakeServer:
         self.records: dict[str, dict[str, Any]] = {
             r["id"]: json.loads(json.dumps(r)) for r in raw_records
         }
-        self.capabilities = capabilities or CAPABILITIES
+        self.capabilities = (
+            copy.deepcopy(capabilities)
+            if capabilities is not None
+            else copy.deepcopy(CAPABILITIES)
+        )
         self.fail_all = fail_all
         self.token_error = token_error
         self.bodies: list[dict[str, Any]] = []

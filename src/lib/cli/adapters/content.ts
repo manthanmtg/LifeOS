@@ -319,10 +319,10 @@ async function loadRecord(db: Db, config: ContentAdapterConfig, id: string) {
   return record as ContentRecord | null;
 }
 
-function requireRecord<T>(record: T | null): T {
+function requireRecord<T>(record: T | null, resource = "content"): T {
   if (!record) {
     // Same response for wrong module, missing parent or missing id.
-    throw CliErrors.recordNotFound("content", "Record not found.");
+    throw CliErrors.recordNotFound(resource, "Record not found.");
   }
   return record;
 }
@@ -367,7 +367,10 @@ export function createContentAdapter(config: ContentAdapterConfig) {
       if (!ctx.id || !contentIdValid(ctx.id)) {
         throw CliErrors.invalidInput("A 24-hex record id is required.");
       }
-      const record = requireRecord(await loadRecord(ctx.db, config, ctx.id));
+      const record = requireRecord(
+        await loadRecord(ctx.db, config, ctx.id),
+        config.resource,
+      );
       return { data: projectRecord(record) };
     },
 
@@ -432,7 +435,10 @@ export function createContentAdapter(config: ContentAdapterConfig) {
         );
       }
 
-      const record = requireRecord(await loadRecord(ctx.db, config, ctx.id));
+      const record = requireRecord(
+        await loadRecord(ctx.db, config, ctx.id),
+        config.resource,
+      );
 
       if (recordVersion(record) !== submittedVersion) {
         throw CliErrors.conflict(
@@ -493,7 +499,10 @@ export function createContentAdapter(config: ContentAdapterConfig) {
           "An observed `version` token is required for deletes.",
         );
       }
-      const record = requireRecord(await loadRecord(ctx.db, config, ctx.id));
+      const record = requireRecord(
+        await loadRecord(ctx.db, config, ctx.id),
+        config.resource,
+      );
       if (recordVersion(record) !== submittedVersion) {
         throw CliErrors.conflict(
           "The record changed since it was observed. Get the current record and retry.",

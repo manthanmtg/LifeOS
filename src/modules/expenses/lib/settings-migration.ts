@@ -16,7 +16,7 @@ export const THEME_IDS: ExpenseThemeId[] = ["calm", "ledger", "ops"];
  * are unioned in. Categories or subcategories the user deliberately removed
  * stay removed once the revision has been persisted (any settings save does).
  */
-export const CATEGORY_SEED_REV = 3;
+export const CATEGORY_SEED_REV = 4;
 
 const LEGACY_CATEGORY_MAP: Record<string, string> = {
   "home maintenance": "Housing",
@@ -32,70 +32,197 @@ const LEGACY_CATEGORY_MAP: Record<string, string> = {
 };
 
 /**
- * Old seed subcategory names (lowercased) that were merged/renamed into the
- * consolidated defaults for each target category. Stripped during rev < 3
- * migration while preserving every custom subcategory.
+ * Old seed subcategory names (lowercased, keyed by canonical category lowercased)
+ * that have an unambiguous consolidated replacement. Used both to strip superseded
+ * defaults during seed migration and to roll up historical entries without
+ * splitting analytics or budgets.
  */
-const LEGACY_SUPERSEDED_SUBCATEGORIES: Record<string, Set<string>> = {
-  housing: new Set([
-    "property tax",
-    "repairs",
-    "pest control",
-    "plumbing",
-    "electrical",
-    "gardening",
-  ]),
-  food: new Set(["coffee & tea", "snacks", "bakery"]),
-  transportation: new Set(["parking", "tolls"]),
-  utilities: new Set(["water", "gas", "mobile bill"]),
-  "health & care": new Set([
-    "doctor",
-    "lab tests",
-    "dentist",
-    "eyecare",
-    "grooming",
-    "salon & spa",
-    "skincare",
-    "hygiene",
-  ]),
-  shopping: new Set(["electronics", "gadgets", "device repairs", "beauty"]),
-  entertainment: new Set(["events", "concerts", "nightlife", "sports"]),
-  subscriptions: new Set([
-    "streaming",
-    "music",
-    "software",
-    "news",
-    "cloud storage",
-    "memberships",
-    "gadgets",
-    "domains & hosting",
-    "app purchases",
-    "device repairs",
-  ]),
-  travel: new Set(["activities", "visa & fees"]),
-  education: new Set(["courses", "certifications"]),
-  "family & pets": new Set([
-    "school fees",
-    "toys",
-    "babysitting",
-    "activities",
-    "pet food",
-    "vet",
-    "grooming",
-    "supplies",
-  ]),
-  "gifts & donations": new Set(["charity", "religious"]),
-  insurance: new Set(["home", "travel"]),
-  investments: new Set(["fixed deposits", "gold"]),
-  "taxes & fees": new Set([
-    "vat/gst",
-    "professional tax",
-    "bank fees",
-    "atm charges",
-    "convenience fees",
-  ]),
-  business: new Set(["travel", "client meals", "contractors", "marketing"]),
+const LEGACY_SUBCATEGORY_MAP: Record<string, Record<string, string>> = {
+  housing: {
+    repairs: "Repairs & Maintenance",
+    "pest control": "Repairs & Maintenance",
+    plumbing: "Repairs & Maintenance",
+    electrical: "Repairs & Maintenance",
+    gardening: "Repairs & Maintenance",
+  },
+  food: {
+    "coffee & tea": "Drinks",
+    bakery: "Snacks",
+  },
+  transportation: {
+    parking: "Parking & Tolls",
+    tolls: "Parking & Tolls",
+  },
+  utilities: {
+    water: "Water & Gas",
+    gas: "Water & Gas",
+    "mobile bill": "Mobile",
+  },
+  "health & care": {
+    doctor: "Doctor & Labs",
+    "lab tests": "Doctor & Labs",
+    dentist: "Dentist & Eyecare",
+    eyecare: "Dentist & Eyecare",
+    grooming: "Grooming & Salon",
+    "salon & spa": "Grooming & Salon",
+    skincare: "Skincare & Hygiene",
+    hygiene: "Skincare & Hygiene",
+  },
+  shopping: {
+    electronics: "Electronics & Gadgets",
+    gadgets: "Electronics & Gadgets",
+  },
+  entertainment: {
+    events: "Events & Concerts",
+    concerts: "Events & Concerts",
+    nightlife: "Nightlife & Sports",
+    sports: "Nightlife & Sports",
+  },
+  subscriptions: {
+    streaming: "Streaming & Music",
+    music: "Streaming & Music",
+    software: "Software & Apps",
+    "app purchases": "Software & Apps",
+    "cloud storage": "Cloud & Hosting",
+    "domains & hosting": "Cloud & Hosting",
+    news: "News & Memberships",
+    memberships: "News & Memberships",
+  },
+  travel: {
+    activities: "Activities & Visas",
+    "visa & fees": "Activities & Visas",
+  },
+  education: {
+    courses: "Courses & Certifications",
+    certifications: "Courses & Certifications",
+  },
+  "family & pets": {
+    "school fees": "Childcare & School",
+    babysitting: "Childcare & School",
+    toys: "Toys & Activities",
+    activities: "Toys & Activities",
+    "pet food": "Pet Food & Supplies",
+    supplies: "Pet Food & Supplies",
+    vet: "Vet & Grooming",
+    grooming: "Vet & Grooming",
+  },
+  "gifts & donations": {
+    charity: "Charity & Religious",
+    religious: "Charity & Religious",
+  },
+  insurance: {
+    home: "Home & Travel",
+    travel: "Home & Travel",
+  },
+  investments: {
+    "fixed deposits": "Fixed Deposits & Gold",
+    gold: "Fixed Deposits & Gold",
+  },
+  "taxes & fees": {
+    "vat/gst": "GST / VAT",
+    "bank fees": "Bank & Service Fees",
+    "atm charges": "Bank & Service Fees",
+    "convenience fees": "Bank & Service Fees",
+  },
+  business: {
+    travel: "Travel & Client Meals",
+    "client meals": "Travel & Client Meals",
+    contractors: "Contractors & Marketing",
+    marketing: "Contractors & Marketing",
+  },
 };
+
+/**
+ * Superseded seed subcategories without a single 1:1 replacement in the same
+ * category (e.g. "Coffee & Snacks" split into "Snacks" + "Drinks", or moved
+ * to another category). Stripped from settings during migration.
+ */
+const EXTRA_SUPERSEDED_SUBCATEGORIES: Record<string, string[]> = {
+  housing: ["property tax"],
+  food: ["coffee & snacks"],
+  shopping: ["device repairs", "beauty"],
+  subscriptions: ["gadgets", "device repairs"],
+  "taxes & fees": ["professional tax"],
+};
+
+const LEGACY_SUPERSEDED_SUBCATEGORIES: Record<string, Set<string>> = (() => {
+  const result: Record<string, Set<string>> = {};
+  for (const [cat, map] of Object.entries(LEGACY_SUBCATEGORY_MAP)) {
+    result[cat] = new Set(Object.keys(map));
+  }
+  for (const [cat, extras] of Object.entries(EXTRA_SUPERSEDED_SUBCATEGORIES)) {
+    const set = (result[cat] ??= new Set<string>());
+    for (const item of extras) set.add(item);
+  }
+  return result;
+})();
+
+/**
+ * Resolve a stored expense category to its canonical display name:
+ * preserves an explicitly configured custom match, maps consolidated legacy
+ * category names (e.g. "Health" -> "Health & Care"), and normalizes casing.
+ */
+export function canonicalExpenseCategory(
+  category: string,
+  settingsCategories?: CategoryConfig[],
+): string {
+  const clean = category.trim();
+  if (!clean) return "";
+  const configured = settingsCategories ?? DEFAULT_CATEGORIES;
+  const directMatch = configured.find(
+    (c) => c.name.toLowerCase() === clean.toLowerCase(),
+  );
+  if (directMatch) return directMatch.name;
+
+  const mapped = LEGACY_CATEGORY_MAP[clean.toLowerCase()] ?? clean;
+  const mappedLower = mapped.toLowerCase();
+  const configuredMatch = configured.find(
+    (c) => c.name.toLowerCase() === mappedLower,
+  );
+  if (configuredMatch) return configuredMatch.name;
+  const defaultMatch = DEFAULT_CATEGORIES.find(
+    (c) => c.name.toLowerCase() === mappedLower,
+  );
+  return defaultMatch ? defaultMatch.name : mapped;
+}
+
+/**
+ * Resolve a stored expense subcategory to its canonical display name:
+ * preserves an explicitly configured match, maps unambiguous legacy names
+ * (e.g. "Coffee & Tea" -> "Drinks", "Bakery" -> "Snacks", "Parking" ->
+ * "Parking & Tolls"), and normalizes casing.
+ */
+export function canonicalExpenseSubcategory(
+  category: string,
+  subcategory?: string,
+  settingsCategories?: CategoryConfig[],
+): string {
+  const cleanSub = (subcategory ?? "").trim();
+  if (!cleanSub) return "";
+  const canonicalCat = canonicalExpenseCategory(category, settingsCategories);
+  const catKey = canonicalCat.toLowerCase();
+  const configured = settingsCategories ?? DEFAULT_CATEGORIES;
+  const configuredSubs =
+    configured.find((c) => c.name.toLowerCase() === catKey)?.subcategories ??
+    [];
+  const directMatch = configuredSubs.find(
+    (s) => s.toLowerCase() === cleanSub.toLowerCase(),
+  );
+  if (directMatch) return directMatch;
+
+  const mapped =
+    LEGACY_SUBCATEGORY_MAP[catKey]?.[cleanSub.toLowerCase()] ?? cleanSub;
+  const mappedLower = mapped.toLowerCase();
+  const configuredMatch = configuredSubs.find(
+    (s) => s.toLowerCase() === mappedLower,
+  );
+  if (configuredMatch) return configuredMatch;
+  const defaultSubs =
+    DEFAULT_CATEGORIES.find((c) => c.name.toLowerCase() === catKey)
+      ?.subcategories ?? [];
+  const defaultMatch = defaultSubs.find((s) => s.toLowerCase() === mappedLower);
+  return defaultMatch ?? mapped;
+}
 
 export const DEFAULT_EXPENSE_SETTINGS: ExpenseSettings = {
   categories: DEFAULT_CATEGORIES,

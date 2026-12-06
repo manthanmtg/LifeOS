@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { DollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { currencySymbol, getCategoryColor } from "./lib/format";
+import { canonicalExpenseCategory } from "./lib/settings-migration";
 
 interface Expense {
   _id: string;
@@ -43,12 +44,20 @@ export default function ExpensesPublicView({
   }
 
   const total = expenses.reduce((s, e) => s + e.payload.amount, 0);
-  const catTotals: Record<string, number> = {};
+  const catTotals = new Map<string, { name: string; value: number }>();
   expenses.forEach((e) => {
-    catTotals[e.payload.category] =
-      (catTotals[e.payload.category] || 0) + e.payload.amount;
+    const name = canonicalExpenseCategory(e.payload.category) || "Other";
+    const key = name.toLowerCase();
+    const existing = catTotals.get(key);
+    if (existing) {
+      existing.value += e.payload.amount;
+    } else {
+      catTotals.set(key, { name, value: e.payload.amount });
+    }
   });
-  const cats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+  const cats = [...catTotals.values()]
+    .map((c) => [c.name, c.value] as [string, number])
+    .sort((a, b) => b[1] - a[1]);
   const allCategoryNames = cats.map(([cat]) => cat);
   const sym = (currency: string) => currencySymbol(currency);
 
