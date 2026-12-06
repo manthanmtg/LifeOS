@@ -65,6 +65,59 @@ describe("cli dispatcher", () => {
     delete process.env.LIFEOS_CLI_ENABLED;
   });
 
+  it("manages blog posts and publication with version checks", async () => {
+    const call = (action: string, body?: unknown, id?: string) =>
+      dispatchCliRequest({
+        resource: "blog",
+        action,
+        request: jsonRequest(`http://localhost/x${id ? `?id=${id}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+    const created = (
+      await call("create", {
+        input: { title: "A post", slug: "a-post", content: "Hello" },
+      })
+    ).body as any;
+    expect(created.data.is_public).toBe(true);
+    expect(created.data.payload.status).toBe("draft");
+    const id = created.data.id;
+    expect((await call("list")).status).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(200);
+    expect((await call("create", { input: { title: "" } })).status).toBe(422);
+    const published = (
+      await call("publish", { version: created.data.version }, id)
+    ).body as any;
+    expect(published.data.payload.status).toBe("published");
+    expect(published.data.payload.published_at).toBeTruthy();
+    expect(
+      (await call("unpublish", { version: created.data.version }, id)).status,
+    ).toBe(409);
+    const archived = (
+      await call("unpublish", { version: published.data.version }, id)
+    ).body as any;
+    expect(archived.data.payload.status).toBe("archived");
+    expect(archived.data.payload.published_at).toBe(
+      published.data.payload.published_at,
+    );
+    const updated = (
+      await call(
+        "update",
+        {
+          version: archived.data.version,
+          input: { content: "Updated", status: "draft" },
+        },
+        id,
+      )
+    ).body as any;
+    expect(updated.data.payload.content).toBe("Updated");
+    expect(
+      (await call("delete", { version: updated.data.version }, id)).status,
+    ).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(404);
+  });
+
   it("manages people with interactions and attachments through versioned CRUD", async () => {
     const call = (action: string, body?: unknown, id?: string) =>
       dispatchCliRequest({

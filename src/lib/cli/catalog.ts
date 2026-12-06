@@ -1307,31 +1307,32 @@ export const cliResources: CliResourceDescriptor[] = [
     ],
   ),
   warrantyResource,
-  plannedResource(
-    "blog",
-    "blog",
-    "blog_post",
-    "Posts, drafts, publishing, and long-form writing.",
-    "C",
-    [
-      plannedAction("publish", {
-        mode: "write",
+  {
+    ...contentResource({
+      resource: "blog",
+      contentType: "blog_post",
+      summary: "Posts, drafts, publishing, and long-form writing.",
+    }),
+    actions: [
+      ...contentResource({
         resource: "blog",
-        reason: "Publish transition ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("unpublish", {
-        mode: "write",
-        resource: "blog",
-        reason: "Unpublish/archive transitions ship in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
+        contentType: "blog_post",
+        summary: "Posts, drafts, publishing, and long-form writing.",
+      }).actions,
+      ...["publish", "unpublish"].map(
+        (name): CliActionDescriptor => ({
+          name,
+          verb: "run",
+          mode: "write",
+          method: "POST",
+          outputKind: "record",
+          state: "available",
+          requiresId: true,
+          requiresVersion: true,
+        }),
+      ),
     ],
-  ),
+  },
   plannedResource(
     "portfolio",
     "portfolio",
