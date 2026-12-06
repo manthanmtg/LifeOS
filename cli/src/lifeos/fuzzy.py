@@ -65,6 +65,14 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("income", "earnings", "expense only"),
     ),
     FuzzyCommand(
+        "lifeos list expenses --filter account <ACCOUNT>",
+        ("filter by account", "upi", "credit card", "debit card", "cash"),
+    ),
+    FuzzyCommand(
+        'lifeos list expenses --filter search "<TEXT>"',
+        ("search expenses", "find merchant", "find description", "find tag"),
+    ),
+    FuzzyCommand(
         "lifeos run expenses defaults",
         (
             "get categories",
@@ -101,7 +109,7 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
     ),
     FuzzyCommand("lifeos run expenses settings-get", ("settings", "view config", "full settings")),
     FuzzyCommand(
-        "lifeos run expenses settings-update --input <FILE>",
+        "lifeos run expenses settings-update --version <VERSION> --input <FILE>",
         ("edit settings", "manage categories", "change currency"),
     ),
     FuzzyCommand(

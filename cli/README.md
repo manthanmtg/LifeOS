@@ -101,7 +101,7 @@ Never pass a token as a command-line argument. `auth login --token-stdin` accept
 lifeos modules --format json
 lifeos describe expenses
 lifeos create expenses --amount 180 --currency INR --description "Lunch" --category Food --date 2026-12-05
-lifeos list expenses --from 2026-12-01 --to 2027-01-01 --format json
+lifeos list expenses --filter from 2026-12-01 --filter to 2027-01-01 --format json
 lifeos get expenses "$expense_id"
 lifeos update expenses "$expense_id" --category Dining --version "$version"
 lifeos delete expenses "$expense_id" --version "$version" --yes
@@ -270,6 +270,8 @@ Human-readable tables go to a terminal; JSON goes to stdout when piped or when `
 - **Exit 6** — the record changed since you observed it. `get` the current record and retry.
 - **Exit 7 on a known action** — the action is planned (see `describe`) or requires the browser; the reason and UI path are printed.
 - **Keyring unavailable** — the CLI never falls back to plaintext; use `LIFEOS_SERVER` + `LIFEOS_TOKEN` from your secret manager.
+
+`expenses` supports `list` and `run expenses export` filters `category`, `type` (`income`/`expense`), `currency`, `account` (`Cash`, `Debit Card`, `Credit Card`, `Bank Transfer`, `UPI`, `Other`), `from`/`to` (`YYYY-MM-DD`, inclusive `from` / exclusive `to`), and `search` (case-insensitive substring across description, merchant, category, subcategory, and tags).
 
 ### People
 

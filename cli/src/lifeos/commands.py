@@ -562,6 +562,9 @@ def cmd_describe(args, client) -> int:
             )
         if action.get("inputSchema"):
             sys.stdout.write("    input: JSON object (see --input FILE)\n")
+        if action.get("verb") in ("create", "update") and entry.get("name") in RESOURCE_FLAG_MAP:
+            flag_names = ", ".join(RESOURCE_FLAG_MAP[entry["name"]].keys())
+            sys.stdout.write(f"    flags: {flag_names}\n")
         for example in action.get("examples") or []:
             sys.stdout.write(f"    example: {example.get('command')}\n")
     return 0

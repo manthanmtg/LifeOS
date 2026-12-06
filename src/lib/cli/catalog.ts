@@ -339,6 +339,19 @@ const expensesResource: CliResourceDescriptor = {
           type: "string",
         },
         {
+          name: "account",
+          description: "Payment account",
+          type: "enum",
+          values: [
+            "Cash",
+            "Debit Card",
+            "Credit Card",
+            "Bank Transfer",
+            "UPI",
+            "Other",
+          ],
+        },
+        {
           name: "from",
           description: "Inclusive UTC date lower bound (YYYY-MM-DD)",
           type: "date",
@@ -348,12 +361,18 @@ const expensesResource: CliResourceDescriptor = {
           description: "Exclusive UTC date upper bound (YYYY-MM-DD)",
           type: "date",
         },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across description, merchant, category, subcategory, and tags",
+          type: "string",
+        },
       ],
       examples: [
         {
           title: "List December entries",
           command:
-            "lifeos list expenses --from 2026-12-01 --to 2027-01-01 --format json",
+            "lifeos list expenses --filter from 2026-12-01 --filter to 2027-01-01 --format json",
           response: {
             success: true,
             data: [
@@ -425,6 +444,13 @@ const expensesResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchemaSafe(ExpenseUpdateInputSchema),
+      examples: [
+        {
+          title: "Update an expense category",
+          command:
+            'lifeos update expenses "$expense_id" --version "$version" --category Dining',
+        },
+      ],
     },
     {
       name: "delete",
@@ -435,6 +461,13 @@ const expensesResource: CliResourceDescriptor = {
       requiresVersion: true,
       outputKind: "value",
       state: "available",
+      examples: [
+        {
+          title: "Delete an expense",
+          command:
+            'lifeos delete expenses "$expense_id" --version "$version" --yes',
+        },
+      ],
     },
     {
       name: "list-schedules",
@@ -443,6 +476,12 @@ const expensesResource: CliResourceDescriptor = {
       method: "POST",
       outputKind: "record",
       state: "available",
+      examples: [
+        {
+          title: "List recurring expense schedules",
+          command: "lifeos run expenses list-schedules --format json",
+        },
+      ],
     },
     {
       name: "create-schedule",
@@ -452,6 +491,12 @@ const expensesResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchemaSafe(ExpenseScheduleInputSchema),
+      examples: [
+        {
+          title: "Create a recurring expense schedule",
+          command: "lifeos run expenses create-schedule --input schedule.json",
+        },
+      ],
     },
     {
       name: "update-schedule",
@@ -463,6 +508,13 @@ const expensesResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchemaSafe(ExpenseScheduleInputSchema),
+      examples: [
+        {
+          title: "Update or pause a recurring schedule",
+          command:
+            'lifeos run expenses update-schedule "$schedule_id" --version "$version" --input schedule.json',
+        },
+      ],
     },
     {
       name: "post-recurring",
@@ -486,6 +538,12 @@ const expensesResource: CliResourceDescriptor = {
       method: "POST",
       outputKind: "record",
       state: "available",
+      examples: [
+        {
+          title: "Inspect default currency, account, and categories",
+          command: "lifeos run expenses defaults --format json",
+        },
+      ],
     },
     {
       name: "summary",
@@ -495,6 +553,13 @@ const expensesResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchemaSafe(ExpenseSummaryInputSchema),
+      examples: [
+        {
+          title: "Summarize one billing month by currency",
+          command:
+            'lifeos run expenses summary --input \'{"month":"2026-12"}\' --format json',
+        },
+      ],
     },
     {
       name: "export",
@@ -521,6 +586,19 @@ const expensesResource: CliResourceDescriptor = {
           type: "string",
         },
         {
+          name: "account",
+          description: "Payment account",
+          type: "enum",
+          values: [
+            "Cash",
+            "Debit Card",
+            "Credit Card",
+            "Bank Transfer",
+            "UPI",
+            "Other",
+          ],
+        },
+        {
           name: "from",
           description: "Inclusive UTC date lower bound (YYYY-MM-DD)",
           type: "date",
@@ -529,6 +607,12 @@ const expensesResource: CliResourceDescriptor = {
           name: "to",
           description: "Exclusive UTC date upper bound (YYYY-MM-DD)",
           type: "date",
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across description, merchant, category, subcategory, and tags",
+          type: "string",
         },
       ],
       examples: [
@@ -569,6 +653,12 @@ const expensesResource: CliResourceDescriptor = {
         "settings.defaultCurrency",
         "settings.defaultAccount",
         "settings.monthStartDay",
+      ],
+      examples: [
+        {
+          title: "Fetch expense budgets, defaults, and categories",
+          command: "lifeos run expenses settings-get --format json",
+        },
       ],
     },
     {

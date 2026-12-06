@@ -162,7 +162,13 @@ lifetimeDays}`; 409 on duplicate name or the 10-token cap). The plaintext
 - `generationId` in CLI-facing responses is the per-token id (backwards
   compatible with the old rotation contract).
 
-## Expenses schedules
+## Expenses filters & schedules
+
+`expenses` `list` and `run expenses export` support `category`, `type`
+(`income`/`expense`), `currency`, `account` (`Cash`, `Debit Card`, `Credit Card`,
+`Bank Transfer`, `UPI`, `Other`), `from`/`to` (`YYYY-MM-DD`, inclusive `from`
+and exclusive `to`), and `search` (case-insensitive substring across
+description, merchant, category, subcategory, and tags).
 
 The `expenses` resource exposes schedules owned by the Expenses ledger.
 

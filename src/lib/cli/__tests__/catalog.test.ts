@@ -163,6 +163,28 @@ describe("cli catalog", () => {
     ]) {
       expect(columns).toContain(`payload.${name}`);
     }
+    expect(list?.filters?.map((f) => f.name)).toEqual([
+      "category",
+      "type",
+      "currency",
+      "account",
+      "from",
+      "to",
+      "search",
+    ]);
+    expect(list?.examples?.[0]?.command).toContain("--filter from");
+    expect(list?.examples?.[0]?.command).not.toContain(" --from ");
+    expect(
+      getCliAction("expenses", "export")?.filters?.map((f) => f.name),
+    ).toEqual([
+      "category",
+      "type",
+      "currency",
+      "account",
+      "from",
+      "to",
+      "search",
+    ]);
     const settings = getCliAction("expenses", "settings-get");
     expect(settings?.tableColumns).toContain("settings.monthlyBudget");
 

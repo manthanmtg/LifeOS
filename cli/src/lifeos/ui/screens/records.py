@@ -387,7 +387,7 @@ class RecordsScreen(Screen):
         if not result:
             return
         action, record = result
-        if action.get("inputSchema"):
+        if _action_needs_form(action):
             from .form import FormScreen
 
             self.app.push_screen(
@@ -448,12 +448,19 @@ class RecordsScreen(Screen):
             for key, value in list(data.items())[:3]:
                 if value in (None, "") or key == "id" or key.endswith("_id"):
                     continue
-                text = human_value(key, value)
+                if isinstance(value, list):
+                    text = f"{len(value)} item(s)"
+                elif isinstance(value, dict):
+                    text = payload_preview(value)
+                else:
+                    text = human_value(key, value)
                 parts.append(f"{human_label(key)}: {text[:40]}")
             summary = "; ".join(parts) or "done"
         self.app.notify(
             f"{action.get('name')}: {summary}", title="result", timeout=8
         )
+        if action.get("mode") == "write":
+            self.reload()
 
 
 class FilterModal(ModalScreen):
@@ -640,6 +647,19 @@ def _generic_cells(record: dict[str, Any], columns: list[str]) -> list[str]:
     return cells
 
 
+def _action_needs_form(action: dict[str, Any]) -> bool:
+    schema = action.get("inputSchema")
+    if not isinstance(schema, dict):
+        return False
+    if (
+        schema.get("additionalProperties") is False
+        and not schema.get("properties")
+        and not schema.get("required")
+    ):
+        return False
+    return bool(schema)
+
+
 def _action_label(action: dict[str, Any]) -> Text:
     """One ActionsModal row: the action name plus its catalog example title
     (when the catalog ships one) instead of a bare machine name."""
@@ -651,6 +671,6 @@ def _action_label(action: dict[str, Any]) -> Text:
         summary = str(examples[0].get("title") or "")
     if summary:
         label.append(f"\n    {summary}", style="dim")
-    elif action.get("inputSchema"):
+    elif _action_needs_form(action):
         label.append(" (needs a form)", style="dim")
     return label

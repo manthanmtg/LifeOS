@@ -22,6 +22,7 @@ import {
   conditionFilter,
   contentIdValid,
   decodeCursor,
+  encodeCursor,
   fetchContentPage,
   filterFingerprint,
   parseLimit,
@@ -31,6 +32,7 @@ import {
   subdocumentVersion,
   versionFormatValid,
   type ContentRecord,
+  type CursorPayload,
 } from "@/lib/cli/version";
 import {
   ExpenseCreateInputSchema,
@@ -150,13 +152,100 @@ function requireExpense(record: ContentRecord | null): ContentRecord {
   return record;
 }
 
+const EXPENSE_ACCOUNTS = [
+  "Cash",
+  "Debit Card",
+  "Credit Card",
+  "Bank Transfer",
+  "UPI",
+  "Other",
+] as const;
+
+function docIdString(rawId: unknown): string {
+  if (typeof rawId === "string") return rawId;
+  if (rawId instanceof ObjectId) return rawId.toHexString();
+  if (
+    typeof rawId === "object" &&
+    rawId !== null &&
+    "buffer" in rawId &&
+    (rawId as { buffer: unknown }).buffer instanceof Uint8Array
+  ) {
+    return new ObjectId((rawId as { buffer: Uint8Array }).buffer).toHexString();
+  }
+  return String(rawId);
+}
+
+function withNormalizedId(record: ContentRecord): ContentRecord {
+  const idStr = docIdString(record._id);
+  return contentIdValid(idStr)
+    ? { ...record, _id: new ObjectId(idStr) }
+    : record;
+}
+
+function matchesExpenseSearch(record: ContentRecord, needle: string): boolean {
+  const payload = (record.payload ?? {}) as Record<string, unknown>;
+  const fields: unknown[] = [
+    payload.description,
+    payload.merchant,
+    payload.category,
+    payload.subcategory,
+  ];
+  if (Array.isArray(payload.tags)) {
+    fields.push(...payload.tags);
+  }
+  return fields.some(
+    (field) =>
+      typeof field === "string" &&
+      field.toLocaleLowerCase("en-US").includes(needle),
+  );
+}
+
+function paginateExpenseMatches(
+  records: ContentRecord[],
+  options: {
+    limit: number;
+    cursor?: CursorPayload;
+    fingerprint: string;
+  },
+) {
+  const sorted = [...records]
+    .map(withNormalizedId)
+    .sort((a, b) => docIdString(b._id).localeCompare(docIdString(a._id)));
+  const afterCursor = options.cursor
+    ? sorted.filter((record) => docIdString(record._id) < options.cursor!.k)
+    : sorted;
+  const page = afterCursor.slice(0, options.limit);
+  const hasMore = afterCursor.length > options.limit;
+  const nextCursor =
+    hasMore && page.length > 0
+      ? encodeCursor({
+          v: 1,
+          r: "expenses",
+          k: docIdString(page[page.length - 1]._id),
+          f: options.fingerprint,
+        })
+      : null;
+  return {
+    data: page.map(projectRecord),
+    nextCursor,
+  };
+}
+
 /** Shared expense list filters (list and export). */
 function parseExpenseFilters(query: URLSearchParams): {
   filters: Record<string, string>;
   extraFilter: Record<string, unknown>;
 } {
   const filters: Record<string, string> = {};
-  for (const key of ["category", "type", "currency", "from", "to"]) {
+  for (const key of [
+    "category",
+    "type",
+    "currency",
+    "account",
+    "from",
+    "to",
+    "search",
+  ]) {
     const value = query.get(key);
     if (value !== null && value !== "") filters[key] = value;
   }
@@ -166,8 +255,10 @@ function parseExpenseFilters(query: URLSearchParams): {
         "category",
         "type",
         "currency",
+        "account",
         "from",
         "to",
+        "search",
         "cursor",
         "limit",
         "id",
@@ -181,6 +272,16 @@ function parseExpenseFilters(query: URLSearchParams): {
   }
   if (filters.type && !["income", "expense"].includes(filters.type)) {
     throw CliErrors.invalidInput('type must be "income" or "expense".');
+  }
+  if (
+    filters.account &&
+    !EXPENSE_ACCOUNTS.includes(
+      filters.account as (typeof EXPENSE_ACCOUNTS)[number],
+    )
+  ) {
+    throw CliErrors.invalidInput(
+      `account must be one of: ${EXPENSE_ACCOUNTS.join(", ")}.`,
+    );
   }
   if (filters.from && !/^\d{4}-\d{2}-\d{2}$/.test(filters.from)) {
     throw CliErrors.invalidInput("from must be YYYY-MM-DD.");
@@ -198,6 +299,7 @@ function parseExpenseFilters(query: URLSearchParams): {
   if (filters.category) extraFilter["payload.category"] = filters.category;
   if (filters.type) extraFilter["payload.type"] = filters.type;
   if (filters.currency) extraFilter["payload.currency"] = filters.currency;
+  if (filters.account) extraFilter["payload.account"] = filters.account;
   const dateRange: Record<string, unknown> = {};
   if (filters.from) {
     dateRange.$gte = `${filters.from}T00:00:00.000Z`;
@@ -269,6 +371,17 @@ export function createExpensesAdapter() {
             fingerprint,
           )
         : undefined;
+      if (filters.search) {
+        const needle = filters.search.trim().toLocaleLowerCase("en-US");
+        const all = (await ctx.db
+          .collection<ContentRecord>("content")
+          .find({ module_type: EXPENSE_TYPE, ...extraFilter })
+          .toArray()) as ContentRecord[];
+        const matched = all.filter((record) =>
+          matchesExpenseSearch(record, needle),
+        );
+        return paginateExpenseMatches(matched, { limit, cursor, fingerprint });
+      }
       const { records, nextCursor } = await fetchContentPage(ctx.db, {
         resource: "expenses",
         moduleType: EXPENSE_TYPE,
@@ -277,7 +390,10 @@ export function createExpensesAdapter() {
         fingerprint,
         extraFilter,
       });
-      return { data: records.map(projectRecord), nextCursor };
+      return {
+        data: records.map((record) => projectRecord(withNormalizedId(record))),
+        nextCursor,
+      };
     },
 
     async get(ctx: ExpensesActionContext) {
@@ -603,13 +719,24 @@ export function createExpensesAdapter() {
     /** Read-mode CSV export over the same filters as list (documented cap). */
     async export(ctx: ExpensesActionContext) {
       const EXPORT_ROW_CAP = 5000;
-      const { extraFilter } = parseExpenseFilters(ctx.query);
-      const records = (await ctx.db
+      const { filters, extraFilter } = parseExpenseFilters(ctx.query);
+      const cursor = ctx.db
         .collection("content")
         .find({ module_type: EXPENSE_TYPE, ...extraFilter })
-        .sort([["_id", -1 as const]])
-        .limit(EXPORT_ROW_CAP + 1)
-        .toArray()) as ContentRecord[];
+        .sort([["_id", -1 as const]]);
+      const fetched = (
+        filters.search
+          ? await cursor.toArray()
+          : await cursor.limit(EXPORT_ROW_CAP + 1).toArray()
+      ) as ContentRecord[];
+      const records = filters.search
+        ? fetched.filter((record) =>
+            matchesExpenseSearch(
+              record,
+              filters.search.trim().toLocaleLowerCase("en-US"),
+            ),
+          )
+        : fetched;
 
       if (records.length > EXPORT_ROW_CAP) {
         throw CliErrors.invalidInput(
@@ -619,7 +746,7 @@ export function createExpensesAdapter() {
       }
 
       const expenses = records.map((record) => ({
-        _id: String(record._id),
+        _id: docIdString(record._id),
         payload: record.payload as never,
         created_at: record.created_at,
       }));

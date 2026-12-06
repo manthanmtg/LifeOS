@@ -140,6 +140,63 @@ describe("expenses adapter", () => {
       expect(result.data).toHaveLength(1);
       expect((result.data as any[])[0].payload.currency).toBe("USD");
     });
+
+    it("filters by account and case-insensitive search across fields and tags", async () => {
+      const metro = seedExpense({
+        account: "UPI",
+        description: "Metro pass",
+        merchant: "BMRCL",
+        category: "Transport",
+        tags: ["commute"],
+      });
+      const cafe = seedExpense({
+        account: "Credit Card",
+        description: "Espresso",
+        merchant: "Blue Tokai",
+        category: "Food",
+        subcategory: "Cafe",
+        tags: ["coffee"],
+      });
+      content.docs.push(
+        { ...metro.record, _id: "6933a2f4c1b2e8f9a0b3c4d7" },
+        { ...cafe.record, _id: "6933a2f4c1b2e8f9a0b3c4d8" },
+      );
+
+      const byAccount = await adapter.list({
+        db,
+        query: new URLSearchParams("account=UPI"),
+        body: null,
+      });
+      expect((byAccount.data as any[]).map((r) => r.id)).toEqual([
+        "6933a2f4c1b2e8f9a0b3c4d7",
+      ]);
+
+      const byMerchant = await adapter.list({
+        db,
+        query: new URLSearchParams("search=tokai"),
+        body: null,
+      });
+      expect((byMerchant.data as any[]).map((r) => r.id)).toEqual([
+        "6933a2f4c1b2e8f9a0b3c4d8",
+      ]);
+
+      const byTag = await adapter.list({
+        db,
+        query: new URLSearchParams("search=commute"),
+        body: null,
+      });
+      expect((byTag.data as any[]).map((r) => r.id)).toEqual([
+        "6933a2f4c1b2e8f9a0b3c4d7",
+      ]);
+
+      await expect(
+        adapter.list({
+          db,
+          query: new URLSearchParams("account=Bitcoin"),
+          body: null,
+        }),
+      ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
+    });
   });
 
   describe("create", () => {

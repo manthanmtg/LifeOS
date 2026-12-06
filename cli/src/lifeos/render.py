@@ -177,6 +177,12 @@ def rich_describe(
             details.append("filters: " + ", ".join(filters))
         if action.get("inputSchema"):
             details.append("input: JSON object (--input FILE)")
+        if action.get("verb") in ("create", "update"):
+            from .commands import RESOURCE_FLAG_MAP
+
+            flag_map = RESOURCE_FLAG_MAP.get(str(entry.get("name") or ""))
+            if flag_map:
+                details.append("flags: " + ", ".join(flag_map.keys()))
         if action.get("reason"):
             details.append("reason: " + str(action["reason"]))
         if action.get("uiHint"):
