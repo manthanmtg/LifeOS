@@ -124,6 +124,31 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos run expenses post-recurring",
         ("recurring", "post schedules", "run subscriptions now"),
     ),
+    FuzzyCommand("lifeos list wishlist", ("wishlists", "show lists", "gift lists")),
+    FuzzyCommand(
+        'lifeos create wishlist --title "<TEXT>" --currency <CURRENCY>',
+        ("new wishlist", "create list", "add wishlist"),
+    ),
+    FuzzyCommand(
+        "lifeos list wishlist.items --filter status wanted",
+        ("wishes", "wishlist items", "show wishes", "gifts"),
+    ),
+    FuzzyCommand(
+        'lifeos create wishlist.items --title "<TEXT>" --price <AMOUNT> --currency <CURRENCY> --priority <PRIORITY>',
+        ("add wish", "new wish", "save item", "gift idea"),
+    ),
+    FuzzyCommand(
+        "lifeos run wishlist.items mark-purchased <ID> --version <VERSION>",
+        ("buy wish", "bought", "mark bought", "purchased"),
+    ),
+    FuzzyCommand(
+        "lifeos run wishlist.items move <ID> --version <VERSION> --input <FILE>",
+        ("move wish", "change list", "reassign wish"),
+    ),
+    FuzzyCommand(
+        "lifeos run wishlist summary",
+        ("wishlist totals", "budget remaining", "wishlist overview"),
+    ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
     FuzzyCommand("lifeos tui", ("dashboard", "interactive", "browse app")),
 )

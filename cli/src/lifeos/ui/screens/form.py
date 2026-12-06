@@ -19,7 +19,12 @@ from textual.containers import VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Footer, Header, Input, Label, Static, TextArea
 
-from ...commands import RESOURCE_FLAG_MAP, parse_decimal_amount
+from ...commands import (
+    RESOURCE_FLAG_MAP,
+    parse_bool_flag,
+    parse_decimal_amount,
+    parse_nonneg_number,
+)
 from ...errors import CompatibilityError, ServerError, TransportError
 from ...errors import LocalError as LocalCliError
 from ..data import mutate, run_action
@@ -114,11 +119,13 @@ class FormScreen(Screen):
         if self.flag_map:
             with VerticalScroll(id="form-fields"):
                 for _spec_flag, (field, kind) in self.flag_map.items():
-                    if kind == "number":
+                    if kind in ("number", "nonneg-number"):
                         hint = "(number)"
+                    elif kind == "boolean":
+                        hint = "(true/false)"
                     elif kind == "repeat-string":
                         hint = "(comma separated)"
-                    elif field == "date":
+                    elif field in ("date", "target_date"):
                         hint = "(YYYY-MM-DD)"
                     else:
                         hint = ""
@@ -177,7 +184,17 @@ class FormScreen(Screen):
         if kind == "number":
             try:
                 return parse_decimal_amount(text) == float(original)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, LocalCliError):
+                return False
+        if kind == "nonneg-number":
+            try:
+                return parse_nonneg_number(text) == float(original)
+            except (ValueError, TypeError, LocalCliError):
+                return False
+        if kind == "boolean":
+            try:
+                return parse_bool_flag(text) is bool(original)
+            except LocalCliError:
                 return False
         return text == str(original)
 
@@ -230,6 +247,10 @@ class FormScreen(Screen):
                     values[field] = [part.strip() for part in text.split(",") if part.strip()]
                 elif kind == "number":
                     values[field] = parse_decimal_amount(text)
+                elif kind == "nonneg-number":
+                    values[field] = parse_nonneg_number(text)
+                elif kind == "boolean":
+                    values[field] = parse_bool_flag(text)
                 else:
                     values[field] = text
             if self.mode == "update" and not values:

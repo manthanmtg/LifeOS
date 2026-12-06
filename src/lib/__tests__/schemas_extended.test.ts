@@ -25,6 +25,8 @@ describe("SchemaRegistry and Constants", () => {
       "person",
       "vehicle",
       "maintenance_task",
+      "wishlist_list",
+      "wishlist_item",
     ];
 
     expectedSchemas.forEach((key) => {

@@ -105,9 +105,9 @@ describe("native expense schedules", () => {
   it("carries the schedule's subcategory into posted ledger entries", async () => {
     const { db, posted } = fixture({ subcategory: "Internet" });
     await postRecurringExpenses(db, new Date("2026-03-31T12:00:00Z"));
-    const payloads = [...posted.values()].map(({ payload }) => payload) as Array<
-      Record<string, unknown>
-    >;
+    const payloads = [...posted.values()].map(
+      ({ payload }) => payload,
+    ) as Array<Record<string, unknown>>;
     expect(payloads.length).toBeGreaterThan(0);
     for (const payload of payloads) {
       expect(payload.subcategory).toBe("Internet");

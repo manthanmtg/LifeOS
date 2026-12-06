@@ -1,6 +1,16 @@
 import { HabitCheckInSchema, HabitSettingsSchema } from "./adapters/habits";
 import { CompassMoveSchema } from "./adapters/compass";
 import { WhiteboardVisibilitySchema } from "./adapters/whiteboard";
+import {
+  WishlistItemCreateInputSchema,
+  WishlistItemUpdateInputSchema,
+  WishlistListCreateInputSchema,
+  WishlistListUpdateInputSchema,
+  WishlistMarkPurchasedInputSchema,
+  WishlistMoveInputSchema,
+  WishlistSettingsInputSchema,
+  WishlistSummaryInputSchema,
+} from "./adapters/wishlist";
 /**
  * CLI catalog (v1) — the machine-readable coverage table from `cli_plan/coverage.md`.
  *
@@ -1337,6 +1347,296 @@ export const cliResources: CliResourceDescriptor[] = [
     ],
   ),
   warrantyResource,
+  {
+    name: "wishlist",
+    owner: "wishlist",
+    contentType: "wishlist_list",
+    summary:
+      "Named wishlists with occasions, target dates, and optional budgets.",
+    actions: [
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.title",
+          "payload.occasion",
+          "payload.budget",
+          "payload.currency",
+          "payload.target_date",
+          "payload.is_archived",
+        ],
+        filters: [
+          {
+            name: "archived",
+            description: "Filter by archive state",
+            type: "enum",
+            values: ["true", "false"],
+          },
+          {
+            name: "occasion",
+            description: "Exact occasion match",
+            type: "string",
+          },
+          {
+            name: "currency",
+            description: "Exact 3-letter currency code",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "List active wishlists",
+            command:
+              "lifeos list wishlist --filter archived false --format json",
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(WishlistListCreateInputSchema),
+        examples: [
+          {
+            title: "Create a wishlist",
+            command:
+              'lifeos create wishlist --title "Desk Setup" --budget 1500 --currency USD',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(WishlistListUpdateInputSchema),
+      },
+      {
+        name: "delete",
+        verb: "delete",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "value",
+        state: "available",
+      },
+      {
+        name: "summary",
+        verb: "run",
+        mode: "read",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(WishlistSummaryInputSchema),
+        examples: [
+          {
+            title: "Summarize all wishlists",
+            command: "lifeos run wishlist summary --format json",
+          },
+        ],
+      },
+      {
+        name: "settings-get",
+        verb: "run",
+        mode: "read",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        tableColumns: [
+          "settings.defaultCurrency",
+          "settings.numberFormat",
+          "settings.categories",
+        ],
+      },
+      {
+        name: "settings-update",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(WishlistSettingsInputSchema),
+      },
+    ],
+  },
+  {
+    name: "wishlist.items",
+    owner: "wishlist",
+    contentType: "wishlist_item",
+    summary:
+      "Individual wishlist items with prices, priorities, links, and list assignments.",
+    actions: [
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.title",
+          "payload.status",
+          "payload.priority",
+          "payload.price",
+          "payload.target_price",
+          "payload.currency",
+          "payload.store",
+        ],
+        filters: [
+          {
+            name: "list_id",
+            description: "Exact wishlist id",
+            type: "string",
+          },
+          {
+            name: "status",
+            description: "Item status",
+            type: "enum",
+            values: ["wanted", "saved", "purchased", "archived"],
+          },
+          {
+            name: "priority",
+            description: "Item priority",
+            type: "enum",
+            values: ["low", "medium", "high", "must_have"],
+          },
+          {
+            name: "category",
+            description: "Exact category match",
+            type: "string",
+          },
+          {
+            name: "currency",
+            description: "Exact 3-letter currency code",
+            type: "string",
+          },
+          {
+            name: "recipient",
+            description: "Exact recipient match",
+            type: "string",
+          },
+          {
+            name: "store",
+            description: "Exact store match",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "List active high-priority wishes",
+            command:
+              "lifeos list wishlist.items --filter status wanted --filter priority must_have --format json",
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(WishlistItemCreateInputSchema),
+        examples: [
+          {
+            title: "Add a wishlist item",
+            command:
+              'lifeos create wishlist.items --title "Split Keyboard" --price 280 --currency USD --priority high --category Tech',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(WishlistItemUpdateInputSchema),
+      },
+      {
+        name: "delete",
+        verb: "delete",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "value",
+        state: "available",
+      },
+      {
+        name: "mark-purchased",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(WishlistMarkPurchasedInputSchema),
+        examples: [
+          {
+            title: "Mark a wish as purchased",
+            command:
+              'lifeos run wishlist.items mark-purchased "$item_id" --version "$version"',
+          },
+        ],
+      },
+      {
+        name: "move",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(WishlistMoveInputSchema),
+        examples: [
+          {
+            title: "Move a wish to another list",
+            command:
+              'lifeos run wishlist.items move "$item_id" --version "$version" --input move.json',
+          },
+        ],
+      },
+    ],
+  },
   {
     ...contentResource({
       resource: "blog",

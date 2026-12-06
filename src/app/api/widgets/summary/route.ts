@@ -31,6 +31,12 @@ import {
 import type { EmiLoan } from "@/modules/emi-tracker/types";
 import { calculateQuickStats } from "@/modules/emi-tracker/lib/emi-utils";
 import { buildWarrantySummary } from "@/lib/warranty/coverage";
+import {
+  PRIORITY_RANK,
+  type WishlistPriority,
+  type WishlistStatus,
+} from "@/modules/wishlist/types";
+import { isActiveStatus } from "@/modules/wishlist/helpers";
 
 // --- Types for local use ---
 type VehiclePayload = z.infer<typeof VehicleSchema>;
@@ -126,6 +132,121 @@ export async function GET(request: Request) {
         currencies_in_use: new Set(
           activeSpaces.map((space) => space.payload.currency),
         ).size,
+      });
+    }
+
+    if (module_type === "wishlist_list") {
+      const [listDocs, itemDocs] = await Promise.all([
+        contentColl
+          .find(
+            { module_type: "wishlist_list" },
+            {
+              projection: {
+                "payload.title": 1,
+                "payload.is_archived": 1,
+              },
+            },
+          )
+          .toArray() as Promise<
+          ContentDocument<{ title?: string; is_archived?: boolean }>[]
+        >,
+        contentColl
+          .find(
+            { module_type: "wishlist_item" },
+            {
+              projection: {
+                created_at: 1,
+                "payload.list_id": 1,
+                "payload.title": 1,
+                "payload.status": 1,
+                "payload.priority": 1,
+                "payload.price": 1,
+                "payload.currency": 1,
+              },
+            },
+          )
+          .toArray() as Promise<
+          ContentDocument<{
+            list_id?: string;
+            title: string;
+            status?: WishlistStatus;
+            priority?: WishlistPriority;
+            price?: number;
+            currency?: string;
+          }>[]
+        >,
+      ]);
+
+      const listTitles = new Map<string, string>();
+      let listCount = 0;
+      for (const list of listDocs) {
+        listTitles.set(String(list._id), list.payload.title || "Untitled");
+        if (!list.payload.is_archived) {
+          listCount += 1;
+        }
+      }
+
+      let activeCount = 0;
+      let mustHaveCount = 0;
+      let purchasedCount = 0;
+      let topCandidate: {
+        title: string;
+        price?: number;
+        currency?: string;
+        priority: WishlistPriority;
+        listTitle?: string;
+        createdAt: number;
+      } | null = null;
+
+      for (const item of itemDocs) {
+        const status: WishlistStatus = item.payload.status ?? "wanted";
+        const priority: WishlistPriority = item.payload.priority ?? "medium";
+
+        if (status === "purchased") {
+          purchasedCount += 1;
+          continue;
+        }
+        if (!isActiveStatus(status)) continue;
+
+        activeCount += 1;
+        if (priority === "must_have" || priority === "high") {
+          mustHaveCount += 1;
+        }
+
+        const createdAt = Date.parse(item.created_at || "") || 0;
+        if (
+          !topCandidate ||
+          PRIORITY_RANK[priority] < PRIORITY_RANK[topCandidate.priority] ||
+          (PRIORITY_RANK[priority] === PRIORITY_RANK[topCandidate.priority] &&
+            createdAt > topCandidate.createdAt)
+        ) {
+          topCandidate = {
+            title: item.payload.title,
+            price: item.payload.price,
+            currency: item.payload.currency,
+            priority,
+            listTitle: item.payload.list_id
+              ? listTitles.get(item.payload.list_id)
+              : undefined,
+            createdAt,
+          };
+        }
+      }
+
+      return ApiSuccess({
+        listCount,
+        activeCount,
+        mustHaveCount,
+        purchasedCount,
+        topPriority: topCandidate
+          ? {
+              title: topCandidate.title,
+              price: topCandidate.price ?? null,
+              currency: topCandidate.currency ?? "USD",
+              priority: topCandidate.priority,
+              listTitle: topCandidate.listTitle ?? null,
+            }
+          : null,
       });
     }
 

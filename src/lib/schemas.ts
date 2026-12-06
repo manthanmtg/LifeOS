@@ -1793,6 +1793,50 @@ const BingeItemSchema = z.object({
   total_seasons: z.number().int().min(1).max(999).optional(),
 });
 
+// --- 24. WISHLIST ---
+export const WishlistListSchema = z.object({
+  title: z.string().trim().min(1, "List title is required").max(120),
+  description: z.string().trim().max(500).optional(),
+  occasion: z.string().trim().max(80).optional(),
+  target_date: CalendarDateSchema.optional(),
+  budget: z.number().nonnegative("Budget cannot be negative").optional(),
+  currency: CurrencyCodeSchema.default("USD"),
+  is_archived: z.boolean().default(false),
+});
+
+export const WishlistItemSchema = z.object({
+  list_id: ObjectIdStringSchema.optional(),
+  title: z.string().trim().min(1, "Item title is required").max(200),
+  status: z
+    .enum(["wanted", "saved", "purchased", "archived"])
+    .default("wanted"),
+  priority: z.enum(["low", "medium", "high", "must_have"]).default("medium"),
+  category: z
+    .string()
+    .trim()
+    .min(1, "Category is required")
+    .max(80)
+    .default("General"),
+  price: z.number().nonnegative("Price cannot be negative").optional(),
+  target_price: z
+    .number()
+    .nonnegative("Target price cannot be negative")
+    .optional(),
+  currency: CurrencyCodeSchema.default("USD"),
+  purchased_price: z
+    .number()
+    .nonnegative("Purchased price cannot be negative")
+    .optional(),
+  purchased_at: IsoCalendarDateOrDateTimeSchema.optional(),
+  target_date: CalendarDateSchema.optional(),
+  url: z.string().trim().url("Must be a valid URL").max(2048).optional(),
+  image_url: z.string().trim().url("Must be a valid URL").max(2048).optional(),
+  store: z.string().trim().max(100).optional(),
+  recipient: z.string().trim().max(100).optional(),
+  tags: z.array(z.string().trim().min(1).max(50)).max(15).default([]),
+  notes: z.string().trim().max(2000).optional(),
+});
+
 export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   expense: ExpenseSchema,
   expense_space: ExpenseSpaceSchema,
@@ -1829,4 +1873,6 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   bill_folder: BillFolderSchema,
   warranty_item: WarrantyItemSchema,
   warranty_document: WarrantyDocumentSchema,
+  wishlist_list: WishlistListSchema,
+  wishlist_item: WishlistItemSchema,
 };

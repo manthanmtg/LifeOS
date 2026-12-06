@@ -2,6 +2,10 @@ import { createHabitsAdapter } from "./adapters/habits";
 import { createBlogAdapter } from "./adapters/blog";
 import { createCompassAdapter } from "./adapters/compass";
 import { createWhiteboardAdapter } from "./adapters/whiteboard";
+import {
+  createWishlistAdapter,
+  createWishlistItemAdapter,
+} from "./adapters/wishlist";
 /**
  * Guarded dispatcher for `/api/cli/v1` data operations.
  *
@@ -110,6 +114,8 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["whiteboard", createWhiteboardAdapter()],
     ["rain-tracker", createRainAdapter()],
     ["rain-tracker.entries", createRainEntryAdapter()],
+    ["wishlist", createWishlistAdapter()],
+    ["wishlist.items", createWishlistItemAdapter()],
   ] as const) {
     for (const [action, implementation] of Object.entries(adapter))
       handlers.set(`${resource}:${action}`, implementation as AdapterAction);

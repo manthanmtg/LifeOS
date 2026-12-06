@@ -44,6 +44,7 @@ import {
   WalletCards,
   HandCoins,
   ShieldCheck,
+  Gift,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -135,6 +136,7 @@ const IconMap: Record<string, LucideIcon> = {
   WalletCards,
   HandCoins,
   ShieldCheck,
+  Gift,
 };
 
 export const ADMIN_SIDEBAR_CACHE_KEY = "lifeos-admin-sidebar-order-v1";

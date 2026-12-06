@@ -246,4 +246,13 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
       "Track product coverage, uploaded documents, and service history.",
     tags: ["warranty", "devices", "appliances", "service", "documents"],
   },
+  wishlist: {
+    name: "Wishlist",
+    icon: "Gift",
+    defaultPublic: false,
+    contentType: "wishlist_list",
+    description:
+      "Organize multiple wishlists, planned purchases, target prices, and gift ideas.",
+    tags: ["wishlist", "gifts", "shopping", "purchases", "planning"],
+  },
 };

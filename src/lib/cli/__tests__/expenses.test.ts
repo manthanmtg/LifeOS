@@ -512,7 +512,11 @@ describe("expenses adapter", () => {
         db,
         query: new URLSearchParams(),
         body: {
-          input: { timezone: "Asia/Kolkata", trackIncome: false, trackBudgets: false },
+          input: {
+            timezone: "Asia/Kolkata",
+            trackIncome: false,
+            trackBudgets: false,
+          },
           version,
         },
       });
@@ -550,9 +554,7 @@ describe("expenses adapter", () => {
     });
 
     it("exposes timezone and the toggles in the capabilities input schema", () => {
-      const descriptor = cliResources.find(
-        ({ name }) => name === "expenses",
-      );
+      const descriptor = cliResources.find(({ name }) => name === "expenses");
       const action = descriptor?.actions.find(
         ({ name }) => name === "settings-update",
       );

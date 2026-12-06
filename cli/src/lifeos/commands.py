@@ -43,8 +43,40 @@ EXPENSE_FLAGS: dict[str, tuple[str, str]] = {
     "--tag": ("tags", "repeat-string"),
 }
 
+WISHLIST_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--description": ("description", "string"),
+    "--occasion": ("occasion", "string"),
+    "--target-date": ("target_date", "string"),
+    "--budget": ("budget", "nonneg-number"),
+    "--currency": ("currency", "string"),
+    "--archived": ("is_archived", "boolean"),
+}
+
+WISHLIST_ITEM_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--list-id": ("list_id", "string"),
+    "--status": ("status", "string"),
+    "--priority": ("priority", "string"),
+    "--category": ("category", "string"),
+    "--price": ("price", "nonneg-number"),
+    "--target-price": ("target_price", "nonneg-number"),
+    "--currency": ("currency", "string"),
+    "--purchased-price": ("purchased_price", "nonneg-number"),
+    "--purchased-at": ("purchased_at", "string"),
+    "--target-date": ("target_date", "string"),
+    "--url": ("url", "string"),
+    "--image-url": ("image_url", "string"),
+    "--store": ("store", "string"),
+    "--recipient": ("recipient", "string"),
+    "--notes": ("notes", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
+    "wishlist": WISHLIST_FLAGS,
+    "wishlist.items": WISHLIST_ITEM_FLAGS,
 }
 
 # Destructive grammar verbs.
@@ -70,6 +102,34 @@ def parse_decimal_amount(text: str) -> float:
     if result <= 0 or result in (float("inf"), float("-inf")):
         raise LocalError(2, "Amount must be a positive finite number.")
     return result
+
+
+def parse_nonneg_number(text: str) -> float:
+    """Parse CLI number text with Decimal and validate non-negative finiteness."""
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        value = Decimal(text.strip())
+    except InvalidOperation as error:
+        raise LocalError(2, f"Invalid number: {text!r}") from error
+    if not value.is_finite():
+        raise LocalError(2, f"Number must be finite: {text!r}")
+    if value < 0:
+        raise LocalError(2, "Number cannot be negative.")
+    result = float(value)
+    if result in (float("inf"), float("-inf")):
+        raise LocalError(2, "Number must be finite.")
+    return result
+
+
+def parse_bool_flag(text: str) -> bool:
+    """Parse CLI boolean text (`true`/`false`)."""
+    normalized = text.strip().lower()
+    if normalized in ("true", "1", "yes"):
+        return True
+    if normalized in ("false", "0", "no"):
+        return False
+    raise LocalError(2, f"Invalid boolean value: {text!r} (use true or false).")
 
 
 def load_input_object(spec: str | None) -> dict[str, Any] | None:
@@ -135,6 +195,14 @@ def build_input(
                 if len(values) != 1:
                     raise LocalError(2, f"{flag} must be given exactly once.")
                 typed[field] = parse_decimal_amount(values[0])
+            elif kind == "nonneg-number":
+                if len(values) != 1:
+                    raise LocalError(2, f"{flag} must be given exactly once.")
+                typed[field] = parse_nonneg_number(values[0])
+            elif kind == "boolean":
+                if len(values) != 1:
+                    raise LocalError(2, f"{flag} must be given exactly once.")
+                typed[field] = parse_bool_flag(values[0])
             else:
                 if len(values) != 1:
                     raise LocalError(2, f"{flag} must be given exactly once.")

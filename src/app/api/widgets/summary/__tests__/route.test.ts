@@ -788,6 +788,59 @@ describe("GET /api/widgets/summary", () => {
     );
   });
 
+  it("returns compact summary for wishlist_list module", async () => {
+    mockCollection()
+      .toArray.mockResolvedValueOnce([
+        { _id: "l1", payload: { title: "Desk Setup", is_archived: false } },
+        { _id: "l2", payload: { title: "Old", is_archived: true } },
+      ])
+      .mockResolvedValueOnce([
+        {
+          created_at: "2026-12-01T00:00:00.000Z",
+          payload: {
+            list_id: "l1",
+            title: "Split Keyboard",
+            status: "wanted",
+            priority: "must_have",
+            price: 280,
+            currency: "USD",
+          },
+        },
+        {
+          created_at: "2026-12-02T00:00:00.000Z",
+          payload: {
+            list_id: "l1",
+            title: "Desk Mat",
+            status: "purchased",
+            priority: "low",
+            price: 35,
+            currency: "USD",
+          },
+        },
+      ]);
+
+    const request = createRequest(
+      "http://localhost/api/widgets/summary?module_type=wishlist_list",
+    );
+    const response = await GET(request);
+
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(data).toEqual({
+      listCount: 1,
+      activeCount: 1,
+      mustHaveCount: 1,
+      purchasedCount: 1,
+      topPriority: {
+        title: "Split Keyboard",
+        price: 280,
+        currency: "USD",
+        priority: "must_have",
+        listTitle: "Desk Setup",
+      },
+    });
+  });
+
   it("returns 500 if database fails", async () => {
     vi.mocked(getDb).mockRejectedValue(new Error("DB Connection failed"));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});

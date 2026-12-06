@@ -93,11 +93,7 @@ export default function SchedulesTab({
         const fresh = await refresh();
         if (fresh) {
           const latest = fresh.find(({ id }) => record.id === id);
-          openEditor(
-            latest?.posting_pending
-              ? null
-              : (latest ?? null),
-          );
+          openEditor(latest?.posting_pending ? null : (latest ?? null));
           setError(
             latest?.posting_pending
               ? "This schedule has pending entries. Post due entries before editing it."
@@ -369,8 +365,9 @@ export default function SchedulesTab({
                       : "Paused"}{" "}
                   · {schedule.billing_cycle} · {schedule.next_date} ·{" "}
                   {schedule.category}
-                  {schedule.subcategory ? ` · ${schedule.subcategory}` : ""} ·{" "}
-                  {schedule.account}
+                  {schedule.subcategory
+                    ? ` · ${schedule.subcategory}`
+                    : ""} · {schedule.account}
                 </p>
               </div>
               <div className="flex items-center gap-3">

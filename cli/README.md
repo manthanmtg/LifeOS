@@ -150,7 +150,7 @@ Follow this order and nothing requires reading source code:
 - `lifeos describe RESOURCE [ACTION]`
 - `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
 - `lifeos get RESOURCE ID`
-- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, or `--input FILE|-` with a JSON object for any resource
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, and `wishlist.items`, or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
 - `lifeos tui` — interactive full-screen app (see below)
@@ -180,7 +180,7 @@ face, never a second permission path.
   pagination (`n` next, `p` previous).
 - **Detail** — every field of one record; `e` opens the edit form,
   `d` opens the delete confirmation.
-- **Forms** — typed fields for `expenses` (the same flag map the
+- **Forms** — typed fields for `expenses`, `wishlist`, and `wishlist.items` (the same flag map the
   classic grammar uses) and a JSON editor for generic resources;
   server validation errors render inline. Updates send only what you
   changed plus the observed `version`.
@@ -310,3 +310,17 @@ to preserve existing entries. Use `lifeos run compass move <ID> --version <versi
 with `{"status":"done"}` and the observed version to move a task between
 `backlog`, `in_progress`, `review`, and `done`. Writes use the same validation
 and optimistic concurrency protections as other content resources.
+
+### Wishlist
+
+Wishlist exposes two resources with both typed flags and `--input FILE|-` JSON support:
+
+- `wishlist` (`wishlist_list`) — named wishlists (`list`, `get`, `create`, `update`, `delete`), filterable by `archived`, `occasion`, and `currency`. Typed flags: `--title`, `--description`, `--occasion`, `--target-date`, `--budget`, `--currency`, `--archived`. Deleting a list detaches any linked items so they remain under unassigned wishes.
+- `wishlist.items` (`wishlist_item`) — individual wishes (`list`, `get`, `create`, `update`, `delete`), filterable by `list_id`, `status`, `priority`, `category`, `currency`, `recipient`, and `store`. Typed flags: `--title`, `--list-id`, `--status`, `--priority`, `--category`, `--price`, `--target-price`, `--currency`, `--purchased-price`, `--purchased-at`, `--target-date`, `--url`, `--image-url`, `--store`, `--recipient`, `--notes`, `--tag` (repeatable).
+
+Named actions:
+
+- `lifeos run wishlist summary` (optional `--input '{"list_id":"..."}'`) returns list counts, active/purchased metrics, estimated totals by currency, and list budget utilization.
+- `lifeos run wishlist settings-get` and `lifeos run wishlist settings-update --version <version> --input settings.json` manage `defaultCurrency`, `numberFormat`, and `categories`.
+- `lifeos run wishlist.items mark-purchased <ID> --version <version>` marks a wish `purchased` and records `purchased_at` (optional `purchased_price`).
+- `lifeos run wishlist.items move <ID> --version <version> --input '{"list_id":"..."}'` moves a wish to another list or unassigns it (`null`).

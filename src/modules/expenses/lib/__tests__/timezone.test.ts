@@ -24,9 +24,9 @@ describe("resolveTimeZone", () => {
     expect(resolveTimeZone({ timezone: "Mars/Olympus" })).toBe(
       systemTimeZone(),
     );
-    expect(
-      resolveTimeZone({ timezone: undefined as unknown as string }),
-    ).toBe(systemTimeZone());
+    expect(resolveTimeZone({ timezone: undefined as unknown as string })).toBe(
+      systemTimeZone(),
+    );
     expect(resolveTimeZone(DEFAULT_EXPENSE_SETTINGS)).toBe(systemTimeZone());
   });
 

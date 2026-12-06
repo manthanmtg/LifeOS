@@ -221,3 +221,19 @@ to preserve existing entries. Use `lifeos run compass move <ID> --version <versi
 with `{"status":"done"}` and the observed version to move a task between
 `backlog`, `in_progress`, `review`, and `done`. Writes use the same validation
 and optimistic concurrency protections as other content resources.
+
+### Wishlist
+
+Wishlist exposes guarded CRUD for `wishlist` (`wishlist_list`) and
+`wishlist.items` (`wishlist_item`) under owner `wishlist`:
+
+- `wishlist` supports `list` (filters: `archived`, `occasion`, `currency`),
+  `get`, `create`, `update`, and `delete` (deleting a list unassigns `list_id`
+  on linked items). Named actions: `summary` (optional `list_id`),
+  `settings-get`, and version-checked `settings-update`.
+- `wishlist.items` supports `list` (filters: `list_id`, `status`, `priority`,
+  `category`, `currency`, `recipient`, `store`), `get`, `create`, `update`, and
+  `delete` (validating `list_id` when supplied). Named actions:
+  version-checked `mark-purchased` (sets `status: "purchased"` and
+  `purchased_at`, optional `purchased_price`) and version-checked `move`
+  (`list_id` or `null` to unassign).
