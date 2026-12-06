@@ -127,19 +127,89 @@ describe("category seed merge", () => {
     } as never);
     const names = settings.categories.map((c) => c.name);
     expect(names).toContain("Housing");
-    expect(names).toContain("Pet Care");
+    expect(names).toContain("Family & Pets");
+    expect(names).toContain("Income");
     expect(names.at(-1)).toBe("Other");
     expect(settings.defaultsMergedRev).toBe(CATEGORY_SEED_REV);
   });
 
   it("unions missing default subcategories into existing categories", () => {
     const settings = normalizeExpenseSettings({
-      categories: [{ name: "Food", subcategories: ["Street Food"] }],
+      categories: [{ name: "Food", subcategories: ["Street Food", "Snacks"] }],
     } as never);
     const food = settings.categories.find((c) => c.name === "Food");
     expect(food?.subcategories).toContain("Street Food"); // custom kept
     expect(food?.subcategories).toContain("Groceries"); // default added
     expect(food?.subcategories).toContain("Dining Out");
+    expect(food?.subcategories).toContain("Coffee & Snacks");
+    expect(food?.subcategories).not.toContain("Snacks"); // superseded default replaced
+  });
+
+  it("consolidates legacy rev-2 categories and category budgets while preserving custom subcategories", () => {
+    const settings = normalizeExpenseSettings({
+      defaultsMergedRev: 2,
+      categories: [
+        { name: "Housing", subcategories: ["Rent", "Repairs", "Property Tax"] },
+        { name: "Home Maintenance", subcategories: ["Plumbing", "Solar"] },
+        {
+          name: "Tech/Recurring",
+          subcategories: ["Cloud Storage", "AI Tools"],
+        },
+        {
+          name: "Subscriptions",
+          subcategories: ["Streaming", "Cloud Storage"],
+        },
+        { name: "Health", subcategories: ["Doctor", "Pharmacy"] },
+        { name: "Personal Care", subcategories: ["Grooming", "Barber"] },
+        { name: "Childcare", subcategories: ["School Fees"] },
+        { name: "Pet Care", subcategories: ["Vet", "Dog Walker"] },
+        { name: "Taxes", subcategories: ["Income Tax", "Penalties"] },
+        { name: "Fees & Charges", subcategories: ["Bank Fees", "Penalties"] },
+        { name: "Gifts/Donations", subcategories: ["Charity"] },
+        { name: "Business Expenses", subcategories: ["Contractors"] },
+      ],
+      categoryBudgets: {
+        Health: 200,
+        "Personal Care": 100,
+        "Home Maintenance": 400,
+      },
+    } as never);
+
+    const names = settings.categories.map((c) => c.name);
+    expect(names).not.toContain("Home Maintenance");
+    expect(names).not.toContain("Tech/Recurring");
+    expect(names).not.toContain("Personal Care");
+    expect(names).not.toContain("Health");
+    expect(names).not.toContain("Childcare");
+    expect(names).not.toContain("Pet Care");
+    expect(names).not.toContain("Taxes");
+    expect(names).not.toContain("Fees & Charges");
+    expect(names).not.toContain("Gifts/Donations");
+    expect(names).not.toContain("Business Expenses");
+
+    const housing = settings.categories.find((c) => c.name === "Housing");
+    expect(housing?.subcategories).toContain("Solar");
+    expect(housing?.subcategories).toContain("Repairs & Maintenance");
+    expect(housing?.subcategories).not.toContain("Repairs");
+    expect(housing?.subcategories).not.toContain("Property Tax");
+
+    const subs = settings.categories.find((c) => c.name === "Subscriptions");
+    expect(subs?.subcategories).toContain("AI Tools");
+    expect(subs?.subcategories).toContain("Cloud & Hosting");
+    expect(subs?.subcategories).not.toContain("Cloud Storage");
+
+    const health = settings.categories.find((c) => c.name === "Health & Care");
+    expect(health?.subcategories).toContain("Barber");
+    expect(health?.subcategories).toContain("Doctor & Labs");
+
+    const family = settings.categories.find((c) => c.name === "Family & Pets");
+    expect(family?.subcategories).toContain("Dog Walker");
+
+    expect(settings.categoryBudgets).toEqual({
+      "Health & Care": 300,
+      Housing: 400,
+    });
+    expect(settings.defaultsMergedRev).toBe(CATEGORY_SEED_REV);
   });
 
   it("keeps custom categories, placed before Other", () => {
@@ -166,7 +236,10 @@ describe("category seed merge", () => {
   });
 
   it("mergeCategorySeeds is idempotent", () => {
-    const once = mergeCategorySeeds([{ name: "Food", subcategories: [] }]);
+    const once = mergeCategorySeeds([
+      { name: "Food", subcategories: [] },
+      { name: "Tech/Recurring", subcategories: ["Cloud Storage", "AI Tools"] },
+    ]);
     const twice = mergeCategorySeeds(once);
     expect(twice).toEqual(once);
   });

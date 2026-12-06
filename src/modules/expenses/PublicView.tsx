@@ -3,18 +3,7 @@
 import { useMemo } from "react";
 import { DollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { currencySymbol } from "./lib/format";
-
-const CATEGORY_COLORS: Record<string, string> = {
-  Housing: "bg-accent/15 text-accent",
-  Food: "bg-warning/15 text-warning",
-  Transportation: "bg-accent/15 text-accent",
-  Utilities: "bg-warning/15 text-warning",
-  Entertainment: "bg-danger/15 text-danger",
-  "Tech/Recurring": "bg-accent/15 text-accent",
-  Health: "bg-success/15 text-success",
-  Other: "bg-zinc-500/15 text-zinc-400",
-};
+import { currencySymbol, getCategoryColor } from "./lib/format";
 
 interface Expense {
   _id: string;
@@ -60,6 +49,7 @@ export default function ExpensesPublicView({
       (catTotals[e.payload.category] || 0) + e.payload.amount;
   });
   const cats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+  const allCategoryNames = cats.map(([cat]) => cat);
   const sym = (currency: string) => currencySymbol(currency);
 
   return (
@@ -84,7 +74,7 @@ export default function ExpensesPublicView({
               <span
                 className={cn(
                   "px-2 py-0.5 rounded-md text-xs font-medium",
-                  CATEGORY_COLORS[cat] || "bg-zinc-500/15 text-zinc-400",
+                  getCategoryColor(cat, allCategoryNames),
                 )}
               >
                 {cat}
@@ -108,8 +98,7 @@ export default function ExpensesPublicView({
                 <span
                   className={cn(
                     "text-xs px-2 py-0.5 rounded-md font-medium",
-                    CATEGORY_COLORS[exp.payload.category] ||
-                      "bg-zinc-500/15 text-zinc-400",
+                    getCategoryColor(exp.payload.category, allCategoryNames),
                   )}
                 >
                   {exp.payload.category}

@@ -231,6 +231,11 @@ export default function ExpenseForm({
     }
   };
 
+  const configuredCategories = categoryNames(settings);
+  const categoryOptions =
+    category && !configuredCategories.includes(category)
+      ? [...configuredCategories, category]
+      : configuredCategories;
   const subcategoryOptions = subcategoriesFor(settings, category);
 
   return (
@@ -505,7 +510,7 @@ export default function ExpenseForm({
                 }}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-3 text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all"
               >
-                {categoryNames(settings).map((c) => (
+                {categoryOptions.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

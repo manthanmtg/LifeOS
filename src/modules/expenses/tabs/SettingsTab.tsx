@@ -79,7 +79,16 @@ export default function SettingsTab({
 
   const renameCategory = (oldName: string, next: string) => {
     const name = next.trim();
-    if (!name || name === oldName) return;
+    if (
+      !name ||
+      name === oldName ||
+      settings.categories.some(
+        (c) =>
+          c.name !== oldName && c.name.toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      return;
+    }
     const categories = settings.categories.map((c) =>
       c.name === oldName ? { ...c, name } : c,
     );
@@ -598,7 +607,10 @@ function SubcategoryEditor({
 
   const add = () => {
     const sub = draft.trim();
-    if (sub && !category.subcategories.includes(sub)) {
+    if (
+      sub &&
+      !category.subcategories.some((s) => s.toLowerCase() === sub.toLowerCase())
+    ) {
       onSet(category, [...category.subcategories, sub]);
     }
     setDraft("");

@@ -90,13 +90,37 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
     [filtered, page],
   );
 
-  const activeSubcategories = useMemo(
-    () =>
-      filters.category === "all"
-        ? []
-        : subcategoriesFor(settings, filters.category),
-    [filters.category, settings],
-  );
+  const filterCategories = useMemo(() => {
+    const configured = categoryNames(settings);
+    const seen = new Set(configured);
+    const extra: string[] = [];
+    for (const e of expenses) {
+      const cat = e.payload.category;
+      if (cat && !seen.has(cat)) {
+        seen.add(cat);
+        extra.push(cat);
+      }
+    }
+    extra.sort((a, b) => a.localeCompare(b));
+    return [...configured, ...extra];
+  }, [expenses, settings]);
+
+  const activeSubcategories = useMemo(() => {
+    if (filters.category === "all") return [];
+    const configured = subcategoriesFor(settings, filters.category);
+    const seen = new Set(configured);
+    const extra: string[] = [];
+    for (const e of expenses) {
+      if (e.payload.category !== filters.category) continue;
+      const sub = e.payload.subcategory;
+      if (sub && !seen.has(sub)) {
+        seen.add(sub);
+        extra.push(sub);
+      }
+    }
+    extra.sort((a, b) => a.localeCompare(b));
+    return [...configured, ...extra];
+  }, [expenses, filters.category, settings]);
 
   const handleDelete = async () => {
     if (!pendingDelete) return;
@@ -413,7 +437,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
             }}
             options={[
               ["all", "All categories"],
-              ...categoryNames(settings).map((c) => [c, c] as [string, string]),
+              ...filterCategories.map((c) => [c, c] as [string, string]),
             ]}
           />
           <SelectFilter

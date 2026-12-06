@@ -33,9 +33,13 @@ export default function QuickAddBar({
   const [expanded, setExpanded] = useState(false);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
+  const availableCategories = categoryNames(settings);
   const [category, setCategory] = useState<string>(
-    () => categoryNames(settings)[0] || "Other",
+    () => availableCategories[0] || "Other",
   );
+  const selectedCategory = availableCategories.includes(category)
+    ? category
+    : availableCategories[0] || "Other";
   const [type, setType] = useState<"income" | "expense">("expense");
   const trackIncome = settings.trackIncome !== false;
   const [saving, setSaving] = useState(false);
@@ -57,7 +61,7 @@ export default function QuickAddBar({
     const ok = await onQuickAdd({
       amount: parsed,
       description: description.trim(),
-      category,
+      category: selectedCategory,
       type,
     });
     setSaving(false);
@@ -162,11 +166,11 @@ export default function QuickAddBar({
           </label>
           <select
             id="quick-add-category"
-            value={category}
+            value={selectedCategory}
             onChange={(e) => setCategory(e.target.value)}
             className="min-h-11 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-base text-zinc-50 md:text-sm focus:outline-none focus:border-accent transition-colors appearance-none cursor-pointer"
           >
-            {categoryNames(settings).map((c) => (
+            {availableCategories.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

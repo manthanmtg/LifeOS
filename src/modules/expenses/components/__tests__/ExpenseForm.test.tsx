@@ -57,6 +57,7 @@ describe("ExpenseForm editing", () => {
     expect(payload.currency).toBe(autoPostedEntry.payload.currency);
     expect(payload.recurring_source_id).toBe("template-42");
     expect(payload.is_recurring).toBe(true);
+    expect(payload.category).toBe("Subscriptions");
   });
 
   it("does not attach provenance to fresh entries", async () => {

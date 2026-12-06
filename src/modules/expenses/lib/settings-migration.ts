@@ -16,7 +16,86 @@ export const THEME_IDS: ExpenseThemeId[] = ["calm", "ledger", "ops"];
  * are unioned in. Categories or subcategories the user deliberately removed
  * stay removed once the revision has been persisted (any settings save does).
  */
-export const CATEGORY_SEED_REV = 2;
+export const CATEGORY_SEED_REV = 3;
+
+const LEGACY_CATEGORY_MAP: Record<string, string> = {
+  "home maintenance": "Housing",
+  "tech/recurring": "Subscriptions",
+  health: "Health & Care",
+  "personal care": "Health & Care",
+  childcare: "Family & Pets",
+  "pet care": "Family & Pets",
+  taxes: "Taxes & Fees",
+  "fees & charges": "Taxes & Fees",
+  "gifts/donations": "Gifts & Donations",
+  "business expenses": "Business",
+};
+
+/**
+ * Old seed subcategory names (lowercased) that were merged/renamed into the
+ * consolidated defaults for each target category. Stripped during rev < 3
+ * migration while preserving every custom subcategory.
+ */
+const LEGACY_SUPERSEDED_SUBCATEGORIES: Record<string, Set<string>> = {
+  housing: new Set([
+    "property tax",
+    "repairs",
+    "pest control",
+    "plumbing",
+    "electrical",
+    "gardening",
+  ]),
+  food: new Set(["coffee & tea", "snacks", "bakery"]),
+  transportation: new Set(["parking", "tolls"]),
+  utilities: new Set(["water", "gas", "mobile bill"]),
+  "health & care": new Set([
+    "doctor",
+    "lab tests",
+    "dentist",
+    "eyecare",
+    "grooming",
+    "salon & spa",
+    "skincare",
+    "hygiene",
+  ]),
+  shopping: new Set(["electronics", "gadgets", "device repairs", "beauty"]),
+  entertainment: new Set(["events", "concerts", "nightlife", "sports"]),
+  subscriptions: new Set([
+    "streaming",
+    "music",
+    "software",
+    "news",
+    "cloud storage",
+    "memberships",
+    "gadgets",
+    "domains & hosting",
+    "app purchases",
+    "device repairs",
+  ]),
+  travel: new Set(["activities", "visa & fees"]),
+  education: new Set(["courses", "certifications"]),
+  "family & pets": new Set([
+    "school fees",
+    "toys",
+    "babysitting",
+    "activities",
+    "pet food",
+    "vet",
+    "grooming",
+    "supplies",
+  ]),
+  "gifts & donations": new Set(["charity", "religious"]),
+  insurance: new Set(["home", "travel"]),
+  investments: new Set(["fixed deposits", "gold"]),
+  "taxes & fees": new Set([
+    "vat/gst",
+    "professional tax",
+    "bank fees",
+    "atm charges",
+    "convenience fees",
+  ]),
+  business: new Set(["travel", "client meals", "contractors", "marketing"]),
+};
 
 export const DEFAULT_EXPENSE_SETTINGS: ExpenseSettings = {
   categories: DEFAULT_CATEGORIES,
@@ -133,9 +212,25 @@ function normalizeCategoryBudgets(raw: unknown): Record<string, number> {
   return out;
 }
 
+function migrateCategoryBudgets(
+  budgets: Record<string, number>,
+): Record<string, number> {
+  const migrated: Record<string, number> = {};
+  for (const [key, value] of Object.entries(budgets)) {
+    const target = LEGACY_CATEGORY_MAP[key.toLowerCase()] ?? key;
+    migrated[target] = (migrated[target] ?? 0) + value;
+  }
+  return migrated;
+}
+
 /**
- * Additively merge the current DEFAULT_CATEGORIES seed into a stored
- * (already normalized) category list:
+ * Consolidate legacy default categories/subcategories and additively merge the
+ * current DEFAULT_CATEGORIES seed into a stored (already normalized) list:
+ * - legacy default categories that were consolidated (e.g. Home Maintenance ->
+ *   Housing, Childcare + Pet Care -> Family & Pets) are merged into their target
+ *   category while keeping any custom subcategories;
+ * - superseded old default subcategories are replaced by their consolidated
+ *   equivalents without touching custom subcategories;
  * - default categories missing from `stored` are appended in default order;
  * - default subcategories missing from an existing category are unioned in;
  * - custom (non-default) categories are preserved, placed before "Other";
@@ -144,7 +239,34 @@ function normalizeCategoryBudgets(raw: unknown): Record<string, number> {
 export function mergeCategorySeeds(stored: CategoryConfig[]): CategoryConfig[] {
   const byKey = new Map<string, CategoryConfig>();
   for (const category of stored) {
-    byKey.set(category.name.toLowerCase(), category);
+    const targetName = LEGACY_CATEGORY_MAP[category.name.toLowerCase()];
+    const resolvedName = targetName ?? category.name;
+    const key = resolvedName.toLowerCase();
+    const superseded = LEGACY_SUPERSEDED_SUBCATEGORIES[key];
+    const filteredSubs = superseded
+      ? category.subcategories.filter((s) => !superseded.has(s.toLowerCase()))
+      : category.subcategories;
+
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, {
+        name: targetName ?? category.name,
+        subcategories: [...filteredSubs],
+      });
+      continue;
+    }
+
+    const seenSubs = new Set(
+      existing.subcategories.map((s) => s.toLowerCase()),
+    );
+    const mergedSubs = [...existing.subcategories];
+    for (const sub of filteredSubs) {
+      if (!seenSubs.has(sub.toLowerCase())) {
+        seenSubs.add(sub.toLowerCase());
+        mergedSubs.push(sub);
+      }
+    }
+    byKey.set(key, { name: existing.name, subcategories: mergedSubs });
   }
 
   const merged: CategoryConfig[] = [];
@@ -173,7 +295,9 @@ export function mergeCategorySeeds(stored: CategoryConfig[]): CategoryConfig[] {
     DEFAULT_CATEGORIES.map((c) => c.name.toLowerCase()),
   );
   const otherIndex = merged.findIndex((c) => c.name.toLowerCase() === "other");
-  const customs = stored.filter((c) => !defaultKeys.has(c.name.toLowerCase()));
+  const customs = [...byKey.values()].filter(
+    (c) => !defaultKeys.has(c.name.toLowerCase()),
+  );
   if (otherIndex >= 0) {
     merged.splice(otherIndex, 0, ...customs);
     return merged;
@@ -197,9 +321,11 @@ export function normalizeExpenseSettings(
       ? Math.floor(raw.defaultsMergedRev)
       : 0;
   let categories = normalizeCategories(raw.categories);
+  let categoryBudgets = normalizeCategoryBudgets(raw.categoryBudgets);
   let defaultsMergedRev = storedRev;
   if (storedRev < CATEGORY_SEED_REV) {
     categories = mergeCategorySeeds(categories);
+    categoryBudgets = migrateCategoryBudgets(categoryBudgets);
     defaultsMergedRev = CATEGORY_SEED_REV;
   }
   return {
@@ -212,7 +338,7 @@ export function normalizeExpenseSettings(
       raw.monthlyBudget >= 0
         ? raw.monthlyBudget
         : 0,
-    categoryBudgets: normalizeCategoryBudgets(raw.categoryBudgets),
+    categoryBudgets,
     numberFormat: normalizeNumberFormat(raw.numberFormat),
     theme: normalizeTheme(raw.theme),
     monthStartDay: normalizeMonthStartDay(raw.monthStartDay),

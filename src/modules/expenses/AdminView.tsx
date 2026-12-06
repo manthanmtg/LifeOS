@@ -108,6 +108,7 @@ export default function ExpensesAdminView() {
     if (storedRev >= CATEGORY_SEED_REV) return;
     void updateSettings({
       categories: settings.categories,
+      categoryBudgets: settings.categoryBudgets,
       defaultsMergedRev: CATEGORY_SEED_REV,
     });
     // Runs once per mount after settings load; skipped when already migrated.

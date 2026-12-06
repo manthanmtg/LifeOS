@@ -20,4 +20,16 @@ describe("expense category styling", () => {
       expect(classes).not.toMatch(forbiddenHuePattern);
     });
   });
+
+  it("keeps default categories and subcategories deduplicated with Other last", () => {
+    const lowerNames = DEFAULT_CATEGORIES.map((c) => c.name.toLowerCase());
+    expect(new Set(lowerNames).size).toBe(lowerNames.length);
+    expect(DEFAULT_CATEGORIES.at(-1)?.name).toBe("Other");
+    expect(lowerNames).toContain("income");
+
+    for (const category of DEFAULT_CATEGORIES) {
+      const lowerSubs = category.subcategories.map((s) => s.toLowerCase());
+      expect(new Set(lowerSubs).size).toBe(lowerSubs.length);
+    }
+  });
 });
