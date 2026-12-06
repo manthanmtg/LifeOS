@@ -12,7 +12,14 @@ from textual.widgets import DataTable, Footer, Header, Label
 
 from ..widgets import StatusBar
 from .expense import expense_field_rows, expense_hero
-from .human import detail_rows, human_label, human_value
+from .human import detail_rows, human_label
+
+
+def short_id(record_id: str) -> str:
+    """`665f2a…92007a` → `…92007a`: enough to recognize, not enough to leak."""
+    if len(record_id) > 8:
+        return f"…{record_id[-6:]}"
+    return record_id
 
 DETAIL_CSS = """
 #resourcetitle {
@@ -52,9 +59,9 @@ class DetailScreen(Screen):
         yield Header()
         record_id = str(self.record.get("id", ""))
         if self.resource == "expenses":
-            title = f"EXPENSES  /  {record_id or 'detail'}"
+            title = f"EXPENSES  /  {short_id(record_id) or 'detail'}"
         else:
-            title = f" {self.resource} · {record_id} "
+            title = f" {human_label(self.resource)} · {short_id(record_id) or 'detail'} "
         yield Label(
             Text(title, style="bold"),
             id="resourcetitle",
@@ -71,8 +78,6 @@ class DetailScreen(Screen):
         self._fill_fields(self.record)
 
     def _fill_fields(self, record: dict[str, Any]) -> None:
-        import json
-
         table = self.query_one("#fields", DataTable)
         table.clear()
         if self.resource == "expenses":
@@ -83,9 +88,7 @@ class DetailScreen(Screen):
             # skip empty values — never a raw JSON blob in the table.
             rows = detail_rows(record)
         for key, value in rows:
-            if isinstance(value, (dict, list)):
-                value = json.dumps(value, default=str)
-            table.add_row(human_label(key), human_value(key, value))
+            table.add_row(human_label(key), str(value))
 
     def reload(self) -> None:
         """Re-fetch this record (used after edits and the refresh binding)."""
@@ -164,15 +167,9 @@ class DetailScreen(Screen):
         try:
             mutate(self.app.ctx, self.resource, "delete", {"id": record_id, "version": version})
         except Exception as error:
-            self.app.call_from_thread(self._delete_failed, error)
+            self.app.call_from_thread(self.app.notify_error, error)
             return
         self.app.call_from_thread(self._delete_done)
-
-    def _delete_failed(self, error: BaseException) -> None:
-        if isinstance(error, Exception):
-            self.app.notify_error(error)
-        else:
-            self.app.notify(str(error), severity="error")
 
     def _delete_done(self) -> None:
         self.app.notify("Record deleted.", title="delete", timeout=6)

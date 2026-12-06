@@ -5,7 +5,8 @@ from __future__ import annotations
 from rich.text import Text
 from textual.widgets import Static
 
-from ..theme import status_style
+from ..screens.human import human_label
+from ..theme import status_style, status_word
 
 
 class ModuleCard(Static):
@@ -18,10 +19,10 @@ class ModuleCard(Static):
         self.module_summary = summary
         self.module_reason = reason
         line = Text()
-        line.append(f" {name} ", style="bold")
-        line.append(f" {status} ", style=status_style(status))
+        line.append(f" {human_label(name)} ", style="bold")
+        line.append(f" {status_word(status)} ", style=status_style(status))
         if summary:
             line.append(f"  {summary}", style="dim")
         if reason:
-            line.append(f"\n   reason: {reason}", style="dim italic")
+            line.append(f"\n   {reason}", style="dim italic")
         self.update(line)

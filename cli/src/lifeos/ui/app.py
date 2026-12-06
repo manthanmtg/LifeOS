@@ -19,6 +19,7 @@ from ..errors import CompatibilityError, LocalError, ServerError, TransportError
 from .context import AppContext
 from .data import fetch_catalog, is_token_error
 from .screens.dashboard import DashboardScreen
+from .screens.human import human_label, humanize_server_error
 from .screens.system import HelpScreen, TokenRejectedScreen
 from .widgets.statusbar import StatusBar
 
@@ -58,6 +59,7 @@ class LifeosApp(App):
         super().__init__()
         self.ctx = ctx
         self._catalog_error: BaseException | None = None
+        self._offline_message: str | None = None
 
     # ------------------------------------------------------------------
     # Boot & catalog loading
@@ -102,28 +104,35 @@ class LifeosApp(App):
     # Error presentation helpers
 
     def _notify_error(self, error: BaseException) -> None:
-        title = type(error).__name__
         if isinstance(error, ServerError):
-            title = error.code
+            title = human_label(str(error.code))
+            body = humanize_server_error(error)
         elif isinstance(error, LocalError):
-            title = "client error"
-        self.notify(str(error), title=title, severity="error", timeout=8)
+            title = "Client error"
+            body = str(error)
+        else:
+            # Never dump an unexpected exception's raw text into a toast.
+            title = "Something went wrong"
+            body = (
+                f"Unexpected {type(error).__name__}. Press ctrl+r to retry;"
+                " if it repeats, check the server or re-login."
+            )
+        self.notify(body, title=title, severity="error", timeout=8)
 
     # ------------------------------------------------------------------
     # Offline banner propagation
 
     def set_offline(self, offline: bool, message: str | None = None) -> None:
         self.offline = offline
-        if not offline:
-            self._offline_message = None
-        else:
-            self._offline_message = message
+        self._offline_message = message if offline else None
         self._sync_status_bars()
 
     def _sync_status_bars(self) -> None:
-        message = getattr(self, "_offline_message", None)
-        for bar in self.screen.query(StatusBar) if self.screen else []:
-            bar.set_state(self.offline, message)
+        # Every screen in the stack carries a StatusBar; sync them all so
+        # background screens never come back with a stale banner.
+        for screen in self.screen_stack:
+            for bar in screen.query(StatusBar):
+                bar.set_state(self.offline, self._offline_message)
 
     # ------------------------------------------------------------------
     # Global bindings
@@ -137,11 +146,16 @@ class LifeosApp(App):
         if isinstance(screen, DashboardScreen):
             # watch_catalog re-populates the dashboard when data arrives.
             self.catalog = None
+            self.notify("Refreshing…", title="refresh", timeout=2)
         else:
             reload = getattr(screen, "reload", None)
             if callable(reload):
                 reload()
-        self.notify("Refreshing…", title="refresh", timeout=2)
+                self.notify("Refreshing…", title="refresh", timeout=2)
+            else:
+                self.notify(
+                    "Nothing to refresh here.", title="refresh", timeout=2
+                )
 
     def watch_catalog(self, catalog: dict[str, Any] | None) -> None:
         screen = self.screen

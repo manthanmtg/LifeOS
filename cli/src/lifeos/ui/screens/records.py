@@ -23,10 +23,10 @@ from textual.widgets import DataTable, Footer, Header, Input, Label, ListItem, L
 
 from ...errors import CompatibilityError, ServerError, TransportError
 from ...output import cell_text
-from ..data import get_record, list_records
+from ..data import find_action, get_record, is_token_error, list_records
 from ..widgets import StatusBar
 from .expense import EXPENSE_COLUMNS, expense_cells, expense_summary
-from .human import human_date, human_label, payload_preview
+from .human import human_date, human_label, human_value, payload_preview
 
 RECORDS_CSS = """
 #resourcetitle {
@@ -58,6 +58,11 @@ RECORDS_CSS = """
 }
 #records-table {
     height: 1fr;
+}
+#empty-state {
+    display: none;
+    padding: 1 2;
+    color: $text-muted;
 }
 """
 
@@ -95,11 +100,11 @@ class RecordsScreen(Screen):
         super().__init__()
         self.resource = resource
         self.entry = entry
-        self.list_action = _find_action(entry, "list")
+        self.list_action = find_action(entry, "list")
         self.columns: list[str] = (
-            self.list_action.get("tableColumns") or ["id"]
+            self.list_action.get("tableColumns") or ["id", "payload"]
             if self.list_action
-            else ["id"]
+            else ["id", "payload"]
         )
         self.declared_filters: list[dict[str, Any]] = (
             (self.list_action.get("filters") or []) if self.list_action else []
@@ -116,11 +121,20 @@ class RecordsScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        yield Label(Text("EXPENSES  /  Ledger" if self.resource == "expenses" else f" {self.resource} ", style="bold"), id="resourcetitle")
+        yield Label(
+            Text(
+                "EXPENSES  /  Ledger"
+                if self.resource == "expenses"
+                else f" {human_label(self.resource)} ",
+                style="bold",
+            ),
+            id="resourcetitle",
+        )
         if self.resource == "expenses":
             yield Label("Loading transactions…", id="expense-summary")
         yield Input(placeholder="search loaded rows…", id="search")
         yield Label("", id="pageinfo")
+        yield Label("", id="empty-state")
         yield RecordTable(id="records-table", cursor_type="row")
         yield StatusBar(self.app.ctx)  # type: ignore[attr-defined]
         yield Footer()
@@ -165,7 +179,7 @@ class RecordsScreen(Screen):
             self.app.set_offline(True)
             self.app.notify("Connection failed. Press ctrl+r to retry.", severity="warning")
             return
-        if _is_token_error(error):
+        if is_token_error(error):
             from .system import TokenRejectedScreen
 
             self.app.push_screen(TokenRejectedScreen(error))
@@ -217,6 +231,22 @@ class RecordsScreen(Screen):
         table.clear()
         for record in self.shown:
             table.add_row(*self._row_cells(record))
+        empty = self.query_one("#empty-state", Label)
+        if self.shown:
+            empty.display = False
+        elif self.records:
+            empty.update(
+                "No rows match your filters — press f to edit them, or clear the search."
+            )
+            empty.display = True
+        else:
+            create_hint = (
+                "press c to create" if find_action(self.entry, "create") else ""
+            )
+            empty.update(
+                "No records yet." + (f" {create_hint.capitalize()}." if create_hint else "")
+            )
+            empty.display = True
         if not table.has_focus:
             table.focus()
         page = "page: current"
@@ -310,7 +340,7 @@ class RecordsScreen(Screen):
     def action_create(self) -> None:
         from .form import FormScreen
 
-        create_action = _find_action(self.entry, "create")
+        create_action = find_action(self.entry, "create")
         if create_action is None or create_action.get("state") != "available":
             self.app.notify("Create is not available for this resource.", severity="warning")
             return
@@ -329,7 +359,9 @@ class RecordsScreen(Screen):
         self.next_cursor = None
         self.reload()
         summary = (
-            " ".join(f"{key}={value}" for key, value in sorted(filters.items()))
+            " ".join(
+                f"{human_label(key)}={value}" for key, value in sorted(filters.items())
+            )
             or "no filters"
         )
         self.app.notify(f"Filters applied: {summary}", timeout=4)
@@ -412,7 +444,13 @@ class RecordsScreen(Screen):
         data = envelope.get("data")
         summary = "done"
         if isinstance(data, dict):
-            summary = ", ".join(f"{key}={value}" for key, value in list(data.items())[:3])
+            parts = []
+            for key, value in list(data.items())[:3]:
+                if value in (None, "") or key == "id" or key.endswith("_id"):
+                    continue
+                text = human_value(key, value)
+                parts.append(f"{human_label(key)}: {text[:40]}")
+            summary = "; ".join(parts) or "done"
         self.app.notify(
             f"{action.get('name')}: {summary}", title="result", timeout=8
         )
@@ -460,7 +498,7 @@ class FilterModal(ModalScreen):
                     placeholder += f" ({'|'.join(str(v) for v in values)})"
                 yield Input(
                     id=f"filter-{spec.get('name')}",
-                    placeholder=f"{spec.get('name')}: {placeholder}",
+                    placeholder=f"{human_label(str(spec.get('name')))}: {placeholder}",
                 )
             yield Label("ctrl+s apply · esc cancel", id="filter-hint")
 
@@ -559,21 +597,6 @@ class ActionsModal(ModalScreen):
         if action is None:
             return
         self.dismiss((action, self._record))
-
-
-def _find_action(entry: dict[str, Any], name: str) -> dict[str, Any] | None:
-    for action in entry.get("actions", []):
-        if action.get("name") == name:
-            return action
-    return None
-
-
-def _is_token_error(error: BaseException) -> bool:
-    return isinstance(error, ServerError) and error.code in {
-        "INVALID_TOKEN",
-        "INCOMPATIBLE_VERSION",
-        "CLI_DISABLED",
-    }
 
 
 _TIMESTAMP_COLUMNS = ("updated_at", "created_at", "date")

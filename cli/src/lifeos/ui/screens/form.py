@@ -23,6 +23,8 @@ from ...commands import RESOURCE_FLAG_MAP, parse_decimal_amount
 from ...errors import CompatibilityError, ServerError, TransportError
 from ...errors import LocalError as LocalCliError
 from ..data import mutate, run_action
+from .detail import short_id
+from .human import human_label, humanize_server_error
 
 FORM_CSS = """
 #form-fields {
@@ -47,6 +49,10 @@ FORM_CSS = """
 }
 #form-error {
     color: $error;
+    margin-bottom: 1;
+}
+#form-schema {
+    color: $warning;
     margin-bottom: 1;
 }
 #form-status {
@@ -100,24 +106,29 @@ class FormScreen(Screen):
         yield Header()
         title = (f" EXPENSES  /  {'New transaction' if self.mode == 'create' else 'Edit transaction'} "
                  if self.resource == "expenses" and self.mode in ("create", "update")
-                 else f" {self.resource} · {self.mode} ")
+                 else f" {human_label(self.resource)} · {human_label(self.mode)} ")
         if self.record and self.record.get("id"):
-            title += f"· {self.record['id']}"
+            title += f"· {short_id(str(self.record['id']))}"
         yield Label(Text(title, style="bold"), id="form-title")
         yield Label("", id="form-error")
         if self.flag_map:
             with VerticalScroll(id="form-fields"):
-                for spec_flag, (field, kind) in self.flag_map.items():
-                    placeholder = spec_flag
+                for _spec_flag, (field, kind) in self.flag_map.items():
                     if kind == "number":
-                        placeholder += " (number)"
+                        hint = "(number)"
                     elif kind == "repeat-string":
-                        placeholder += " (comma separated)"
-                    elif spec_flag == "--date":
-                        placeholder += " (YYYY-MM-DD)"
-                    yield Label(field.replace("_", " ").capitalize(), id=f"label-{field}")
-                    yield Input(id=f"field-{field}", placeholder=placeholder)
+                        hint = "(comma separated)"
+                    elif field == "date":
+                        hint = "(YYYY-MM-DD)"
+                    else:
+                        hint = ""
+                    yield Label(human_label(field), id=f"label-{field}")
+                    yield Input(id=f"field-{field}", placeholder=f"{human_label(field)} {hint}".strip())
         else:
+            required = self.action.get("inputSchema", {}).get("required")
+            if isinstance(required, list) and required:
+                names = ", ".join(human_label(str(name)) for name in required)
+                yield Label(f"Required: {names}", id="form-schema")
             yield TextArea(id="form-json")
         yield Label("ctrl+s submit · esc cancel", id="form-status")
         yield Footer()
@@ -134,6 +145,14 @@ class FormScreen(Screen):
                     widget.value = ", ".join(str(item) for item in value)
                 else:
                     widget.value = str(value)
+        elif not self.flag_map and self.mode == "update":
+            # Generic resources edit as JSON: start from the current payload
+            # so the user edits instead of retyping from memory.
+            payload = self._payload()
+            if payload:
+                self.query_one("#form-json", TextArea).text = json.dumps(
+                    payload, indent=2, default=str
+                )
 
     # ------------------------------------------------------------------
     # Field layout
@@ -144,14 +163,6 @@ class FormScreen(Screen):
         if isinstance(self.record.get("payload"), dict):
             return dict(self.record["payload"])
         return dict(self.record)
-
-    def _typed_prefill(self, field: str) -> str:
-        value = self._payload().get(field)
-        if value is None:
-            return ""
-        if isinstance(value, list):
-            return ", ".join(str(item) for item in value)
-        return str(value)
 
     def _unchanged(self, field: str, kind: str, text: str) -> bool:
         """True when the field matches the record's current value."""
@@ -265,9 +276,7 @@ class FormScreen(Screen):
     def _failed(self, error: BaseException) -> None:
         message = str(error)
         if isinstance(error, ServerError):
-            details = error.details
-            if details:
-                message += "\n" + json.dumps(details, default=str)[:300]
+            message = humanize_server_error(error)
         self.query_one("#form-error", Label).update(message)
 
     def _succeeded(self, envelope: dict[str, Any]) -> None:
@@ -302,11 +311,16 @@ class DeleteModal(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with Static(id="delete-box"):
+            record = self._record.get("payload")
+            what = (
+                record.get("description") or record.get("title") or record.get("name")
+                if isinstance(record, dict)
+                else None
+            )
+            subject = f" '{what}'" if what else f" {self._resource} {short_id(str(self._record.get('id', '')))}"
             yield Label(
                 Text(
-                    f" Delete {self._resource} "
-                    f"{self._record.get('id', '')} at version "
-                    f"{str(self._record.get('version', ''))[:12]}… ?",
+                    f" Delete{subject}? This cannot be undone.",
                     style="bold red",
                 )
             )

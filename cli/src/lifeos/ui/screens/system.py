@@ -7,6 +7,8 @@ from textual.app import ComposeResult
 from textual.screen import ModalScreen
 from textual.widgets import Footer, Static
 
+from ..theme import DANGER_STYLE
+
 KEYS_HELP = """\
 Global
   q                quit the app
@@ -50,7 +52,9 @@ class HelpScreen(ModalScreen):
 
 
 class TokenRejectedScreen(ModalScreen):
-    """A dedicated dead-end for auth failures: no raw 401, no token shown."""
+    """A dedicated dead-end for auth/version/disabled failures: one human
+    sentence per cause, an actionable command with the real server, and the
+    raw code only as a dim tail for bug reports."""
 
     BINDINGS = [
         ("q", "quit", "Quit"),
@@ -58,26 +62,52 @@ class TokenRejectedScreen(ModalScreen):
         ("l", "login_hint", "How to log in"),
     ]
 
+    CSS = """
+    #help, #token-rejected {
+        padding: 1 2;
+    }
+    """
+
     def __init__(self, error: BaseException) -> None:
         super().__init__()
         self._error = error
 
     def compose(self) -> ComposeResult:
-        code = getattr(self._error, "code", "authentication")
+        code = getattr(self._error, "code", "INVALID_TOKEN")
+        origin = getattr(getattr(self.app, "ctx", None), "origin", "<server URL>")
+        if code == "INCOMPATIBLE_VERSION":
+            headline = "Your CLI is out of date"
+            guidance = (
+                "This server speaks a newer protocol. Update the client,\n"
+                "then start `lifeos tui` again:"
+            )
+            command = "lifeos update-self"
+        elif code == "CLI_DISABLED":
+            headline = "The CLI is disabled on this server"
+            guidance = "Ask the server administrator to enable CLI access."
+            command = ""
+        else:
+            headline = "Token rejected"
+            guidance = "Log in again to refresh your credential, then start\n`lifeos tui` again (same machine):"
+            command = f"lifeos auth login --browser --server {origin}"
         body = Text()
-        body.append("Token rejected\n", style="bold red")
-        body.append(
-            f"{code}: {self._error}\n\n",
-            style="",
-        )
-        body.append("Run `lifeos auth login --server <URL>` to refresh your\n", style="")
-        body.append("credential, then start `lifeos tui` again.\n", style="dim")
+        body.append(f"{headline}\n\n", style=DANGER_STYLE)
+        body.append(f"{guidance}\n", style="")
+        if command:
+            body.append(f"{command}\n", style="bold")
+        if code != "INVALID_TOKEN":
+            detail = getattr(self._error, "message", None) or str(self._error)
+            body.append(f"\n{detail}", style="dim")
+        body.append(f"\n(server code: {code})", style="dim")
         yield Static(body, id="token-rejected")
         yield Footer()
 
     def action_login_hint(self) -> None:
+        origin = getattr(getattr(self.app, "ctx", None), "origin", "<server URL>")
         self.app.notify(
-            "echo <token> | lifeos auth login --token-stdin --server <URL>",
+            f"same machine: lifeos auth login --browser --server {origin}\n"
+            f"remote machine: lifeos auth login --device --server {origin}\n"
+            "(scripts only: --token-stdin)",
             title="login",
             timeout=10,
         )

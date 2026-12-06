@@ -453,11 +453,13 @@ def test_expense_field_rows_hide_hero_fields_and_payload_blob() -> None:
     keys = [key for key, _value in expense_field_rows(record)]
     assert "payload" not in keys
     assert not {"amount", "currency", "type", "description", "category", "date"} & set(keys)
+    # Machine-only fields (version, module_type) never render.
+    assert "version" not in keys
+    assert "module_type" not in keys
     assert keys == [
         "merchant",
         "account",
         "id",
-        "version",
         "is_public",
         "created_at",
         "updated_at",
@@ -482,7 +484,7 @@ async def test_expense_detail_table_never_shows_raw_payload_json() -> None:
         assert "payload" not in rendered.lower()
         assert "{" not in rendered
         assert "Id" in rendered
-        assert "Version" in rendered
+        assert "Version" not in rendered
 
 
 # ---------------------------------------------------------------------------
@@ -499,7 +501,8 @@ def test_human_helpers_cover_labels_dates_and_payload_previews() -> None:
     )
 
     assert human_label("payload.category") == "Category"
-    assert human_label("settings.monthStartDay") == "Monthstartday"
+    assert human_label("settings.monthStartDay") == "Month start day"
+    assert human_label("crop-history") == "Crop history"
     assert human_label("updated_at") == "Updated at"
     assert human_date("2026-12-05") == "5 Dec 2026"
     assert human_date("2026-12-05T19:35:15.463Z") == "5 Dec 2026, 19:35"
@@ -526,8 +529,44 @@ def test_human_helpers_cover_labels_dates_and_payload_previews() -> None:
     keys = [key for key, _value in rows]
     assert keys == ["id", "is_public", "created_at", "payload.title", "payload.tags"]
     values = dict(rows)
-    assert values["is_public"] is True
-    assert values["payload.tags"] == '["a"]'
+    assert values["is_public"] == "Yes"
+    assert values["payload.tags"] == "a"
+
+
+def test_detail_rows_humanize_health_style_payloads() -> None:
+    from lifeos.ui.screens.human import detail_rows
+
+    record = {
+        "payload": {
+            "name": "Bruno",
+            "type": "pet",
+            "date_of_birth": "2026-01-13T00:00:00.000Z",
+            "profile_pic": {"data": "A" * 800},
+            "vaccinations": [
+                {
+                    "id": "x1",
+                    "name": "MEGAVAC-6",
+                    "date_administered": "2026-03-01T00:00:00.000Z",
+                    "provider": "Vet",
+                }
+            ],
+            "allergies": [],
+            "visits": [],
+            "tags": ["friendly", "vaccinated"],
+        }
+    }
+    rows = dict(detail_rows(record))
+    # Empty arrays never render.
+    assert "payload.allergies" not in rows
+    assert "payload.visits" not in rows
+    # Dates are human, embedded images are summarized, never base64 text.
+    assert rows["payload.date_of_birth"] == "13 Jan 2026"
+    assert rows["payload.profile_pic"].startswith("(embedded file")
+    assert "/9j/" not in " ".join(rows.values())
+    assert "{" not in " ".join(rows.values())
+    # Nested objects expand into numbered human lines.
+    assert rows["payload.vaccinations_1"] == "MEGAVAC-6 · 1 Mar 2026 · Provider: Vet"
+    assert rows["payload.tags"] == "friendly, vaccinated"
 
 
 def test_generic_table_cells_preview_payload_and_humanize_dates() -> None:
@@ -590,3 +629,93 @@ async def test_generic_detail_flattens_payload_and_prettifies_labels() -> None:
         assert "Is public | Yes" in rendered
         assert "Created at | 5 Dec 2026, 19:35" in rendered
         assert "Tags" in rendered
+
+
+# ---------------------------------------------------------------------------
+# Semantic shell fixes: empty states, version screen, generic form prefill.
+
+
+async def test_records_empty_state_distinguishes_no_data_from_filters() -> None:
+    # An empty store: the honest message is "no records yet", not "filters".
+    server = FakeServer(records=[])
+    app = make_app(server)
+    async with app.run_test(size=(100, 35)) as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen))
+        await pilot.pause()
+        empty = app.screen.query_one("#empty-state")
+        assert "No records yet" in str(empty.render())
+        app.screen.query_one("#search").value = "zzz"
+        await pilot.pause()
+        assert "No records yet" in str(empty.render())
+    # Data exists but the search matches nothing: filters message.
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test(size=(100, 35)) as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        app.screen.query_one("#search").value = "zzz"
+        await pilot.pause()
+        empty = app.screen.query_one("#empty-state")
+        assert "No rows match your filters" in str(empty.render())
+
+
+async def test_token_screen_branches_wording_by_code() -> None:
+    from lifeos.errors import ServerError
+
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        stale = ServerError(
+            code="INCOMPATIBLE_VERSION",
+            message="client 1.5 < server 2.0",
+            status=409,
+        )
+        app.push_screen(TokenRejectedScreen(stale))
+        await wait_until(lambda: isinstance(app.screen, TokenRejectedScreen))
+        await pilot.pause()
+        rendered = str(app.screen.query_one("#token-rejected").render())
+        assert "out of date" in rendered
+        assert "lifeos update-self" in rendered
+        assert "Token rejected" not in rendered
+        app.pop_screen()
+        await pilot.pause()
+        bad_token = ServerError(
+            code="INVALID_TOKEN", message="Token expired", status=401
+        )
+        app.push_screen(TokenRejectedScreen(bad_token))
+        await wait_until(lambda: isinstance(app.screen, TokenRejectedScreen))
+        await pilot.pause()
+        rendered = str(app.screen.query_one("#token-rejected").render())
+        assert "Token rejected" in rendered
+        assert "auth login --browser" in rendered
+        # The token never appears; the raw code is only a dim tail.
+        assert "life.test" in rendered
+
+
+async def test_generic_update_form_prefills_json_editor() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        entry = next(
+            resource
+            for resource in app.catalog["resources"]
+            if resource["name"] == "notes"
+        )
+        update_action = {
+            "name": "update",
+            "verb": "update",
+            "method": "POST",
+            "requiresVersion": True,
+            "inputSchema": {"type": "object"},
+        }
+        record = {"id": "n1", "version": "v1", "payload": {"title": "Ideas"}}
+        app.push_screen(FormScreen("notes", entry, update_action, record=record))
+        await wait_until(lambda: isinstance(app.screen, FormScreen))
+        await pilot.pause()
+        text = app.screen.query_one("#form-json").text
+        assert "Ideas" in text

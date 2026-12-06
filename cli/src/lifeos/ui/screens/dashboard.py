@@ -15,6 +15,7 @@ from textual.widgets import Footer, Header, Label, ListItem, ListView
 
 from ...errors import CompatibilityError, TransportError
 from ..widgets import ModuleCard, StatusBar
+from .human import human_label
 
 
 class ModuleList(ListView):
@@ -73,6 +74,7 @@ class DashboardScreen(Screen):
         loading = self.query_one("#loading", Label)
         modules = self.query_one("#modules", ModuleList)
         if error is not None:
+            modules.clear()
             loading.update(
                 "Could not load the catalog. Press ctrl+r to retry."
                 if isinstance(error, TransportError | CompatibilityError)
@@ -98,11 +100,19 @@ class DashboardScreen(Screen):
             ]
             item = ListItem(
                 ModuleCard(
-                    name, status, entry.get("summary", ""), first_unavailable_reason(actions)
+                    name,
+                    status,
+                    entry.get("summary", ""),
+                    first_unavailable_reason(actions),
                 )
             )
             item.data = {"resource": name, "status": status}  # type: ignore[attr-defined]
             modules.append(item)
+        if not modules.children:
+            loading.update(
+                "No modules are exposed by the CLI on this server.",
+            )
+            return
         if modules.children:
 
             def _highlight() -> None:
@@ -125,9 +135,21 @@ class DashboardScreen(Screen):
             self.app.notify("Nothing selected.", severity="warning", timeout=3)
             return
         if info["status"] != "available":
+            reason = first_unavailable_reason(
+                [
+                    action
+                    for action in self._resources.get(info["resource"], {}).get(
+                        "actions", []
+                    )
+                    if action.get("name")
+                ]
+            )
+            body = f"{human_label(info['resource'])} is not available from the CLI."
+            if reason:
+                body += f"\n{reason}"
             self.app.notify(
-                f"{info['resource']} is not available from the CLI.",
-                title=info["status"],
+                body,
+                title="Not available",
                 severity="warning",
                 timeout=6,
             )
@@ -138,8 +160,20 @@ class DashboardScreen(Screen):
         self.app.open_records(info["resource"], entry)
 
 
+_PLANNED_PHRASES = {
+    "planned": "This action is planned for a future release.",
+    "ineligible": "This action needs a different surface.",
+    "disabled": "This action is turned off on this server.",
+    "blocked": "This action is currently blocked.",
+}
+
+
 def first_unavailable_reason(actions: list[dict[str, Any]]) -> str | None:
     for action in actions:
-        if action.get("state") not in ("available", None):
-            return str(action.get("reason") or action.get("state"))
+        state = action.get("state")
+        if state not in ("available", None):
+            reason = action.get("reason")
+            if reason:
+                return str(reason)
+            return _PLANNED_PHRASES.get(str(state), str(state))
     return None

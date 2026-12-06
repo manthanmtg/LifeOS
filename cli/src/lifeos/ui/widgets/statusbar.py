@@ -5,11 +5,15 @@ from __future__ import annotations
 from rich.text import Text
 from textual.widgets import Static
 
+from lifeos import __version__
+
 from ..context import AppContext
+from ..theme import OFFLINE_BANNER_STYLE
 
 
 class StatusBar(Static):
-    """One line: profile@origin on the left, offline banner on the right."""
+    """One line: profile@origin + client version on the left, offline banner
+    on the right."""
 
     def __init__(self, ctx: AppContext) -> None:
         super().__init__(id="statusbar")
@@ -27,13 +31,13 @@ class StatusBar(Static):
         self._refresh()
 
     def _refresh(self) -> None:
-        left = Text(f" {self._ctx.profile} @ {self._ctx.origin} ")
+        left = Text(f" {self._ctx.profile} @ {self._ctx.origin} · lifeos v{__version__} ")
         if self._offline:
             line = Text()
             line.append(left)
             warning = Text(
-                " OFFLINE — connection failed, press r to retry ",
-                style="bold black on red",
+                " OFFLINE — connection failed, press ctrl+r to retry ",
+                style=OFFLINE_BANNER_STYLE,
             )
             line.append(warning)
             self.update(line)

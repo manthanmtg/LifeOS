@@ -14,7 +14,7 @@ from typing import Any
 
 from rich.text import Text
 
-from .human import human_date
+from .human import MACHINE_KEYS, field_rows, human_date
 
 EXPENSE_COLUMNS = ["Date", "Description", "Category", "Merchant", "Amount"]
 
@@ -108,22 +108,19 @@ def expense_hero(record: dict[str, Any]) -> Text:
     return hero
 
 
-def expense_field_rows(
-    record: dict[str, Any],
-) -> list[tuple[str, Any]]:
-    """Remaining expense fields for the detail table, minus what the hero shows.
-
-    Flattens ``payload`` so end users never see a raw JSON blob, drops the
-    fields the hero already presents, and skips empty values.
-    """
+def expense_field_rows(record: dict[str, Any]) -> list[tuple[str, str]]:
+    """Display-ready rows for the expense detail table, minus what the hero
+    already presents. Flattens ``payload`` so end users never see a raw
+    JSON blob, drops the hero fields, and skips empty values."""
     payload = record.get("payload")
     flat: dict[str, Any] = record
-    skip: set[str] = set()
+    skip: set[str] = set(MACHINE_KEYS)
     if isinstance(payload, dict):
         flat = {**payload, **{k: v for k, v in record.items() if k != "payload"}}
-        skip = {"amount", "currency", "type", "description", "category", "date"}
-    return [
-        (key, value)
-        for key, value in flat.items()
-        if key not in skip and value not in (None, "")
-    ]
+        skip |= {"amount", "currency", "type", "description", "category", "date"}
+    rows: list[tuple[str, str]] = []
+    for key, value in flat.items():
+        if key in skip:
+            continue
+        rows.extend(field_rows(key, value))
+    return rows
