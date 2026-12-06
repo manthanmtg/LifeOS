@@ -1,3 +1,4 @@
+import { WhiteboardVisibilitySchema } from "./adapters/whiteboard";
 /**
  * CLI catalog (v1) — the machine-readable coverage table from `cli_plan/coverage.md`.
  *
@@ -687,12 +688,31 @@ const whiteboardResource: CliResourceDescriptor = {
   summary: "Freeform notes, sketches, and visual thinking space.",
   contentType: "whiteboard_note",
   actions: [
-    ...crudActions({
-      state: "planned",
+    ...contentResource({
       resource: "whiteboard",
-      wave: "C",
-      reason: "Whiteboard metadata CRUD ships in wave C.",
-    }),
+      contentType: "whiteboard_note",
+      summary: "Whiteboard records.",
+    }).actions,
+    {
+      name: "duplicate",
+      verb: "run",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      requiresId: true,
+    },
+    {
+      name: "set-visibility",
+      verb: "run",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      requiresId: true,
+      requiresVersion: true,
+      inputSchema: toJsonSchemaSafe(WhiteboardVisibilitySchema),
+    },
     ineligibleAction("draw", {
       mode: "write",
       resource: "whiteboard",

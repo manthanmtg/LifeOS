@@ -1,3 +1,4 @@
+import { createWhiteboardAdapter } from "./adapters/whiteboard";
 /**
  * Guarded dispatcher for `/api/cli/v1` data operations.
  *
@@ -99,6 +100,7 @@ const contentBackedResources = [
 function buildHandlerIndex(): Map<string, AdapterAction> {
   const handlers = new Map<string, AdapterAction>();
   for (const [resource, adapter] of [
+    ["whiteboard", createWhiteboardAdapter()],
     ["rain-tracker", createRainAdapter()],
     ["rain-tracker.entries", createRainEntryAdapter()],
   ] as const) {
