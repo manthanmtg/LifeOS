@@ -578,6 +578,11 @@ const WAVE_B_RESOURCES: Array<{
   summary: string;
 }> = [
   {
+    resource: "health",
+    contentType: "health_profile",
+    summary: "Private health profiles and their medical records.",
+  },
+  {
     resource: "reading",
     contentType: "reading_item",
     summary: "Reading queue for articles, papers, videos, and podcasts.",
@@ -1159,21 +1164,6 @@ export const cliResources: CliResourceDescriptor[] = [
         mode: "read",
         resource: "maintenance",
         reason: "Due schedule read ships with the wave C service.",
-        wave: "C",
-      }),
-    ],
-  ),
-  plannedResource(
-    "health",
-    "health",
-    "health_profile",
-    "Health data, profiles, and wellness-related tracking.",
-    "C",
-    [
-      plannedAction("initialize", {
-        mode: "write",
-        resource: "health",
-        reason: "Singleton profile initialization ships in wave C.",
         wave: "C",
       }),
     ],

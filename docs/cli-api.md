@@ -82,18 +82,18 @@ the submitted values.
 
 ## Error codes → HTTP → CLI exit
 
-| HTTP        | Code                                                      | Exit | Meaning                                                    |
-| ----------- | --------------------------------------------------------- | ---- | ---------------------------------------------------------- |
-| 400/413/422 | `INVALID_INPUT` / `INPUT_TOO_LARGE` / `VALIDATION_FAILED` | 2    | Bad input, oversized body (256 KiB cap), schema validation |
-| 401         | `INVALID_TOKEN`                                           | 3    | Missing/invalid/revoked/expired token                      |
-| 403         | `INSUFFICIENT_SCOPE` / `MODULE_DISABLED`                  | 4    | Read-only token on a write; module toggled off in Settings |
-| 404         | `RESOURCE_UNKNOWN` / `ACTION_UNKNOWN`                     | 2    | Unknown name; `hint` carries closest suggestions           |
-| 404         | `RECORD_NOT_FOUND`                                        | 5    | Missing id, wrong module, or missing parent                |
-| 409         | `CONFLICT`                                                | 6    | Observed version/settings are stale — re-read and retry    |
-| 422         | `MODULE_NOT_ELIGIBLE` / `ACTION_NOT_ELIGIBLE`             | 7    | Requires the browser; `hint` names the UI path             |
-| 501         | `ACTION_PLANNED`                                          | 7    | Not implemented yet; `hint` names the delivery wave        |
-| 404/426     | `CLI_DISABLED` / `INCOMPATIBLE_VERSION`                   | 8    | Feature off / client major mismatch                        |
-| 429/5xx     | `RATE_LIMITED` / `SERVICE_UNAVAILABLE` / `INTERNAL_ERROR` | 9    | Retry with backoff; `Retry-After` when known               |
+| HTTP        | Code                                                      | Exit | Meaning                                                              |
+| ----------- | --------------------------------------------------------- | ---- | -------------------------------------------------------------------- |
+| 400/413/422 | `INVALID_INPUT` / `INPUT_TOO_LARGE` / `VALIDATION_FAILED` | 2    | Bad input, oversized body (resource-specific cap), schema validation |
+| 401         | `INVALID_TOKEN`                                           | 3    | Missing/invalid/revoked/expired token                                |
+| 403         | `INSUFFICIENT_SCOPE` / `MODULE_DISABLED`                  | 4    | Read-only token on a write; module toggled off in Settings           |
+| 404         | `RESOURCE_UNKNOWN` / `ACTION_UNKNOWN`                     | 2    | Unknown name; `hint` carries closest suggestions                     |
+| 404         | `RECORD_NOT_FOUND`                                        | 5    | Missing id, wrong module, or missing parent                          |
+| 409         | `CONFLICT`                                                | 6    | Observed version/settings are stale — re-read and retry              |
+| 422         | `MODULE_NOT_ELIGIBLE` / `ACTION_NOT_ELIGIBLE`             | 7    | Requires the browser; `hint` names the UI path                       |
+| 501         | `ACTION_PLANNED`                                          | 7    | Not implemented yet; `hint` names the delivery wave                  |
+| 404/426     | `CLI_DISABLED` / `INCOMPATIBLE_VERSION`                   | 8    | Feature off / client major mismatch                                  |
+| 429/5xx     | `RATE_LIMITED` / `SERVICE_UNAVAILABLE` / `INTERNAL_ERROR` | 9    | Retry with backoff; `Retry-After` when known                         |
 
 ## Records, versions and concurrency
 
@@ -115,8 +115,8 @@ fingerprint}`. Reuse with different filters or across resources → 400.
 
 ## Body limits
 
-- POST bodies are capped at 256 KiB (`INPUT_TOO_LARGE`, 413) and are streamed,
-  never fully buffered before the check.
+- POST bodies are capped at 256 KiB, except health profile writes, which allow 15 MiB for embedded documents and photos (`INPUT_TOO_LARGE`, 413). Bodies are streamed and bounded before parsing.
+- Health lists return profile name and type only; get retrieves the full private profile. Updates replace supplied top-level arrays, so fetch the profile and preserve sibling records when editing them.
 - Expenses `export` caps at 5,000 rows; narrow the filters to export more.
 
 ## Module gating

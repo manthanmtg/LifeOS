@@ -40,6 +40,8 @@ import { createExpensesAdapter } from "./adapters/expenses";
 
 /** Default body cap before buffering oversized payloads (256 KiB). */
 const DEFAULT_BODY_LIMIT_BYTES = 256 * 1024;
+// Health profiles can contain base64 documents and photos, within MongoDB’s document limit.
+const HEALTH_BODY_LIMIT_BYTES = 15 * 1024 * 1024;
 
 export const CLI_API_VERSION = 1 as const;
 export const CLI_API_PREFIX = "/api/cli/v1";
@@ -82,6 +84,7 @@ type AdapterAction = (ctx: {
 }) => Promise<{ data: unknown; nextCursor?: string | null; status?: number }>;
 
 const contentBackedResources = [
+  "health",
   "reading",
   "bookshelf",
   "ideas",
@@ -427,7 +430,11 @@ export async function dispatchCliRequest(
     }
 
     const text = await readBoundedBody(options.request, {
-      limitBytes: options.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
+      limitBytes:
+        options.bodyLimitBytes ??
+        (resource === "health"
+          ? HEALTH_BODY_LIMIT_BYTES
+          : DEFAULT_BODY_LIMIT_BYTES),
     });
     const body = parseCliBody(text);
     const query = new URL(options.request.url).searchParams;

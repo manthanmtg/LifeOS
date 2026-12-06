@@ -65,6 +65,71 @@ describe("cli dispatcher", () => {
     delete process.env.LIFEOS_CLI_ENABLED;
   });
 
+  it("manages private health profiles and nested records through guarded CRUD", async () => {
+    const call = (action: string, body?: unknown, id?: string) =>
+      dispatchCliRequest({
+        resource: "health",
+        action,
+        request: jsonRequest(`http://localhost/x${id ? `?id=${id}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+    const created = await call("create", {
+      input: { name: "Alex", medications: [{ id: "m1", name: "Medicine" }] },
+    });
+    expect(created.status).toBe(201);
+    const profile = (created.body as any).data;
+    expect(profile.is_public).toBe(false);
+    expect(profile.payload.medications[0].name).toBe("Medicine");
+    const listed = await call("list");
+    expect(listed.status).toBe(200);
+    expect((listed.body as any).data[0].payload.name).toBe("Alex");
+    expect((listed.body as any).data[0].payload.medications).toBeUndefined();
+    expect((await call("get", undefined, profile.id)).status).toBe(200);
+    const updated = await call(
+      "update",
+      { version: profile.version, input: { allergies: ["pollen"] } },
+      profile.id,
+    );
+    expect(updated.status).toBe(200);
+    expect((updated.body as any).data.payload.medications).toHaveLength(1);
+    expect(
+      (await call("delete", { version: profile.version }, profile.id)).status,
+    ).toBe(409);
+    expect(
+      (
+        await call(
+          "delete",
+          { version: (updated.body as any).data.version },
+          profile.id,
+        )
+      ).status,
+    ).toBe(200);
+    expect((await call("get", undefined, profile.id)).status).toBe(404);
+    expect((await call("create", { input: { name: "" } })).status).toBe(422);
+  });
+
+  it("accepts health attachment payloads larger than the default body cap", async () => {
+    const result = await dispatchCliRequest({
+      resource: "health",
+      action: "create",
+      request: jsonRequest("http://localhost/x", {
+        token: VALID_TOKEN,
+        body: {
+          input: {
+            name: "Alex",
+            profile_pic: {
+              data: "a".repeat(300000),
+              content_type: "image/png",
+            },
+          },
+        },
+      }),
+    });
+    expect(result.status).toBe(201);
+  });
+
   it("returns CLI_DISABLED when the feature flag is explicitly off", async () => {
     process.env.LIFEOS_CLI_ENABLED = "false";
     const result = await dispatchCliRequest({
