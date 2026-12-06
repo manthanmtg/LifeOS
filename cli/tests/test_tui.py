@@ -93,12 +93,14 @@ async def test_enter_opens_records_with_catalog_columns() -> None:
         await pilot.pause()
         screen = app.screen
         table = screen.query_one("#records-table")
+        # Expenses get curated human columns instead of the catalog's
+        # raw payload.* paths.
         assert [str(column.label) for column in table.columns.values()] == [
-            "id",
-            "date",
-            "category",
-            "amount",
-            "currency",
+            "Date",
+            "Description",
+            "Category",
+            "Merchant",
+            "Amount",
         ]
         assert table.row_count == 2
         assert server.list_queries == [{}]
@@ -335,14 +337,14 @@ async def test_expense_form_has_persistent_field_labels() -> None:
 
 
 def test_expense_summary_keeps_income_and_currencies_separate() -> None:
-    from lifeos.ui.screens.records import _expense_summary
+    from lifeos.ui.screens.expense import expense_summary
 
     rows = [
         {"payload": {"amount": "10.25", "currency": "INR", "type": "expense"}},
         {"payload": {"amount": "3", "currency": "USD", "type": "expense"}},
         {"payload": {"amount": "8", "currency": "INR", "type": "income"}},
     ]
-    summary = str(_expense_summary(rows))
+    summary = str(expense_summary(rows))
     assert "Spent  INR 10.25" in summary
     assert "Spent  USD 3.00" in summary
     assert "Income  INR 8.00" in summary
@@ -363,10 +365,10 @@ async def test_expense_summary_shows_empty_state_when_nothing_matches() -> None:
 
 
 def test_expense_hero_formats_date_kind_and_scheduled_badge() -> None:
-    from lifeos.ui.screens.detail import _expense_hero
+    from lifeos.ui.screens.expense import expense_hero
 
     hero = str(
-        _expense_hero(
+        expense_hero(
             {
                 "id": "r9",
                 "payload": {
@@ -389,11 +391,95 @@ def test_expense_hero_formats_date_kind_and_scheduled_badge() -> None:
 
 
 def test_expense_hero_falls_back_on_bad_amount_and_missing_payload() -> None:
-    from lifeos.ui.screens.detail import _expense_hero
+    from lifeos.ui.screens.expense import expense_hero
 
     hero = str(
-        _expense_hero({"payload": {"amount": "abc", "currency": "INR", "date": ""}})
+        expense_hero({"payload": {"amount": "abc", "currency": "INR", "date": ""}})
     )
     assert "INR abc" in hero
     assert "No date" in hero
-    assert "No transaction payload" in str(_expense_hero({"id": "r9"}))
+    assert "No transaction payload" in str(expense_hero({"id": "r9"}))
+
+
+def test_expense_cells_curate_the_ledger_row() -> None:
+    from lifeos.ui.screens.expense import expense_cells
+
+    record = {
+        "id": "r1",
+        "payload": {
+            "amount": 535.44,
+            "currency": "INR",
+            "description": "Zomato order",
+            "category": "Food",
+            "merchant": "Faasos",
+            "date": "2026-12-04T00:00:00.000Z",
+            "type": "expense",
+        },
+    }
+    assert [str(cell) for cell in expense_cells(record)] == [
+        "4 Dec 2026",
+        "Zomato order",
+        "Food",
+        "Faasos",
+        "INR 535.44",
+    ]
+    # Income rows carry a green "+" so the ledger reads at a glance.
+    income = dict(record, payload={"amount": 8, "currency": "INR", "type": "income"})
+    income_amount = expense_cells(income)[-1]
+    assert income_amount.plain == "+INR 8.00"
+    assert income_amount.style == "green"
+
+
+def test_expense_field_rows_hide_hero_fields_and_payload_blob() -> None:
+    from lifeos.ui.screens.expense import expense_field_rows
+
+    record = {
+        "id": "r1",
+        "version": "v1",
+        "is_public": False,
+        "created_at": "2026-12-05T19:35:15.463Z",
+        "updated_at": "2026-12-05T19:35:25.004Z",
+        "payload": {
+            "amount": 180,
+            "currency": "INR",
+            "description": "Agarbatti and Deepam Oil",
+            "merchant": "BigBasket",
+            "account": "Other",
+            "category": "Shopping",
+            "date": "2026-12-04",
+            "type": "expense",
+        },
+    }
+    keys = [key for key, _value in expense_field_rows(record)]
+    assert "payload" not in keys
+    assert not {"amount", "currency", "type", "description", "category", "date"} & set(keys)
+    assert keys == [
+        "merchant",
+        "account",
+        "id",
+        "version",
+        "is_public",
+        "created_at",
+        "updated_at",
+    ]
+
+
+async def test_expense_detail_table_never_shows_raw_payload_json() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test(size=(100, 35)) as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, RecordsScreen) and app.screen.shown)
+        await pilot.press("enter")
+        await wait_until(lambda: isinstance(app.screen, DetailScreen))
+        await pilot.pause()
+        table = app.screen.query_one("#fields")
+        rendered = "\n".join(
+            " | ".join(str(cell) for cell in table.get_row_at(index))
+            for index in range(table.row_count)
+        )
+        assert "payload" not in rendered.lower()
+        assert "{" not in rendered
+        assert "Id" in rendered
+        assert "Version" in rendered

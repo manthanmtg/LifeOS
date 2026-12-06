@@ -1,15 +1,15 @@
 """Records screen: one resource as a live, searchable table.
 
-Columns come from the catalog's ``tableColumns``; the same cell
-computation as classic output (``output.cell_text``) keeps content
-identical across surfaces. Server filters map onto the same
-``--filter KEY VALUE`` pairs the grammar accepts, and pagination uses
-the server's keyset ``nextCursor``.
+Columns come from the catalog's ``tableColumns`` — except expenses, which
+get curated human columns (date, description, category, merchant, amount)
+built from the payload, since the raw dotted paths are noise for end
+users. The same cell computation feeds the search box. Server filters map
+onto the same ``--filter KEY VALUE`` pairs the grammar accepts, and
+pagination uses the server's keyset ``nextCursor``.
 """
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from rich.text import Text
@@ -23,6 +23,7 @@ from ...errors import CompatibilityError, ServerError, TransportError
 from ...output import cell_text
 from ..data import get_record, list_records
 from ..widgets import StatusBar
+from .expense import EXPENSE_COLUMNS, expense_cells, expense_summary
 
 RECORDS_CSS = """
 #resourcetitle {
@@ -123,7 +124,11 @@ class RecordsScreen(Screen):
 
     def on_mount(self) -> None:
         table = self.query_one("#records-table", RecordTable)
-        table.add_columns(*self.columns)
+        # Expenses get curated columns; every other resource keeps the
+        # catalog's ``tableColumns`` verbatim.
+        table.add_columns(
+            *(EXPENSE_COLUMNS if self.resource == "expenses" else self.columns)
+        )
         self.reload()
 
     def reload(self) -> None:
@@ -180,19 +185,30 @@ class RecordsScreen(Screen):
             self.shown = [
                 record
                 for record in self.records
-                if needle in " ".join(
-                    cell_text(record, column) for column in self.columns
-                ).lower()
+                if needle in self._search_text(record)
             ]
         self._populate_table()
         if self.resource == "expenses":
-            self.query_one("#expense-summary", Label).update(_expense_summary(self.shown))
+            self.query_one("#expense-summary", Label).update(
+                expense_summary(self.shown)
+            )
+
+    def _row_cells(self, record: dict[str, Any]) -> list[Any]:
+        if self.resource == "expenses":
+            return expense_cells(record)
+        return [cell_text(record, column) for column in self.columns]
+
+    def _search_text(self, record: dict[str, Any]) -> str:
+        cells = [str(cell) for cell in self._row_cells(record)]
+        # The curated expense columns hide the id; keep it searchable anyway.
+        cells.append(str(record.get("id") or ""))
+        return " ".join(cells).lower()
 
     def _populate_table(self) -> None:
         table = self.query_one("#records-table", RecordTable)
         table.clear()
         for record in self.shown:
-            table.add_row(*[cell_text(record, column) for column in self.columns])
+            table.add_row(*self._row_cells(record))
         if not table.has_focus:
             table.focus()
         page = "page: current"
@@ -556,32 +572,3 @@ def _is_token_error(error: BaseException) -> bool:
         "INCOMPATIBLE_VERSION",
         "CLI_DISABLED",
     }
-
-
-def _expense_summary(records: list[dict[str, Any]]) -> Text:
-    """Summarize only visible rows, keeping currencies and income separate."""
-    if not records:
-        return Text("No matching transactions on this page.", style="dim")
-    totals: dict[tuple[str, str], Decimal] = {}
-    for record in records:
-        payload = record.get("payload")
-        if not isinstance(payload, dict):
-            payload = record
-        try:
-            amount = Decimal(str(payload.get("amount")))
-            if not amount.is_finite():
-                continue
-        except (InvalidOperation, ValueError):
-            continue
-        currency = str(payload.get("currency") or "—")
-        kind = "Income" if payload.get("type") == "income" else "Spent"
-        totals[(kind, currency)] = totals.get((kind, currency), Decimal(0)) + amount
-    result = Text("VISIBLE TRANSACTIONS  ", style="bold")
-    result.append(f"{len(records)}", style="bold")
-    for (kind, currency), amount in sorted(totals.items()):
-        if kind == "Income":
-            result.append(f"    {kind}  {currency} {amount:,.2f}", style="green")
-        else:
-            result.append(f"    {kind}  {currency} {amount:,.2f}")
-    result.append("\nCurrent page · search narrows these totals", style="dim")
-    return result
