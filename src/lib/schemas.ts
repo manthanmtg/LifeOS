@@ -833,7 +833,7 @@ export const ShoppingListSchema = z.object({
 });
 
 // --- 12. RAIN TRACKER ---
-const RainAreaSchema = z.object({
+export const RainAreaSchema = z.object({
   name: z.string().trim().min(1, "Area name is required").max(100),
   location: z.string().trim().max(200).optional(),
   description: z.string().trim().max(1000).optional(),

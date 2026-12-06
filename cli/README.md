@@ -150,7 +150,7 @@ Follow this order and nothing requires reading source code:
 - `lifeos describe RESOURCE [ACTION]`
 - `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
 - `lifeos get RESOURCE ID`
-- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, and `wishlist.items`, or `--input FILE|-` with a JSON object for any resource
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, and `rain-tracker.entries`, or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
 - `lifeos tui` — interactive full-screen app (see below)
@@ -180,7 +180,7 @@ face, never a second permission path.
   pagination (`n` next, `p` previous).
 - **Detail** — every field of one record; `e` opens the edit form,
   `d` opens the delete confirmation.
-- **Forms** — typed fields for `expenses`, `wishlist`, and `wishlist.items` (the same flag map the
+- **Forms** — typed fields for `expenses`, `wishlist`, `wishlist.items`, `rain-tracker`, and `rain-tracker.entries` (the same flag map the
   classic grammar uses) and a JSON editor for generic resources;
   server validation errors render inline. Updates send only what you
   changed plus the observed `version`.
@@ -286,13 +286,15 @@ Use `lifeos list maintenance` and `lifeos get maintenance ID --format json` to i
 Record service with `lifeos run maintenance log-completion ID --version VERSION --input completion.json`; the JSON object can contain `completed_at` (ISO datetime), `cost`, `vendor`, and `notes`. The action appends history and advances recurring schedules. `lifeos run maintenance due-schedule --input schedule.json --format json` returns a page of tasks with `effective_status` calculated as in the admin view. The optional JSON fields `limit` and `cursor` control pagination; use `meta.nextCursor` for the next page. Results retain the standard record order.
 
 Rain Tracker exposes area CRUD as `rain-tracker` and reading CRUD as
-`rain-tracker.entries`. Reading input accepts `rainfall_unit` of `mm`, `cm`,
-or `in` and stores amounts in millimeters, as the browser does. Use
-`lifeos run rain-tracker analytics --input analytics.json` with an `area_id`,
-optional ISO datetime `from` and `to` bounds, and optional display `unit`
-(`mm`, `cm`, `in`, `in-cents`, or `cents`). Preferences are available through
-`settings-get` and version-checked `settings-update`. Deleting an area leaves
-its readings intact, matching the browser.
+`rain-tracker.entries` with both typed flags and `--input FILE|-` JSON support:
+
+- `rain-tracker` (`rain_area`) — areas (`list`, `get`, `create`, `update`, `delete`), filterable by `active` (`true`/`false`) and `search` (case-insensitive substring across name, location, and description). Typed flags: `--name`, `--location`, `--description`, `--active`. Deleting an area leaves its readings intact, matching the browser.
+- `rain-tracker.entries` (`rain_entry`) — readings (`list`, `get`, `create`, `update`, `delete`), filterable by `area_id`, `source` (`manual`/`sensor`/`imported`), inclusive `from`/`to` dates (`YYYY-MM-DD` or ISO datetime), and `search` (notes substring). Typed flags: `--area-id`, `--amount`, `--unit` (`mm`/`cm`/`in`), `--date` (`YYYY-MM-DD` or ISO datetime), `--source`, `--notes`. Amounts supplied in `mm`, `cm`, or `in` are normalized and stored in millimeters.
+
+Use `lifeos run rain-tracker analytics --input analytics.json` with an `area_id`,
+optional inclusive `from` and `to` bounds (`YYYY-MM-DD` or ISO datetime), and
+optional display `unit` (`mm`, `cm`, `in`, `in-cents`, or `cents`). Preferences
+are available through `settings-get` and version-checked `settings-update`.
 
 Whiteboard supports `list`, `get`, `create`, `update`, and `delete` using
 `whiteboard` records. Payloads include metadata and the serialized canvas

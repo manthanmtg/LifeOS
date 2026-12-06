@@ -75,10 +75,28 @@ WISHLIST_ITEM_FLAGS: dict[str, tuple[str, str]] = {
     "--tag": ("tags", "repeat-string"),
 }
 
+RAIN_AREA_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--location": ("location", "string"),
+    "--description": ("description", "string"),
+    "--active": ("is_active", "boolean"),
+}
+
+RAIN_ENTRY_FLAGS: dict[str, tuple[str, str]] = {
+    "--area-id": ("area_id", "string"),
+    "--amount": ("rainfall_amount", "nonneg-number"),
+    "--unit": ("rainfall_unit", "string"),
+    "--date": ("date", "string"),
+    "--source": ("source", "string"),
+    "--notes": ("notes", "string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
     "wishlist": WISHLIST_FLAGS,
     "wishlist.items": WISHLIST_ITEM_FLAGS,
+    "rain-tracker": RAIN_AREA_FLAGS,
+    "rain-tracker.entries": RAIN_ENTRY_FLAGS,
 }
 
 # Destructive grammar verbs.

@@ -477,6 +477,159 @@ describe("cli dispatcher", () => {
     ).toBe(200);
   });
 
+  it("filters rain areas and readings and normalizes calendar dates", async () => {
+    const call = (
+      resource: string,
+      action: string,
+      body?: unknown,
+      query = "",
+    ) =>
+      dispatchCliRequest({
+        resource,
+        action,
+        request: jsonRequest(`http://localhost/x${query ? `?${query}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+
+    const garden = (
+      await call("rain-tracker", "create", {
+        input: {
+          name: "Garden",
+          location: "South Yard",
+          description: "Main rain gauge",
+          is_active: true,
+        },
+      })
+    ).body as any;
+    const roof = (
+      await call("rain-tracker", "create", {
+        input: {
+          name: "Roof",
+          location: "North Shed",
+          is_active: false,
+        },
+      })
+    ).body as any;
+
+    const activeAreas = (
+      await call("rain-tracker", "list", undefined, "active=true")
+    ).body as any;
+    expect(activeAreas.data.map((r: any) => r.id)).toEqual([garden.data.id]);
+
+    const searchedAreas = (
+      await call("rain-tracker", "list", undefined, "search=shed")
+    ).body as any;
+    expect(searchedAreas.data.map((r: any) => r.id)).toEqual([roof.data.id]);
+
+    expect(
+      (await call("rain-tracker", "list", undefined, "active=maybe")).status,
+    ).toBe(400);
+    expect(
+      (await call("rain-tracker", "list", undefined, "bogus=1")).status,
+    ).toBe(400);
+
+    const partialArea = await call(
+      "rain-tracker",
+      "update",
+      { version: roof.data.version, input: { is_active: true } },
+      `id=${roof.data.id}`,
+    );
+    expect(partialArea.status).toBe(200);
+    expect((partialArea.body as any).data.payload.is_active).toBe(true);
+    expect((partialArea.body as any).data.payload.name).toBe("Roof");
+
+    const decEntry = (
+      await call("rain-tracker.entries", "create", {
+        input: {
+          area_id: garden.data.id,
+          rainfall_amount: 12.5,
+          rainfall_unit: "mm",
+          date: "2026-12-06",
+          source: "sensor",
+          notes: "Morning squall",
+        },
+      })
+    ).body as any;
+    expect(decEntry.data.payload.date).toBe("2026-12-06T00:00:00.000Z");
+
+    await call("rain-tracker.entries", "create", {
+      input: {
+        area_id: roof.data.id,
+        rainfall_amount: 4,
+        rainfall_unit: "cm",
+        date: "2026-11-15",
+        source: "manual",
+        notes: "Afternoon drizzle",
+      },
+    });
+
+    const byAreaAndSource = (
+      await call(
+        "rain-tracker.entries",
+        "list",
+        undefined,
+        `area_id=${garden.data.id}&source=sensor&from=2026-12-01&to=2026-12-31`,
+      )
+    ).body as any;
+    expect(byAreaAndSource.data.map((r: any) => r.id)).toEqual([
+      decEntry.data.id,
+    ]);
+
+    const byNotes = (
+      await call("rain-tracker.entries", "list", undefined, "search=squall")
+    ).body as any;
+    expect(byNotes.data.map((r: any) => r.id)).toEqual([decEntry.data.id]);
+
+    expect(
+      (
+        await call(
+          "rain-tracker.entries",
+          "list",
+          undefined,
+          "from=2026-12-10&to=2026-12-01",
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (await call("rain-tracker.entries", "list", undefined, "source=radar"))
+        .status,
+    ).toBe(400);
+
+    const partialEntry = await call(
+      "rain-tracker.entries",
+      "update",
+      { version: decEntry.data.version, input: { notes: "Heavy squall" } },
+      `id=${decEntry.data.id}`,
+    );
+    expect(partialEntry.status).toBe(200);
+    expect((partialEntry.body as any).data.payload.notes).toBe("Heavy squall");
+
+    const analytics = await call("rain-tracker", "analytics", {
+      input: {
+        area_id: garden.data.id,
+        from: "2026-12-01",
+        to: "2026-12-31",
+        unit: "mm",
+      },
+    });
+    expect(analytics.status).toBe(200);
+    expect((analytics.body as any).data.total).toBe(12.5);
+
+    expect(
+      (
+        await call("rain-tracker", "analytics", {
+          input: {
+            area_id: garden.data.id,
+            from: "2026-12-31",
+            to: "2026-12-01",
+          },
+        })
+      ).status,
+    ).toBe(400);
+  });
+
   it("manages private health profiles and nested records through guarded CRUD", async () => {
     const call = (action: string, body?: unknown, id?: string) =>
       dispatchCliRequest({

@@ -161,6 +161,50 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos run wishlist summary",
         ("wishlist totals", "budget remaining", "wishlist overview"),
     ),
+    FuzzyCommand(
+        "lifeos list rain-tracker",
+        ("rain areas", "weather gauges", "rain stations", "precipitation areas"),
+    ),
+    FuzzyCommand(
+        "lifeos list rain-tracker --filter active true",
+        ("active rain areas", "enabled gauges"),
+    ),
+    FuzzyCommand(
+        'lifeos create rain-tracker --name "<TEXT>" --location "<TEXT>" --active true',
+        ("new rain area", "add rain gauge", "add weather station"),
+    ),
+    FuzzyCommand(
+        "lifeos list rain-tracker.entries",
+        ("rain readings", "rainfall entries", "precipitation log", "rain history"),
+    ),
+    FuzzyCommand(
+        "lifeos list rain-tracker.entries --filter area_id <ID>",
+        ("area rainfall", "rain readings for area", "filter rain by area"),
+    ),
+    FuzzyCommand(
+        "lifeos list rain-tracker.entries --filter from <YYYY-MM-DD> --filter to <YYYY-MM-DD>",
+        ("rain date range", "rainfall between dates"),
+    ),
+    FuzzyCommand(
+        "lifeos create rain-tracker.entries --area-id <ID> --amount <AMOUNT> --unit <UNIT> --date <YYYY-MM-DD>",
+        ("log rain", "add rainfall", "record rain", "new rain reading"),
+    ),
+    FuzzyCommand(
+        "lifeos update rain-tracker.entries <ID> --version <VERSION> --amount <AMOUNT> --unit <UNIT>",
+        ("edit rain reading", "fix rainfall amount"),
+    ),
+    FuzzyCommand(
+        "lifeos run rain-tracker analytics --input <FILE>",
+        ("rain analytics", "rainfall summary", "wettest day", "dry spell", "rain stats"),
+    ),
+    FuzzyCommand(
+        "lifeos run rain-tracker settings-get",
+        ("rain settings", "rain preferences", "default rain unit"),
+    ),
+    FuzzyCommand(
+        "lifeos run rain-tracker settings-update --version <VERSION> --input <FILE>",
+        ("update rain settings", "change rain unit", "rain chart type"),
+    ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
     FuzzyCommand("lifeos tui", ("dashboard", "interactive", "browse app")),
 )

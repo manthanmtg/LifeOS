@@ -12,7 +12,7 @@ from textual.widgets import DataTable, Footer, Header, Label
 
 from ..widgets import StatusBar
 from .expense import expense_field_rows, expense_hero
-from .human import detail_rows, human_label
+from .human import detail_rows, human_label, human_resource_label
 
 
 def short_id(record_id: str) -> str:
@@ -61,7 +61,7 @@ class DetailScreen(Screen):
         if self.resource == "expenses":
             title = f"EXPENSES  /  {short_id(record_id) or 'detail'}"
         else:
-            title = f" {human_label(self.resource)} · {short_id(record_id) or 'detail'} "
+            title = f" {human_resource_label(self.resource)} · {short_id(record_id) or 'detail'} "
         yield Label(
             Text(title, style="bold"),
             id="resourcetitle",

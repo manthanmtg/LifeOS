@@ -29,6 +29,10 @@ import {
 import { z } from "zod";
 import {
   RainAnalyticsInputSchema,
+  RainAreaCreateInputSchema,
+  RainAreaUpdateInputSchema,
+  RainEntryCreateInputSchema,
+  RainEntryUpdateInputSchema,
   RainSettingsInputSchema,
 } from "./adapters/rain";
 import {
@@ -1088,17 +1092,113 @@ export const cliResources: CliResourceDescriptor[] = [
     ],
   },
   {
-    ...contentResource({
-      resource: "rain-tracker",
-      contentType: "rain_area",
-      summary: "Rainfall tracking areas.",
-    }),
+    name: "rain-tracker",
+    owner: "rain-tracker",
+    contentType: "rain_area",
+    summary: "Rainfall tracking areas.",
     actions: [
-      ...contentResource({
-        resource: "rain-tracker",
-        contentType: "rain_area",
-        summary: "Rainfall tracking areas.",
-      }).actions,
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.name",
+          "payload.location",
+          "payload.is_active",
+          "payload.description",
+        ],
+        filters: [
+          {
+            name: "active",
+            description: "Filter by active status",
+            type: "enum",
+            values: ["true", "false"],
+          },
+          {
+            name: "search",
+            description:
+              "Case-insensitive search across name, location, and description",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "List active rain areas",
+            command:
+              "lifeos list rain-tracker --filter active true --format json",
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Fetch one rain area",
+            command: 'lifeos get rain-tracker "$area_id"',
+          },
+        ],
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(RainAreaCreateInputSchema),
+        examples: [
+          {
+            title: "Create a rain area",
+            command:
+              'lifeos create rain-tracker --name "Garden" --location "Backyard" --active true',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(RainAreaUpdateInputSchema),
+        examples: [
+          {
+            title: "Update a rain area",
+            command:
+              'lifeos update rain-tracker "$area_id" --version "$version" --location "North Yard"',
+          },
+        ],
+      },
+      {
+        name: "delete",
+        verb: "delete",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "value",
+        state: "available",
+        examples: [
+          {
+            title: "Delete a rain area (readings are retained)",
+            command:
+              'lifeos delete rain-tracker "$area_id" --version "$version" --yes',
+          },
+        ],
+      },
       {
         name: "analytics",
         verb: "run",
@@ -1107,6 +1207,13 @@ export const cliResources: CliResourceDescriptor[] = [
         outputKind: "record",
         state: "available",
         inputSchema: toJsonSchemaSafe(RainAnalyticsInputSchema),
+        examples: [
+          {
+            title: "Compute rainfall analytics for an area",
+            command:
+              'lifeos run rain-tracker analytics --input \'{"area_id":"...","unit":"mm"}\' --format json',
+          },
+        ],
       },
       {
         name: "settings-get",
@@ -1115,6 +1222,13 @@ export const cliResources: CliResourceDescriptor[] = [
         method: "POST",
         outputKind: "record",
         state: "available",
+        tableColumns: ["settings.defaultUnit", "settings.chartType"],
+        examples: [
+          {
+            title: "Fetch Rain Tracker unit and chart preferences",
+            command: "lifeos run rain-tracker settings-get --format json",
+          },
+        ],
       },
       {
         name: "settings-update",
@@ -1125,16 +1239,143 @@ export const cliResources: CliResourceDescriptor[] = [
         state: "available",
         requiresVersion: true,
         inputSchema: toJsonSchemaSafe(RainSettingsInputSchema),
+        examples: [
+          {
+            title: "Update Rain Tracker unit or chart preferences",
+            command:
+              'lifeos run rain-tracker settings-update --version "$version" --input \'{"defaultUnit":"in","chartType":"area"}\'',
+          },
+        ],
       },
     ],
   },
   {
-    ...contentResource({
-      resource: "rain-tracker.entries",
-      contentType: "rain_entry",
-      summary: "Rainfall readings tied to an area.",
-    }),
+    name: "rain-tracker.entries",
     owner: "rain-tracker",
+    contentType: "rain_entry",
+    summary: "Rainfall readings tied to an area.",
+    actions: [
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.date",
+          "payload.area_id",
+          "payload.rainfall_amount",
+          "payload.rainfall_unit",
+          "payload.source",
+          "payload.notes",
+        ],
+        filters: [
+          {
+            name: "area_id",
+            description: "Exact rain area id",
+            type: "string",
+          },
+          {
+            name: "source",
+            description: "Reading source",
+            type: "enum",
+            values: ["manual", "sensor", "imported"],
+          },
+          {
+            name: "from",
+            description:
+              "Inclusive lower date bound (YYYY-MM-DD or ISO datetime)",
+            type: "date",
+          },
+          {
+            name: "to",
+            description:
+              "Inclusive upper date bound (YYYY-MM-DD or ISO datetime)",
+            type: "date",
+          },
+          {
+            name: "search",
+            description: "Case-insensitive search across reading notes",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "List sensor readings for an area",
+            command:
+              'lifeos list rain-tracker.entries --filter area_id "$area_id" --filter source sensor --format json',
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Fetch one rainfall reading",
+            command: 'lifeos get rain-tracker.entries "$entry_id"',
+          },
+        ],
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(RainEntryCreateInputSchema),
+        examples: [
+          {
+            title: "Log a rainfall reading",
+            command:
+              'lifeos create rain-tracker.entries --area-id "$area_id" --amount 12.5 --unit mm --date 2026-12-06 --source manual',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(RainEntryUpdateInputSchema),
+        examples: [
+          {
+            title: "Update a rainfall reading",
+            command:
+              'lifeos update rain-tracker.entries "$entry_id" --version "$version" --amount 14 --unit mm',
+          },
+        ],
+      },
+      {
+        name: "delete",
+        verb: "delete",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "value",
+        state: "available",
+        examples: [
+          {
+            title: "Delete a rainfall reading",
+            command:
+              'lifeos delete rain-tracker.entries "$entry_id" --version "$version" --yes',
+          },
+        ],
+      },
+    ],
   },
   plannedResource(
     "shopping-list",

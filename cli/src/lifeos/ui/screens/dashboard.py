@@ -15,7 +15,7 @@ from textual.widgets import Footer, Header, Label, ListItem, ListView
 
 from ...errors import CompatibilityError, TransportError
 from ..widgets import ModuleCard, StatusBar
-from .human import human_label
+from .human import human_resource_label
 
 
 class ModuleList(ListView):
@@ -94,10 +94,17 @@ class DashboardScreen(Screen):
         }
         modules.clear()
         for name, entry in self._resources.items():
-            status = statuses.get(name, "unknown")
             actions = [
                 action for action in entry.get("actions", []) if action.get("name")
             ]
+            owner = str(entry.get("owner") or name)
+            status = statuses.get(name) or statuses.get(owner, "unknown")
+            if status == "unknown" and actions:
+                status = (
+                    "available"
+                    if any(action.get("state") == "available" for action in actions)
+                    else "planned"
+                )
             item = ListItem(
                 ModuleCard(
                     name,
@@ -144,7 +151,7 @@ class DashboardScreen(Screen):
                     if action.get("name")
                 ]
             )
-            body = f"{human_label(info['resource'])} is not available from the CLI."
+            body = f"{human_resource_label(info['resource'])} is not available from the CLI."
             if reason:
                 body += f"\n{reason}"
             self.app.notify(

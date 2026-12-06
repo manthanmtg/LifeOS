@@ -61,6 +61,12 @@ def human_label(column: str) -> str:
     return spaced.capitalize()
 
 
+def human_resource_label(resource: str) -> str:
+    """`rain-tracker` → `Rain tracker`; `rain-tracker.entries` → `Rain tracker / Entries`."""
+    parts = [human_label(part) for part in resource.split(".") if part]
+    return " / ".join(parts) if parts else resource
+
+
 def human_value(key: str, value: Any) -> str:
     """One detail-table value as display text: dates humanized, booleans
     as Yes/No, everything else stringified."""

@@ -26,7 +26,7 @@ from ...output import cell_text
 from ..data import find_action, get_record, is_token_error, list_records
 from ..widgets import StatusBar
 from .expense import EXPENSE_COLUMNS, expense_cells, expense_summary
-from .human import human_date, human_label, human_value, payload_preview
+from .human import human_date, human_label, human_resource_label, human_value, payload_preview
 
 RECORDS_CSS = """
 #resourcetitle {
@@ -125,7 +125,7 @@ class RecordsScreen(Screen):
             Text(
                 "EXPENSES  /  Ledger"
                 if self.resource == "expenses"
-                else f" {human_label(self.resource)} ",
+                else f" {human_resource_label(self.resource)} ",
                 style="bold",
             ),
             id="resourcetitle",
@@ -599,19 +599,42 @@ class ActionsModal(ModalScreen):
         self.dismiss((action, self._record))
 
 
-_TIMESTAMP_COLUMNS = ("updated_at", "created_at", "date")
+_TIMESTAMP_COLUMNS = ("updated_at", "created_at", "date", "target_date", "purchased_at")
+
+
+def _raw_cell(record: dict[str, Any], column: str) -> Any:
+    value: Any = record
+    if "." in column:
+        for part in column.split("."):
+            value = value.get(part) if isinstance(value, dict) else None
+            if value is None:
+                return None
+        return value
+    value = record.get(column)
+    if value is None and isinstance(record.get("payload"), dict):
+        return record["payload"].get(column)
+    return value
 
 
 def _generic_cells(record: dict[str, Any], columns: list[str]) -> list[str]:
-    """Cells for a generic catalog table: human dates, and a one-line
-    payload preview instead of a truncated JSON blob."""
+    """Cells for a generic catalog table: human dates, Yes/No booleans,
+    and a one-line payload preview instead of a truncated JSON blob."""
     cells: list[str] = []
     for column in columns:
         tail = column.split(".")[-1]
         if column == "payload" and isinstance(record.get("payload"), dict):
             cells.append(payload_preview(record["payload"]))
+            continue
+        raw = _raw_cell(record, column)
+        if isinstance(raw, bool):
+            cells.append("Yes" if raw else "No")
         elif tail in _TIMESTAMP_COLUMNS:
-            cells.append(human_date(cell_text(record, column)))
+            text = cell_text(record, column)
+            cells.append(
+                human_date(text)
+                if text or tail in ("updated_at", "created_at", "date")
+                else "—"
+            )
         else:
             cells.append(cell_text(record, column))
     return cells

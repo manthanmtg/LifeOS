@@ -1,7 +1,25 @@
+import { ObjectId, type Db } from "mongodb";
 import { z } from "zod";
+import { RainAreaSchema, RainEntrySchema } from "@/lib/schemas";
 import { CliErrors, zodDetails } from "../errors";
-import { subdocumentVersion, versionFormatValid } from "../version";
-import { createContentAdapter, type ContentActionContext } from "./content";
+import {
+  contentIdValid,
+  decodeCursor,
+  encodeCursor,
+  fetchContentPage,
+  filterFingerprint,
+  parseLimit,
+  projectRecord,
+  subdocumentVersion,
+  versionFormatValid,
+  type ContentRecord,
+  type CursorPayload,
+} from "../version";
+import {
+  createContentAdapter,
+  parseDeclaredFilters,
+  type ContentActionContext,
+} from "./content";
 import {
   buildRainAnalytics,
   CONVERSION_TO_MM,
@@ -9,14 +27,88 @@ import {
 } from "@/modules/rain-tracker/utils";
 import type { RainEntry } from "@/modules/rain-tracker/types";
 
+const CALENDAR_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const RAIN_SOURCES = ["manual", "sensor", "imported"] as const;
+
+function parseCalendarDate(value: string): string {
+  const probe = new Date(`${value}T00:00:00.000Z`);
+  if (
+    Number.isNaN(probe.getTime()) ||
+    probe.toISOString().slice(0, 10) !== value
+  ) {
+    throw CliErrors.invalidInput(`"${value}" is not a real calendar date.`);
+  }
+  return value;
+}
+
+/** Normalize a CLI date (`YYYY-MM-DD` or ISO datetime with offset) to ISO UTC. */
+export function normalizeRainDate(
+  value: string,
+  edge: "start" | "end" = "start",
+): string {
+  const trimmed = value.trim();
+  if (CALENDAR_DATE_RE.test(trimmed)) {
+    parseCalendarDate(trimmed);
+    return edge === "end"
+      ? `${trimmed}T23:59:59.999Z`
+      : `${trimmed}T00:00:00.000Z`;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime()) || !/Z$|[+-]\d{2}:\d{2}$/.test(trimmed)) {
+    throw CliErrors.invalidInput(
+      `"${value}" must be YYYY-MM-DD or an ISO datetime with an offset.`,
+    );
+  }
+  return parsed.toISOString();
+}
+
+const RainDateInputSchema = z
+  .string()
+  .trim()
+  .refine((value) => {
+    if (CALENDAR_DATE_RE.test(value)) {
+      const probe = new Date(`${value}T00:00:00.000Z`);
+      return (
+        !Number.isNaN(probe.getTime()) &&
+        probe.toISOString().slice(0, 10) === value
+      );
+    }
+    return (
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) &&
+      /Z$|[+-]\d{2}:\d{2}$/.test(value) &&
+      !Number.isNaN(new Date(value).getTime())
+    );
+  }, "Use YYYY-MM-DD or an ISO datetime with an offset.");
+
+export const RainAreaCreateInputSchema = RainAreaSchema.strict();
+
+export const RainAreaUpdateInputSchema = RainAreaSchema.partial()
+  .strict()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "Provide at least one field to update.",
+  );
+
+export const RainEntryCreateInputSchema = RainEntrySchema.extend({
+  date: RainDateInputSchema,
+}).strict();
+
+export const RainEntryUpdateInputSchema = RainEntryCreateInputSchema.partial()
+  .strict()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "Provide at least one field to update.",
+  );
+
 export const RainAnalyticsInputSchema = z
   .object({
     area_id: z.string().min(1),
-    from: z.string().datetime().optional(),
-    to: z.string().datetime().optional(),
+    from: RainDateInputSchema.optional(),
+    to: RainDateInputSchema.optional(),
     unit: z.enum(["mm", "cm", "in", "in-cents", "cents"]).default("mm"),
   })
   .strict();
+
 export const RainSettingsInputSchema = z
   .object({
     defaultUnit: z.enum(["mm", "cm", "in", "in-cents", "cents"]).optional(),
@@ -25,6 +117,110 @@ export const RainSettingsInputSchema = z
   .strict()
   .refine((v) => Object.keys(v).length > 0);
 
+function docIdString(rawId: unknown): string {
+  if (typeof rawId === "string") return rawId;
+  if (rawId instanceof ObjectId) return rawId.toHexString();
+  if (
+    typeof rawId === "object" &&
+    rawId !== null &&
+    "buffer" in rawId &&
+    (rawId as { buffer: unknown }).buffer instanceof Uint8Array
+  ) {
+    return new ObjectId((rawId as { buffer: Uint8Array }).buffer).toHexString();
+  }
+  return String(rawId);
+}
+
+function withNormalizedId(record: ContentRecord): ContentRecord {
+  const idStr = docIdString(record._id);
+  return contentIdValid(idStr)
+    ? { ...record, _id: new ObjectId(idStr) }
+    : record;
+}
+
+function paginateMatchedRecords(
+  records: ContentRecord[],
+  options: {
+    resource: string;
+    limit: number;
+    cursor?: CursorPayload;
+    fingerprint: string;
+  },
+) {
+  const sorted = [...records]
+    .map(withNormalizedId)
+    .sort((a, b) => docIdString(b._id).localeCompare(docIdString(a._id)));
+  const afterCursor = options.cursor
+    ? sorted.filter((record) => docIdString(record._id) < options.cursor!.k)
+    : sorted;
+  const page = afterCursor.slice(0, options.limit);
+  const hasMore = afterCursor.length > options.limit;
+  const nextCursor =
+    hasMore && page.length > 0
+      ? encodeCursor({
+          v: 1,
+          r: options.resource,
+          k: docIdString(page[page.length - 1]._id),
+          f: options.fingerprint,
+        })
+      : null;
+  return {
+    data: page.map(projectRecord),
+    nextCursor,
+  };
+}
+
+async function listFilteredContent(
+  db: Db,
+  options: {
+    resource: string;
+    moduleType: string;
+    limit: number;
+    cursor?: CursorPayload;
+    fingerprint: string;
+    extraFilter: Record<string, unknown>;
+    search?: string;
+    searchFields: (payload: Record<string, unknown>) => unknown[];
+  },
+) {
+  if (!options.search) {
+    const { records, nextCursor } = await fetchContentPage(db, {
+      resource: options.resource,
+      moduleType: options.moduleType,
+      limit: options.limit,
+      cursor: options.cursor,
+      fingerprint: options.fingerprint,
+      extraFilter: options.extraFilter,
+    });
+    return {
+      data: records.map((record) => projectRecord(withNormalizedId(record))),
+      nextCursor,
+    };
+  }
+
+  const needle = options.search.trim().toLocaleLowerCase("en-US");
+  const all = (await db
+    .collection<ContentRecord>("content")
+    .find({ module_type: options.moduleType, ...options.extraFilter })
+    .toArray()) as ContentRecord[];
+  const matched = all.filter((record) => {
+    const payload = (record.payload ?? {}) as Record<string, unknown>;
+    return options
+      .searchFields(payload)
+      .some(
+        (field) =>
+          typeof field === "string" &&
+          field.toLocaleLowerCase("en-US").includes(needle),
+      );
+  });
+  return paginateMatchedRecords(matched, {
+    resource: options.resource,
+    limit: options.limit,
+    cursor: options.cursor,
+    fingerprint: options.fingerprint,
+  });
+}
+
 export function createRainAdapter() {
   const crud = createContentAdapter({
     resource: "rain-tracker",
@@ -32,6 +228,43 @@ export function createRainAdapter() {
   });
   return {
     ...crud,
+    async list(ctx: ContentActionContext) {
+      const limit = parseLimit(ctx.query.get("limit"));
+      const filters = parseDeclaredFilters(ctx.query, ["active", "search"]);
+      if (
+        filters.active &&
+        filters.active !== "true" &&
+        filters.active !== "false"
+      ) {
+        throw CliErrors.invalidInput('active must be "true" or "false".');
+      }
+      const fingerprint = filterFingerprint(filters);
+      const cursor = ctx.query.get("cursor")
+        ? decodeCursor(
+            ctx.query.get("cursor") as string,
+            "rain-tracker",
+            fingerprint,
+          )
+        : undefined;
+      const extraFilter: Record<string, unknown> = {};
+      if (filters.active) {
+        extraFilter["payload.is_active"] = filters.active === "true";
+      }
+      return listFilteredContent(ctx.db, {
+        resource: "rain-tracker",
+        moduleType: "rain_area",
+        limit,
+        cursor,
+        fingerprint,
+        extraFilter,
+        search: filters.search,
+        searchFields: (payload) => [
+          payload.name,
+          payload.location,
+          payload.description,
+        ],
+      });
+    },
     async analytics(ctx: ContentActionContext) {
       const parsed = RainAnalyticsInputSchema.safeParse(ctx.body?.input);
       if (!parsed.success)
@@ -39,7 +272,9 @@ export function createRainAdapter() {
           "Analytics input failed validation.",
           zodDetails(parsed.error),
         );
-      const { area_id, from, to, unit } = parsed.data;
+      const { area_id, from: rawFrom, to: rawTo, unit } = parsed.data;
+      const from = rawFrom ? normalizeRainDate(rawFrom, "start") : undefined;
+      const to = rawTo ? normalizeRainDate(rawTo, "end") : undefined;
       if (from && to && from > to)
         throw CliErrors.invalidInput(
           "The start date must not be after the end date.",
@@ -116,19 +351,83 @@ export function createRainEntryAdapter() {
     contentType: "rain_entry",
   });
   function normalize(input: Record<string, unknown>) {
-    const unit = input.rainfall_unit;
+    let next = input;
+    if (typeof next.date === "string") {
+      next = { ...next, date: normalizeRainDate(next.date, "start") };
+    }
+    const unit = next.rainfall_unit;
     if (unit === "mm" || unit === "cm" || unit === "in") {
-      if (typeof input.rainfall_amount === "number")
-        return {
-          ...input,
-          rainfall_amount: input.rainfall_amount * CONVERSION_TO_MM[unit],
+      if (typeof next.rainfall_amount === "number")
+        next = {
+          ...next,
+          rainfall_amount: next.rainfall_amount * CONVERSION_TO_MM[unit],
           rainfall_unit: "mm",
         };
     }
-    return input;
+    return next;
   }
   return {
     ...crud,
+    async list(ctx: ContentActionContext) {
+      const limit = parseLimit(ctx.query.get("limit"));
+      const filters = parseDeclaredFilters(ctx.query, [
+        "area_id",
+        "source",
+        "from",
+        "to",
+        "search",
+      ]);
+      if (
+        filters.source &&
+        !RAIN_SOURCES.includes(filters.source as (typeof RAIN_SOURCES)[number])
+      ) {
+        throw CliErrors.invalidInput(
+          'source must be "manual", "sensor", or "imported".',
+        );
+      }
+      const fromBound = filters.from
+        ? normalizeRainDate(filters.from, "start")
+        : undefined;
+      const toBound = filters.to
+        ? normalizeRainDate(filters.to, "end")
+        : undefined;
+      if (fromBound && toBound && fromBound > toBound) {
+        throw CliErrors.invalidInput(
+          "The from date must not be after the to date.",
+        );
+      }
+      const fingerprint = filterFingerprint(filters);
+      const cursor = ctx.query.get("cursor")
+        ? decodeCursor(
+            ctx.query.get("cursor") as string,
+            "rain-tracker.entries",
+            fingerprint,
+          )
+        : undefined;
+      const extraFilter: Record<string, unknown> = {};
+      if (filters.area_id) {
+        extraFilter["payload.area_id"] = filters.area_id;
+      }
+      if (filters.source) {
+        extraFilter["payload.source"] = filters.source;
+      }
+      const dateRange: Record<string, string> = {};
+      if (fromBound) dateRange.$gte = fromBound;
+      if (toBound) dateRange.$lte = toBound;
+      if (Object.keys(dateRange).length > 0) {
+        extraFilter["payload.date"] = dateRange;
+      }
+      return listFilteredContent(ctx.db, {
+        resource: "rain-tracker.entries",
+        moduleType: "rain_entry",
+        limit,
+        cursor,
+        fingerprint,
+        extraFilter,
+        search: filters.search,
+        searchFields: (payload) => [payload.notes],
+      });
+    },
     async create(ctx: ContentActionContext) {
       return crud.create({
         ...ctx,

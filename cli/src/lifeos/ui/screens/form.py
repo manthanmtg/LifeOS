@@ -29,7 +29,7 @@ from ...errors import CompatibilityError, ServerError, TransportError
 from ...errors import LocalError as LocalCliError
 from ..data import mutate, run_action
 from .detail import short_id
-from .human import human_label, humanize_server_error
+from .human import human_label, human_resource_label, humanize_server_error
 
 FORM_CSS = """
 #form-fields {
@@ -111,15 +111,24 @@ class FormScreen(Screen):
         yield Header()
         title = (f" EXPENSES  /  {'New transaction' if self.mode == 'create' else 'Edit transaction'} "
                  if self.resource == "expenses" and self.mode in ("create", "update")
-                 else f" {human_label(self.resource)} · {human_label(self.mode)} ")
+                 else f" {human_resource_label(self.resource)} · {human_label(self.mode)} ")
         if self.record and self.record.get("id"):
             title += f"· {short_id(str(self.record['id']))}"
         yield Label(Text(title, style="bold"), id="form-title")
         yield Label("", id="form-error")
         if self.flag_map:
+            schema_props = (
+                self.action.get("inputSchema", {}).get("properties", {})
+                if isinstance(self.action.get("inputSchema"), dict)
+                else {}
+            )
             with VerticalScroll(id="form-fields"):
                 for _spec_flag, (field, kind) in self.flag_map.items():
-                    if kind in ("number", "nonneg-number"):
+                    prop = schema_props.get(field) if isinstance(schema_props, dict) else None
+                    enum_vals = prop.get("enum") if isinstance(prop, dict) else None
+                    if isinstance(enum_vals, list) and enum_vals:
+                        hint = f"({'|'.join(str(v) for v in enum_vals)})"
+                    elif kind in ("number", "nonneg-number"):
                         hint = "(number)"
                     elif kind == "boolean":
                         hint = "(true/false)"

@@ -165,6 +165,41 @@ describe("cli catalog", () => {
     }
     const settings = getCliAction("expenses", "settings-get");
     expect(settings?.tableColumns).toContain("settings.monthlyBudget");
+
+    const rainAreasList = getCliAction("rain-tracker", "list");
+    expect(rainAreasList?.tableColumns).toEqual([
+      "id",
+      "payload.name",
+      "payload.location",
+      "payload.is_active",
+      "payload.description",
+    ]);
+    expect(rainAreasList?.filters?.map((f) => f.name)).toEqual([
+      "active",
+      "search",
+    ]);
+    expect(getCliAction("rain-tracker", "settings-get")?.tableColumns).toEqual([
+      "settings.defaultUnit",
+      "settings.chartType",
+    ]);
+
+    const rainEntriesList = getCliAction("rain-tracker.entries", "list");
+    expect(rainEntriesList?.tableColumns).toEqual([
+      "id",
+      "payload.date",
+      "payload.area_id",
+      "payload.rainfall_amount",
+      "payload.rainfall_unit",
+      "payload.source",
+      "payload.notes",
+    ]);
+    expect(rainEntriesList?.filters?.map((f) => f.name)).toEqual([
+      "area_id",
+      "source",
+      "from",
+      "to",
+      "search",
+    ]);
   });
 
   it("publishes input schemas for typed create/update actions", () => {

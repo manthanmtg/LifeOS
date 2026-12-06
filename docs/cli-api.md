@@ -198,12 +198,15 @@ Habits supports `list`, `get`, `create`, `update`, and `delete` for habit record
 
 `maintenance` supports private schema-backed CRUD and the `log-completion` and `due-schedule` run actions. `log-completion` requires an ID and observed version and accepts optional `completed_at` (ISO datetime), `cost`, `vendor`, and `notes`; it appends history and updates the task schedule. `due-schedule` accepts optional `limit` and `cursor` in `input` and returns paginated records with a computed `effective_status` and `meta.nextCursor`. CRUD exposes the complete task payload, including history, tags and reminders.
 
-Rain Tracker provides guarded CRUD for `rain-tracker` areas and
-`rain-tracker.entries` readings. Reading amounts supplied in mm, cm, or in are
-normalized to mm. `run analytics` accepts `area_id`, optional inclusive ISO
-`from`/`to` bounds, and a display `unit`; it returns the browser's area
-analytics. `run settings-get` and version-checked `run settings-update` expose
-`defaultUnit` and `chartType`. Area deletion retains its readings.
+Rain Tracker provides guarded CRUD for `rain-tracker` areas (list filters:
+`active`, `search`) and `rain-tracker.entries` readings (list filters:
+`area_id`, `source`, `from`, `to`, `search`). Reading dates accept `YYYY-MM-DD`
+or ISO datetimes (stored as UTC ISO datetimes), and amounts supplied in `mm`,
+`cm`, or `in` are normalized to `mm`. `run analytics` accepts `area_id`,
+optional inclusive `from`/`to` bounds (`YYYY-MM-DD` or ISO datetimes), and a
+display `unit`; it returns the browser's area analytics. `run settings-get` and
+version-checked `run settings-update` expose `defaultUnit` and `chartType`. Area
+deletion retains its readings.
 
 Whiteboard supports `list`, `get`, `create`, `update`, and `delete` using
 `whiteboard` records. Payloads include metadata and the serialized canvas
