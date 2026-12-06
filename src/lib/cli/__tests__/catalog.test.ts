@@ -459,10 +459,15 @@ describe("cli catalog", () => {
     const slugs = modules.map((module) => module.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
     for (const entry of modules) {
-      expect(["available", "planned"]).toContain(entry.status);
+      expect(entry.status).toBe("available");
     }
     const expenses = modules.find((entry) => entry.slug === "expenses");
     expect(expenses?.status).toBe("available");
+
+    const billsFolders = cliResources.find(
+      (resource) => resource.name === "bills.folders",
+    );
+    expect(billsFolders?.owner).toBe("bills");
   });
 
   it("resolves unknown resources without throwing", () => {

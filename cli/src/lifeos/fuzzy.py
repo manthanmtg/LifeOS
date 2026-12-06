@@ -441,6 +441,86 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         'lifeos update crop-history <ID> --version <VERSION> --notes "<TEXT>"',
         ("edit crop record", "update crop notes"),
     ),
+    FuzzyCommand(
+        "lifeos list recurring-expenses",
+        ("subscriptions", "recurring bills", "monthly charges"),
+    ),
+    FuzzyCommand(
+        "lifeos run recurring-expenses renew <ID> --version <VERSION>",
+        ("renew subscription", "advance renewal date"),
+    ),
+    FuzzyCommand(
+        "lifeos list expense-spaces",
+        ("trip expenses", "project budgets", "expense spaces"),
+    ),
+    FuzzyCommand(
+        "lifeos list expense-spaces.entries",
+        ("space entries", "project spending entries"),
+    ),
+    FuzzyCommand(
+        "lifeos list emi-tracker",
+        ("loans", "emi", "mortgage", "debt tracker"),
+    ),
+    FuzzyCommand(
+        "lifeos run emi-tracker schedule <ID>",
+        ("amortization", "emi schedule", "loan payoff"),
+    ),
+    FuzzyCommand(
+        "lifeos list lending",
+        ("money lent", "borrowers", "lending loans"),
+    ),
+    FuzzyCommand(
+        "lifeos list calculators",
+        ("sip", "emi calculator", "tax", "converters"),
+    ),
+    FuzzyCommand(
+        "lifeos run calculators calculate <ID>",
+        ("compute calculator", "run sip", "calculate"),
+    ),
+    FuzzyCommand(
+        "lifeos list analytics",
+        ("metrics", "visits", "traffic events"),
+    ),
+    FuzzyCommand(
+        "lifeos run analytics summary",
+        ("analytics report", "visit summary", "top pages"),
+    ),
+    FuzzyCommand(
+        "lifeos list shopping-list",
+        ("groceries", "shopping list", "buy list"),
+    ),
+    FuzzyCommand(
+        "lifeos list ai-usage",
+        ("llm tokens", "openai cost", "anthropic usage", "ai spend"),
+    ),
+    FuzzyCommand(
+        "lifeos run ai-usage provider-summaries",
+        ("ai providers", "provider usage"),
+    ),
+    FuzzyCommand(
+        "lifeos list vehicle",
+        ("car", "vehicles", "service log", "fuel log"),
+    ),
+    FuzzyCommand(
+        "lifeos list slides",
+        ("presentations", "decks", "talks", "slides"),
+    ),
+    FuzzyCommand(
+        "lifeos list bills",
+        ("receipts", "invoices", "bills"),
+    ),
+    FuzzyCommand(
+        "lifeos list bills.folders",
+        ("bill folders", "organize bills"),
+    ),
+    FuzzyCommand(
+        "lifeos list warranty",
+        ("warranties", "coverage", "devices", "appliances"),
+    ),
+    FuzzyCommand(
+        "lifeos list portfolio",
+        ("profile", "bio", "portfolio"),
+    ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
     FuzzyCommand("lifeos tui", ("dashboard", "interactive", "browse app")),
 )

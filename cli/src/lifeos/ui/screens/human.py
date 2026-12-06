@@ -72,6 +72,44 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "url": "URL",
     "isbn": "ISBN",
     "effective_status": "Effective status",
+    "full_name": "Full name",
+    "hero_title": "Headline",
+    "available_for_hire": "Available",
+    "billing_cycle": "Cycle",
+    "next_renewal_date": "Next renewal",
+    "auto_post": "Auto-post",
+    "number_format": "Number format",
+    "space_key": "Space",
+    "paid_to": "Paid to",
+    "payment_method": "Payment",
+    "category_id": "Category",
+    "lender_name": "Lender",
+    "monthly_emi": "Monthly EMI",
+    "annual_interest_rate": "Rate (%)",
+    "interest_type": "Rate type",
+    "borrower_name": "Borrower",
+    "lent_on": "Lent on",
+    "due_on": "Due on",
+    "categoryId": "Category",
+    "shortName": "Short name",
+    "device_type": "Device",
+    "is_admin": "Admin",
+    "session_id": "Session",
+    "is_completed": "Completed",
+    "input_tokens": "Input tokens",
+    "output_tokens": "Output tokens",
+    "synced": "Synced",
+    "fuel_type": "Fuel",
+    "odometer_reading": "Odometer",
+    "registration_number": "Reg no.",
+    "visibility": "Visibility",
+    "format": "Format",
+    "topic": "Topic",
+    "bill_date": "Bill date",
+    "folder_id": "Folder",
+    "parent_id": "Parent folder",
+    "ownership_status": "Ownership",
+    "brand": "Brand",
 }
 
 _STATUS_FIELDS = {"status", "effective_status", "type"}
@@ -214,7 +252,17 @@ def record_title(record: dict[str, Any]) -> str:
     """Best human title for one record across all modules."""
     payload = record.get("payload")
     source = payload if isinstance(payload, dict) else record
-    for key in ("title", "name", "description", "summary", "headline"):
+    for key in (
+        "title",
+        "name",
+        "hero_title",
+        "shortName",
+        "borrower_name",
+        "description",
+        "summary",
+        "headline",
+        "model",
+    ):
         value = source.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
@@ -224,6 +272,8 @@ def record_title(record: dict[str, Any]) -> str:
         return f"{crop} · {period}" if period else crop
     if isinstance(source.get("area_id"), str):
         return f"Reading · {human_date(source.get('date'))}"
+    if isinstance(source.get("path"), str):
+        return f"{source.get('module') or 'core'} · {source['path']}"
     return "Record"
 
 

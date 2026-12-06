@@ -1,10 +1,26 @@
+import { createAiUsageAdapter } from "./adapters/ai-usage";
+import { createAnalyticsAdapter } from "./adapters/analytics";
+import { createBillFoldersAdapter, createBillsAdapter } from "./adapters/bills";
+import { createCalculatorsAdapter } from "./adapters/calculators";
+import { createEmiTrackerAdapter } from "./adapters/emi-tracker";
+import {
+  createExpenseSpaceEntriesAdapter,
+  createExpenseSpacesAdapter,
+} from "./adapters/expense-spaces";
 import { createHabitsAdapter } from "./adapters/habits";
 import { createHealthAdapter } from "./adapters/health";
 import { createIdeasAdapter } from "./adapters/ideas";
+import { createLendingAdapter } from "./adapters/lending";
 import { createPeopleAdapter } from "./adapters/people";
+import { createPortfolioAdapter } from "./adapters/portfolio";
 import { createReadingAdapter } from "./adapters/reading";
+import { createRecurringExpensesAdapter } from "./adapters/recurring-expenses";
+import { createShoppingListAdapter } from "./adapters/shopping-list";
+import { createSlidesAdapter } from "./adapters/slides";
 import { createSnippetsAdapter } from "./adapters/snippets";
 import { createTodoAdapter } from "./adapters/todo";
+import { createVehicleAdapter } from "./adapters/vehicle";
+import { createWarrantyAdapter } from "./adapters/warranty";
 import { createBlogAdapter } from "./adapters/blog";
 import { createBookshelfAdapter } from "./adapters/bookshelf";
 import { createCompassAdapter } from "./adapters/compass";
@@ -106,17 +122,32 @@ const contentBackedResources = ["binge"] as const;
 function buildHandlerIndex(): Map<string, AdapterAction> {
   const handlers = new Map<string, AdapterAction>();
   for (const [resource, adapter] of [
+    ["ai-usage", createAiUsageAdapter()],
+    ["analytics", createAnalyticsAdapter()],
+    ["bills", createBillsAdapter()],
+    ["bills.folders", createBillFoldersAdapter()],
     ["blog", createBlogAdapter()],
     ["bookshelf", createBookshelfAdapter()],
+    ["calculators", createCalculatorsAdapter()],
     ["compass", createCompassAdapter()],
     ["crop-history", createCropHistoryAdapter()],
+    ["emi-tracker", createEmiTrackerAdapter()],
+    ["expense-spaces", createExpenseSpacesAdapter()],
+    ["expense-spaces.entries", createExpenseSpaceEntriesAdapter()],
     ["habits", createHabitsAdapter()],
     ["health", createHealthAdapter()],
     ["ideas", createIdeasAdapter()],
+    ["lending", createLendingAdapter()],
     ["people", createPeopleAdapter()],
+    ["portfolio", createPortfolioAdapter()],
     ["reading", createReadingAdapter()],
+    ["recurring-expenses", createRecurringExpensesAdapter()],
+    ["shopping-list", createShoppingListAdapter()],
+    ["slides", createSlidesAdapter()],
     ["snippets", createSnippetsAdapter()],
     ["todo", createTodoAdapter()],
+    ["vehicle", createVehicleAdapter()],
+    ["warranty", createWarrantyAdapter()],
     ["whiteboard", createWhiteboardAdapter()],
     ["rain-tracker", createRainAdapter()],
     ["rain-tracker.entries", createRainEntryAdapter()],
@@ -466,7 +497,16 @@ export async function dispatchCliRequest(
     const text = await readBoundedBody(options.request, {
       limitBytes:
         options.bodyLimitBytes ??
-        (resource === "health" || resource === "people" || resource === "blog"
+        ([
+          "health",
+          "people",
+          "blog",
+          "slides",
+          "bills",
+          "warranty",
+          "expense-spaces",
+          "expense-spaces.entries",
+        ].includes(resource)
           ? HEALTH_BODY_LIMIT_BYTES
           : DEFAULT_BODY_LIMIT_BYTES),
     });

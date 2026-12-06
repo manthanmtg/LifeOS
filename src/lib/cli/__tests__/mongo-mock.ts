@@ -13,6 +13,18 @@ import { ObjectId } from "mongodb";
 
 type Doc = Record<string, any>;
 
+function cloneDoc<T>(value: T): T {
+  if (value instanceof ObjectId) return new ObjectId(value.toHexString()) as T;
+  if (value instanceof Date) return new Date(value.getTime()) as T;
+  if (Array.isArray(value)) return value.map((item) => cloneDoc(item)) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, cloneDoc(v)]),
+    ) as T;
+  }
+  return value;
+}
+
 function getPath(doc: Doc, path: string): any {
   return path.split(".").reduce<any>((value, key) => value?.[key], doc);
 }
@@ -133,7 +145,7 @@ export class MockCollection {
         return chain;
       },
       async toArray(): Promise<Doc[]> {
-        return current.map((doc) => structuredClone(doc));
+        return current.map((doc) => cloneDoc(doc));
       },
     };
     return chain;
@@ -146,7 +158,7 @@ export class MockCollection {
     const index = this.docs.findIndex((doc) => matches(query, doc));
     if (index === -1) return null;
     this.docs[index] = { ...this.docs[index], ...(update.$set ?? {}) };
-    return structuredClone(this.docs[index]);
+    return cloneDoc(this.docs[index]);
   }
 
   async findOneAndDelete(query: Doc): Promise<Doc | null> {
@@ -167,6 +179,25 @@ export class MockCollection {
       }
     }
     return { matchedCount: 0, modifiedCount: 0 };
+  }
+
+  async insertMany(docs: Doc[]) {
+    const insertedIds: Record<number, any> = {};
+    for (let i = 0; i < docs.length; i++) {
+      const res = await this.insertOne(docs[i]);
+      insertedIds[i] = res.insertedId;
+    }
+    return { insertedCount: docs.length, insertedIds, acknowledged: true };
+  }
+
+  async deleteMany(query: Doc = {}) {
+    const before = this.docs.length;
+    this.docs = this.docs.filter((doc) => !matches(query, doc));
+    return { deletedCount: before - this.docs.length, acknowledged: true };
+  }
+
+  async countDocuments(query: Doc = {}) {
+    return this.docs.filter((doc) => matches(query, doc)).length;
   }
 
   async createIndex(): Promise<string> {

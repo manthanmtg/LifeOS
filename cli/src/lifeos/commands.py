@@ -230,6 +230,155 @@ CROP_HISTORY_FLAGS: dict[str, tuple[str, str]] = {
     "--notes": ("notes", "string"),
 }
 
+PORTFOLIO_FLAGS: dict[str, tuple[str, str]] = {
+    "--full-name": ("full_name", "string"),
+    "--hero-title": ("hero_title", "string"),
+    "--sub-headline": ("sub_headline", "string"),
+    "--bio": ("bio", "string"),
+    "--skill": ("skills", "repeat-string"),
+    "--available-for-hire": ("available_for_hire", "boolean"),
+}
+
+RECURRING_EXPENSE_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--cost": ("cost", "number"),
+    "--currency": ("currency", "string"),
+    "--cycle": ("billing_cycle", "string"),
+    "--next-renewal": ("next_renewal_date", "string"),
+    "--category": ("category", "string"),
+    "--url": ("url", "string"),
+    "--active": ("is_active", "boolean"),
+    "--auto-post": ("auto_post", "boolean"),
+    "--notes": ("notes", "string"),
+}
+
+EXPENSE_SPACES_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--description": ("description", "string"),
+    "--currency": ("currency", "string"),
+    "--number-format": ("number_format", "string"),
+    "--status": ("status", "string"),
+}
+
+EXPENSE_SPACE_ENTRY_FLAGS: dict[str, tuple[str, str]] = {
+    "--space-id": ("space_id", "string"),
+    "--amount": ("amount", "number"),
+    "--description": ("description", "string"),
+    "--paid-to": ("paid_to", "string"),
+    "--category-id": ("category_id", "string"),
+    "--subcategory-id": ("subcategory_id", "string"),
+    "--date": ("date", "string"),
+    "--payment-method": ("payment_method", "string"),
+    "--reference": ("reference", "string"),
+    "--notes": ("notes", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+EMI_TRACKER_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--lender": ("lender_name", "string"),
+    "--category": ("category", "string"),
+    "--currency": ("currency", "string"),
+    "--principal": ("principal", "number"),
+    "--tenure-months": ("tenure_months", "pos-int"),
+    "--interest-type": ("interest_type", "string"),
+    "--rate": ("annual_interest_rate", "nonneg-number"),
+    "--monthly-emi": ("monthly_emi", "number"),
+    "--start-date": ("start_date", "string"),
+    "--due-day": ("due_day_of_month", "pos-int"),
+    "--status": ("status", "string"),
+}
+
+LENDING_FLAGS: dict[str, tuple[str, str]] = {
+    "--borrower-id": ("borrower_id", "string"),
+    "--principal": ("principal", "pos-int"),
+    "--lent-on": ("lent_on", "string"),
+    "--due-on": ("due_on", "string"),
+    "--note": ("note", "string"),
+}
+
+ANALYTICS_FLAGS: dict[str, tuple[str, str]] = {
+    "--path": ("path", "string"),
+    "--module": ("module", "string"),
+    "--action": ("action", "string"),
+    "--label": ("label", "string"),
+    "--value": ("value", "nonneg-number"),
+    "--device-type": ("device_type", "string"),
+    "--is-admin": ("is_admin", "boolean"),
+}
+
+SHOPPING_LIST_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--completed": ("is_completed", "boolean"),
+    "--notes": ("notes", "string"),
+}
+
+AI_USAGE_FLAGS: dict[str, tuple[str, str]] = {
+    "--provider": ("provider", "string"),
+    "--model": ("model", "string"),
+    "--input-tokens": ("input_tokens", "nonneg-int"),
+    "--output-tokens": ("output_tokens", "nonneg-int"),
+    "--cost": ("cost", "nonneg-number"),
+    "--currency": ("currency", "string"),
+    "--date": ("date", "string"),
+    "--notes": ("notes", "string"),
+}
+
+VEHICLE_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--make": ("make", "string"),
+    "--model": ("model", "string"),
+    "--year": ("year", "pos-int"),
+    "--registration": ("registration_number", "string"),
+    "--fuel-type": ("fuel_type", "string"),
+    "--odometer": ("odometer_reading", "nonneg-int"),
+    "--odometer-unit": ("odometer_unit", "string"),
+    "--next-service-due": ("next_service_due", "string"),
+    "--notes": ("notes", "string"),
+}
+
+SLIDES_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--description": ("description", "string"),
+    "--format": ("format", "string"),
+    "--visibility": ("visibility", "string"),
+    "--author": ("author", "string"),
+    "--topic": ("topic", "string"),
+    "--deck-url": ("deck_url", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+BILLS_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--bill-date": ("bill_date", "string"),
+    "--amount": ("amount", "nonneg-number"),
+    "--currency": ("currency", "string"),
+    "--folder-id": ("folder_id", "string"),
+    "--description": ("description", "string"),
+    "--notes": ("notes", "string"),
+    "--tag": ("tags", "repeat-string"),
+}
+
+BILL_FOLDERS_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--parent-id": ("parent_id", "string"),
+    "--color": ("color", "string"),
+}
+
+WARRANTY_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--category": ("category", "string"),
+    "--brand": ("brand", "string"),
+    "--model": ("model", "string"),
+    "--serial-number": ("serial_number", "string"),
+    "--seller": ("seller", "string"),
+    "--location": ("location", "string"),
+    "--purchase-date": ("purchase_date", "string"),
+    "--purchase-price": ("purchase_price", "nonneg-number"),
+    "--ownership": ("ownership_status", "string"),
+    "--notes": ("notes", "string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
     "wishlist": WISHLIST_FLAGS,
@@ -248,6 +397,20 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "snippets": SNIPPETS_FLAGS,
     "maintenance": MAINTENANCE_FLAGS,
     "crop-history": CROP_HISTORY_FLAGS,
+    "portfolio": PORTFOLIO_FLAGS,
+    "recurring-expenses": RECURRING_EXPENSE_FLAGS,
+    "expense-spaces": EXPENSE_SPACES_FLAGS,
+    "expense-spaces.entries": EXPENSE_SPACE_ENTRY_FLAGS,
+    "emi-tracker": EMI_TRACKER_FLAGS,
+    "lending": LENDING_FLAGS,
+    "analytics": ANALYTICS_FLAGS,
+    "shopping-list": SHOPPING_LIST_FLAGS,
+    "ai-usage": AI_USAGE_FLAGS,
+    "vehicle": VEHICLE_FLAGS,
+    "slides": SLIDES_FLAGS,
+    "bills": BILLS_FLAGS,
+    "bills.folders": BILL_FOLDERS_FLAGS,
+    "warranty": WARRANTY_FLAGS,
 }
 
 # Destructive grammar verbs.

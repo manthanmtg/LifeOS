@@ -267,3 +267,35 @@ async def test_tui_records_and_detail_hide_id_and_render_rich_banners() -> None:
         hero_text = str(app.screen.query_one("#detail-hero").render())
         assert "Renew passport" in hero_text
         assert "Private" in hero_text
+
+
+def test_extended_module_labels_and_flags_present() -> None:
+    from lifeos.commands import RESOURCE_FLAG_MAP
+
+    assert table_header_label("payload.next_renewal_date") == "Next renewal"
+    assert table_header_label("payload.monthly_emi") == "Monthly EMI"
+    assert table_header_label("payload.borrower_name") == "Borrower"
+    assert table_header_label("payload.odometer_reading") == "Odometer"
+    assert table_header_label("payload.bill_date") == "Bill date"
+    assert table_header_label("payload.ownership_status") == "Ownership"
+
+    assert record_title({"payload": {"hero_title": "Engineer"}}) == "Engineer"
+    assert record_title({"payload": {"module": "blog", "path": "/blog"}}) == "blog · /blog"
+
+    for slug in (
+        "portfolio",
+        "recurring-expenses",
+        "expense-spaces",
+        "expense-spaces.entries",
+        "emi-tracker",
+        "lending",
+        "analytics",
+        "shopping-list",
+        "ai-usage",
+        "vehicle",
+        "slides",
+        "bills",
+        "bills.folders",
+        "warranty",
+    ):
+        assert slug in RESOURCE_FLAG_MAP

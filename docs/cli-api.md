@@ -115,7 +115,7 @@ fingerprint}`. Reuse with different filters or across resources → 400.
 
 ## Body limits
 
-- POST bodies are capped at 256 KiB, except health profile writes, which allow 15 MiB for embedded documents and photos (`INPUT_TOO_LARGE`, 413). Bodies are streamed and bounded before parsing.
+- POST bodies are capped at 256 KiB, except `health`, `people`, `blog`, `slides`, `bills`, `warranty`, `expense-spaces`, and `expense-spaces.entries`, which allow 15 MiB (`INPUT_TOO_LARGE`, 413). Bodies are streamed and bounded before parsing.
 - Health lists return profile name and type only (filterable by `type` and `search`); get retrieves the full private profile. `date_of_birth` accepts `YYYY-MM-DD` or ISO datetimes. Updates replace supplied top-level arrays, so fetch the profile and preserve sibling records when editing them.
 - Expenses `export` caps at 5,000 rows; narrow the filters to export more.
 
@@ -297,3 +297,22 @@ current UTC timestamp automatically.
 `update`, `delete`) with `list` filters `crop_id` (exact match),
 `schedule_period` (exact match), and `search` (case-insensitive substring across
 `crop_id`, `schedule_period`, and `notes`).
+
+### Portfolio, Recurring Expenses, Expense Spaces, EMI Tracker, Lending, Calculators
+
+- `portfolio` (`portfolio_profile`): CRUD (`available_for_hire`, `search` filters) plus idempotent `initialize`.
+- `recurring-expenses` (`recurring_expense`): CRUD (`active`, `cycle`, `category`, `currency`, `auto_post`, `search`) plus `renew`, `undo-renew`, `shift-renewal`, `duplicate`, and `reorder`.
+- `expense-spaces` (`expense_space`) and `expense-spaces.entries` (`expense_space_entry`): CRUD, cascade delete, taxonomy/currency guards, `analytics`, and `report-download`.
+- `emi-tracker` (`emi_loan`): CRUD plus `schedule`, `simulate`, `record-payment`, `record-prepayment`, `record-rate-change`, and `export-schedule`.
+- `lending` (`lending_loan`): CRUD (minor-unit paise, linked to `people`) plus `repay` and `borrowers` (`requiredModules: ["people"]`).
+- `calculators` (`calculator_profile`): code-backed discovery `list`/`get` and `calculate` (`create`/`update`/`delete` ineligible).
+
+### Analytics, Shopping List, AI Usage, Vehicle, Slides, Bills, Warranty
+
+- `analytics` (`metric`): `metrics`-collection CRUD plus `summary`.
+- `shopping-list` (`shopping_list`): CRUD plus `duplicate`, `add-item`, `update-item`, `check-item`, and `remove-item`.
+- `ai-usage` (`ai_usage`): CRUD plus `provider-summaries` (masked secrets only), `limits`, and `sync`.
+- `vehicle` (`vehicle`): CRUD plus embedded entry actions `add-entry`, `update-entry`, and `remove-entry` (`service`/`fuel`/`document`).
+- `slides` (`deck`): CRUD (`visibility` synced with `is_public`) plus `link`, `upload`, `download`, and `set-visibility`.
+- `bills` (`bill`) and `bills.folders` (`bill_folder`): CRUD, bill `move`, `folders` overview, and folder cycle-safe `move` + cascade unfile.
+- `warranty` (`warranty_item`): CRUD (with `delete` ineligible) plus `archive` and `unarchive`.

@@ -1,0 +1,371 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// @vitest-environment node
+import { ObjectId } from "mongodb";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createAiUsageAdapter } from "../adapters/ai-usage";
+import { createAnalyticsAdapter } from "../adapters/analytics";
+import {
+  createBillFoldersAdapter,
+  createBillsAdapter,
+} from "../adapters/bills";
+import { createPortfolioAdapter } from "../adapters/portfolio";
+import { createShoppingListAdapter } from "../adapters/shopping-list";
+import { createSlidesAdapter } from "../adapters/slides";
+import { createVehicleAdapter } from "../adapters/vehicle";
+import { createWarrantyAdapter } from "../adapters/warranty";
+import { MockCollection, mockDb } from "./mongo-mock";
+
+vi.mock("@/lib/mongodb", () => ({
+  getDb: vi.fn(),
+  default: vi.fn(),
+}));
+
+describe("extended CLI life & media adapters", () => {
+  let content: MockCollection;
+  let metrics: MockCollection;
+  let aiProviders: MockCollection;
+  let db: any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    content = new MockCollection();
+    metrics = new MockCollection();
+    aiProviders = new MockCollection();
+    db = mockDb({ content, metrics, ai_providers: aiProviders }) as any;
+  });
+
+  it("initializes and updates portfolio singleton profiles", async () => {
+    const adapter = createPortfolioAdapter();
+    const init = await adapter.initialize({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { hero_title: "Systems Builder" } },
+    });
+    expect(init.status).toBe(201);
+    expect(init.data.is_public).toBe(true);
+
+    const secondInit = await adapter.initialize({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { hero_title: "Ignored" } },
+    });
+    expect(secondInit.status).toBeUndefined();
+    expect((secondInit.data.payload as any).hero_title).toBe("Systems Builder");
+  });
+
+  it("tracks analytics events in metrics collection and builds summaries", async () => {
+    const adapter = createAnalyticsAdapter();
+    const created = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          path: "/blog",
+          module: "blog",
+          action: "page_view",
+          device_type: "desktop",
+          is_admin: false,
+        },
+      },
+    });
+    expect(created.status).toBe(201);
+
+    const summary = await adapter.summary({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { days: 7 } },
+    });
+    expect((summary.data as any).totalEvents).toBe(1);
+    expect((summary.data as any).todayCount).toBe(1);
+
+    const updated = await adapter.update({
+      db,
+      id: created.data.id,
+      query: new URLSearchParams(),
+      body: { version: created.data.version, input: { label: "hero" } },
+    });
+    expect((updated.data.payload as any).label).toBe("hero");
+
+    const del = await adapter.delete({
+      db,
+      id: created.data.id,
+      query: new URLSearchParams(),
+      body: { version: updated.data.version },
+    });
+    expect((del.data as any).deleted).toBe(true);
+  });
+
+  it("manages shopping lists, smart item additions, checks, removals, and duplicates", async () => {
+    const adapter = createShoppingListAdapter();
+    const list = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { title: "Weekly Groceries" } },
+    });
+    expect(list.status).toBe(201);
+
+    const added = await adapter["add-item"]({
+      db,
+      id: list.data.id,
+      query: new URLSearchParams(),
+      body: { version: list.data.version, input: { smart: "2kg Apples" } },
+    });
+    const itemId = (added.data.payload as any).items[0].id;
+
+    const checked = await adapter["check-item"]({
+      db,
+      id: list.data.id,
+      query: new URLSearchParams(),
+      body: { version: added.data.version, input: { item_id: itemId } },
+    });
+    expect((checked.data.payload as any).items[0].purchased).toBe(true);
+
+    const copy = await adapter.duplicate({
+      db,
+      id: list.data.id,
+      query: new URLSearchParams(),
+      body: {},
+    });
+    expect((copy.data.payload as any).title).toBe("Weekly Groceries (Copy)");
+    expect((copy.data.payload as any).items[0].purchased).toBe(false);
+
+    const removed = await adapter["remove-item"]({
+      db,
+      id: list.data.id,
+      query: new URLSearchParams(),
+      body: { version: checked.data.version, input: { item_id: itemId } },
+    });
+    expect((removed.data.payload as any).items).toHaveLength(0);
+  });
+
+  it("projects safe ai-usage provider summaries without exposing raw secrets", async () => {
+    const providerId = new ObjectId();
+    await aiProviders.insertOne({
+      _id: providerId,
+      name: "Work OpenAI",
+      provider: "openai",
+      admin_api_key: "sk-admin-super-secret-value-1234",
+      is_active: true,
+    });
+    const adapter = createAiUsageAdapter();
+    const entry = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          provider: "openai",
+          provider_config_id: providerId.toHexString(),
+          model: "gpt-4o",
+          input_tokens: 1000,
+          output_tokens: 500,
+          cost: 0.02,
+          date: "2026-12-05",
+        },
+      },
+    });
+    expect(entry.status).toBe(201);
+
+    const summary = await adapter["provider-summaries"]({
+      db,
+      query: new URLSearchParams(),
+      body: { input: {} },
+    });
+    const serialized = JSON.stringify(summary.data);
+    expect(serialized).not.toContain("super-secret-value");
+    expect((summary.data as any).providers[0].masked_api_key).toContain("...");
+    expect((summary.data as any).providers[0].usage.tokens).toBe(1500);
+  });
+
+  it("manages vehicle records and embedded service/fuel/document entries", async () => {
+    const adapter = createVehicleAdapter();
+    const vehicle = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: { name: "Civic", fuel_type: "petrol", odometer_reading: 24000 },
+      },
+    });
+    const added = await adapter["add-entry"]({
+      db,
+      id: vehicle.data.id,
+      query: new URLSearchParams(),
+      body: {
+        version: vehicle.data.version,
+        input: {
+          kind: "fuel",
+          entry: { date: "2026-12-05", quantity: 35, cost: 3600 },
+        },
+      },
+    });
+    const fuelId = (added.data.payload as any).fuel_logs[0].id;
+    const updated = await adapter["update-entry"]({
+      db,
+      id: vehicle.data.id,
+      query: new URLSearchParams(),
+      body: {
+        version: added.data.version,
+        input: { kind: "fuel", entry_id: fuelId, patch: { station: "Shell" } },
+      },
+    });
+    expect((updated.data.payload as any).fuel_logs[0].station).toBe("Shell");
+
+    const removed = await adapter["remove-entry"]({
+      db,
+      id: vehicle.data.id,
+      query: new URLSearchParams(),
+      body: {
+        version: updated.data.version,
+        input: { kind: "fuel", entry_id: fuelId },
+      },
+    });
+    expect((removed.data.payload as any).fuel_logs).toHaveLength(0);
+  });
+
+  it("manages slides link, upload, download, and public visibility syncing", async () => {
+    const adapter = createSlidesAdapter();
+    const deck = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { title: "Architecture Talk" } },
+    });
+    const uploaded = await adapter.upload({
+      db,
+      id: deck.data.id,
+      query: new URLSearchParams(),
+      body: {
+        version: deck.data.version,
+        input: {
+          file_name: "talk.pdf",
+          deck_url: "data:application/pdf;base64,JVBERi0xLjQ=",
+        },
+      },
+    });
+    expect((uploaded.data.payload as any).format).toBe("pdf");
+
+    const dl = await adapter.download({
+      db,
+      id: deck.data.id,
+      query: new URLSearchParams(),
+      body: {},
+    });
+    expect((dl.data as any).kind).toBe("inline");
+
+    const pub = await adapter["set-visibility"]({
+      db,
+      id: deck.data.id,
+      query: new URLSearchParams(),
+      body: { version: uploaded.data.version, input: { visibility: "public" } },
+    });
+    expect(pub.data.is_public).toBe(true);
+  });
+
+  it("manages bills, hierarchical folders, cycle prevention, and cascade unfiling", async () => {
+    const bills = createBillsAdapter();
+    const folders = createBillFoldersAdapter();
+
+    const root = await folders.create({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { name: "Utilities" } },
+    });
+    const child = await folders.create({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { name: "Power", parent_id: root.data.id } },
+    });
+
+    await expect(
+      folders.move({
+        db,
+        id: root.data.id,
+        query: new URLSearchParams(),
+        body: {
+          version: root.data.version,
+          input: { parent_id: child.data.id },
+        },
+      }),
+    ).rejects.toThrow(/cycle/i);
+
+    const bill = await bills.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          name: "December Power Bill",
+          bill_date: "2026-12-01",
+          amount: 1450,
+          folder_id: child.data.id,
+        },
+      },
+    });
+    expect((bill.data.payload as any).folder_id).toBe(child.data.id);
+
+    await folders.delete({
+      db,
+      id: root.data.id,
+      query: new URLSearchParams(),
+      body: { version: root.data.version },
+    });
+    const refreshed = await bills.get({
+      db,
+      id: bill.data.id,
+      query: new URLSearchParams(),
+      body: null,
+    });
+    expect((refreshed.data.payload as any).folder_id).toBeUndefined();
+  });
+
+  it("manages warranty items, linked bill resolution, edit locks when archived, and archive/unarchive", async () => {
+    const bills = createBillsAdapter();
+    const bill = await bills.create({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { name: "MacBook Invoice", bill_date: "2026-11-01" } },
+    });
+
+    const adapter = createWarrantyAdapter();
+    const item = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          name: "MacBook Pro",
+          brand: "Apple",
+          category: "computer",
+          linked_bill_ids: [bill.data.id],
+        },
+      },
+    });
+    expect((item.data.payload as any).revision).toBe(1);
+    expect((item.data.payload as any).linked_bills[0].name_snapshot).toBe(
+      "MacBook Invoice",
+    );
+
+    const archived = await adapter.archive({
+      db,
+      id: item.data.id,
+      query: new URLSearchParams(),
+      body: { version: item.data.version },
+    });
+    expect((archived.data.payload as any).archived).toBe(true);
+    expect((archived.data.payload as any).revision).toBe(2);
+
+    await expect(
+      adapter.update({
+        db,
+        id: item.data.id,
+        query: new URLSearchParams(),
+        body: { version: archived.data.version, input: { location: "Office" } },
+      }),
+    ).rejects.toThrow(/Restore/i);
+
+    const restored = await adapter.unarchive({
+      db,
+      id: item.data.id,
+      query: new URLSearchParams(),
+      body: { version: archived.data.version },
+    });
+    expect((restored.data.payload as any).archived).toBe(false);
+    expect((restored.data.payload as any).revision).toBe(3);
+  });
+});

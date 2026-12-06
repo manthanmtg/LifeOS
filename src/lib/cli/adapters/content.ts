@@ -125,6 +125,21 @@ export function parseBooleanFilter(
   throw CliErrors.invalidInput(`${name} must be true or false.`);
 }
 
+/** Parse a declared enum filter value or throw INVALID_INPUT. */
+export function parseEnumFilter<T extends string>(
+  name: string,
+  raw: string | undefined,
+  allowed: readonly T[],
+): T | undefined {
+  if (raw === undefined) return undefined;
+  if (!allowed.includes(raw as T)) {
+    throw CliErrors.invalidInput(
+      `${name} must be one of: ${allowed.join(", ")}.`,
+    );
+  }
+  return raw as T;
+}
+
 export function docIdString(rawId: unknown): string {
   if (typeof rawId === "string") return rawId;
   if (rawId instanceof ObjectId) return rawId.toHexString();
@@ -234,6 +249,64 @@ export function parseDeclaredFilters(
     );
   }
   return filters;
+}
+
+/** Load a single content record scoped to `moduleType` or throw 404. */
+export async function loadTypedRecord(
+  db: Db,
+  moduleType: string,
+  id: string | undefined,
+): Promise<ContentRecord> {
+  if (!id || !contentIdValid(id)) {
+    throw CliErrors.invalidInput("A 24-hex record id is required.");
+  }
+  const record = await db
+    .collection("content")
+    .findOne({ _id: new ObjectId(id), module_type: moduleType });
+  return requireRecord(record as ContentRecord | null);
+}
+
+/** Verify submitted `version` token and execute a CAS update on `content`. */
+export async function casUpdateRecord(
+  db: Db,
+  record: ContentRecord,
+  submittedVersion: string | undefined,
+  update: {
+    payload: Record<string, unknown>;
+    is_public?: boolean;
+  },
+) {
+  if (!versionFormatValid(submittedVersion)) {
+    throw CliErrors.invalidInput(
+      "An observed `version` token is required for updates.",
+    );
+  }
+  if (recordVersion(record) !== submittedVersion) {
+    throw CliErrors.conflict(
+      "The record changed since it was observed. Get the current record and retry.",
+    );
+  }
+  const now = new Date().toISOString();
+  const $set: Record<string, unknown> = {
+    updated_at: now,
+    payload: stripUndefinedDeep(update.payload),
+  };
+  if (update.is_public !== undefined) {
+    $set.is_public = update.is_public;
+  }
+  const updated = await db
+    .collection("content")
+    .findOneAndUpdate(
+      conditionFilter(record),
+      { $set },
+      { returnDocument: "after" },
+    );
+  if (!updated) {
+    throw CliErrors.conflict(
+      "The record changed since it was observed. Get the current record and retry.",
+    );
+  }
+  return projectRecord(updated as ContentRecord);
 }
 
 async function loadRecord(db: Db, config: ContentAdapterConfig, id: string) {

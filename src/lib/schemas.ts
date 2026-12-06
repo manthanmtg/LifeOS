@@ -128,7 +128,7 @@ const SocialLinkSchema = z.object({
   url: z.string().trim().url("Must be a valid URL").max(500, "URL is too long"),
 });
 
-const PortfolioProfileSchema = z.object({
+export const PortfolioProfileSchema = z.object({
   full_name: z
     .string()
     .trim()

@@ -1,3 +1,20 @@
+import {
+  aiUsageResource,
+  analyticsResource,
+  billFoldersResource,
+  billsResource,
+  calculatorsResource,
+  emiTrackerResource,
+  expenseSpaceEntriesResource,
+  expenseSpacesResource,
+  lendingResource,
+  portfolioResource,
+  recurringExpensesResource,
+  shoppingListResource,
+  slidesResource,
+  vehicleResource,
+  warrantyResource,
+} from "./catalog-extended";
 import { BlogCreateInputSchema, BlogUpdateInputSchema } from "./adapters/blog";
 import {
   BookCreateInputSchema,
@@ -781,35 +798,6 @@ function contentResource(entry: {
   };
 }
 
-/* ------------------------------------------------------------------ */
-/* Waves C/D — planned resources                                      */
-/* ------------------------------------------------------------------ */
-
-function plannedResource(
-  resource: string,
-  owner: string,
-  contentType: string,
-  summary: string,
-  wave: string,
-  extraActions: CliActionDescriptor[] = [],
-): CliResourceDescriptor {
-  return {
-    name: resource,
-    owner,
-    summary,
-    contentType,
-    actions: [
-      ...crudActions({
-        state: "planned",
-        resource,
-        wave,
-        reason: `${resource} CRUD ships in wave ${wave}.`,
-      }),
-      ...extraActions,
-    ],
-  };
-}
-
 const whiteboardResource: CliResourceDescriptor = {
   name: "whiteboard",
   owner: "whiteboard",
@@ -985,105 +973,6 @@ const whiteboardResource: CliResourceDescriptor = {
     }),
   ],
 };
-
-const calculatorsResource: CliResourceDescriptor = {
-  name: "calculators",
-  owner: "calculators",
-  summary: "Quick access to personal finance and utility calculators.",
-  contentType: "calculator_profile",
-  actions: [
-    plannedAction("list", {
-      mode: "read",
-      resource: "calculators",
-      reason: "Calculator definition discovery ships in wave C.",
-      wave: "C",
-    }),
-    plannedAction("get", {
-      mode: "read",
-      resource: "calculators",
-      reason: "Calculator definition discovery ships in wave C.",
-      wave: "C",
-    }),
-    plannedAction("calculate", {
-      mode: "read",
-      resource: "calculators",
-      reason: "Declared-input compute shipping ships in wave C.",
-      wave: "C",
-    }),
-    ineligibleAction("create", {
-      mode: "write",
-      resource: "calculators",
-      reason:
-        "Calculator definitions ship as code; creating records is not supported.",
-      uiHint: "Calculator toggles live in /admin/calculators.",
-    }),
-    ineligibleAction("update", {
-      mode: "write",
-      resource: "calculators",
-      reason:
-        "Calculator definitions ship as code; editing records is not supported.",
-      uiHint: "Calculator toggles live in /admin/calculators.",
-    }),
-    ineligibleAction("delete", {
-      mode: "write",
-      resource: "calculators",
-      reason:
-        "Calculator definitions ship as code; deleting records is not supported.",
-      uiHint: "Calculator toggles live in /admin/calculators.",
-    }),
-  ],
-};
-
-const warrantyResource: CliResourceDescriptor = {
-  name: "warranty",
-  owner: "warranty",
-  summary: "Track product coverage, uploaded documents, and service history.",
-  contentType: "warranty_item",
-  actions: [
-    ...crudActions({
-      state: "planned",
-      resource: "warranty",
-      wave: "D",
-      reason: "Warranty CRUD ships in wave D.",
-    }).filter((action) => action.name !== "delete"),
-    ineligibleAction("delete", {
-      mode: "write",
-      resource: "warranty",
-      reason: "Permanent warranty deletes are not offered; archive instead.",
-      uiHint: "Use /admin/warranty or archive via the CLI once wave D ships.",
-    }),
-    plannedAction("archive", {
-      mode: "write",
-      resource: "warranty",
-      reason: "Archive transition ships in wave D.",
-      wave: "D",
-    }),
-    plannedAction("unarchive", {
-      mode: "write",
-      resource: "warranty",
-      reason: "Archive transition ships in wave D.",
-      wave: "D",
-    }),
-  ],
-};
-
-const childEntryResource = (
-  parent: string,
-  contentType: string,
-  summary: string,
-  wave: string,
-): CliResourceDescriptor => ({
-  name: `${parent}.entries`,
-  owner: parent,
-  summary,
-  contentType,
-  actions: crudActions({
-    state: "planned",
-    resource: `${parent}.entries`,
-    wave,
-    reason: `${parent} entry management ships in wave ${wave}.`,
-  }),
-});
 
 const healthResource: CliResourceDescriptor = {
   name: "health",
@@ -1994,159 +1883,11 @@ export const cliResources: CliResourceDescriptor[] = [
       },
     ],
   },
-  plannedResource(
-    "recurring-expenses",
-    "recurring-expenses",
-    "recurring_expense",
-    "Subscriptions, bills, and repeating monthly charges.",
-    "C",
-    [
-      plannedAction("renew", {
-        mode: "write",
-        resource: "recurring-expenses",
-        reason: "Renewal arithmetic ships with the wave C service.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("undo-renew", {
-        mode: "write",
-        resource: "recurring-expenses",
-        reason: "Renewal reversal ships with the wave C service.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("shift-renewal", {
-        mode: "write",
-        resource: "recurring-expenses",
-        reason: "Renewal shifting ships with the wave C service.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("duplicate", {
-        mode: "write",
-        resource: "recurring-expenses",
-        reason: "Template duplication ships with the wave C service.",
-        wave: "C",
-        requiresId: true,
-      }),
-      plannedAction("reorder", {
-        mode: "write",
-        resource: "recurring-expenses",
-        reason: "Ordering rules ship with the wave C service.",
-        wave: "C",
-      }),
-    ],
-  ),
-  plannedResource(
-    "expense-spaces",
-    "expense-spaces",
-    "expense_space",
-    "Independent project and life-event expense trackers.",
-    "D",
-    [
-      plannedAction("analytics", {
-        mode: "read",
-        resource: "expense-spaces",
-        reason: "Space analytics ships in wave D.",
-        wave: "D",
-        requiresId: true,
-      }),
-      plannedAction("report-download", {
-        mode: "read",
-        resource: "expense-spaces",
-        reason: "Report PDF download ships in wave D.",
-        wave: "D",
-        requiresId: true,
-      }),
-    ],
-  ),
-  childEntryResource(
-    "expense-spaces",
-    "expense_space_entry",
-    "Entries inside an expense space.",
-    "D",
-  ),
-  plannedResource(
-    "emi-tracker",
-    "emi-tracker",
-    "emi_loan",
-    "Manage loans, EMIs, payoff schedules, and balances.",
-    "C",
-    [
-      plannedAction("schedule", {
-        mode: "read",
-        resource: "emi-tracker",
-        reason: "Amortization schedule ships with the wave C service.",
-        wave: "C",
-        requiresId: true,
-      }),
-      plannedAction("simulate", {
-        mode: "read",
-        resource: "emi-tracker",
-        reason: "Rate/prepayment simulation ships with the wave C service.",
-        wave: "C",
-        requiresId: true,
-      }),
-      plannedAction("record-payment", {
-        mode: "write",
-        resource: "emi-tracker",
-        reason: "Payment history mutations ship with the wave C service.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("record-prepayment", {
-        mode: "write",
-        resource: "emi-tracker",
-        reason: "Payment history mutations ship with the wave C service.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("record-rate-change", {
-        mode: "write",
-        resource: "emi-tracker",
-        reason: "Payment history mutations ship with the wave C service.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("export-schedule", {
-        mode: "read",
-        resource: "emi-tracker",
-        reason: "Schedule export ships with the wave C service.",
-        wave: "C",
-        requiresId: true,
-      }),
-    ],
-  ),
-  plannedResource(
-    "lending",
-    "lending",
-    "lending_loan",
-    "Track money lent to People contacts and repayments.",
-    "D",
-    [
-      plannedAction("repay", {
-        mode: "write",
-        resource: "lending",
-        reason: "Repayment recording ships in wave D.",
-        wave: "D",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("borrowers", {
-        mode: "read",
-        resource: "lending",
-        reason: "Borrower listing (requires People enabled) ships in wave D.",
-        wave: "D",
-        requiredModules: ["people"],
-      }),
-    ],
-  ),
+  recurringExpensesResource,
+  expenseSpacesResource,
+  expenseSpaceEntriesResource,
+  emiTrackerResource,
+  lendingResource,
   calculatorsResource,
   {
     ...contentResource({
@@ -2200,21 +1941,7 @@ export const cliResources: CliResourceDescriptor[] = [
       },
     ],
   },
-  plannedResource(
-    "analytics",
-    "analytics",
-    "metric",
-    "Site metrics, usage patterns, and performance insights.",
-    "D",
-    [
-      plannedAction("summary", {
-        mode: "read",
-        resource: "analytics",
-        reason: "Aggregation summary ships in wave D.",
-        wave: "D",
-      }),
-    ],
-  ),
+  analyticsResource,
   {
     name: "compass",
     owner: "compass",
@@ -2641,81 +2368,8 @@ export const cliResources: CliResourceDescriptor[] = [
       },
     ],
   },
-  plannedResource(
-    "shopping-list",
-    "shopping-list",
-    "shopping_list",
-    "Shared or personal purchase lists and item tracking.",
-    "C",
-    [
-      plannedAction("duplicate", {
-        mode: "write",
-        resource: "shopping-list",
-        reason: "List duplication ships in wave C.",
-        wave: "C",
-        requiresId: true,
-      }),
-      plannedAction("add-item", {
-        mode: "write",
-        resource: "shopping-list",
-        reason: "Item management ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("update-item", {
-        mode: "write",
-        resource: "shopping-list",
-        reason: "Item management ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("check-item", {
-        mode: "write",
-        resource: "shopping-list",
-        reason: "Item management ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("remove-item", {
-        mode: "write",
-        resource: "shopping-list",
-        reason: "Item management ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-    ],
-  ),
-  plannedResource(
-    "ai-usage",
-    "ai-usage",
-    "ai_usage",
-    "Track model usage, provider costs, and dashboard links.",
-    "D",
-    [
-      plannedAction("provider-summaries", {
-        mode: "read",
-        resource: "ai-usage",
-        reason: "Safe provider projection ships in wave D.",
-        wave: "D",
-      }),
-      plannedAction("limits", {
-        mode: "read",
-        resource: "ai-usage",
-        reason: "Usage limits read ships in wave D.",
-        wave: "D",
-      }),
-      plannedAction("sync", {
-        mode: "write",
-        resource: "ai-usage",
-        reason: "Provider sync ships in wave D.",
-        wave: "D",
-      }),
-    ],
-  ),
+  shoppingListResource,
+  aiUsageResource,
   {
     name: "people",
     owner: "people",
@@ -2846,39 +2500,7 @@ export const cliResources: CliResourceDescriptor[] = [
       },
     ],
   },
-  plannedResource(
-    "vehicle",
-    "vehicle",
-    "vehicle",
-    "Vehicle details, service tracking, and ownership records.",
-    "C",
-    [
-      plannedAction("add-entry", {
-        mode: "write",
-        resource: "vehicle",
-        reason: "Service/fuel/document entry management ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("update-entry", {
-        mode: "write",
-        resource: "vehicle",
-        reason: "Service/fuel/document entry management ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("remove-entry", {
-        mode: "write",
-        resource: "vehicle",
-        reason: "Service/fuel/document entry management ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-    ],
-  ),
+  vehicleResource,
   {
     name: "maintenance",
     owner: "maintenance",
@@ -3069,69 +2691,9 @@ export const cliResources: CliResourceDescriptor[] = [
     ],
   },
   whiteboardResource,
-  plannedResource(
-    "slides",
-    "slides",
-    "deck",
-    "Create, preview, and manage presentation decks.",
-    "C",
-    [
-      plannedAction("link", {
-        mode: "write",
-        resource: "slides",
-        reason: "Deck link/upload/download ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("upload", {
-        mode: "write",
-        resource: "slides",
-        reason: "Deck link/upload/download ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("download", {
-        mode: "read",
-        resource: "slides",
-        reason: "Deck link/upload/download ships in wave C.",
-        wave: "C",
-        requiresId: true,
-      }),
-      plannedAction("set-visibility", {
-        mode: "write",
-        resource: "slides",
-        reason: "Explicit public transition ships in wave C.",
-        wave: "C",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-    ],
-  ),
-  plannedResource(
-    "bills",
-    "bills",
-    "bill",
-    "Store and organize bills with folders and file attachments.",
-    "D",
-    [
-      plannedAction("move", {
-        mode: "write",
-        resource: "bills",
-        reason: "Folder/bill moves ship in wave D.",
-        wave: "D",
-        requiresId: true,
-        requiresVersion: true,
-      }),
-      plannedAction("folders", {
-        mode: "read",
-        resource: "bills",
-        reason: "Folder management ships in wave D.",
-        wave: "D",
-      }),
-    ],
-  ),
+  slidesResource,
+  billsResource,
+  billFoldersResource,
   warrantyResource,
   {
     name: "wishlist",
@@ -3631,21 +3193,7 @@ export const cliResources: CliResourceDescriptor[] = [
       },
     ],
   },
-  plannedResource(
-    "portfolio",
-    "portfolio",
-    "portfolio_profile",
-    "Profile, skills, bio, and public links.",
-    "C",
-    [
-      plannedAction("initialize", {
-        mode: "write",
-        resource: "portfolio",
-        reason: "Singleton profile initialization ships in wave C.",
-        wave: "C",
-      }),
-    ],
-  ),
+  portfolioResource,
 ];
 
 /* ------------------------------------------------------------------ */
