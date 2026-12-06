@@ -55,6 +55,21 @@
       "lastCompletedAt": "2026-05-21T03:27:39.822Z",
       "lastOutcome": "completed"
     },
+    "cli_beautifier.md": {
+      "id": "cli-beautifier",
+      "file": "cli_beautifier.md",
+      "title": "CLI & TUI Beautifier Prompt",
+      "category": "feature-quality",
+      "enabled": true,
+      "autonomousSafe": true,
+      "totalSelected": 0,
+      "totalCompleted": 0,
+      "totalNoop": 0,
+      "totalFailed": 0,
+      "lastSelectedAt": null,
+      "lastCompletedAt": null,
+      "lastOutcome": null
+    },
     "dead_code_cleaner.md": {
       "id": "dead-code-cleaner",
       "file": "dead_code_cleaner.md",
