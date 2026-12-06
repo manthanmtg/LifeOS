@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { THEMES, THEME_LABELS } from "../registry";
 import type { ThemeDashboardProps } from "../registry";
@@ -81,14 +81,21 @@ describe("expense theme registry", () => {
   });
 
   it.each(["calm", "ledger", "ops"] as const)(
-    "renders an entry in the %s dashboard",
+    "renders an entry and month picker refresh button in the %s dashboard",
     (id) => {
+      const onRefresh = vi.fn();
       const Dashboard = THEMES[id].Dashboard;
-      render(<Dashboard {...baseViewModel} />);
+      render(<Dashboard {...baseViewModel} onRefresh={onRefresh} />);
       expect(screen.getByText("Coffee beans")).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Previous month" }),
       ).toBeInTheDocument();
+      const refreshBtn = screen.getByRole("button", {
+        name: "Refresh expenses",
+      });
+      expect(refreshBtn).toBeInTheDocument();
+      fireEvent.click(refreshBtn);
+      expect(onRefresh).toHaveBeenCalledTimes(1);
     },
   );
 });

@@ -46,7 +46,12 @@ export default function CalmDashboard({
         <h2 className="sr-only font-serif text-3xl tracking-tight text-zinc-50 sm:not-sr-only">
           Monthly overview
         </h2>
-        <MonthNavigator period={period} onChange={onPeriodChange} />
+        <MonthNavigator
+          period={period}
+          onChange={onPeriodChange}
+          onRefresh={onRefresh}
+          refreshing={loading}
+        />
       </div>
 
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 sm:p-5">

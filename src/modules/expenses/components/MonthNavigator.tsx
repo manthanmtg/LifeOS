@@ -1,12 +1,19 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
+  RefreshCw,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Period } from "../lib/stats";
 
 interface MonthNavigatorProps {
   period: Period;
   onChange: (period: Period) => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
   variant?: "pill" | "inline";
   className?: string;
 }
@@ -19,6 +26,8 @@ const MONTHS = Array.from({ length: 12 }, (_, i) =>
 export default function MonthNavigator({
   period,
   onChange,
+  onRefresh,
+  refreshing = false,
   variant = "pill",
   className,
 }: MonthNavigatorProps) {
@@ -43,90 +52,114 @@ export default function MonthNavigator({
 
   return (
     <div
-      className={cn(
-        "flex max-w-full flex-wrap items-center gap-1.5",
-        variant === "pill" &&
-          "bg-zinc-900/60 border border-zinc-800 rounded-xl p-0.5",
-        className,
-      )}
+      className={cn("flex max-w-full flex-wrap items-center gap-2", className)}
     >
-      <button
-        type="button"
-        onClick={() => go(-1)}
-        aria-label="Previous month"
-        className={buttonClass}
+      <div
+        className={cn(
+          "flex max-w-full flex-wrap items-center gap-1.5",
+          variant === "pill" &&
+            "bg-zinc-900/60 border border-zinc-800 rounded-xl p-0.5",
+        )}
       >
-        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-      </button>
-
-      <div className="flex items-center gap-1.5 px-1">
-        <CalendarDays
-          className={cn(
-            "hidden size-3.5 sm:block",
-            variant === "pill" ? "text-accent" : "text-zinc-500",
-          )}
-          aria-hidden="true"
-        />
-        <label className="sr-only" htmlFor="ledger-month-select">
-          Month
-        </label>
-        <select
-          id="ledger-month-select"
-          value={period.month}
-          onChange={(e) =>
-            onChange({ ...period, month: Number(e.target.value) })
-          }
-          className={cn(
-            "min-h-11 max-w-full bg-transparent text-sm font-semibold cursor-pointer focus-visible:outline-accent",
-            variant === "pill"
-              ? "text-zinc-50 tracking-tight"
-              : "text-zinc-300",
-          )}
-        >
-          {MONTHS.map((name, i) => (
-            <option key={i} value={i} className="bg-zinc-900">
-              {name}
-            </option>
-          ))}
-        </select>
-        <label className="sr-only" htmlFor="ledger-year-select">
-          Year
-        </label>
-        <select
-          id="ledger-year-select"
-          value={period.year}
-          onChange={(e) =>
-            onChange({ ...period, year: Number(e.target.value) })
-          }
-          className="min-h-11 bg-transparent text-sm font-semibold text-zinc-50 cursor-pointer focus-visible:outline-accent"
-        >
-          {Array.from(
-            { length: 6 },
-            (_, i) => new Date().getFullYear() - 3 + i,
-          ).map((y) => (
-            <option key={y} value={y} className="bg-zinc-900">
-              {y}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => go(1)}
-        aria-label="Next month"
-        className={buttonClass}
-      >
-        <ChevronRight className="w-4 h-4" aria-hidden="true" />
-      </button>
-
-      {!isCurrent && (
         <button
           type="button"
-          onClick={() => onChange(thisPeriod)}
-          className="px-2.5 py-1 text-xs font-black uppercase tracking-widest text-accent hover:bg-accent/10 rounded-lg transition-colors"
+          onClick={() => go(-1)}
+          aria-label="Previous month"
+          className={buttonClass}
         >
-          Today
+          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+        </button>
+
+        <div className="flex items-center gap-1.5 px-1">
+          <CalendarDays
+            className={cn(
+              "hidden size-3.5 sm:block",
+              variant === "pill" ? "text-accent" : "text-zinc-500",
+            )}
+            aria-hidden="true"
+          />
+          <label className="sr-only" htmlFor="ledger-month-select">
+            Month
+          </label>
+          <select
+            id="ledger-month-select"
+            value={period.month}
+            onChange={(e) =>
+              onChange({ ...period, month: Number(e.target.value) })
+            }
+            className={cn(
+              "min-h-11 max-w-full bg-transparent text-sm font-semibold cursor-pointer focus-visible:outline-accent",
+              variant === "pill"
+                ? "text-zinc-50 tracking-tight"
+                : "text-zinc-300",
+            )}
+          >
+            {MONTHS.map((name, i) => (
+              <option key={i} value={i} className="bg-zinc-900">
+                {name}
+              </option>
+            ))}
+          </select>
+          <label className="sr-only" htmlFor="ledger-year-select">
+            Year
+          </label>
+          <select
+            id="ledger-year-select"
+            value={period.year}
+            onChange={(e) =>
+              onChange({ ...period, year: Number(e.target.value) })
+            }
+            className="min-h-11 bg-transparent text-sm font-semibold text-zinc-50 cursor-pointer focus-visible:outline-accent"
+          >
+            {Array.from(
+              { length: 6 },
+              (_, i) => new Date().getFullYear() - 3 + i,
+            ).map((y) => (
+              <option key={y} value={y} className="bg-zinc-900">
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => go(1)}
+          aria-label="Next month"
+          className={buttonClass}
+        >
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </button>
+
+        {!isCurrent && (
+          <button
+            type="button"
+            onClick={() => onChange(thisPeriod)}
+            className="px-2.5 py-1 text-xs font-black uppercase tracking-widest text-accent hover:bg-accent/10 rounded-lg transition-colors"
+          >
+            Today
+          </button>
+        )}
+      </div>
+
+      {onRefresh && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={refreshing}
+          aria-label={refreshing ? "Refreshing expenses" : "Refresh expenses"}
+          title="Refresh"
+          className={cn(
+            "grid size-11 shrink-0 place-items-center rounded-xl transition-all disabled:cursor-not-allowed disabled:opacity-50",
+            variant === "pill"
+              ? "bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-zinc-50 hover:border-zinc-600"
+              : "text-zinc-500 hover:text-zinc-50 hover:bg-zinc-800/40",
+          )}
+        >
+          <RefreshCw
+            className={cn("size-3.5", refreshing && "animate-spin")}
+            aria-hidden="true"
+          />
         </button>
       )}
     </div>

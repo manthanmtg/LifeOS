@@ -51,6 +51,7 @@ export default function OpsDashboard({
   onQuickAdd,
   onEdit,
   onDelete,
+  onRefresh,
 }: ThemeDashboardProps) {
   const sym = currencySymbol(settings.defaultCurrency);
   const fmt = (n: number) => formatNumber(n, settings.numberFormat);
@@ -76,6 +77,8 @@ export default function OpsDashboard({
         <MonthNavigator
           period={period}
           onChange={onPeriodChange}
+          onRefresh={onRefresh}
+          refreshing={loading}
           variant="inline"
         />
       </div>
