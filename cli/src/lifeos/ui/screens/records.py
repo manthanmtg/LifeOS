@@ -1,11 +1,13 @@
 """Records screen: one resource as a live, searchable table.
 
-Columns come from the catalog's ``tableColumns`` — except expenses, which
-get curated human columns (date, description, category, merchant, amount)
-built from the payload, since the raw dotted paths are noise for end
-users. The same cell computation feeds the search box. Server filters map
-onto the same ``--filter KEY VALUE`` pairs the grammar accepts, and
-pagination uses the server's keyset ``nextCursor``.
+Columns come from the catalog's ``tableColumns`` — rendered with human
+labels (dotted paths like ``settings.monthlyBudget`` become "Monthly
+budget"), human dates, and a one-line payload preview instead of a
+truncated JSON blob. Expenses go further: a fully curated column set
+(date, description, category, merchant, amount). The same cells feed the
+search box. Server filters map onto the same ``--filter KEY VALUE`` pairs
+the grammar accepts, and pagination uses the server's keyset
+``nextCursor``.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from ...output import cell_text
 from ..data import get_record, list_records
 from ..widgets import StatusBar
 from .expense import EXPENSE_COLUMNS, expense_cells, expense_summary
+from .human import human_date, human_label, payload_preview
 
 RECORDS_CSS = """
 #resourcetitle {
@@ -125,9 +128,10 @@ class RecordsScreen(Screen):
     def on_mount(self) -> None:
         table = self.query_one("#records-table", RecordTable)
         # Expenses get curated columns; every other resource keeps the
-        # catalog's ``tableColumns`` verbatim.
+        # catalog's ``tableColumns`` but with human labels instead of
+        # dotted paths.
         table.add_columns(
-            *(EXPENSE_COLUMNS if self.resource == "expenses" else self.columns)
+            *(EXPENSE_COLUMNS if self.resource == "expenses" else map(human_label, self.columns))
         )
         self.reload()
 
@@ -196,11 +200,15 @@ class RecordsScreen(Screen):
     def _row_cells(self, record: dict[str, Any]) -> list[Any]:
         if self.resource == "expenses":
             return expense_cells(record)
-        return [cell_text(record, column) for column in self.columns]
+        return _generic_cells(record, self.columns)
 
     def _search_text(self, record: dict[str, Any]) -> str:
         cells = [str(cell) for cell in self._row_cells(record)]
-        # The curated expense columns hide the id; keep it searchable anyway.
+        if self.resource != "expenses":
+            # Generic cells collapse payloads into a preview; keep the raw
+            # cell text searchable so nothing the classic table shows is lost.
+            cells += [cell_text(record, column) for column in self.columns]
+        # Curated tables hide the id; keep it searchable anyway.
         cells.append(str(record.get("id") or ""))
         return " ".join(cells).lower()
 
@@ -533,13 +541,7 @@ class ActionsModal(ModalScreen):
     def on_mount(self) -> None:
         listing = self.query_one("#actions-list", ActionList)
         for action in self._actions:
-            label = Text()
-            label.append(f" {action.get('name')} ", style="bold")
-            label.append(
-                " (needs a form)" if action.get("inputSchema") else "",
-                style="dim",
-            )
-            item = ListItem(Label(label))
+            item = ListItem(Label(_action_label(action)))
             item.data = action  # type: ignore[attr-defined]
             listing.append(item)
 
@@ -572,3 +574,37 @@ def _is_token_error(error: BaseException) -> bool:
         "INCOMPATIBLE_VERSION",
         "CLI_DISABLED",
     }
+
+
+_TIMESTAMP_COLUMNS = ("updated_at", "created_at", "date")
+
+
+def _generic_cells(record: dict[str, Any], columns: list[str]) -> list[str]:
+    """Cells for a generic catalog table: human dates, and a one-line
+    payload preview instead of a truncated JSON blob."""
+    cells: list[str] = []
+    for column in columns:
+        tail = column.split(".")[-1]
+        if column == "payload" and isinstance(record.get("payload"), dict):
+            cells.append(payload_preview(record["payload"]))
+        elif tail in _TIMESTAMP_COLUMNS:
+            cells.append(human_date(cell_text(record, column)))
+        else:
+            cells.append(cell_text(record, column))
+    return cells
+
+
+def _action_label(action: dict[str, Any]) -> Text:
+    """One ActionsModal row: the action name plus its catalog example title
+    (when the catalog ships one) instead of a bare machine name."""
+    label = Text()
+    label.append(f" {action.get('name')} ", style="bold")
+    summary = ""
+    examples = action.get("examples")
+    if isinstance(examples, list) and examples:
+        summary = str(examples[0].get("title") or "")
+    if summary:
+        label.append(f"\n    {summary}", style="dim")
+    elif action.get("inputSchema"):
+        label.append(" (needs a form)", style="dim")
+    return label

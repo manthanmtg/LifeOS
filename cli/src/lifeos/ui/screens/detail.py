@@ -11,7 +11,8 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Header, Label
 
 from ..widgets import StatusBar
-from .expense import expense_field_rows, expense_hero, format_expense_date
+from .expense import expense_field_rows, expense_hero
+from .human import detail_rows, human_label, human_value
 
 DETAIL_CSS = """
 #resourcetitle {
@@ -78,20 +79,13 @@ class DetailScreen(Screen):
             self.query_one("#expense-hero", Label).update(expense_hero(record))
             rows = expense_field_rows(record)
         else:
-            rows = [
-                (key, value)
-                for key, value in record.items()
-                if value not in (None, "")
-            ]
+            # Generic resources: flatten `payload` into one row per field,
+            # skip empty values — never a raw JSON blob in the table.
+            rows = detail_rows(record)
         for key, value in rows:
-            label = str(key)
-            if self.resource == "expenses":
-                label = label.replace("_", " ").capitalize()
             if isinstance(value, (dict, list)):
                 value = json.dumps(value, default=str)
-            elif key in ("created_at", "updated_at"):
-                value = format_expense_date(value)
-            table.add_row(label, str(value))
+            table.add_row(human_label(key), human_value(key, value))
 
     def reload(self) -> None:
         """Re-fetch this record (used after edits and the refresh binding)."""

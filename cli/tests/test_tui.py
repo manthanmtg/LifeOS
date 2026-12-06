@@ -483,3 +483,110 @@ async def test_expense_detail_table_never_shows_raw_payload_json() -> None:
         assert "{" not in rendered
         assert "Id" in rendered
         assert "Version" in rendered
+
+
+# ---------------------------------------------------------------------------
+# Generic (non-expense) resources share the same human presentation.
+
+
+def test_human_helpers_cover_labels_dates_and_payload_previews() -> None:
+    from lifeos.ui.screens.human import (
+        detail_rows,
+        human_date,
+        human_label,
+        human_value,
+        payload_preview,
+    )
+
+    assert human_label("payload.category") == "Category"
+    assert human_label("settings.monthStartDay") == "Monthstartday"
+    assert human_label("updated_at") == "Updated at"
+    assert human_date("2026-12-05") == "5 Dec 2026"
+    assert human_date("2026-12-05T19:35:15.463Z") == "5 Dec 2026, 19:35"
+    assert human_date("2026-12-04T00:00:00.000Z") == "4 Dec 2026"
+    assert human_date("") == "No date"
+    assert human_value("is_public", False) == "No"
+    assert human_value("created_at", "2026-12-05T19:35:15.463Z") == "5 Dec 2026, 19:35"
+    assert human_value("notes", "plain text") == "plain text"
+    # Title-first preview; scalar pairs as fallback; never raw JSON.
+    assert payload_preview({"title": "Ideas", "priority": 2}) == "Ideas"
+    assert payload_preview({"status": "active", "priority": 2}) in (
+        "Status: active · Priority: 2"
+    )
+    assert payload_preview({}) == "—"
+    # detail_rows: payload flattens, empties drop, nested stay JSON.
+    rows = detail_rows(
+        {
+            "id": "n1",
+            "is_public": True,
+            "created_at": "2026-12-05T19:35:15.463Z",
+            "payload": {"title": "Ideas", "tags": ["a"], "empty": None},
+        }
+    )
+    keys = [key for key, _value in rows]
+    assert keys == ["id", "is_public", "created_at", "payload.title", "payload.tags"]
+    values = dict(rows)
+    assert values["is_public"] is True
+    assert values["payload.tags"] == '["a"]'
+
+
+def test_generic_table_cells_preview_payload_and_humanize_dates() -> None:
+    from lifeos.ui.screens.records import _generic_cells
+
+    record = {
+        "id": "n1",
+        "updated_at": "2026-12-05T19:35:15.463Z",
+        "payload": {"title": "Ideas", "priority": 2},
+    }
+    cells = _generic_cells(record, ["id", "updated_at", "payload"])
+    assert cells == ["n1", "5 Dec 2026, 19:35", "Ideas"]
+    # Fallback preview: scalar pairs, never raw JSON.
+    record["payload"] = {"status": "active", "pinned": True}
+    assert _generic_cells(record, ["payload"])[0] == "Status: active · Pinned: Yes"
+
+
+def test_action_label_uses_catalog_example_titles() -> None:
+    from lifeos.ui.screens.records import _action_label
+
+    described = _action_label(
+        {
+            "name": "export",
+            "examples": [{"title": "Export a filtered range", "command": "lifeos run"}],
+        }
+    )
+    assert "export" in str(described)
+    assert "Export a filtered range" in str(described)
+    form_only = _action_label({"name": "summary", "inputSchema": {"type": "object"}})
+    assert "needs a form" in str(form_only)
+
+
+async def test_generic_detail_flattens_payload_and_prettifies_labels() -> None:
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        entry = next(
+            resource
+            for resource in app.catalog["resources"]
+            if resource["name"] == "notes"
+        )
+        record = {
+            "id": "n1",
+            "version": "v1",
+            "is_public": True,
+            "created_at": "2026-12-05T19:35:15.463Z",
+            "payload": {"title": "Ideas", "tags": ["a", "b"], "empty": None},
+        }
+        app.push_screen(DetailScreen("notes", entry, record))
+        await wait_until(lambda: isinstance(app.screen, DetailScreen))
+        await pilot.pause()
+        table = app.screen.query_one("#fields")
+        rendered = "\n".join(
+            " | ".join(str(cell) for cell in table.get_row_at(index))
+            for index in range(table.row_count)
+        )
+        assert "{" not in rendered
+        assert "Title | Ideas" in rendered
+        assert "Is public | Yes" in rendered
+        assert "Created at | 5 Dec 2026, 19:35" in rendered
+        assert "Tags" in rendered

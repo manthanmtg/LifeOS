@@ -9,41 +9,14 @@ untouched — these helpers are a TUI-only affordance.
 
 from __future__ import annotations
 
-from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from rich.text import Text
 
+from .human import human_date
+
 EXPENSE_COLUMNS = ["Date", "Description", "Category", "Merchant", "Amount"]
-
-_DATE_FORMATS = (
-    "%Y-%m-%dT%H:%M:%S.%fZ",
-    "%Y-%m-%dT%H:%M:%SZ",
-    "%Y-%m-%dT%H:%M:%S",
-    "%Y-%m-%d",
-)
-
-
-def format_expense_date(value: Any) -> str:
-    """`2026-12-05` → `5 Dec 2026`; ISO timestamps add `HH:MM` unless midnight.
-
-    Anything unparseable passes through verbatim; empty values read `No date`.
-    """
-    text = str(value or "").strip()
-    parsed: datetime | None = None
-    for fmt in _DATE_FORMATS:
-        try:
-            parsed = datetime.strptime(text, fmt)
-            break
-        except ValueError:
-            continue
-    if parsed is None:
-        return text or "No date"
-    day = parsed.strftime("%d %b %Y").lstrip("0")
-    if (parsed.hour, parsed.minute) == (0, 0):
-        return day
-    return f"{day}, {parsed.strftime('%H:%M')}"
 
 
 def expense_kind(record: dict[str, Any]) -> str:
@@ -75,7 +48,7 @@ def expense_cells(record: dict[str, Any]) -> list[str | Text]:
     if expense_kind(record) == "income":
         amount = Text(f"+{amount.plain}", style="green")
     return [
-        format_expense_date(payload.get("date")),
+        human_date(payload.get("date")),
         str(payload.get("description") or "—"),
         str(payload.get("category") or "—"),
         str(payload.get("merchant") or "—"),
@@ -131,7 +104,7 @@ def expense_hero(record: dict[str, Any]) -> Text:
         f"  ·  {payload.get('category') or 'Uncategorized'}",
         style="bold",
     )
-    hero.append(f"\n{format_expense_date(payload.get('date'))}", style="dim")
+    hero.append(f"\n{human_date(payload.get('date'))}", style="dim")
     return hero
 
 
