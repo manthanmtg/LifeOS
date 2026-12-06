@@ -203,3 +203,13 @@ Whiteboard supports `list`, `get`, `create`, `update`, and `delete` using
 <ID>` to create a private copy and `lifeos run whiteboard set-visibility <ID>
 --input visibility.json --version <version>` with `{"is_public": true}` or
 `false` to change public visibility. Drawing interactively uses the browser.
+
+### Compass
+
+`compass` exposes task list, get, create, update and delete. The task payload
+includes status, description, priority, target date, tags, links, comments and
+checklist items; update replaces any supplied array, so retrieve the task first
+to preserve existing entries. Use `lifeos run compass move <ID> --version <version> --input move.json`
+with `{"status":"done"}` and the observed version to move a task between
+`backlog`, `in_progress`, `review`, and `done`. Writes use the same validation
+and optimistic concurrency protections as other content resources.

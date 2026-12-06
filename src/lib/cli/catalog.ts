@@ -1,3 +1,4 @@
+import { CompassMoveSchema } from "./adapters/compass";
 import { WhiteboardVisibilitySchema } from "./adapters/whiteboard";
 /**
  * CLI catalog (v1) — the machine-readable coverage table from `cli_plan/coverage.md`.
@@ -1020,23 +1021,31 @@ export const cliResources: CliResourceDescriptor[] = [
       }),
     ],
   ),
-  plannedResource(
-    "compass",
-    "compass",
-    "compass_task",
-    "Project navigation, current focus, and directional planning.",
-    "C",
-    [
-      plannedAction("move", {
-        mode: "write",
+  {
+    ...contentResource({
+      resource: "compass",
+      contentType: "compass_task",
+      summary: "Project navigation, current focus, and directional planning.",
+    }),
+    actions: [
+      ...contentResource({
         resource: "compass",
-        reason: "Board status/project transitions ship in wave C.",
-        wave: "C",
+        contentType: "compass_task",
+        summary: "Compass tasks.",
+      }).actions,
+      {
+        name: "move",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
         requiresId: true,
         requiresVersion: true,
-      }),
+        inputSchema: toJsonSchemaSafe(CompassMoveSchema),
+      },
     ],
-  ),
+  },
   {
     ...contentResource({
       resource: "rain-tracker",

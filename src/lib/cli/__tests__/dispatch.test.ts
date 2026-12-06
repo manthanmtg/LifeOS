@@ -65,6 +65,67 @@ describe("cli dispatcher", () => {
     delete process.env.LIFEOS_CLI_ENABLED;
   });
 
+  it("manages compass tasks and moves them with optimistic concurrency", async () => {
+    const call = (action: string, body?: unknown, id?: string) =>
+      dispatchCliRequest({
+        resource: "compass",
+        action,
+        request: jsonRequest(`http://localhost/x${id ? `?id=${id}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+    const created = (
+      await call("create", {
+        input: { title: "Plan", checklist: [{ text: "First" }] },
+      })
+    ).body as any;
+    expect(created.data.payload.checklist[0].text).toBe("First");
+    const id = created.data.id;
+    expect((await call("list")).status).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(200);
+    expect((await call("create", { input: { title: "" } })).status).toBe(422);
+    const updated = (
+      await call(
+        "update",
+        { version: created.data.version, input: { description: "Details" } },
+        id,
+      )
+    ).body as any;
+    expect(updated.data.payload.description).toBe("Details");
+    expect(
+      (
+        await call(
+          "move",
+          { version: updated.data.version, input: { status: "invalid" } },
+          id,
+        )
+      ).status,
+    ).toBe(422);
+    const moved = (
+      await call(
+        "move",
+        { version: updated.data.version, input: { status: "done" } },
+        id,
+      )
+    ).body as any;
+    expect(moved.data.payload.status).toBe("done");
+    expect(moved.data.payload.description).toBe("Details");
+    expect(
+      (
+        await call(
+          "move",
+          { version: updated.data.version, input: { status: "review" } },
+          id,
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (await call("delete", { version: moved.data.version }, id)).status,
+    ).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(404);
+  });
+
   it("manages whiteboards including duplication and visibility", async () => {
     const call = (action: string, body?: unknown, id?: string) =>
       dispatchCliRequest({
