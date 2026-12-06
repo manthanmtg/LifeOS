@@ -41,6 +41,7 @@ export interface ContentAdapterConfig {
   resource: string;
   /** Mongo module_type discriminator. */
   contentType: string;
+  publicOnCreate?: boolean;
 }
 
 export interface ContentActionContext {
@@ -166,9 +167,10 @@ export function createContentAdapter(config: ContentAdapterConfig) {
       }
       const now = new Date().toISOString();
       const storedPayload = stripUndefinedDeep(parsed.data);
+      const isPublic = config.publicOnCreate ?? false;
       const doc: Omit<ContentDocument, "_id"> = {
         module_type: config.contentType,
-        is_public: false,
+        is_public: isPublic,
         created_at: now,
         updated_at: now,
         payload: storedPayload,
@@ -176,7 +178,7 @@ export function createContentAdapter(config: ContentAdapterConfig) {
       const result = await ctx.db.collection("content").insertOne(doc as never);
       const version = recordVersion({
         payload: storedPayload,
-        is_public: false,
+        is_public: isPublic,
         created_at: now,
         updated_at: now,
       });
@@ -184,7 +186,7 @@ export function createContentAdapter(config: ContentAdapterConfig) {
         data: {
           id: String(result.insertedId),
           version,
-          is_public: false,
+          is_public: isPublic,
           created_at: now,
           updated_at: now,
           payload: storedPayload,

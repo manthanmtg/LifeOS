@@ -188,6 +188,8 @@ lifeos run expenses post-recurring
 
 ### People
 
+`blog` supports list, get, create, update, and delete for posts, including Markdown, tags, SEO fields, and draft, published, or archived status. Create and update accept the schema shown by `lifeos describe blog create`. Use `lifeos run blog publish <ID>` or `lifeos run blog unpublish <ID>` with the observed version; unpublish archives the post. Publishing sets the publication date if absent and preserves an existing date. Created posts are eligible for public display when published. Browser-only editing conveniences remain available in the admin UI.
+
 `people` supports list, get, create, update, and delete for contacts. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing interactions, set `last_contacted` to the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
 
 ### Maintenance

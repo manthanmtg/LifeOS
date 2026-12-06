@@ -1,3 +1,4 @@
+import { createBlogAdapter } from "./adapters/blog";
 import { createCompassAdapter } from "./adapters/compass";
 import { createWhiteboardAdapter } from "./adapters/whiteboard";
 /**
@@ -102,6 +103,7 @@ const contentBackedResources = [
 function buildHandlerIndex(): Map<string, AdapterAction> {
   const handlers = new Map<string, AdapterAction>();
   for (const [resource, adapter] of [
+    ["blog", createBlogAdapter()],
     ["compass", createCompassAdapter()],
     ["whiteboard", createWhiteboardAdapter()],
     ["rain-tracker", createRainAdapter()],
@@ -450,7 +452,7 @@ export async function dispatchCliRequest(
     const text = await readBoundedBody(options.request, {
       limitBytes:
         options.bodyLimitBytes ??
-        (resource === "health" || resource === "people"
+        (resource === "health" || resource === "people" || resource === "blog"
           ? HEALTH_BODY_LIMIT_BYTES
           : DEFAULT_BODY_LIMIT_BYTES),
     });
