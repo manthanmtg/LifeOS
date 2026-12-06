@@ -1,6 +1,6 @@
 import type { NumberFormat } from "@/lib/formatters";
 
-export type WishlistStatus = "wanted" | "saved" | "purchased" | "archived";
+export type WishlistStatus = "wanted" | "purchased" | "archived";
 export type WishlistPriority = "low" | "medium" | "high" | "must_have";
 export type WishlistSortOption =
   | "priority"
@@ -97,7 +97,6 @@ export const WISHLIST_DEFAULTS: WishlistSettings = {
 
 export const WISHLIST_STATUSES: readonly WishlistStatus[] = [
   "wanted",
-  "saved",
   "purchased",
   "archived",
 ];
@@ -111,14 +110,12 @@ export const WISHLIST_PRIORITIES: readonly WishlistPriority[] = [
 
 export const STATUS_LABELS: Record<WishlistStatus, string> = {
   wanted: "Wanted",
-  saved: "Saving",
   purchased: "Purchased",
   archived: "Archived",
 };
 
 export const STATUS_STYLES: Record<WishlistStatus, string> = {
   wanted: "bg-accent/15 text-accent border-accent/25",
-  saved: "bg-warning/15 text-warning border-warning/25",
   purchased: "bg-success/15 text-success border-success/25",
   archived: "bg-zinc-500/15 text-zinc-400 border-zinc-500/25",
 };

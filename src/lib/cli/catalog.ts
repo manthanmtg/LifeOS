@@ -2,6 +2,7 @@ import { HabitCheckInSchema, HabitSettingsSchema } from "./adapters/habits";
 import { CompassMoveSchema } from "./adapters/compass";
 import { WhiteboardVisibilitySchema } from "./adapters/whiteboard";
 import {
+  WishlistEnsureInputSchema,
   WishlistItemCreateInputSchema,
   WishlistItemUpdateInputSchema,
   WishlistListCreateInputSchema,
@@ -1387,6 +1388,11 @@ export const cliResources: CliResourceDescriptor[] = [
             description: "Exact 3-letter currency code",
             type: "string",
           },
+          {
+            name: "title",
+            description: "Case-insensitive title substring match",
+            type: "string",
+          },
         ],
         examples: [
           {
@@ -1441,6 +1447,38 @@ export const cliResources: CliResourceDescriptor[] = [
         requiresVersion: true,
         outputKind: "value",
         state: "available",
+      },
+      {
+        name: "ensure",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(WishlistEnsureInputSchema),
+        examples: [
+          {
+            title: "Get or create a wishlist by title",
+            command:
+              'lifeos run wishlist ensure --input \'{"title":"Desk Setup","budget":1500,"currency":"USD"}\' --format json',
+          },
+        ],
+      },
+      {
+        name: "get-with-items",
+        verb: "run",
+        mode: "read",
+        method: "POST",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Fetch a wishlist with all its items and summary",
+            command:
+              'lifeos run wishlist get-with-items "$list_id" --format json',
+          },
+        ],
       },
       {
         name: "summary",
@@ -1509,14 +1547,20 @@ export const cliResources: CliResourceDescriptor[] = [
         filters: [
           {
             name: "list_id",
-            description: "Exact wishlist id",
+            description: 'Exact wishlist id or "unassigned"',
+            type: "string",
+          },
+          {
+            name: "list",
+            description:
+              'Exact wishlist title (case-insensitive) or "unassigned"',
             type: "string",
           },
           {
             name: "status",
             description: "Item status",
             type: "enum",
-            values: ["wanted", "saved", "purchased", "archived"],
+            values: ["wanted", "purchased", "archived"],
           },
           {
             name: "priority",
@@ -1544,12 +1588,23 @@ export const cliResources: CliResourceDescriptor[] = [
             description: "Exact store match",
             type: "string",
           },
+          {
+            name: "search",
+            description:
+              "Case-insensitive search across title, store, category, recipient, notes, tags",
+            type: "string",
+          },
         ],
         examples: [
           {
             title: "List active high-priority wishes",
             command:
               "lifeos list wishlist.items --filter status wanted --filter priority must_have --format json",
+          },
+          {
+            title: "List wishes inside a named list",
+            command:
+              'lifeos list wishlist.items --filter list "Desk Setup" --format json',
           },
         ],
       },
@@ -1575,6 +1630,12 @@ export const cliResources: CliResourceDescriptor[] = [
             title: "Add a wishlist item",
             command:
               'lifeos create wishlist.items --title "Split Keyboard" --price 280 --currency USD --priority high --category Tech',
+          },
+          {
+            title:
+              "Add a wishlist item to a named list (creating it if needed)",
+            command:
+              'lifeos create wishlist.items --title "Split Keyboard" --list-name "Desk Setup" --create-list true --price 280 --currency USD',
           },
         ],
       },
@@ -1629,9 +1690,9 @@ export const cliResources: CliResourceDescriptor[] = [
         inputSchema: toJsonSchemaSafe(WishlistMoveInputSchema),
         examples: [
           {
-            title: "Move a wish to another list",
+            title: "Move a wish to another list by id or name",
             command:
-              'lifeos run wishlist.items move "$item_id" --version "$version" --input move.json',
+              'lifeos run wishlist.items move "$item_id" --version "$version" --input \'{"list_name":"Birthday","create_list_if_missing":true}\'',
           },
         ],
       },

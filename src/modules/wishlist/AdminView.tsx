@@ -62,7 +62,7 @@ export default function WishlistAdminView() {
   const [showArchivedLists, setShowArchivedLists] = useState(false);
   const [statusFilter, setStatusFilter] = useState<
     WishlistStatus | "all" | "active"
-  >("active");
+  >("wanted");
   const [priorityFilter, setPriorityFilter] = useState<
     WishlistPriority | "all"
   >("all");

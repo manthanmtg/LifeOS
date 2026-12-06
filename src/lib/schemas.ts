@@ -1807,9 +1807,7 @@ export const WishlistListSchema = z.object({
 export const WishlistItemSchema = z.object({
   list_id: ObjectIdStringSchema.optional(),
   title: z.string().trim().min(1, "Item title is required").max(200),
-  status: z
-    .enum(["wanted", "saved", "purchased", "archived"])
-    .default("wanted"),
+  status: z.enum(["wanted", "purchased", "archived"]).default("wanted"),
   priority: z.enum(["low", "medium", "high", "must_have"]).default("medium"),
   category: z
     .string()

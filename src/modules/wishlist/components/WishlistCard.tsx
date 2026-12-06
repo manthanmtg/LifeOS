@@ -7,7 +7,6 @@ import {
   ExternalLink,
   FolderInput,
   Pencil,
-  PiggyBank,
   Store,
   Tag,
   Trash2,
@@ -192,18 +191,6 @@ export default function WishlistCard({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-accent/10 text-accent border border-accent/25 hover:bg-accent/20 transition-colors disabled:opacity-50"
             >
               Restore
-            </button>
-          )}
-
-          {p.status === "wanted" && (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onStatusChange(item, "saved")}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-800/70 text-zinc-300 border border-zinc-700/70 hover:bg-zinc-800 transition-colors disabled:opacity-50"
-            >
-              <PiggyBank className="w-3.5 h-3.5" aria-hidden="true" />
-              Saving
             </button>
           )}
 

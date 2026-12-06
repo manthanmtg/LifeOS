@@ -52,7 +52,7 @@ const sampleItems: WishlistItem[] = [
     payload: {
       list_id: "list-1",
       title: "Monitor Light Bar",
-      status: "saved",
+      status: "wanted",
       priority: "low",
       category: "Tech",
       price: 100,
@@ -132,8 +132,7 @@ describe("wishlist helpers", () => {
   it("aggregates active totals by currency, deal targets, and purchased totals", () => {
     const metrics = computeWishlistMetrics(sampleItems);
     expect(metrics.activeCount).toBe(3);
-    expect(metrics.wantedCount).toBe(2);
-    expect(metrics.savedCount).toBe(1);
+    expect(metrics.wantedCount).toBe(3);
     expect(metrics.purchasedCount).toBe(1);
     expect(metrics.highPriorityCount).toBe(1);
     expect(metrics.dealTargetsCount).toBe(1);

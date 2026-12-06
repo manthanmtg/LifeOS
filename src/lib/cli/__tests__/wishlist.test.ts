@@ -282,4 +282,121 @@ describe("wishlist cli adapters", () => {
     ).rejects.toBeInstanceOf(CliApiError);
     expect(vi.isMockFunction(vi.fn())).toBe(true);
   });
+
+  it("supports agent-friendly ensure, get-with-items, list-by-name, and search", async () => {
+    const firstEnsure = await listAdapter.ensure({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { title: "Desk Setup", budget: 1500, currency: "USD" } },
+    });
+    expect(firstEnsure.status).toBe(201);
+    expect(firstEnsure.data.created).toBe(true);
+    const deskId = firstEnsure.data.list.id;
+
+    // Second ensure with different casing reuses the existing list idempotently.
+    const secondEnsure = await listAdapter.ensure({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { title: "desk setup" } },
+    });
+    expect(secondEnsure.data.created).toBe(false);
+    expect(secondEnsure.data.list.id).toBe(deskId);
+
+    // Filter lists by title substring.
+    const titleFiltered = await listAdapter.list({
+      db,
+      query: new URLSearchParams("title=desk"),
+      body: null,
+    });
+    expect(titleFiltered.data).toHaveLength(1);
+
+    // Creating an item by missing list_name without create_list_if_missing fails clearly.
+    await expect(
+      itemAdapter.create({
+        db,
+        query: new URLSearchParams(),
+        body: {
+          input: {
+            title: "Passport Wallet",
+            list_name: "Travel Gear",
+          },
+        },
+      }),
+    ).rejects.toBeInstanceOf(CliApiError);
+
+    // Creating with create_list_if_missing creates the list and attaches the item.
+    const autoCreatedItem = await itemAdapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          title: "Passport Wallet",
+          list_name: "Travel Gear",
+          create_list_if_missing: true,
+          price: 60,
+          currency: "USD",
+          store: "Bellroy",
+        },
+      },
+    });
+    expect((autoCreatedItem.data.payload as any).list_id).toBeTruthy();
+
+    // Unassigned item for list_id=unassigned filter.
+    await itemAdapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          title: "Standalone Cable",
+          price: 15,
+          currency: "USD",
+        },
+      },
+    });
+
+    const unassigned = await itemAdapter.list({
+      db,
+      query: new URLSearchParams("list_id=unassigned"),
+      body: null,
+    });
+    expect(unassigned.data).toHaveLength(1);
+    expect((unassigned.data[0] as any).payload.title).toBe("Standalone Cable");
+
+    // Filter items by list title and search query.
+    const byListName = await itemAdapter.list({
+      db,
+      query: new URLSearchParams("list=travel gear&search=bellroy"),
+      body: null,
+    });
+    expect(byListName.data).toHaveLength(1);
+    expect((byListName.data[0] as any).payload.title).toBe("Passport Wallet");
+
+    // Move item by list_name into existing "Desk Setup".
+    const movedByName = await itemAdapter.move({
+      db,
+      query: new URLSearchParams(),
+      id: autoCreatedItem.data.id,
+      body: {
+        version: autoCreatedItem.data.version,
+        input: { list_name: "desk setup" },
+      },
+    });
+    expect((movedByName.data.payload as any).list_id).toBe(deskId);
+
+    // Inspect list + items + budget summary in one call.
+    const inspected = await listAdapter["get-with-items"]({
+      db,
+      query: new URLSearchParams(),
+      id: deskId,
+      body: null,
+    });
+    expect(inspected.data.list.id).toBe(deskId);
+    expect(inspected.data.items).toHaveLength(1);
+    expect(inspected.data.summary.budgetSummary).toEqual({
+      budget: 1500,
+      currency: "USD",
+      estimated: 60,
+      remaining: 1440,
+    });
+  });
 });

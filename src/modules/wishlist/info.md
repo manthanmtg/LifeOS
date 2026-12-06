@@ -5,7 +5,7 @@ Organize multiple wishlists, planned purchases, gift ideas, and target prices in
 ## Features
 
 - **Multiple Wishlists:** Create separate lists for occasions, rooms, setups, or gift recipients with optional budgets and target dates.
-- **Item Tracking:** Track priority (`Must Have`, `High`, `Medium`, `Low`), status (`Wanted`, `Saving`, `Purchased`, `Archived`), listed vs. target deal price, store, product URL, tags, and notes.
+- **Item Tracking:** Track priority (`Must Have`, `High`, `Medium`, `Low`), status (`Wanted`, `Purchased`, `Archived`), listed vs. target deal price, store, product URL, tags, and notes.
 - **Move Across Lists:** Reassign wishes between lists or keep quick uncategorized wishes under **Unassigned**.
 - **CLI Support:** Manage lists and wishes directly with `lifeos list wishlist`, `lifeos list wishlist.items`, `lifeos create wishlist`, `lifeos create wishlist.items`, `lifeos run wishlist summary`, `lifeos run wishlist.items mark-purchased`, and `lifeos run wishlist.items move`.
 

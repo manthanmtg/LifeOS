@@ -37,7 +37,7 @@ export interface WishlistFilterOptions {
 }
 
 export function isActiveStatus(status: WishlistStatus): boolean {
-  return status === "wanted" || status === "saved";
+  return status === "wanted";
 }
 
 export function filterAndSortWishlistItems(
@@ -135,7 +135,6 @@ export interface WishlistAggregateMetrics {
   totalItems: number;
   activeCount: number;
   wantedCount: number;
-  savedCount: number;
   purchasedCount: number;
   archivedCount: number;
   highPriorityCount: number;
@@ -151,7 +150,6 @@ export function computeWishlistMetrics(
   const purchasedTotalsByCurrency: Record<string, number> = {};
   let activeCount = 0;
   let wantedCount = 0;
-  let savedCount = 0;
   let purchasedCount = 0;
   let archivedCount = 0;
   let highPriorityCount = 0;
@@ -161,9 +159,6 @@ export function computeWishlistMetrics(
     const p = item.payload;
     if (p.status === "wanted") {
       wantedCount += 1;
-      activeCount += 1;
-    } else if (p.status === "saved") {
-      savedCount += 1;
       activeCount += 1;
     } else if (p.status === "purchased") {
       purchasedCount += 1;
@@ -200,7 +195,6 @@ export function computeWishlistMetrics(
     totalItems: items.length,
     activeCount,
     wantedCount,
-    savedCount,
     purchasedCount,
     archivedCount,
     highPriorityCount,

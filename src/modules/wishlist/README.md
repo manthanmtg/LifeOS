@@ -7,7 +7,7 @@ Private Life OS module (`slug: "wishlist"`) for organizing multiple named wishli
 All records live in the shared `content` collection using two discriminators validated by `SchemaRegistry`:
 
 - `wishlist_list` (`WishlistListSchema`): Named lists with optional `occasion`, `target_date`, `budget`, `currency`, and `is_archived`.
-- `wishlist_item` (`WishlistItemSchema`): Individual wishes with optional `list_id`, `status` (`wanted` | `saved` | `purchased` | `archived`), `priority` (`low` | `medium` | `high` | `must_have`), `category`, `price`, `target_price`, `currency`, `purchased_price`, `purchased_at`, `target_date`, `url`, `image_url`, `store`, `recipient`, `tags`, and `notes`.
+- `wishlist_item` (`WishlistItemSchema`): Individual wishes with optional `list_id`, `status` (`wanted` | `purchased` | `archived`), `priority` (`low` | `medium` | `high` | `must_have`), `category`, `price`, `target_price`, `currency`, `purchased_price`, `purchased_at`, `target_date`, `url`, `image_url`, `store`, `recipient`, `tags`, and `notes`.
 
 Per-module preferences (`defaultCurrency`, `numberFormat`, `categories`) are stored in `system.wishlistSettings` via `useModuleSettings`.
 

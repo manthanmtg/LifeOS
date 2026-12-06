@@ -227,13 +227,18 @@ and optimistic concurrency protections as other content resources.
 Wishlist exposes guarded CRUD for `wishlist` (`wishlist_list`) and
 `wishlist.items` (`wishlist_item`) under owner `wishlist`:
 
-- `wishlist` supports `list` (filters: `archived`, `occasion`, `currency`),
-  `get`, `create`, `update`, and `delete` (deleting a list unassigns `list_id`
-  on linked items). Named actions: `summary` (optional `list_id`),
-  `settings-get`, and version-checked `settings-update`.
-- `wishlist.items` supports `list` (filters: `list_id`, `status`, `priority`,
-  `category`, `currency`, `recipient`, `store`), `get`, `create`, `update`, and
-  `delete` (validating `list_id` when supplied). Named actions:
-  version-checked `mark-purchased` (sets `status: "purchased"` and
+- `wishlist` supports `list` (filters: `archived`, `occasion`, `currency`,
+  `title`), `get`, `create`, `update`, and `delete` (deleting a list unassigns
+  `list_id` on linked items). Named actions: `ensure` (idempotent get-or-create
+  by case-insensitive title), `get-with-items` (list + items + summary),
+  `summary` (optional `list_id`), `settings-get`, and version-checked
+  `settings-update`.
+- `wishlist.items` supports `list` (filters: `list_id` or `"unassigned"`, `list`
+  title, `status` in `wanted`/`purchased`/`archived`, `priority`, `category`,
+  `currency`, `recipient`, `store`, `search`), `get`, `create`, `update`, and
+  `delete`. `create` and `update` accept either `list_id` or `list_name` with
+  optional `create_list_if_missing: true` before storing `list_id`. Named
+  actions: version-checked `mark-purchased` (sets `status: "purchased"` and
   `purchased_at`, optional `purchased_price`) and version-checked `move`
-  (`list_id` or `null` to unassign).
+  (`list_id`, `null` to unassign, or `list_name` with optional
+  `create_list_if_missing`).

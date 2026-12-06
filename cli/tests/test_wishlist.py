@@ -39,6 +39,8 @@ def test_wishlist_typed_flags_and_nonneg_numbers() -> None:
         {
             "--title": ["Split Keyboard"],
             "--list-id": ["6933a2f4c1b2e8f9a0b3c4d5"],
+            "--list-name": ["Desk Setup"],
+            "--create-list": ["true"],
             "--price": ["280"],
             "--target-price": ["240"],
             "--priority": ["must_have"],
@@ -50,6 +52,8 @@ def test_wishlist_typed_flags_and_nonneg_numbers() -> None:
     assert item_input == {
         "title": "Split Keyboard",
         "list_id": "6933a2f4c1b2e8f9a0b3c4d5",
+        "list_name": "Desk Setup",
+        "create_list_if_missing": True,
         "price": 280.0,
         "target_price": 240.0,
         "priority": "must_have",

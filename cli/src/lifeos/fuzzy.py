@@ -130,8 +130,20 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("new wishlist", "create list", "add wishlist"),
     ),
     FuzzyCommand(
+        "lifeos run wishlist ensure --input <FILE>",
+        ("get or create list", "ensure wishlist", "upsert list"),
+    ),
+    FuzzyCommand(
+        "lifeos run wishlist get-with-items <ID>",
+        ("inspect list", "list with items", "wishlist details"),
+    ),
+    FuzzyCommand(
         "lifeos list wishlist.items --filter status wanted",
         ("wishes", "wishlist items", "show wishes", "gifts"),
+    ),
+    FuzzyCommand(
+        'lifeos create wishlist.items --title "<TEXT>" --list-name "<TEXT>" --create-list true --price <AMOUNT>',
+        ("add wish to list", "new wish in list", "save wish"),
     ),
     FuzzyCommand(
         'lifeos create wishlist.items --title "<TEXT>" --price <AMOUNT> --currency <CURRENCY> --priority <PRIORITY>',

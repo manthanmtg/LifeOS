@@ -56,6 +56,8 @@ WISHLIST_FLAGS: dict[str, tuple[str, str]] = {
 WISHLIST_ITEM_FLAGS: dict[str, tuple[str, str]] = {
     "--title": ("title", "string"),
     "--list-id": ("list_id", "string"),
+    "--list-name": ("list_name", "string"),
+    "--create-list": ("create_list_if_missing", "boolean"),
     "--status": ("status", "string"),
     "--priority": ("priority", "string"),
     "--category": ("category", "string"),

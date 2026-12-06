@@ -30,12 +30,11 @@ const STATUS_TABS: Array<{
   value: WishlistStatus | "all" | "active";
   label: string;
 }> = [
-  { value: "active", label: "Active" },
-  { value: "all", label: "All" },
   ...WISHLIST_STATUSES.map((status) => ({
     value: status,
     label: STATUS_LABELS[status],
   })),
+  { value: "all", label: "All" },
 ];
 
 export default function WishlistFilters({

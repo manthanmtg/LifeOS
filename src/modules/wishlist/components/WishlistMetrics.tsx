@@ -54,7 +54,7 @@ export default function WishlistMetrics({
     {
       label: "Active Wishes",
       value: String(metrics.activeCount),
-      subtext: `${metrics.wantedCount} wanted · ${metrics.savedCount} saving`,
+      subtext: `${metrics.highPriorityCount} high priority · ${metrics.purchasedCount} bought`,
       icon: Gift,
       tone: "text-accent bg-accent/10",
     },

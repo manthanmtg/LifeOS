@@ -315,12 +315,14 @@ and optimistic concurrency protections as other content resources.
 
 Wishlist exposes two resources with both typed flags and `--input FILE|-` JSON support:
 
-- `wishlist` (`wishlist_list`) — named wishlists (`list`, `get`, `create`, `update`, `delete`), filterable by `archived`, `occasion`, and `currency`. Typed flags: `--title`, `--description`, `--occasion`, `--target-date`, `--budget`, `--currency`, `--archived`. Deleting a list detaches any linked items so they remain under unassigned wishes.
-- `wishlist.items` (`wishlist_item`) — individual wishes (`list`, `get`, `create`, `update`, `delete`), filterable by `list_id`, `status`, `priority`, `category`, `currency`, `recipient`, and `store`. Typed flags: `--title`, `--list-id`, `--status`, `--priority`, `--category`, `--price`, `--target-price`, `--currency`, `--purchased-price`, `--purchased-at`, `--target-date`, `--url`, `--image-url`, `--store`, `--recipient`, `--notes`, `--tag` (repeatable).
+- `wishlist` (`wishlist_list`) — named wishlists (`list`, `get`, `create`, `update`, `delete`), filterable by `archived`, `occasion`, `currency`, and `title` (case-insensitive substring). Typed flags: `--title`, `--description`, `--occasion`, `--target-date`, `--budget`, `--currency`, `--archived`. Deleting a list detaches any linked items so they remain under unassigned wishes.
+- `wishlist.items` (`wishlist_item`) — individual wishes (`list`, `get`, `create`, `update`, `delete`), filterable by `list_id` (or `"unassigned"`), `list` (case-insensitive list title), `status` (`wanted`, `purchased`, `archived`), `priority`, `category`, `currency`, `recipient`, `store`, and `search`. Typed flags: `--title`, `--list-id`, `--list-name`, `--create-list`, `--status`, `--priority`, `--category`, `--price`, `--target-price`, `--currency`, `--purchased-price`, `--purchased-at`, `--target-date`, `--url`, `--image-url`, `--store`, `--recipient`, `--notes`, `--tag` (repeatable). Pass `--list-name "<TITLE>" --create-list true` on `create`/`update` to attach to an existing list by name or create it automatically if missing.
 
 Named actions:
 
+- `lifeos run wishlist ensure --input '{"title":"Desk Setup"}'` idempotently gets an existing list by title (case-insensitive) or creates it (`{ created, list }`).
+- `lifeos run wishlist get-with-items <ID>` returns the list, all of its items (with `id` and `version`), and its summary/budget headroom in one call.
 - `lifeos run wishlist summary` (optional `--input '{"list_id":"..."}'`) returns list counts, active/purchased metrics, estimated totals by currency, and list budget utilization.
 - `lifeos run wishlist settings-get` and `lifeos run wishlist settings-update --version <version> --input settings.json` manage `defaultCurrency`, `numberFormat`, and `categories`.
 - `lifeos run wishlist.items mark-purchased <ID> --version <version>` marks a wish `purchased` and records `purchased_at` (optional `purchased_price`).
-- `lifeos run wishlist.items move <ID> --version <version> --input '{"list_id":"..."}'` moves a wish to another list or unassigns it (`null`).
+- `lifeos run wishlist.items move <ID> --version <version> --input '{"list_name":"Birthday","create_list_if_missing":true}'` moves a wish by `list_id`, `list_name` (with optional auto-creation), or `{"list_id": null}` to unassign it.
