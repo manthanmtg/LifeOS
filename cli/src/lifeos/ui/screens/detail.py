@@ -1,4 +1,4 @@
-"""Detail screen: one record, its fields, edit and delete entry points."""
+"""Detail screen: one record, Rich hero card, styled fields, edit/delete."""
 
 from __future__ import annotations
 
@@ -12,7 +12,13 @@ from textual.widgets import DataTable, Footer, Header, Label
 
 from ..widgets import StatusBar
 from .expense import expense_field_rows, expense_hero
-from .human import detail_rows, human_label, human_resource_label
+from .human import (
+    detail_rows,
+    human_label,
+    human_resource_label,
+    record_hero,
+    rich_cell,
+)
 
 
 def short_id(record_id: str) -> str:
@@ -21,21 +27,36 @@ def short_id(record_id: str) -> str:
         return f"…{record_id[-6:]}"
     return record_id
 
+
 DETAIL_CSS = """
 #resourcetitle {
     text-style: bold;
-    padding: 0 1;
+    padding: 0 2;
+    height: 2;
+    color: $primary;
 }
-#expense-hero {
+#expense-hero, #detail-hero {
     height: auto;
-    min-height: 5;
+    min-height: 4;
     padding: 1 2;
     background: $panel;
+    border-left: tall $primary;
+    margin-bottom: 1;
 }
 #fields {
     height: 1fr;
 }
 """
+
+
+def _raw_value(record: dict[str, Any], key: str) -> Any:
+    current: Any = record
+    for part in key.split("."):
+        if isinstance(current, dict):
+            current = current.get(part)
+        else:
+            return None
+    return current
 
 
 class DetailScreen(Screen):
@@ -61,20 +82,22 @@ class DetailScreen(Screen):
         if self.resource == "expenses":
             title = f"EXPENSES  /  {short_id(record_id) or 'detail'}"
         else:
-            title = f" {human_resource_label(self.resource)} · {short_id(record_id) or 'detail'} "
+            title = f"{human_resource_label(self.resource)}  ·  {short_id(record_id) or 'detail'}"
         yield Label(
-            Text(title, style="bold"),
+            Text(title, style="bold cyan"),
             id="resourcetitle",
         )
         if self.resource == "expenses":
             yield Label("", id="expense-hero")
-        yield DataTable(id="fields", cursor_type="row")
+        else:
+            yield Label("", id="detail-hero")
+        yield DataTable(id="fields", cursor_type="row", zebra_stripes=True)
         yield StatusBar(self.app.ctx)  # type: ignore[attr-defined]
         yield Footer()
 
     def on_mount(self) -> None:
         table = self.query_one("#fields", DataTable)
-        table.add_columns("field", "value")
+        table.add_columns("Field", "Value")
         self._fill_fields(self.record)
 
     def _fill_fields(self, record: dict[str, Any]) -> None:
@@ -84,11 +107,23 @@ class DetailScreen(Screen):
             self.query_one("#expense-hero", Label).update(expense_hero(record))
             rows = expense_field_rows(record)
         else:
+            self.query_one("#detail-hero", Label).update(
+                record_hero(self.resource, record)
+            )
             # Generic resources: flatten `payload` into one row per field,
             # skip empty values — never a raw JSON blob in the table.
             rows = detail_rows(record)
         for key, value in rows:
-            table.add_row(human_label(key), str(value))
+            raw = _raw_value(record, key)
+            label_text = Text(human_label(key), style="bold cyan")
+            if key == "is_public":
+                value_text = Text(
+                    str(value),
+                    style="green" if str(value) == "Yes" else "dim",
+                )
+            else:
+                value_text = rich_cell(key, raw, str(value))
+            table.add_row(label_text, value_text)
 
     def reload(self) -> None:
         """Re-fetch this record (used after edits and the refresh binding)."""

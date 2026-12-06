@@ -12,8 +12,8 @@ from ..theme import OFFLINE_BANNER_STYLE
 
 
 class StatusBar(Static):
-    """One line: profile@origin + client version on the left, offline banner
-    on the right."""
+    """One line: connection dot + profile@origin + version on the left, offline
+    banner on the right."""
 
     def __init__(self, ctx: AppContext) -> None:
         super().__init__(id="statusbar")
@@ -31,17 +31,19 @@ class StatusBar(Static):
         self._refresh()
 
     def _refresh(self) -> None:
-        left = Text(f" {self._ctx.profile} @ {self._ctx.origin} · lifeos v{__version__} ")
+        line = Text()
         if self._offline:
-            line = Text()
-            line.append(left)
-            warning = Text(
+            line.append(" ● ", style="bold red")
+            line.append(f"{self._ctx.profile} @ {self._ctx.origin} · lifeos v{__version__}  ")
+            line.append(
                 " OFFLINE — connection failed, press ctrl+r to retry ",
                 style=OFFLINE_BANNER_STYLE,
             )
-            line.append(warning)
             self.update(line)
             self.add_class("offline")
         else:
-            self.update(left)
+            line.append(" ● ", style="bold green")
+            line.append(f"{self._ctx.profile}", style="bold")
+            line.append(f" @ {self._ctx.origin} · lifeos v{__version__} ", style="dim")
+            self.update(line)
             self.remove_class("offline")

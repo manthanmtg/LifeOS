@@ -11,6 +11,7 @@ label, so meaning never depends on color alone.
 from __future__ import annotations
 
 import contextlib
+import re
 import sys
 from collections.abc import Iterator
 from typing import IO, Any
@@ -22,6 +23,15 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from .ui.screens.human import (
+    detail_rows,
+    human_date,
+    record_hero,
+    rich_cell,
+    table_header_label,
+)
+from .ui.theme import DOMAIN_STATUS_STYLE, PRIORITY_STYLE
+
 STATUS_STYLE: dict[str, str] = {
     "available": "bold green",
     "allowed": "bold green",
@@ -32,7 +42,9 @@ STATUS_STYLE: dict[str, str] = {
 }
 
 FOOTER_STYLE = "dim"
-HEADER_STYLE = "bold"
+HEADER_STYLE = "bold cyan"
+
+_ISO_TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}|$)")
 
 
 def wants_rich(stream: IO[str] | None = None) -> bool:
@@ -50,6 +62,41 @@ def _console(stream: IO[str] | None = None) -> Console:
 
 def style_for_status(value: str | None) -> str:
     return STATUS_STYLE.get((value or "").strip().lower(), "")
+
+
+def _rich_table_cell(column: str, value: str) -> Text:
+    """Format one terminal table cell with Rich styling and readable dates/booleans."""
+    tail = column.split(".")[-1].lower()
+    cleaned = value.strip()
+    if not cleaned:
+        return Text("—", style="dim")
+
+    if tail == "status" or tail == "effective_status":
+        style = style_for_status(cleaned) or DOMAIN_STATUS_STYLE.get(cleaned.lower(), "")
+        return Text(cleaned, style=style)
+
+    if tail == "priority":
+        return Text(cleaned, style=PRIORITY_STYLE.get(cleaned.lower(), ""))
+
+    if tail == "is_public" and cleaned in ("True", "False"):
+        return Text("Public", style="green") if cleaned == "True" else Text("Private", style="dim")
+
+    if cleaned in ("True", "False") and (
+        tail.startswith("is_") or tail in {"completed", "promoted_to_portfolio"}
+    ):
+        return Text("Yes", style="green") if cleaned == "True" else Text("No", style="dim")
+
+    if (
+        tail.startswith("date")
+        or tail.endswith(("_date", "_at"))
+        or tail in {"last_completed", "next_due", "birthday", "last_contacted"}
+    ) and _ISO_TS_RE.match(cleaned):
+        return Text(human_date(cleaned), style="dim")
+
+    if tail in {"title", "name", "crop_id"}:
+        return Text(cleaned, style="bold")
+
+    return Text(value)
 
 
 def rich_table(
@@ -73,44 +120,85 @@ def rich_table(
         return
 
     table = Table(
-        box=box.SIMPLE_HEAD,
+        box=box.ROUNDED,
+        border_style="dim",
         title=title,
         header_style=HEADER_STYLE,
-        pad_edge=False,
+        pad_edge=True,
         expand=False,
     )
     for column in columns:
-        table.add_column(column)
+        table.add_column(table_header_label(column))
     for line in rows:
-        cells: list[Text] = []
-        for index, value in enumerate(line):
-            text = Text(value)
-            if columns[index].split(".")[-1] == "status":
-                style = style_for_status(value)
-                if style:
-                    text = Text(value, style=style)
-            cells.append(text)
+        cells = [_rich_table_cell(columns[i], value) for i, value in enumerate(line)]
         table.add_row(*cells)
     console.print(table)
     if footer:
         console.print(Text(footer, style=FOOTER_STYLE))
 
 
+def _raw_field_value(record: dict[str, Any], key: str) -> Any:
+    current: Any = record
+    for part in key.split("."):
+        if isinstance(current, dict):
+            current = current.get(part)
+        else:
+            return None
+    return current
+
+
 def rich_record(data: dict[str, Any], stream: IO[str] | None = None) -> None:
-    """Render one record: scalars as a field/value table, nested sections
-    underneath with JSON syntax highlighting for structured values."""
+    """Render one record cleanly for humans: LifeOS records flatten ``payload``
+    with a Rich hero panel (never dumping raw ``payload`` JSON); non-record
+    responses (settings/summaries) render scalars and nested sections."""
     console = _console(stream)
+    if isinstance(data.get("payload"), dict):
+        console.print(
+            Panel(
+                record_hero(str(data.get("module_type") or "Record"), data),
+                box=box.ROUNDED,
+                border_style="cyan",
+            )
+        )
+        rows = [
+            (key, value)
+            for key, value in detail_rows(data)
+            if key not in {"id", "is_public", "created_at", "updated_at"}
+        ]
+        if rows:
+            table = Table(
+                box=box.ROUNDED,
+                border_style="dim",
+                pad_edge=True,
+                show_header=False,
+            )
+            table.add_column("Field", style="bold cyan", ratio=1)
+            table.add_column("Value", ratio=3)
+            for key, value in rows:
+                raw = _raw_field_value(data, key)
+                table.add_row(table_header_label(key), rich_cell(key, raw, value))
+            console.print(table)
+        meta_parts: list[str] = []
+        if data.get("id"):
+            meta_parts.append(f"ID: {data['id']}")
+        if data.get("version"):
+            meta_parts.append(f"Version: {data['version']}")
+        if meta_parts:
+            console.print(Text("  ·  ".join(meta_parts), style=FOOTER_STYLE))
+        return
+
     scalars = {
         key: value for key, value in data.items() if not isinstance(value, (dict, list))
     }
     if scalars:
         table = Table(
-            box=box.SIMPLE_HEAD,
+            box=box.ROUNDED,
+            border_style="dim",
             header_style=HEADER_STYLE,
-            pad_edge=False,
+            pad_edge=True,
             show_header=False,
         )
-        table.add_column("field", style=HEADER_STYLE, ratio=1)
+        table.add_column("field", style="bold cyan", ratio=1)
         table.add_column("value", ratio=3)
         for key, value in scalars.items():
             text = Text(str(value))
@@ -135,33 +223,38 @@ def rich_describe(
 ) -> None:
     """Render `describe` as a panel header plus one row per action."""
     console = _console(stream)
-    header = Text(entry.get("name", ""), style="bold")
+    header = Text(entry.get("name", ""), style="bold cyan")
     console.print(
         Panel(
             Text.assemble(
                 header,
                 Text(
                     f"  {entry.get('summary', '')}",
-                    style="dim",
+                    style="",
                 ),
                 Text(f"\nowner: {entry.get('owner')}", style=FOOTER_STYLE),
             ),
-            box=box.SIMPLE,
+            box=box.ROUNDED,
+            border_style="cyan",
         )
     )
     table = Table(
-        box=box.SIMPLE,
+        box=box.ROUNDED,
+        border_style="dim",
         header_style=HEADER_STYLE,
-        pad_edge=False,
+        pad_edge=True,
         show_lines=False,
     )
-    table.add_column("action")
-    table.add_column("state")
-    table.add_column("method")
-    table.add_column("details")
+    table.add_column("Action", style="bold")
+    table.add_column("State")
+    table.add_column("Method")
+    table.add_column("Details")
     for action in actions:
         state = action.get("state", "available")
         state_text = Text(state, style=style_for_status(state) or "")
+        method = str(action.get("method", ""))
+        method_style = "cyan" if method == "GET" else "yellow" if method == "POST" else ""
+        method_text = Text(method, style=method_style)
         requires = []
         if action.get("requiresId"):
             requires.append("ID")
@@ -192,7 +285,7 @@ def rich_describe(
         table.add_row(
             str(action.get("name")),
             state_text,
-            str(action.get("method", "")),
+            method_text,
             "\n".join(details),
         )
     console.print(table)

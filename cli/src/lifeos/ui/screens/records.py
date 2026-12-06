@@ -26,21 +26,32 @@ from ...output import cell_text
 from ..data import find_action, get_record, is_token_error, list_records
 from ..widgets import StatusBar
 from .expense import EXPENSE_COLUMNS, expense_cells, expense_summary
-from .human import human_date, human_label, human_resource_label, human_value, payload_preview
+from .human import (
+    human_date,
+    human_label,
+    human_resource_label,
+    human_value,
+    payload_preview,
+    resource_summary,
+    rich_cell,
+    table_header_label,
+)
 
 RECORDS_CSS = """
 #resourcetitle {
-    padding: 1 2;
-    height: 3;
+    padding: 0 2;
+    height: 2;
     text-style: bold;
     color: $primary;
 }
-#expense-summary {
+#expense-summary, #record-summary {
     height: auto;
     min-height: 3;
     padding: 1 2;
     background: $panel;
+    border-left: tall $primary;
     color: $text;
+    margin-bottom: 1;
 }
 #search {
     margin: 0 2;
@@ -106,6 +117,9 @@ class RecordsScreen(Screen):
             if self.list_action
             else ["id", "payload"]
         )
+        self.display_columns: list[str] = [
+            col for col in self.columns if col != "id"
+        ] or list(self.columns)
         self.declared_filters: list[dict[str, Any]] = (
             (self.list_action.get("filters") or []) if self.list_action else []
         )
@@ -125,27 +139,35 @@ class RecordsScreen(Screen):
             Text(
                 "EXPENSES  /  Ledger"
                 if self.resource == "expenses"
-                else f" {human_resource_label(self.resource)} ",
-                style="bold",
+                else f"{human_resource_label(self.resource)}  ·  Records",
+                style="bold cyan",
             ),
             id="resourcetitle",
         )
         if self.resource == "expenses":
             yield Label("Loading transactions…", id="expense-summary")
+        else:
+            yield Label(
+                f"Loading {human_resource_label(self.resource).lower()}…",
+                id="record-summary",
+            )
         yield Input(placeholder="search loaded rows…", id="search")
         yield Label("", id="pageinfo")
         yield Label("", id="empty-state")
-        yield RecordTable(id="records-table", cursor_type="row")
+        yield RecordTable(id="records-table", cursor_type="row", zebra_stripes=True)
         yield StatusBar(self.app.ctx)  # type: ignore[attr-defined]
         yield Footer()
 
     def on_mount(self) -> None:
         table = self.query_one("#records-table", RecordTable)
         # Expenses get curated columns; every other resource keeps the
-        # catalog's ``tableColumns`` but with human labels instead of
-        # dotted paths.
+        # catalog's domain columns (without internal id) with human headers.
         table.add_columns(
-            *(EXPENSE_COLUMNS if self.resource == "expenses" else map(human_label, self.columns))
+            *(
+                EXPENSE_COLUMNS
+                if self.resource == "expenses"
+                else map(table_header_label, self.display_columns)
+            )
         )
         self.reload()
 
@@ -210,11 +232,15 @@ class RecordsScreen(Screen):
             self.query_one("#expense-summary", Label).update(
                 expense_summary(self.shown)
             )
+        else:
+            self.query_one("#record-summary", Label).update(
+                resource_summary(self.resource, self.shown, self.filters)
+            )
 
     def _row_cells(self, record: dict[str, Any]) -> list[Any]:
         if self.resource == "expenses":
             return expense_cells(record)
-        return _generic_cells(record, self.columns)
+        return rich_generic_cells(record, self.display_columns)
 
     def _search_text(self, record: dict[str, Any]) -> str:
         cells = [str(cell) for cell in self._row_cells(record)]
@@ -668,6 +694,16 @@ def _generic_cells(record: dict[str, Any], columns: list[str]) -> list[str]:
         else:
             cells.append(cell_text(record, column))
     return cells
+
+
+def rich_generic_cells(record: dict[str, Any], columns: list[str]) -> list[Text]:
+    """Rich-styled cells for TUI tables: colored statuses/priorities/booleans,
+    bold titles, dim timestamps."""
+    plain = _generic_cells(record, columns)
+    return [
+        rich_cell(column, _raw_cell(record, column), text)
+        for column, text in zip(columns, plain, strict=True)
+    ]
 
 
 def _action_needs_form(action: dict[str, Any]) -> bool:

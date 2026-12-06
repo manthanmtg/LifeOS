@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Footer, Header, Label, ListItem, ListView
@@ -35,6 +36,7 @@ class ModuleList(ListView):
 DASHBOARD_CSS = """
 #title {
     padding: 1 2;
+    background: $panel;
     text-style: bold;
 }
 #loading {
@@ -42,6 +44,9 @@ DASHBOARD_CSS = """
     color: $text-muted;
 }
 #modules {
+    padding: 0 1;
+}
+#modules ListItem {
     padding: 0 1;
 }
 """
@@ -60,7 +65,7 @@ class DashboardScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        yield Label("LifeOS — modules", id="title")
+        yield Label(Text("LifeOS  —  Modules", style="bold cyan"), id="title")
         yield Label("Loading capabilities…", id="loading")
         yield ModuleList(id="modules")
         yield StatusBar(self.app.ctx)  # type: ignore[attr-defined]
@@ -71,9 +76,11 @@ class DashboardScreen(Screen):
     def populate(
         self, catalog: dict[str, Any] | None, error: BaseException | None
     ) -> None:
+        title = self.query_one("#title", Label)
         loading = self.query_one("#loading", Label)
         modules = self.query_one("#modules", ModuleList)
         if error is not None:
+            title.update(Text("LifeOS  —  Modules", style="bold cyan"))
             modules.clear()
             loading.update(
                 "Could not load the catalog. Press ctrl+r to retry."
@@ -82,6 +89,7 @@ class DashboardScreen(Screen):
             )
             return
         if not catalog:
+            title.update(Text("LifeOS  —  Modules", style="bold cyan"))
             loading.update("Loading capabilities…")
             return
         loading.update("")
@@ -93,6 +101,8 @@ class DashboardScreen(Screen):
             for module in catalog.get("modules", [])
         }
         modules.clear()
+        ready_count = 0
+        planned_count = 0
         for name, entry in self._resources.items():
             actions = [
                 action for action in entry.get("actions", []) if action.get("name")
@@ -105,6 +115,10 @@ class DashboardScreen(Screen):
                     if any(action.get("state") == "available" for action in actions)
                     else "planned"
                 )
+            if status == "available":
+                ready_count += 1
+            else:
+                planned_count += 1
             item = ListItem(
                 ModuleCard(
                     name,
@@ -115,6 +129,11 @@ class DashboardScreen(Screen):
             )
             item.data = {"resource": name, "status": status}  # type: ignore[attr-defined]
             modules.append(item)
+        banner = Text("LifeOS  —  Modules", style="bold cyan")
+        banner.append(f"   {ready_count} ready", style="bold green")
+        banner.append("  ·  ", style="dim")
+        banner.append(f"{planned_count} planned", style="yellow")
+        title.update(banner)
         if not modules.children:
             loading.update(
                 "No modules are exposed by the CLI on this server.",

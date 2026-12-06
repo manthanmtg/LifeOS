@@ -1,10 +1,10 @@
-"""Human presentation helpers shared by the TUI screens.
+"""Human presentation helpers shared by the TUI screens and Rich CLI.
 
 Catalog identifiers (`payload.date`, `monthly_budget`, ISO timestamps, raw
-booleans) are for machines. These helpers turn them into the labels, dates
-and one-line previews the interactive screens show. Classic output
-(``--format json``) is untouched — presentation only, never a second
-grammar.
+booleans, internal `is_*` / `*_id` keys) are for machines. These helpers
+turn them into natural labels, dates, colored badges, hero summaries,
+and one-line previews. Classic ``--format json`` and piped plain text
+remain untouched — presentation only, never a second grammar.
 """
 
 from __future__ import annotations
@@ -13,6 +13,10 @@ import json
 import re
 from datetime import datetime
 from typing import Any
+
+from rich.text import Text
+
+from ..theme import COLOR_LABEL_STYLE, DOMAIN_STATUS_STYLE, PRIORITY_STYLE
 
 _DATE_FORMATS = (
     "%Y-%m-%dT%H:%M:%S.%fZ",
@@ -25,6 +29,53 @@ _BASE64_RE = re.compile(r"^[A-Za-z0-9+/=\s]+$")
 
 # Machine-only record fields that never help an end user in a table.
 MACHINE_KEYS = {"version", "module_type", "recurring_source_id"}
+
+# Natural table column headers (suppresses internal prefixes like `is_`, `*_id`, `payload.`).
+TABLE_HEADER_LABELS: dict[str, str] = {
+    "id": "ID",
+    "is_public": "Visibility",
+    "is_favorite": "Favorite",
+    "is_read": "Read",
+    "is_archived": "Archived",
+    "is_active": "Active",
+    "is_recurring": "Recurring",
+    "promoted_to_portfolio": "Promoted",
+    "crop_id": "Crop",
+    "area_id": "Area",
+    "list_id": "List",
+    "schedule_period": "Period",
+    "estimated_reading_time": "Read time",
+    "source_domain": "Source",
+    "seo_description": "SEO description",
+    "color_label": "Color",
+    "service_type": "Service",
+    "frequency_months": "Every",
+    "updated_at": "Updated",
+    "created_at": "Created",
+    "published_at": "Published",
+    "completed_at": "Completed",
+    "started_at": "Started",
+    "finished_at": "Finished",
+    "purchased_at": "Purchased",
+    "target_date": "Target",
+    "due_date": "Due",
+    "next_due": "Next due",
+    "last_completed": "Last done",
+    "last_contacted": "Last contact",
+    "date_of_birth": "Born",
+    "blood_group": "Blood",
+    "current_page": "Page",
+    "total_pages": "Pages",
+    "rainfall_amount": "Rainfall",
+    "rainfall_unit": "Unit",
+    "target_price": "Target price",
+    "url": "URL",
+    "isbn": "ISBN",
+    "effective_status": "Effective status",
+}
+
+_STATUS_FIELDS = {"status", "effective_status", "type"}
+_PRIORITY_FIELDS = {"priority"}
 
 
 def human_date(value: Any) -> str:
@@ -61,6 +112,26 @@ def human_label(column: str) -> str:
     return spaced.capitalize()
 
 
+def table_header_label(column: str) -> str:
+    """Short, natural column header for tables (hides internal `is_*`, `*_id`, `payload.`)."""
+    tail = column.split(".")[-1]
+    if tail in TABLE_HEADER_LABELS:
+        return TABLE_HEADER_LABELS[tail]
+    return human_label(column)
+
+
+def human_enum(value: str) -> str:
+    """`in_progress` → `In progress`; `want_to_read` → `Want to read`; `p1` → `P1`."""
+    raw = value.strip()
+    if not raw:
+        return "—"
+    if raw.lower() in {"p1", "p2", "p3", "p4", "p5"}:
+        return raw.upper()
+    if raw.upper() in {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"}:
+        return raw.upper()
+    return raw.replace("_", " ").replace("-", " ").capitalize()
+
+
 def human_resource_label(resource: str) -> str:
     """`rain-tracker` → `Rain tracker`; `rain-tracker.entries` → `Rain tracker / Entries`."""
     parts = [human_label(part) for part in resource.split(".") if part]
@@ -73,9 +144,205 @@ def human_value(key: str, value: Any) -> str:
     if isinstance(value, bool):
         return "Yes" if value else "No"
     tail = key.split(".")[-1].lower()
-    if tail.startswith("date") or tail.endswith(("_date", "_at")):
+    if (
+        tail.startswith("date")
+        or tail.endswith(("_date", "_at"))
+        or tail in {"last_completed", "next_due", "birthday", "last_contacted"}
+    ):
         return human_date(value)
     return str(value)
+
+
+def rich_cell(column: str, raw: Any, text: str) -> Text:
+    """Style one table or detail cell with Rich colors while keeping readable text."""
+    tail = column.split(".")[-1].lower()
+    cleaned = text.strip()
+    if not cleaned or cleaned == "—":
+        return Text("—", style="dim")
+
+    if tail == "is_public" and isinstance(raw, bool):
+        return Text("Public", style="green") if raw else Text("Private", style="dim")
+
+    if tail == "is_favorite" and isinstance(raw, bool):
+        return Text("★ Yes", style="yellow") if raw else Text("No", style="dim")
+
+    if isinstance(raw, bool):
+        return Text("Yes", style="green") if raw else Text("No", style="dim")
+
+    lowered = cleaned.lower()
+    if tail in _STATUS_FIELDS:
+        style = DOMAIN_STATUS_STYLE.get(lowered, "")
+        label = human_enum(cleaned) if "_" in cleaned or "-" in cleaned else cleaned.capitalize()
+        return Text(label, style=style)
+
+    if tail in _PRIORITY_FIELDS:
+        style = PRIORITY_STYLE.get(lowered, "")
+        return Text(human_enum(cleaned), style=style)
+
+    if tail == "color_label":
+        style = COLOR_LABEL_STYLE.get(lowered, "")
+        if lowered == "none":
+            return Text("None", style="dim")
+        return Text(f"● {cleaned.capitalize()}", style=style)
+
+    if tail == "estimated_reading_time" and cleaned.isdigit():
+        return Text(f"{cleaned} min", style="cyan")
+
+    if tail == "frequency_months" and cleaned.isdigit():
+        return Text(f"{cleaned} mo", style="cyan")
+
+    if tail == "rating" and isinstance(raw, int) and 1 <= raw <= 5:
+        return Text("★" * raw + "☆" * (5 - raw), style="yellow")
+
+    if (
+        tail.startswith("date")
+        or tail.endswith(("_date", "_at"))
+        or tail in {"last_completed", "next_due", "birthday", "last_contacted"}
+    ):
+        return Text(cleaned, style="dim")
+
+    if tail in {"title", "name", "crop_id"}:
+        return Text(cleaned, style="bold")
+
+    if tail == "url" or cleaned.startswith(("http://", "https://")):
+        return Text(cleaned, style="cyan")
+
+    return Text(cleaned)
+
+
+def record_title(record: dict[str, Any]) -> str:
+    """Best human title for one record across all modules."""
+    payload = record.get("payload")
+    source = payload if isinstance(payload, dict) else record
+    for key in ("title", "name", "description", "summary", "headline"):
+        value = source.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    if isinstance(source.get("crop_id"), str):
+        crop = source["crop_id"].strip()
+        period = str(source.get("schedule_period") or "").strip()
+        return f"{crop} · {period}" if period else crop
+    if isinstance(source.get("area_id"), str):
+        return f"Reading · {human_date(source.get('date'))}"
+    return "Record"
+
+
+def record_hero(resource: str, record: dict[str, Any]) -> Text:
+    """Rich summary card for the top of DetailScreen / `rich_record`."""
+    payload = record.get("payload")
+    source = payload if isinstance(payload, dict) else record
+
+    hero = Text(record_title(record), style="bold")
+    status = source.get("status") or source.get("type")
+    if isinstance(status, str) and status.strip():
+        style = DOMAIN_STATUS_STYLE.get(status.strip().lower(), "cyan")
+        hero.append("   ")
+        hero.append(f" {human_enum(status)} ", style=style)
+
+    priority = source.get("priority")
+    if isinstance(priority, str) and priority.strip():
+        p_style = PRIORITY_STYLE.get(priority.strip().lower(), "dim")
+        hero.append("  ")
+        hero.append(human_enum(priority), style=p_style)
+
+    if source.get("is_favorite") is True:
+        hero.append("  ★ Favorite", style="yellow")
+
+    if isinstance(record.get("is_public"), bool):
+        hero.append("  ·  ")
+        hero.append(
+            "Public" if record["is_public"] else "Private",
+            style="green" if record["is_public"] else "dim",
+        )
+
+    meta_parts: list[str] = [human_resource_label(resource)]
+    for key in (
+        "author",
+        "category",
+        "relationship",
+        "language",
+        "source_domain",
+        "company",
+        "blood_group",
+        "schedule_period",
+        "occasion",
+        "store",
+    ):
+        val = source.get(key)
+        if isinstance(val, str) and val.strip() and val.strip().lower() != "unknown":
+            meta_parts.append(val.strip())
+            if len(meta_parts) >= 3:
+                break
+    updated = record.get("updated_at") or record.get("created_at")
+    if updated:
+        meta_parts.append(f"Updated {human_date(updated)}")
+    hero.append("\n" + "  ·  ".join(meta_parts), style="dim")
+    return hero
+
+
+def resource_summary(
+    resource: str,
+    records: list[dict[str, Any]],
+    filters: dict[str, str],
+) -> Text:
+    """Rich summary strip for non-expense RecordsScreen views."""
+    label = human_resource_label(resource).upper()
+    summary = Text(f"{label}  ", style="bold cyan")
+    count = len(records)
+    summary.append(f"{count} {'item' if count == 1 else 'items'}", style="bold")
+
+    # Compute domain breakdown from loaded payloads.
+    status_counts: dict[str, int] = {}
+    bool_done = 0
+    bool_open = 0
+    has_completed_flag = False
+    has_read_flag = False
+
+    for record in records:
+        payload = record.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        status = payload.get("status")
+        if isinstance(status, str) and status.strip():
+            key = status.strip()
+            status_counts[key] = status_counts.get(key, 0) + 1
+        elif isinstance(payload.get("completed"), bool):
+            has_completed_flag = True
+            if payload["completed"]:
+                bool_done += 1
+            else:
+                bool_open += 1
+        elif isinstance(payload.get("is_read"), bool):
+            has_read_flag = True
+            if payload["is_read"]:
+                bool_done += 1
+            else:
+                bool_open += 1
+
+    if status_counts:
+        for key, n in list(sorted(status_counts.items()))[:4]:
+            style = DOMAIN_STATUS_STYLE.get(key.lower(), "")
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{n} {human_enum(key)}", style=style)
+    elif has_completed_flag:
+        summary.append("   ·   ", style="dim")
+        summary.append(f"{bool_open} Open", style="yellow")
+        summary.append("  ", style="dim")
+        summary.append(f"{bool_done} Completed", style="green")
+    elif has_read_flag:
+        summary.append("   ·   ", style="dim")
+        summary.append(f"{bool_open} Unread", style="yellow")
+        summary.append("  ", style="dim")
+        summary.append(f"{bool_done} Read", style="green")
+
+    if filters:
+        active = "  ·  ".join(
+            f"{table_header_label(k)}={v}" for k, v in sorted(filters.items())
+        )
+        summary.append(f"\nFilters: {active}", style="dim")
+    else:
+        summary.append("\nPress enter to inspect · c create · f filter · / search", style="dim")
+    return summary
 
 
 _TITLE_KEYS = ("title", "name", "description", "summary", "headline")

@@ -9,45 +9,82 @@ from textual.widgets import Footer, Static
 
 from ..theme import DANGER_STYLE
 
-KEYS_HELP = """\
-Global
-  q                quit the app
-  ?                this help
-  ctrl+r           refresh (re-fetch catalog / current data)
+_HELP_SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
+    (
+        "Global",
+        [
+            ("q", "quit the app"),
+            ("?", "show this keybinding help"),
+            ("ctrl+r", "refresh catalog or current view"),
+        ],
+    ),
+    (
+        "Dashboard",
+        [
+            ("↑/↓ or j/k", "move between modules"),
+            ("enter", "open the highlighted module"),
+        ],
+    ),
+    (
+        "Records",
+        [
+            ("/", "focus the search box (filters loaded rows)"),
+            ("esc", "leave the search box / go back"),
+            ("f", "open server-side filters"),
+            ("n / p", "next / previous page"),
+            ("enter", "inspect the highlighted record"),
+            ("c", "create a new record"),
+            ("x", "run an available module action"),
+        ],
+    ),
+    (
+        "Detail & Forms",
+        [
+            ("e", "edit the current record"),
+            ("d", "delete the current record (requires typed confirmation)"),
+            ("tab / shift+tab", "move between form fields"),
+            ("ctrl+s", "submit form"),
+        ],
+    ),
+]
 
-Dashboard
-  ↑/↓ or j/k       move between modules
-  enter            open the highlighted module
 
-Records
-  /                focus the search box (filters loaded rows)
-  esc              leave the search box
-  f                open the filter bar (server-side filters)
-  n / p            next / previous page
-  enter            open the highlighted record
-  c                create a new record
-  x                run an available run-action on this resource
-
-Detail
-  e                edit this record
-  d                delete this record (type confirmation)
-
-Forms
-  tab / shift+tab  move between fields
-  ctrl+s           submit
-  esc              cancel
-
-Nothing destructive happens without the typed confirmation and the
-record's observed version — the same optimistic-concurrency rules the
-classic grammar enforces.
-"""
+def _build_help_text() -> Text:
+    text = Text()
+    text.append("LifeOS TUI — Keybindings\n", style="bold cyan")
+    for heading, bindings in _HELP_SECTIONS:
+        text.append(f"\n{heading}\n", style="bold yellow")
+        for key, desc in bindings:
+            text.append(f"  {key:<18}", style="bold")
+            text.append(f"{desc}\n")
+    text.append(
+        "\nNothing destructive happens without typed confirmation and the "
+        "record's observed version — the same optimistic-concurrency rules "
+        "the CLI grammar enforces.",
+        style="dim",
+    )
+    return text
 
 
 class HelpScreen(ModalScreen):
     BINDINGS = [("escape", "dismiss", "Close"), ("q", "dismiss", "Close")]
 
+    CSS = """
+    HelpScreen {
+        align: center middle;
+    }
+    #help {
+        width: 72;
+        max-width: 90%;
+        height: auto;
+        background: $surface;
+        border: round $primary;
+        padding: 1 2;
+    }
+    """
+
     def compose(self) -> ComposeResult:
-        yield Static(Text(KEYS_HELP, no_wrap=False), id="help")
+        yield Static(_build_help_text(), id="help")
         yield Footer()
 
 
@@ -63,7 +100,7 @@ class TokenRejectedScreen(ModalScreen):
     ]
 
     CSS = """
-    #help, #token-rejected {
+    #token-rejected {
         padding: 1 2;
     }
     """
