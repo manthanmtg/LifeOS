@@ -117,7 +117,12 @@ type AdapterAction = (ctx: {
   parentId?: string;
 }) => Promise<{ data: unknown; nextCursor?: string | null; status?: number }>;
 
-const contentBackedResources = ["binge"] as const;
+const contentBackedResources = {
+  binge: moduleRegistry.binge.contentType,
+  fitness: "fitness_workout",
+  "fitness.bca": "fitness_bca",
+  "fitness.weigh-ins": "fitness_weigh_in",
+};
 
 function buildHandlerIndex(): Map<string, AdapterAction> {
   const handlers = new Map<string, AdapterAction>();
@@ -165,10 +170,12 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
   for (const [actionName, implementation] of Object.entries(expenses)) {
     handlers.set(`expenses:${actionName}`, implementation as AdapterAction);
   }
-  for (const resource of contentBackedResources) {
+  for (const [resource, contentType] of Object.entries(
+    contentBackedResources,
+  )) {
     const adapter = createContentAdapter({
       resource,
-      contentType: moduleRegistry[resource].contentType,
+      contentType,
     });
     for (const [actionName, implementation] of Object.entries(adapter)) {
       handlers.set(
@@ -499,6 +506,7 @@ export async function dispatchCliRequest(
         options.bodyLimitBytes ??
         ([
           "health",
+          "fitness.bca",
           "people",
           "blog",
           "slides",

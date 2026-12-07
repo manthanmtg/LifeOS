@@ -99,6 +99,9 @@ const widgetImports: Record<string, ComponentType> = {
     ssr: false,
     loading: () => <WidgetSkeleton />,
   }),
+  fitness: dynamic(() => import("@/modules/fitness/Widget"), {
+    loading: () => <WidgetSkeleton />,
+  }),
   health: dynamic(() => import("@/modules/health/Widget"), {
     ssr: false,
     loading: () => <WidgetSkeleton />,

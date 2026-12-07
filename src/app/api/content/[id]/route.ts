@@ -1,3 +1,9 @@
+import { isFitnessContent } from "@/modules/fitness/model";
+import {
+  conditionFilter,
+  recordVersion,
+  stripUndefinedDeep,
+} from "@/lib/cli/version";
 import { LENDING_TYPE } from "@/modules/lending/model";
 import { getDb } from "@/lib/mongodb";
 import { EXPENSE_SCHEDULE_TYPE, SchemaRegistry } from "@/lib/schemas";
@@ -49,6 +55,7 @@ export async function GET(
     if (
       !result.is_public ||
       result.module_type === LENDING_TYPE ||
+      isFitnessContent(result.module_type) ||
       WARRANTY_DOMAIN_MANAGED_TYPES.has(result.module_type)
     ) {
       const cookieStore = await cookies();
@@ -60,7 +67,11 @@ export async function GET(
       }
     }
 
-    return ApiSuccess(result);
+    return ApiSuccess(
+      isFitnessContent(result.module_type)
+        ? { ...result, version: recordVersion(result) }
+        : result,
+    );
   } catch (error) {
     console.error("GET /api/content/[id] failed:", error);
     return ApiError("Failed to fetch content", 500);
@@ -103,6 +114,17 @@ export async function PUT(
       return warrantyDomainManagedError();
     }
 
+    const fitness = isFitnessContent(existing.module_type);
+    if (fitness && is_public === true) {
+      return ApiError("Fitness records are private.", 400);
+    }
+    if (
+      fitness &&
+      request.headers.get("if-match") !== recordVersion(existing)
+    ) {
+      return ApiError("This record changed. Reload it and try again.", 409);
+    }
+
     const schema = SchemaRegistry[existing.module_type];
     if (payload !== undefined && !schema) {
       return ApiError("Unknown module_type for existing content", 400);
@@ -135,9 +157,20 @@ export async function PUT(
       updated_at: new Date().toISOString(),
     };
     if (is_public !== undefined) updateData.is_public = is_public;
-    if (parsedPayload?.success) updateData.payload = parsedPayload.data;
+    if (parsedPayload?.success) {
+      updateData.payload = fitness
+        ? stripUndefinedDeep(parsedPayload.data)
+        : parsedPayload.data;
+    }
+    if (fitness) updateData.is_public = false;
 
-    await contentColl.updateOne({ _id: contentObjectId }, { $set: updateData });
+    const updated = await contentColl.updateOne(
+      fitness ? conditionFilter(existing) : { _id: contentObjectId },
+      { $set: updateData },
+    );
+    if (fitness && !updated.matchedCount) {
+      return ApiError("This record changed. Reload it and try again.", 409);
+    }
 
     return ApiSuccess({ success: true });
   } catch (error) {
@@ -193,6 +226,10 @@ export async function PATCH(
     }
     if (WARRANTY_DOMAIN_MANAGED_TYPES.has(existing.module_type)) {
       return warrantyDomainManagedError();
+    }
+
+    if (isFitnessContent(existing.module_type)) {
+      return ApiError("Use a versioned PUT to update Fitness records.", 405);
     }
 
     const updateFields: Record<string, unknown> = {
@@ -268,7 +305,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -299,7 +336,21 @@ export async function DELETE(
       return warrantyDomainManagedError();
     }
 
-    const result = await contentColl.deleteOne({ _id: contentObjectId });
+    let filter: Record<string, unknown> = { _id: contentObjectId };
+    const fitness = isFitnessContent(existing.module_type);
+    if (fitness) {
+      const record = await contentColl.findOne({ _id: contentObjectId });
+      if (!record) return ApiNotFound();
+      if (request.headers.get("if-match") !== recordVersion(record)) {
+        return ApiError("This record changed. Reload it and try again.", 409);
+      }
+      filter = conditionFilter(record);
+    }
+
+    const result = await contentColl.deleteOne(filter);
+    if (fitness && !result.deletedCount) {
+      return ApiError("This record changed. Reload it and try again.", 409);
+    }
     if (result.deletedCount === 0) return ApiNotFound();
 
     return ApiSuccess({ success: true });

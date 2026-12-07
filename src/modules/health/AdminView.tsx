@@ -1621,6 +1621,7 @@ export default function HealthAdminView() {
 
         {activeTab === "body_stats" && (
           <BodyStatsTab
+            profileId={selectedProfile._id}
             payload={p}
             onAdd={() => openMeasurementForm()}
             onEdit={openMeasurementForm}

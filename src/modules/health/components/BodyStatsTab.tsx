@@ -1,5 +1,12 @@
 "use client";
 
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  formatFitnessDate,
+  type WeightHistory,
+} from "@/modules/fitness/history";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { Plus, Ruler, Edit3, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -12,6 +19,7 @@ const labelCls =
   "text-xs font-bold text-zinc-500 uppercase tracking-widest block mb-1.5";
 
 interface BodyStatsTabProps {
+  profileId: string;
   payload: HealthPayload;
   onAdd: () => void;
   onEdit: (m: Measurement) => void;
@@ -20,18 +28,58 @@ interface BodyStatsTabProps {
 }
 
 export default function BodyStatsTab({
+  profileId,
   payload,
   onAdd,
   onEdit,
   onDelete,
   renderModal,
 }: BodyStatsTabProps) {
-  const p = payload;
+  const [shared, setShared] = useState<WeightHistory | null>(null);
+  const [sharedState, setSharedState] = useState<"loading" | "error" | "ready">(
+    "loading",
+  );
+  useEffect(() => {
+    if (payload.type !== "self") return;
+    const controller = new AbortController();
+    fetch("/api/fitness/weight-history", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok)
+          throw new Error("Unable to load Fitness measurements");
+        return response.json();
+      })
+      .then(({ data }: { data: WeightHistory }) => {
+        if (controller.signal.aborted) return;
+        setShared(data);
+        setSharedState("ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSharedState("error");
+      });
+    return () => controller.abort();
+  }, [payload.type]);
+
+  const fitnessReadings =
+    shared?.profile_id === profileId
+      ? shared.readings.filter((reading) => reading.source !== "health")
+      : [];
+  const fitnessIds = new Set(fitnessReadings.map(({ id }) => `fitness:${id}`));
+  const p = {
+    ...payload,
+    measurements: [
+      ...payload.measurements,
+      ...fitnessReadings.map((reading) => ({
+        ...reading,
+        id: `fitness:${reading.id}`,
+        date: `${reading.date}T12:00:00.000Z`,
+      })),
+    ],
+  };
   const profile = {
     _id: "inline-profile",
     created_at: "",
     updated_at: "",
-    payload,
+    payload: p,
   };
   const sortedMeasurements = getSortedMeasurements(profile);
   const trendPoints = getWeightTrendPoints(profile);
@@ -58,6 +106,15 @@ export default function BodyStatsTab({
           <Plus className="w-3.5 h-3.5" /> Add
         </button>
       </div>
+
+      {payload.type === "self" && sharedState === "loading" && (
+        <SkeletonBlock className="h-8 w-full rounded-xl" />
+      )}
+      {payload.type === "self" && sharedState === "error" && (
+        <p className="text-sm text-warning">
+          Fitness readings are currently unavailable.
+        </p>
+      )}
 
       {/* Latest reading card */}
       {latestMeasurement && (
@@ -97,7 +154,9 @@ export default function BodyStatsTab({
             )}
           </div>
           <p className="text-xs text-zinc-500 mt-2">
-            {formatDate(latestMeasurement.date)}
+            {fitnessIds.has(latestMeasurement.id)
+              ? formatFitnessDate(latestMeasurement.date)
+              : formatDate(latestMeasurement.date)}
           </p>
         </div>
       )}
@@ -124,7 +183,9 @@ export default function BodyStatsTab({
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span className="text-xs text-zinc-500 w-20 sm:w-24">
-                      {formatDate(m.date)}
+                      {fitnessIds.has(m.id)
+                        ? formatFitnessDate(m.date)
+                        : formatDate(m.date)}
                     </span>
                     {m.height_cm && (
                       <span className="text-sm text-zinc-300">
@@ -147,20 +208,29 @@ export default function BodyStatsTab({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                    <button
-                      onClick={() => onEdit(m)}
-                      className="p-1.5 rounded-lg hover:bg-zinc-800"
+                  {fitnessIds.has(m.id) ? (
+                    <Link
+                      href="/admin/fitness?tab=health"
+                      className="shrink-0 text-xs text-accent hover:underline"
                     >
-                      <Edit3 className="w-3.5 h-3.5 text-zinc-500" />
-                    </button>
-                    <button
-                      onClick={() => onDelete(m.id)}
-                      className="p-1.5 rounded-lg hover:bg-danger/50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 text-danger" />
-                    </button>
-                  </div>
+                      View in Fitness
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <button
+                        onClick={() => onEdit(m)}
+                        className="p-1.5 rounded-lg hover:bg-zinc-800"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-zinc-500" />
+                      </button>
+                      <button
+                        onClick={() => onDelete(m.id)}
+                        className="p-1.5 rounded-lg hover:bg-danger/50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-danger" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             );

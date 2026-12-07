@@ -200,6 +200,10 @@ Habits supports `list`, `get`, `create`, `update`, and `delete` for habit record
 
 `people` supports `list` (filters: `relationship`, `favorite`, `tag`, `search`), `get`, `create`, `update`, and `delete` for contacts. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing `interactions` without specifying `last_contacted`, the server derives `last_contacted` from the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
 
+### Fitness
+
+`fitness` (`fitness_workout`), `fitness.weigh-ins` (`fitness_weigh_in`), and `fitness.bca` (`fitness_bca`) expose private CRUD under the Fitness module. Use `lifeos describe RESOURCE create --format json` to discover the input schema. Each record uses a `YYYY-MM-DD` calendar date. BCA scans preserve reported values including segmental measurements, impedance by frequency, and custom metrics. The optional attachment accepts a base64 PDF, JPEG, PNG, or WebP up to 5 MiB. Send `attachment: null` to remove it. Updates merge top-level fields and replace any supplied arrays or nested objects. A scan's weight appears in the app's shared weight history. The standalone weigh-in resource lists records entered as weigh-ins.
+
 ### Maintenance
 
 `maintenance` supports private schema-backed CRUD (`list` filters: `status`, `category`, `priority`, `service_type`, `recurring`, `tag`, `search`) and the `log-completion` and `due-schedule` run actions. `log-completion` requires an ID and observed version and accepts optional `completed_at` (`YYYY-MM-DD` or ISO datetime), `cost`, `vendor`, and `notes`; it appends history and updates the task schedule. `due-schedule` accepts optional `limit` and `cursor` in `input` and returns paginated records with a computed `effective_status` and `meta.nextCursor`. CRUD exposes the complete task payload, including history, tags and reminders.

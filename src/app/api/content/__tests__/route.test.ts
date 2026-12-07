@@ -63,6 +63,27 @@ describe("/api/content route", () => {
   });
 
   describe("GET", () => {
+    it("excludes Fitness records from direct and unfiltered public reads", async () => {
+      const direct = await GET(
+        new Request(
+          "http://localhost/api/content?module_type=fitness_bca&is_public=true",
+        ),
+      );
+      expect(direct.status).toBe(401);
+      expect(mockCollection.find).not.toHaveBeenCalled();
+      await GET(new Request("http://localhost/api/content"));
+      expect(mockCollection.find).toHaveBeenCalledWith({
+        is_public: true,
+        module_type: {
+          $nin: expect.arrayContaining([
+            "fitness_workout",
+            "fitness_weigh_in",
+            "fitness_bca",
+          ]),
+        },
+      });
+    });
+
     it("forces public-only content for unauthenticated requests", async () => {
       const request = new Request(
         "http://localhost/api/content?module_type=blog_post&is_public=false",
@@ -116,6 +137,24 @@ describe("/api/content route", () => {
   });
 
   describe("POST", () => {
+    it("rejects a public Fitness record and stores a private scan once", async () => {
+      const record = {
+        module_type: "fitness_bca",
+        payload: { date: "2024-07-25", weight_kg: 76.2 },
+      };
+      expect(
+        (await POST(createJsonRequest({ ...record, is_public: true }))).status,
+      ).toBe(400);
+      expect(mockInsertOne).not.toHaveBeenCalled();
+      expect((await POST(createJsonRequest(record))).status).toBe(201);
+      expect(mockInsertOne).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          ...record,
+          is_public: false,
+        }),
+      );
+    });
+
     it("creates validated content with timestamps and default private visibility", async () => {
       const request = createJsonRequest({
         module_type: "blog_post",

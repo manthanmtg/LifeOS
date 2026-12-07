@@ -1,3 +1,9 @@
+import {
+  FITNESS_BCA,
+  FITNESS_CONTENT_TYPES,
+  isFitnessContent,
+} from "@/modules/fitness/model";
+import { stripUndefinedDeep } from "@/lib/cli/version";
 import { LENDING_TYPE } from "@/modules/lending/model";
 import { getDb } from "@/lib/mongodb";
 import { EXPENSE_SCHEDULE_TYPE, SchemaRegistry } from "@/lib/schemas";
@@ -31,6 +37,7 @@ export async function GET(request: Request) {
       !isAdmin &&
       module_type &&
       (module_type === LENDING_TYPE ||
+        isFitnessContent(module_type) ||
         WARRANTY_DOMAIN_MANAGED_TYPES.has(module_type))
     ) {
       return ApiError("Unauthorized", 401);
@@ -51,15 +58,20 @@ export async function GET(request: Request) {
       // General public can ONLY see public content
       query.is_public = true;
       if (!module_type)
-        query.module_type = { $nin: [LENDING_TYPE, EXPENSE_SCHEDULE_TYPE] };
+        query.module_type = {
+          $nin: [LENDING_TYPE, EXPENSE_SCHEDULE_TYPE, ...FITNESS_CONTENT_TYPES],
+        };
     }
 
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
-    const results = await contentColl
-      .find(query)
-      .sort({ created_at: -1 })
-      .toArray();
+    const cursor =
+      module_type === FITNESS_BCA
+        ? contentColl.find(query, {
+            projection: { "payload.attachment.data": 0 },
+          })
+        : contentColl.find(query);
+    const results = await cursor.sort({ created_at: -1 }).toArray();
 
     return ApiSuccess(results);
   } catch (error) {
@@ -79,6 +91,10 @@ export async function POST(request: Request) {
 
     if (!module_type || typeof module_type !== "string" || module_type === "") {
       return ApiError("module_type is required", 400);
+    }
+
+    if (isFitnessContent(module_type) && is_public === true) {
+      return ApiError("Fitness records are private.", 400);
     }
 
     if (module_type === LENDING_TYPE) {
@@ -132,6 +148,9 @@ export async function POST(request: Request) {
 
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
+    if (isFitnessContent(module_type))
+      doc.payload = stripUndefinedDeep(doc.payload);
+
     const result = await contentColl.insertOne(doc as ContentDocument);
 
     return ApiSuccess(

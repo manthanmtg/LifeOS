@@ -775,6 +775,7 @@ const WAVE_B_RESOURCES: Array<{
 
 function contentResource(entry: {
   resource: string;
+  owner?: string;
   contentType: string;
   summary: string;
 }): CliResourceDescriptor {
@@ -786,7 +787,7 @@ function contentResource(entry: {
   });
   return {
     name: entry.resource,
-    owner: entry.resource,
+    owner: entry.owner ?? entry.resource,
     summary: entry.summary,
     contentType: entry.contentType,
     actions: actions.map((action) =>
@@ -1705,6 +1706,25 @@ const cropHistoryResource: CliResourceDescriptor = {
 export const cliResources: CliResourceDescriptor[] = [
   expensesResource,
   healthResource,
+  contentResource({
+    resource: "fitness",
+    contentType: "fitness_workout",
+    summary: "Private workout sessions and exercise history.",
+  }),
+  contentResource({
+    resource: "fitness.bca",
+    owner: "fitness",
+    contentType: "fitness_bca",
+    summary:
+      "Private body composition scans with segmental data, device readings, and custom metrics.",
+  }),
+  contentResource({
+    resource: "fitness.weigh-ins",
+    owner: "fitness",
+    contentType: "fitness_weigh_in",
+    summary:
+      "Private standalone weigh-ins. Scan weights appear in the shared weight history.",
+  }),
   ideasResource,
   readingResource,
   snippetsResource,

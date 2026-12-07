@@ -1,3 +1,11 @@
+import {
+  FITNESS_BCA,
+  FITNESS_WEIGH_IN,
+  FITNESS_WORKOUT,
+  FitnessBcaSchema,
+  FitnessWeighInSchema,
+  FitnessWorkoutSchema,
+} from "@/modules/fitness/model";
 import { LendingLoanSchema } from "@/modules/lending/model";
 import { z } from "zod";
 import { NotificationPreferencesSchema } from "@/lib/notifications/schemas";
@@ -1865,6 +1873,9 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   vehicle: VehicleSchema,
   maintenance_task: MaintenanceTaskSchema,
   health_profile: HealthProfileSchema,
+  [FITNESS_BCA]: FitnessBcaSchema,
+  [FITNESS_WEIGH_IN]: FitnessWeighInSchema,
+  [FITNESS_WORKOUT]: FitnessWorkoutSchema,
   whiteboard_note: WhiteboardNoteSchema,
   binge_item: BingeItemSchema,
   deck: DeckSchema,

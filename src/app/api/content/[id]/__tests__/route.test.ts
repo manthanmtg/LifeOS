@@ -1,8 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DELETE, PATCH, PUT } from "../route";
+import { DELETE, GET, PATCH, PUT } from "../route";
 import { getDb } from "@/lib/mongodb";
+import { cookies } from "next/headers";
+import { recordVersion } from "@/lib/cli/version";
+
+vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 
 vi.mock("@/lib/mongodb", () => ({
   getDb: vi.fn(),
@@ -38,6 +42,42 @@ describe("/api/content/[id] route", () => {
         deleteOne: mockDeleteOne,
       }),
     } as any);
+  });
+
+  it("keeps a historically public Fitness record private and rejects stale writes", async () => {
+    const record = {
+      _id: "507f1f77bcf86cd799439011",
+      module_type: "fitness_bca",
+      is_public: true,
+      created_at: "2024-07-25T12:00:00Z",
+      updated_at: "2024-07-25T12:00:00Z",
+      payload: { date: "2024-07-25", weight_kg: 76.2 },
+    };
+    mockFindOne.mockResolvedValue(record);
+    vi.mocked(cookies).mockResolvedValue({ get: () => undefined } as any);
+    const context = { params: Promise.resolve({ id: record._id }) };
+    const request = createJsonRequest({
+      payload: { ...record.payload, weight_kg: 76.6 },
+    });
+    expect((await GET(request, context)).status).toBe(401);
+    expect((await PUT(request.clone(), context)).status).toBe(409);
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+
+    request.headers.set("If-Match", recordVersion(record));
+    mockUpdateOne.mockResolvedValue({ matchedCount: 1 });
+    expect((await PUT(request, context)).status).toBe(200);
+    expect(mockUpdateOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: record.payload,
+        updated_at: record.updated_at,
+      }),
+      {
+        $set: expect.objectContaining({
+          is_public: false,
+          payload: { ...record.payload, weight_kg: 76.6 },
+        }),
+      },
+    );
   });
 
   it("rejects non-boolean public visibility before updating content", async () => {

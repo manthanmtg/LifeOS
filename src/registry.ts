@@ -197,6 +197,15 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     description: "Maintenance schedules, repair tasks, and service reminders.",
     tags: ["repairs", "service", "upkeep", "tasks"],
   },
+  fitness: {
+    name: "Fitness",
+    icon: "Dumbbell",
+    defaultPublic: false,
+    adminOnly: true,
+    contentType: "fitness_workout",
+    description: "Log workouts, weigh-ins, and body composition scans.",
+    tags: ["strength", "training", "cardio", "weight", "bca"],
+  },
   health: {
     name: "Health",
     icon: "HeartPulse",

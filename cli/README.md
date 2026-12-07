@@ -161,6 +161,19 @@ Updates and deletes use the observed `version` token. Interactive sessions fetch
 
 `lifeos list health` lists private profile summaries (filterable by `type` in `self`/`family`/`pet` and `search`); `lifeos get health ID --format json` retrieves the full profile. Create or update scalar fields with typed flags (`--name`, `--type`, `--relation`, `--date-of-birth`, `--blood-group`, `--gender`, `--emergency-contact`, `--insurance-info`, `--allergy`, `--notes`, `--tag`) or `--input profile.json` (`date_of_birth` accepts `YYYY-MM-DD` or ISO datetimes). The profile schema includes conditions, medications, vaccinations, visits, lab results, measurements, documents, and photos. To edit a nested record, get the profile and supply the complete updated array in `--input`; other top-level fields are preserved. Embedded files are represented by the schema's attachment objects, and health request bodies are limited to 15 MiB. `lifeos describe health create` shows the full schema.
 
+### Fitness
+
+The private Fitness module exposes workouts (`fitness`), standalone weigh-ins (`fitness.weigh-ins`), and body composition scans (`fitness.bca`). Each resource supports list, get, create, update, and delete. Send structured values with `--input FILE` or `--input -` for stdin.
+
+```sh
+lifeos describe fitness.bca create --format json
+lifeos create fitness.bca --input scan.json --format json
+lifeos create fitness.weigh-ins --input weigh-in.json --format json
+lifeos list fitness.bca --format json
+```
+
+A scan needs a calendar `date` and `weight_kg`. The schema also accepts optional device readings, segments, impedance rows keyed by frequency, and custom metrics. Use the observed version for updates and deletes. The app includes scan weights in the shared Fitness and Health weight history.
+
 ## Interactive TUI
 
 ```sh

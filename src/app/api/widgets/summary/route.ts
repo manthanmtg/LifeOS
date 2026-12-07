@@ -1,3 +1,5 @@
+import { FITNESS_WORKOUT, FitnessWorkoutSchema } from "@/modules/fitness/model";
+import { fitnessWeek, localFitnessDate } from "@/modules/fitness/history";
 import {
   LENDING_TYPE,
   outstanding,
@@ -77,6 +79,28 @@ export async function GET(request: Request) {
 
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
+
+    if (module_type === FITNESS_WORKOUT) {
+      const date = searchParams.get("date") ?? localFitnessDate();
+      if (!FitnessWorkoutSchema.shape.date.safeParse(date).success) {
+        return ApiError("Use a valid calendar date.", 400);
+      }
+      const { start, end } = fitnessWeek(date);
+      const [count, latest] = await Promise.all([
+        contentColl.countDocuments({
+          module_type: FITNESS_WORKOUT,
+          "payload.date": { $gte: start, $lte: end },
+        }),
+        contentColl.findOne(
+          { module_type: FITNESS_WORKOUT },
+          {
+            sort: { "payload.date": -1, _id: -1 },
+            projection: { "payload.title": 1, "payload.date": 1 },
+          },
+        ),
+      ]);
+      return ApiSuccess({ count, latest: latest?.payload ?? null });
+    }
 
     if (module_type === "expense_space") {
       const activeSpaces = (await contentColl

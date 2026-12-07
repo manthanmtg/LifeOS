@@ -1,0 +1,9 @@
+# Fitness
+
+- **Dashboard** shows workouts this week, the latest workout, and trends in weight and body composition.
+- **Workout** logs strength sets and reps or activities with time and distance. Search by workout or exercise and repeat a past session to reuse its exercises and sets.
+- **Health Tracker** records weigh-ins and body composition analysis (BCA) scans. Add segmental measurements, impedance by frequency, device readings, custom metrics, and a PDF or image of the report. Select two scans to compare their recorded values.
+
+Fitness shares weight history with the first self profile in Health. Edit readings in the module where they were recorded. A BCA scan contributes its weight automatically.
+
+The CLI supports workouts (`fitness`), weigh-ins (`fitness.weigh-ins`), and scans (`fitness.bca`). Use `lifeos describe fitness.bca create` for the full input schema.
