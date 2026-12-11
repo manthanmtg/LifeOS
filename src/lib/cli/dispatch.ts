@@ -1,5 +1,6 @@
 import { createAiUsageAdapter } from "./adapters/ai-usage";
 import { createAnalyticsAdapter } from "./adapters/analytics";
+import { createBingeAdapter } from "./adapters/binge";
 import { createBillFoldersAdapter, createBillsAdapter } from "./adapters/bills";
 import { createCalculatorsAdapter } from "./adapters/calculators";
 import { createEmiTrackerAdapter } from "./adapters/emi-tracker";
@@ -118,7 +119,6 @@ type AdapterAction = (ctx: {
 }) => Promise<{ data: unknown; nextCursor?: string | null; status?: number }>;
 
 const contentBackedResources = {
-  binge: moduleRegistry.binge.contentType,
   fitness: "fitness_workout",
   "fitness.bca": "fitness_bca",
   "fitness.weigh-ins": "fitness_weigh_in",
@@ -129,6 +129,7 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
   for (const [resource, adapter] of [
     ["ai-usage", createAiUsageAdapter()],
     ["analytics", createAnalyticsAdapter()],
+    ["binge", createBingeAdapter()],
     ["bills", createBillsAdapter()],
     ["bills.folders", createBillFoldersAdapter()],
     ["blog", createBlogAdapter()],

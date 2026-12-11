@@ -15,22 +15,25 @@ Admin data is loaded from `/api/content?module_type=binge_item`, and widget data
 - **Rich Metadata**: Store ratings from 1 to 10, notes, genre, platform, release year, poster URL, and recommender.
 - **Rewatch Tracking**: Mark rewatched titles and keep a rewatch count.
 - **Metrics Header**: Shows total, watching, completed, average rating, to-watch, dropped, and type breakdown cards. Total and completed metrics include six-month sparklines.
+- **Next Up Suggestions**: A panel below the header lists the three most recently queued `to_watch` titles; clicking one opens it for editing.
+- **TMDB Metadata Lookup (optional)**: Store a TMDB v3 API key under Binge → TMDB Key (saved in `system.bingeSettings.tmdb_api_key`, never displayed or logged). Once configured, the add-item form offers a "Find on TMDB" search that fills title, type, year, and poster URL. Without a key the form behaves exactly as before; the lookup endpoint (`GET /api/binge/search?q=`, JWT-protected) fails with a setup hint.
 - **Dashboard Widget**: Uses the constrained widget contract: one hero metric for currently watching, one latest active-title highlight, and footer stats for total titles and average rating.
 
 ## Local Components
 
-| File                          | Responsibility                                                                                                              |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `AdminView.tsx`               | Fetches `binge_item` documents, owns filtering state, opens the add/edit form, and refreshes data after saves or deletes.   |
-| `Widget.tsx`                  | Fetches `/api/widgets/summary?module_type=binge_item` and renders the constrained dashboard tile.                           |
-| `components/BingeMetrics.tsx` | Computes header counts, average rating, type totals, and six-month sparklines from the loaded admin collection.             |
-| `components/BingeFilters.tsx` | Renders the title/genre/platform search field plus status and type filter controls.                                         |
-| `components/BingeCard.tsx`    | Displays poster art, badges, rating, notes, relative creation date, optional series progress, and edit/delete controls.     |
-| `components/BingeForm.tsx`    | Creates and updates `binge_item` payloads through `/api/content`, including conditional series fields and rewatch metadata. |
+| File                          | Responsibility                                                                                                                                                                           |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AdminView.tsx`               | Fetches `binge_item` documents, owns filtering state, opens the add/edit form, and refreshes data after saves or deletes.                                                                |
+| `Widget.tsx`                  | Fetches `/api/widgets/summary?module_type=binge_item` and renders the constrained dashboard tile.                                                                                        |
+| `components/BingeMetrics.tsx` | Computes header counts, average rating, type totals, and six-month sparklines from the loaded admin collection.                                                                          |
+| `components/BingeFilters.tsx` | Renders the title/genre/platform search field plus status and type filter controls.                                                                                                      |
+| `components/BingeCard.tsx`    | Displays poster art, badges, rating, notes, relative creation date, optional series progress, and edit/delete controls.                                                                  |
+| `components/BingeForm.tsx`    | Creates and updates `binge_item` payloads through `/api/content`, including conditional series fields, rewatch metadata, client-side validation, and the optional "Find on TMDB" lookup. |
+| `components/helpers.ts`       | Pure helpers: `buildBingeStats` (metrics + sparkline buckets), `formatRelativeDate`, and `pickNextUp` (newest queued suggestions).                                                       |
 
 ## Data Schema
 
-The `payload` shape is represented by `BingeItem` in `src/modules/binge/types.ts`. `binge_item` is registered in `src/registry.ts`, but it is not currently registered in `SchemaRegistry` in `src/lib/schemas.ts`.
+The `payload` shape is represented by `BingeItem` in `src/modules/binge/types.ts` and by the Zod `BingeItemSchema` registered in `SchemaRegistry` (`src/lib/schemas.ts`) — all writes through `/api/content` are validated server-side.
 
 | Field             | Type                                                   | Description                                  |
 | ----------------- | ------------------------------------------------------ | -------------------------------------------- |

@@ -2,21 +2,33 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Check, RefreshCw, Star, Plus, Edit3 } from "lucide-react";
+import { X, Check, RefreshCw, Star, Plus, Edit3, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BingeItem, BingeItemPayload } from "../types";
 import { STATUSES, TYPES, STATUS_LABELS, TYPE_LABELS } from "../types";
+
+interface TmdbMatch {
+  tmdb_id: number;
+  type: "movie" | "series";
+  title: string;
+  year: number | undefined;
+  poster_url: string | undefined;
+  overview: string | undefined;
+}
 
 interface BingeFormProps {
   editingItem: BingeItem | null;
   onSave: () => Promise<void>;
   onClose: () => void;
+  /** TMDB metadata lookup is configured and offered inside the form. */
+  tmdbEnabled?: boolean;
 }
 
 export default function BingeForm({
   editingItem,
   onSave,
   onClose,
+  tmdbEnabled = false,
 }: BingeFormProps) {
   const isEditing = !!editingItem;
 
@@ -38,6 +50,9 @@ export default function BingeForm({
   const [totalSeasons, setTotalSeasons] = useState("");
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [tmdbResults, setTmdbResults] = useState<TmdbMatch[] | null>(null);
+  const [tmdbSearching, setTmdbSearching] = useState(false);
+  const [tmdbError, setTmdbError] = useState("");
 
   const clearForm = useCallback(() => {
     setTitle("");
@@ -85,6 +100,55 @@ export default function BingeForm({
     }
   }, [editingItem, populateForm, clearForm]);
 
+  const applyTmdbMatch = (match: TmdbMatch) => {
+    setTitle(match.title);
+    setType(match.type);
+    setYear(match.year ? String(match.year) : "");
+    setPosterUrl(match.poster_url || "");
+    if (!notes.trim() && match.overview) setNotes(match.overview);
+    setTmdbResults(null);
+    setTmdbError("");
+  };
+
+  const handleTmdbSearch = async () => {
+    const query = title.trim();
+    if (!query) {
+      setTmdbError("Type a title to search first.");
+      return;
+    }
+    setTmdbSearching(true);
+    setTmdbError("");
+    try {
+      const res = await fetch(
+        `/api/binge/search?q=${encodeURIComponent(query)}`,
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "TMDB search failed");
+      setTmdbResults(data.data?.matches ?? []);
+    } catch (err: unknown) {
+      setTmdbError(err instanceof Error ? err.message : "TMDB search failed");
+    } finally {
+      setTmdbSearching(false);
+    }
+  };
+
+  /**
+   * Parse an optional bounded integer field. `undefined` = empty (unset),
+   * `null` = invalid or out of range.
+   */
+  const parseBoundedInt = (
+    raw: string,
+    min: number,
+    max: number,
+  ): number | undefined | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    if (!/^\d+$/.test(trimmed)) return null;
+    const value = Number(trimmed);
+    if (!Number.isInteger(value) || value < min || value > max) return null;
+    return value;
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setFormError("");
@@ -92,6 +156,31 @@ export default function BingeForm({
     if (!title.trim()) {
       setFormError("Title is required");
       return;
+    }
+
+    if (year.trim() && parseBoundedInt(year, 1900, 2100) === null) {
+      setFormError("Year must be a whole number between 1900 and 2100.");
+      return;
+    }
+    if (posterUrl.trim() && !/^https?:\/\/\S+$/i.test(posterUrl.trim())) {
+      setFormError("Poster URL must start with http:// or https://");
+      return;
+    }
+    if (rewatchCount.trim() && parseBoundedInt(rewatchCount, 1, 999) === null) {
+      setFormError("Rewatch count must be a whole number between 1 and 999.");
+      return;
+    }
+    if (type === "series" || type === "anime") {
+      for (const [label, raw, max] of [
+        ["Current season", currentSeason, 999],
+        ["Current episode", currentEpisode, 10000],
+        ["Total seasons", totalSeasons, 999],
+      ] as const) {
+        if (raw.trim() && parseBoundedInt(raw, 1, max) === null) {
+          setFormError(`${label} must be a whole number between 1 and ${max}.`);
+          return;
+        }
+      }
     }
 
     const payload: Partial<BingeItemPayload> = {
@@ -188,12 +277,29 @@ export default function BingeForm({
         >
           {/* Title */}
           <div className="md:col-span-2">
-            <label
-              htmlFor="binge-title"
-              className="block text-xs text-zinc-500 mb-1.5"
-            >
-              Title <span className="text-danger">*</span>
-            </label>
+            <div className="flex items-center justify-between mb-1.5 gap-2">
+              <label
+                htmlFor="binge-title"
+                className="text-xs text-zinc-500 whitespace-nowrap"
+              >
+                Title <span className="text-danger">*</span>
+              </label>
+              {tmdbEnabled && (
+                <button
+                  type="button"
+                  onClick={handleTmdbSearch}
+                  disabled={isSubmitting || tmdbSearching}
+                  className="flex items-center gap-1.5 text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2.5 py-1.5 rounded-lg transition-colors disabled:opacity-50"
+                >
+                  {tmdbSearching ? (
+                    <RefreshCw className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Search className="w-3 h-3" />
+                  )}
+                  Find on TMDB
+                </button>
+              )}
+            </div>
             <input
               id="binge-title"
               type="text"
@@ -205,6 +311,45 @@ export default function BingeForm({
               autoFocus
               disabled={isSubmitting}
             />
+            {tmdbEnabled && tmdbError && (
+              <p className="text-xs text-danger mt-1.5">{tmdbError}</p>
+            )}
+            {tmdbEnabled && tmdbResults && (
+              <div className="mt-2 space-y-1.5 max-h-56 overflow-y-auto bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+                {tmdbResults.length === 0 ? (
+                  <p className="text-xs text-zinc-500 text-center py-2">
+                    No matches on TMDB. Keep the manual entry.
+                  </p>
+                ) : (
+                  tmdbResults.map((match) => (
+                    <button
+                      key={match.tmdb_id}
+                      type="button"
+                      onClick={() => applyTmdbMatch(match)}
+                      className="w-full text-left flex items-center gap-3 px-2.5 py-2 rounded-lg hover:bg-zinc-800/70 transition-colors"
+                    >
+                      {match.poster_url && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={match.poster_url}
+                          alt=""
+                          className="w-8 h-12 object-cover rounded"
+                        />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block text-sm text-zinc-100 truncate">
+                          {match.title}
+                        </span>
+                        <span className="block text-xs text-zinc-500">
+                          {match.type === "series" ? "Series" : "Movie"}
+                          {match.year ? ` · ${match.year}` : ""}
+                        </span>
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </div>
 
           {/* Type */}

@@ -30,6 +30,17 @@ export function formatRelativeDate(dateStr: string, nowMs: number): string {
   return `${Math.floor(diffDays / 365)}y ago`;
 }
 
+/**
+ * "Next up" suggestions: the most recently queued `to_watch` titles, so the
+ * newest additions to the watchlist surface first.
+ */
+export function pickNextUp(items: BingeItem[], limit = 3): BingeItem[] {
+  return items
+    .filter((item) => item.payload.status === "to_watch")
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .slice(0, limit);
+}
+
 export function buildBingeStats(
   items: BingeItem[],
   monthAnchor: Date | null,

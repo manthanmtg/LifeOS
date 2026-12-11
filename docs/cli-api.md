@@ -343,6 +343,6 @@ another configured crop return 409 (`CONFLICT`).
 
 ### Binge, Authentication Parity & Expenses Summary
 
-- `binge` (`binge_item`): CRUD with typed flags (`--title`, `--type`, `--status`, `--rating`, `--genre`, `--platform`, `--year`, `--poster-url`, `--recommended-by`, `--rewatched`, `--rewatch-count`, `--current-season`, `--current-episode`, `--total-seasons`, `--notes`) and `--input`.
+- `binge` (`binge_item`): CRUD with typed flags (`--title`, `--type`, `--status`, `--rating`, `--genre`, `--platform`, `--year`, `--poster-url`, `--recommended-by`, `--rewatched`, `--rewatch-count`, `--current-season`, `--current-episode`, `--total-seasons`, `--notes`) and `--input`, plus a read-mode `summary` action: status counts, per-type counts, average rating, and `next_up` (the most recently queued `to_watch` title).
 - `GET /api/cli/v1/session` and `GET /api/cli/v1/capabilities` enforce the same bearer extraction rules as `/api/cli/v1/resources/*` (cookies, browser JWTs, and mixed credentials are rejected with `401 INVALID_TOKEN`).
 - `lifeos run expenses summary` aggregates categories canonically via `canonicalExpenseCategory` to match the web Analytics and Budgets views.

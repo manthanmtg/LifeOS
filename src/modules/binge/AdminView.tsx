@@ -2,13 +2,20 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Plus, RefreshCw, Tv } from "lucide-react";
+import { Plus, RefreshCw, Settings2, Tv } from "lucide-react";
 import type { BingeItem } from "./types";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
+import { useModuleSettings } from "@/hooks/useModuleSettings";
 import BingeMetrics from "./components/BingeMetrics";
 import BingeFilters from "./components/BingeFilters";
 import BingeCard from "./components/BingeCard";
 import BingeForm from "./components/BingeForm";
+import { pickNextUp } from "./components/helpers";
+
+/** Stored in system.bingeSettings; the key never renders in full. */
+interface BingeSettings {
+  tmdb_api_key?: string;
+}
 
 export default function BingeAdminView() {
   const [items, setItems] = useState<BingeItem[]>([]);
@@ -21,6 +28,12 @@ export default function BingeAdminView() {
   const [currentMonthAnchor, setCurrentMonthAnchor] = useState<Date | null>(
     null,
   );
+
+  const { settings: bingeSettings, updateSettings } =
+    useModuleSettings<BingeSettings>("bingeSettings", { tmdb_api_key: "" });
+  const [showKeyPanel, setShowKeyPanel] = useState(false);
+  const [keyInput, setKeyInput] = useState("");
+  const [keySaved, setKeySaved] = useState(false);
 
   // Filters
   const [statusFilter, setStatusFilter] = useState("all");
@@ -95,11 +108,22 @@ export default function BingeAdminView() {
     setShowForm(true);
   }, []);
 
+  const handleSaveKey = useCallback(async () => {
+    const trimmed = keyInput.trim();
+    if (!trimmed) return;
+    await updateSettings({ tmdb_api_key: trimmed });
+    setKeyInput("");
+    setKeySaved(true);
+    window.setTimeout(() => setKeySaved(false), 2500);
+  }, [keyInput, updateSettings]);
+
   const sortedItems = useMemo(() => {
     return [...items].sort(
       (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
     );
   }, [items]);
+
+  const nextUp = useMemo(() => pickNextUp(sortedItems, 3), [sortedItems]);
 
   const filtered = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -134,6 +158,17 @@ export default function BingeAdminView() {
             </div>
             <div className="flex items-center gap-2 md:pt-1">
               <button
+                onClick={() => {
+                  setShowKeyPanel((open) => !open);
+                  setKeySaved(false);
+                }}
+                aria-label="Binge settings"
+                aria-expanded={showKeyPanel}
+                className="flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-3 py-2.5 rounded-xl text-sm transition-colors"
+              >
+                <Settings2 className="w-4 h-4" /> TMDB Key
+              </button>
+              <button
                 onClick={handleOpenNewForm}
                 className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2.5 rounded-xl text-sm transition-colors"
               >
@@ -147,6 +182,49 @@ export default function BingeAdminView() {
         </div>
       </div>
 
+      {/* TMDB key settings */}
+      <AnimatePresence>
+        {showKeyPanel && (
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3">
+            <div>
+              <h3 className="text-sm font-medium text-zinc-200">
+                TMDB metadata lookup
+              </h3>
+              <p className="text-xs text-zinc-500 mt-0.5">
+                Paste a TMDB v3 API key (themoviedb.org → settings → API). Once
+                saved, the add-item form offers a &quot;Find on TMDB&quot;
+                lookup that fills title, type, year, and poster. The key is
+                stored server-side and never shown again.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+              <input
+                type="password"
+                value={keyInput}
+                onChange={(e) => setKeyInput(e.target.value)}
+                placeholder={
+                  bingeSettings.tmdb_api_key
+                    ? "Key configured — enter a new key to replace it"
+                    : "TMDB API key"
+                }
+                autoComplete="off"
+                className="flex-1 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
+              />
+              <button
+                onClick={() => void handleSaveKey()}
+                disabled={!keyInput.trim()}
+                className="bg-success-muted hover:bg-success disabled:opacity-40 text-zinc-50 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors"
+              >
+                Save Key
+              </button>
+            </div>
+            {keySaved && (
+              <p className="text-xs text-success">TMDB key saved.</p>
+            )}
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Form */}
       <AnimatePresence>
         {showForm && (
@@ -154,9 +232,37 @@ export default function BingeAdminView() {
             editingItem={editingItem}
             onSave={fetchItems}
             onClose={handleFormClose}
+            tmdbEnabled={!!bingeSettings.tmdb_api_key}
           />
         )}
       </AnimatePresence>
+
+      {/* Next up: newest watchlist picks */}
+      {!loading && nextUp.length > 0 && (
+        <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-2.5">
+            Next up
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {nextUp.map((item) => (
+              <button
+                key={item._id}
+                onClick={() => handleEdit(item)}
+                title="Open this item to start tracking it"
+                className="flex items-center gap-2 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-zinc-200 transition-colors"
+              >
+                <Tv className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span className="truncate max-w-48">{item.payload.title}</span>
+                {item.payload.recommended_by && (
+                  <span className="text-xs text-zinc-500 truncate max-w-28">
+                    · {item.payload.recommended_by}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filters */}
       <BingeFilters

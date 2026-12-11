@@ -767,11 +767,29 @@ const WAVE_B_RESOURCES: Array<{
   resource: string;
   contentType: string;
   summary: string;
+  /** Bespoke actions appended after the generated CRUD. */
+  extraActions?: CliActionDescriptor[];
 }> = [
   {
     resource: "binge",
     contentType: "binge_item",
     summary: "Track shows, movies, watchlists, and viewing progress.",
+    extraActions: [
+      {
+        name: "summary",
+        verb: "run",
+        mode: "read",
+        method: "GET",
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Summarize the watchlist: status counts, ratings, next up",
+            command: "lifeos run binge summary --format json",
+          },
+        ],
+      },
+    ],
   },
 ];
 
@@ -780,6 +798,7 @@ function contentResource(entry: {
   owner?: string;
   contentType: string;
   summary: string;
+  extraActions?: CliActionDescriptor[];
 }): CliResourceDescriptor {
   const schema = SchemaRegistry[entry.contentType];
   const inputSchema = schema ? toJsonSchemaSafe(schema) : undefined;
@@ -792,12 +811,15 @@ function contentResource(entry: {
     owner: entry.owner ?? entry.resource,
     summary: entry.summary,
     contentType: entry.contentType,
-    actions: actions.map((action) =>
-      action.state === "available" &&
-      (action.verb === "create" || action.verb === "update")
-        ? { ...action, inputSchema }
-        : action,
-    ),
+    actions: [
+      ...actions.map((action) =>
+        action.state === "available" &&
+        (action.verb === "create" || action.verb === "update")
+          ? { ...action, inputSchema }
+          : action,
+      ),
+      ...(entry.extraActions ?? []),
+    ],
   };
 }
 
