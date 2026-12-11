@@ -114,3 +114,124 @@ describe("FormulaEngine", () => {
     expect(result.rounded).toBe(33.3);
   });
 });
+
+describe("analytics formula diagnostics", () => {
+  it("propagates only referenced missing inputs and preserves real zero", async () => {
+    const { evaluateCalculatedFieldsForAnalytics } =
+      await import("../FormulaEngine");
+    const ctx: FormulaContext = {
+      areaIds: ["a", "b"],
+      areaValues: { a: { weight: 0 }, b: {} },
+      summaryValues: {},
+      calculatedValues: {},
+      constants: {},
+    };
+    const result = evaluateCalculatedFieldsForAnalytics(
+      [
+        { id: "sum", formula: "SUM(weight)" },
+        { id: "revenue", formula: "sum * price" },
+        { id: "zero", formula: "COUNT() - 2" },
+        { id: "dependent", formula: "revenue + 1" },
+        { id: "bad", formula: "1 / 0" },
+      ],
+      ctx,
+      ["weight"],
+      ["price"],
+    );
+    expect(result.sum).toMatchObject({ value: 0, status: "partial" });
+    expect(result.revenue).toMatchObject({ value: null, status: "missing" });
+    expect(result.dependent).toMatchObject({ value: null, status: "missing" });
+    expect(result.zero).toMatchObject({ value: 0, status: "recorded" });
+    expect(result.bad).toMatchObject({ value: null, status: "invalid" });
+  });
+});
+
+it("reports missing weights and preserves formula precedence in analytics", async () => {
+  const { evaluateCalculatedFieldsForAnalytics } =
+    await import("../FormulaEngine");
+  const ctx: FormulaContext = {
+    areaIds: ["a", "b"],
+    areaValues: { a: { amount: 10, weight: 0 }, b: { amount: 20, weight: 0 } },
+    summaryValues: { amount: 3 },
+    calculatedValues: {},
+    constants: { amount: 4 },
+  };
+  const result = evaluateCalculatedFieldsForAnalytics(
+    [
+      { id: "weighted", formula: "WEIGHTED_AVG(amount, weight)" },
+      { id: "priority", formula: "amount + 1" },
+      { id: "independent", formula: "COUNT()" },
+    ],
+    ctx,
+    ["amount", "weight"],
+    ["amount"],
+  );
+  expect(result.weighted).toMatchObject({ value: null, status: "missing" });
+  expect(result.priority).toMatchObject({ value: 5, status: "recorded" });
+  expect(result.independent).toMatchObject({ value: 2, status: "recorded" });
+});
+
+it("tracks the source actually used when an alias collides with a field ID", async () => {
+  const { evaluateCalculatedFieldsForAnalytics } =
+    await import("../FormulaEngine");
+  const ctx: FormulaContext = {
+    areaIds: ["a", "b"],
+    areaValues: { a: { weight: 5, total_weight: 7 }, b: { total_weight: 8 } },
+    summaryValues: {},
+    calculatedValues: {},
+  };
+  const fields = [{ id: "result", formula: "total_weight" }];
+  expect(evaluateAllCalculatedFields(fields, ctx).result).toBe(5);
+  expect(
+    evaluateCalculatedFieldsForAnalytics(
+      fields,
+      ctx,
+      ["weight", "total_weight"],
+      [],
+    ).result,
+  ).toMatchObject({ value: 5, status: "partial", issue: "weight" });
+});
+
+it("preserves small recorded values through formulas and chaining", async () => {
+  const { evaluateCalculatedFieldsForAnalytics } =
+    await import("../FormulaEngine");
+  const ctx: FormulaContext = {
+    areaIds: ["a"],
+    areaValues: { a: { weight: 0.0000001 } },
+    summaryValues: {},
+    calculatedValues: {},
+  };
+  const fields = [
+    { id: "sum", formula: "SUM(weight)" },
+    { id: "double", formula: "sum * 2" },
+  ];
+  expect(evaluateAllCalculatedFields(fields, ctx).double).toBeCloseTo(
+    0.0000002,
+    12,
+  );
+  expect(
+    evaluateCalculatedFieldsForAnalytics(fields, ctx, ["weight"], []).double,
+  ).toMatchObject({ value: 0.0000002, status: "recorded" });
+});
+
+it("rejects malformed or overflowing exponents", async () => {
+  const { evaluateCalculatedFieldsForAnalytics } =
+    await import("../FormulaEngine");
+  const ctx: FormulaContext = {
+    areaIds: [],
+    areaValues: {},
+    summaryValues: {},
+    calculatedValues: {},
+  };
+  const result = evaluateCalculatedFieldsForAnalytics(
+    [
+      { id: "bad", formula: "1e+" },
+      { id: "overflow", formula: "1e999" },
+    ],
+    ctx,
+    [],
+    [],
+  );
+  expect(result.bad).toMatchObject({ value: null, status: "invalid" });
+  expect(result.overflow).toMatchObject({ value: null, status: "invalid" });
+});

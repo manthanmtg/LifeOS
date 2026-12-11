@@ -1,10 +1,48 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import CropHistoryAdminView from "../AdminView";
+import { _resetSystemCache } from "@/hooks/useModuleSettings";
+
+vi.mock("../SpreadsheetTab", () => ({
+  SpreadsheetTab: ({
+    crops,
+    activeCrop,
+    setActiveCropId,
+  }: {
+    crops: { id: string; name: string }[];
+    activeCrop?: { name: string };
+    setActiveCropId: (id: string) => void;
+  }) => (
+    <div>
+      {crops.map((c) => (
+        <button key={c.id} onClick={() => setActiveCropId(c.id)}>
+          {c.name}
+        </button>
+      ))}
+      <p>{activeCrop?.name} Records</p>
+    </div>
+  ),
+}));
+vi.mock("recharts", () => {
+  const Component = ({ children }: { children?: React.ReactNode }) => (
+    <div>{children}</div>
+  );
+  return {
+    CartesianGrid: Component,
+    Line: Component,
+    LineChart: Component,
+    ReferenceLine: Component,
+    ResponsiveContainer: Component,
+    Tooltip: Component,
+    XAxis: Component,
+    YAxis: Component,
+  };
+});
 
 describe("CropHistoryAdminView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    _resetSystemCache();
     global.fetch = vi.fn().mockImplementation((url) => {
       if (url === "/api/system") {
         return Promise.resolve({
@@ -34,5 +72,54 @@ describe("CropHistoryAdminView", () => {
     expect(
       screen.getByRole("heading", { name: /Crop History/i }),
     ).toBeDefined();
+  });
+  it("shares crop selection between Spreadsheet and Analytics", async () => {
+    const crop = (id: string, name: string) => ({
+      id,
+      name,
+      scheduleType: "yearly",
+      sourceFields: [{ id: "weight", name: "Weight", type: "number" }],
+      summaryFields: [],
+      calculatedFields: [],
+    });
+    vi.mocked(global.fetch).mockImplementation(async (url) => {
+      if (url === "/api/system")
+        return {
+          ok: true,
+          json: async () => ({
+            data: {
+              cropHistorySettings: {
+                crops: [crop("a", "Areca"), crop("b", "Coffee")],
+                sources: [{ id: "north", name: "North" }],
+              },
+            },
+          }),
+        } as Response;
+      if (String(url).includes("/api/content"))
+        return {
+          ok: true,
+          json: async () => ({
+            data: ["a", "b"].map((id) => ({
+              _id: id,
+              created_at: "",
+              payload: {
+                crop_id: id,
+                schedule_period: "2026",
+                source_data: { north: { weight: id === "a" ? 10 : 20 } },
+                summary_data: {},
+              },
+            })),
+          }),
+        } as Response;
+      return { ok: true, json: async () => ({ data: [] }) } as Response;
+    });
+    render(<CropHistoryAdminView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Coffee" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Analytics" }));
+    const selector = await screen.findByRole("combobox", { name: "Crop" });
+    expect((selector as HTMLSelectElement).value).toBe("b");
+    fireEvent.change(selector, { target: { value: "a" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Spreadsheet" }));
+    expect(await screen.findByText(/Areca Records/)).toBeDefined();
   });
 });

@@ -90,6 +90,17 @@ Configured under `cropHistorySettings` with these structures:
   include notes. Downloads use the configured period order and current formula
   setup; save edits before downloading.
 
+### Analytics
+
+Analytics reviews saved records in the same crop and period order as the
+Spreadsheet. Choose a history range, period, earlier comparison and metric;
+open chart data for exact figures or switch to area history for a single area.
+Recorded zeros count as observations. Missing values remain unavailable, and
+partial totals or averages show their area coverage. Calculations use the
+current crop configuration and identify missing or invalid inputs. Changes are
+suppressed when either value is unavailable or has partial coverage. Duplicate
+periods need to be resolved in the Spreadsheet before they can be analysed.
+
 ### Downloads
 
 - **Excel** preserves numeric cells for sorting and analysis, including computed

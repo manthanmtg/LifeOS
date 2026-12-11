@@ -1,5 +1,7 @@
 "use client";
 
+import { aggregateSourceValues, usesAverage } from "./lib/source-aggregates";
+
 import { useMemo, useState, useEffect, useRef } from "react";
 
 import {
@@ -79,9 +81,6 @@ const formatNum = (val: number, decimals = 1) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: decimals }).format(
     val,
   );
-
-const usesAverage = (field: SourceFieldDef) =>
-  field.type === "number" && field.totalsAggregation === "average";
 
 function YoYBadge({
   current,
@@ -552,24 +551,12 @@ export function SpreadsheetTab({
   };
 
   const getSourceFieldAggregate = (period: string, field: SourceFieldDef) => {
-    const average = usesAverage(field);
-    const sourceData = localData[period]?.source_data;
-    let sum = 0;
-    let count = 0;
-    for (const areaId of areaIds) {
-      const value = sourceData?.[areaId]?.[field.id];
-      if (
-        average &&
-        (value == null ||
-          (typeof value === "string" && !value.trim()) ||
-          !Number.isFinite(Number(value)))
-      ) {
-        continue;
-      }
-      sum += Number(value) || 0;
-      count += 1;
-    }
-    return average ? (count > 0 ? sum / count : null) : sum;
+    const result = aggregateSourceValues(
+      field,
+      areaIds,
+      localData[period]?.source_data,
+    );
+    return usesAverage(field) ? result.value : (result.value ?? 0);
   };
 
   return (

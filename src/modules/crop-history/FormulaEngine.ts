@@ -15,14 +15,30 @@ export interface FormulaContext {
   constants?: Record<string, number>;
 }
 
+interface FormulaObserver {
+  aggregate: (fields: string[]) => void;
+  variable: (
+    name: string,
+    kind: "source" | "summary" | "calculated" | "constant",
+    sourceId?: string,
+  ) => void;
+  sourceIds: string[];
+  summaryIds: string[];
+}
+
 // Resolve built-in aggregate functions into numeric values
-function resolveFunctions(formula: string, ctx: FormulaContext): string {
+function resolveFunctions(
+  formula: string,
+  ctx: FormulaContext,
+  observer?: FormulaObserver,
+): string {
   let expr = formula;
 
   // WEIGHTED_AVG(value_field, weight_field) — must come before simpler patterns
   expr = expr.replace(
     /WEIGHTED_AVG\(\s*(\w+)\s*,\s*(\w+)\s*\)/gi,
     (_match, valField, weightField) => {
+      observer?.aggregate([valField, weightField]);
       let numerator = 0;
       let denominator = 0;
       for (const areaId of ctx.areaIds) {
@@ -37,6 +53,7 @@ function resolveFunctions(formula: string, ctx: FormulaContext): string {
 
   // SUM(field)
   expr = expr.replace(/SUM\(\s*(\w+)\s*\)/gi, (_match, fieldId) => {
+    observer?.aggregate([fieldId]);
     let total = 0;
     for (const areaId of ctx.areaIds) {
       total += ctx.areaValues[areaId]?.[fieldId] ?? 0;
@@ -46,6 +63,7 @@ function resolveFunctions(formula: string, ctx: FormulaContext): string {
 
   // AVG(field)
   expr = expr.replace(/AVG\(\s*(\w+)\s*\)/gi, (_match, fieldId) => {
+    observer?.aggregate([fieldId]);
     if (!ctx.areaIds.length) return "0";
     let total = 0;
     for (const areaId of ctx.areaIds) {
@@ -56,6 +74,7 @@ function resolveFunctions(formula: string, ctx: FormulaContext): string {
 
   // MIN(field)
   expr = expr.replace(/MIN\(\s*(\w+)\s*\)/gi, (_match, fieldId) => {
+    observer?.aggregate([fieldId]);
     if (!ctx.areaIds.length) return "0";
     let min = Infinity;
     for (const areaId of ctx.areaIds) {
@@ -67,6 +86,7 @@ function resolveFunctions(formula: string, ctx: FormulaContext): string {
 
   // MAX(field)
   expr = expr.replace(/MAX\(\s*(\w+)\s*\)/gi, (_match, fieldId) => {
+    observer?.aggregate([fieldId]);
     if (!ctx.areaIds.length) return "0";
     let max = -Infinity;
     for (const areaId of ctx.areaIds) {
@@ -102,11 +122,22 @@ function resolveFunctions(formula: string, ctx: FormulaContext): string {
 }
 
 // Resolve variable references to numeric values
-function resolveVariables(expression: string, ctx: FormulaContext): string {
+function resolveVariables(
+  expression: string,
+  ctx: FormulaContext,
+  observer?: FormulaObserver,
+): string {
   let expr = expression;
 
   // Build flat lookup: total_field (sum across areas), summary fields, calculated fields
   const vars: Record<string, number> = {};
+  const origins: Record<
+    string,
+    {
+      kind: "source" | "summary" | "calculated" | "constant";
+      sourceId?: string;
+    }
+  > = {};
 
   // total_<field> = SUM across areas (backward compat with old formulas)
   const allFieldIds = new Set<string>();
@@ -115,32 +146,43 @@ function resolveVariables(expression: string, ctx: FormulaContext): string {
       allFieldIds.add(fieldId);
     }
   }
+  for (const id of observer?.sourceIds ?? []) allFieldIds.add(id);
   for (const fieldId of allFieldIds) {
     let total = 0;
     for (const areaId of ctx.areaIds) {
       total += ctx.areaValues[areaId]?.[fieldId] ?? 0;
     }
     vars[`total_${fieldId}`] = total;
+    origins[`total_${fieldId}`] = { kind: "source", sourceId: fieldId };
     // Also expose raw field id as total (for convenience / backward compat in simple formulas)
     if (!(fieldId in vars)) {
       vars[fieldId] = total;
+      origins[fieldId] = { kind: "source", sourceId: fieldId };
     }
   }
 
+  // Include configured but absent inputs only in diagnostic evaluation.
+  for (const id of observer?.summaryIds ?? []) {
+    vars[id] = ctx.summaryValues[id] ?? 0;
+    origins[id] = { kind: "summary" };
+  }
   // Summary fields override (they take precedence as direct names)
   for (const [k, v] of Object.entries(ctx.summaryValues)) {
     vars[k] = v;
+    origins[k] = { kind: "summary" };
   }
 
   // Previously calculated fields
   for (const [k, v] of Object.entries(ctx.calculatedValues)) {
     vars[k] = v;
+    origins[k] = { kind: "calculated" };
   }
 
   // Constants (e.g. UNDRIED_TO_BAG_CONVERT = 120)
   if (ctx.constants) {
     for (const [k, v] of Object.entries(ctx.constants)) {
       vars[k] = v;
+      origins[k] = { kind: "constant" };
     }
   }
 
@@ -150,19 +192,23 @@ function resolveVariables(expression: string, ctx: FormulaContext): string {
     const val = vars[varName];
     const numVal = val === undefined || isNaN(val) ? 0 : val;
     const regex = new RegExp(`\\b${varName}\\b`, "g");
-    expr = expr.replace(regex, numVal.toString());
+    expr = expr.replace(regex, () => {
+      const origin = origins[varName];
+      if (origin) observer?.variable(varName, origin.kind, origin.sourceId);
+      return numVal.toString();
+    });
   }
 
   return expr;
 }
 
 // Safe recursive descent parser for arithmetic expressions
-// Supports: +, -, *, /, (, ), unary minus, decimal numbers
+// Supports: +, -, *, /, (, ), unary signs, decimal and scientific notation
 function safeEvaluateArithmetic(expression: string): number | null {
   const trimmed = expression.trim();
   if (!trimmed) return null;
-  // Reject anything that isn't numbers, operators, parens, whitespace, or decimal points
-  if (/[^0-9+\-*/().\s]/.test(trimmed)) return null;
+  // Only arithmetic tokens are allowed; the parser validates exponent syntax.
+  if (/[^0-9eE+\-*/().\s]/.test(trimmed)) return null;
 
   let pos = 0;
   const input = trimmed;
@@ -173,23 +219,13 @@ function safeEvaluateArithmetic(expression: string): number | null {
 
   function parseNumber(): number | null {
     skipWhitespace();
-    const start = pos;
-    if (pos < input.length && (input[pos] === "-" || input[pos] === "+")) pos++;
-    if (
-      pos >= input.length ||
-      ((input[pos] < "0" || input[pos] > "9") && input[pos] !== ".")
-    ) {
-      pos = start;
-      return null;
-    }
-    while (pos < input.length && input[pos] >= "0" && input[pos] <= "9") pos++;
-    if (pos < input.length && input[pos] === ".") {
-      pos++;
-      while (pos < input.length && input[pos] >= "0" && input[pos] <= "9")
-        pos++;
-    }
-    const num = parseFloat(input.slice(start, pos));
-    return isNaN(num) ? null : num;
+    const match = input
+      .slice(pos)
+      .match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
+    if (!match) return null;
+    pos += match[0].length;
+    const number = Number(match[0]);
+    return Number.isFinite(number) ? number : null;
   }
 
   function parsePrimary(): number | null {
@@ -275,23 +311,28 @@ function evaluateArithmetic(expression: string): number | null {
  * Supports: SUM(field), AVG(field), WEIGHTED_AVG(val, weight), MIN(field), MAX(field), COUNT()
  * Plus: total_<field>, summary field names, calculated field names, and arithmetic.
  */
-function evaluateFormula(formula: string, ctx: FormulaContext): number | null {
+function evaluateFormula(
+  formula: string,
+  ctx: FormulaContext,
+  silent = false,
+  observer?: FormulaObserver,
+): number | null {
   if (!formula) return null;
 
   try {
     // Step 1: Resolve aggregate functions
-    let expr = resolveFunctions(formula, ctx);
+    let expr = resolveFunctions(formula, ctx, observer);
 
     // Step 2: Resolve variable references
-    expr = resolveVariables(expr, ctx);
+    expr = resolveVariables(expr, ctx, observer);
 
     // Step 3: Resolve helpers that can reference calculated variables
-    expr = resolveFunctions(expr, ctx);
+    expr = resolveFunctions(expr, ctx, observer);
 
     // Step 4: Evaluate arithmetic
     return evaluateArithmetic(expr);
   } catch (e) {
-    console.error("Formula evaluation failed:", formula, e);
+    if (!silent) console.error("Formula evaluation failed:", formula, e);
     return null;
   }
 }
@@ -313,5 +354,110 @@ export function evaluateAllCalculatedFields(
     ctx.calculatedValues[cf.id] = val;
   }
 
+  return results;
+}
+
+export interface AnalyticsFormulaCell {
+  value: number | null;
+  status: "recorded" | "partial" | "missing" | "invalid";
+  issue?: string;
+}
+
+/** Evaluate with the legacy arithmetic engine while tracking the actual inputs used. */
+export function evaluateCalculatedFieldsForAnalytics(
+  fields: { id: string; formula: string }[],
+  ctx: FormulaContext,
+  sourceIds: string[],
+  summaryIds: string[],
+): Record<string, AnalyticsFormulaCell> {
+  const results: Record<string, AnalyticsFormulaCell> = {};
+  const numeric: FormulaContext = {
+    ...ctx,
+    calculatedValues: { ...ctx.calculatedValues },
+  };
+  const sourceStatus = (id: string): AnalyticsFormulaCell => {
+    if (!sourceIds.includes(id))
+      return { value: null, status: "invalid", issue: id };
+    if (
+      ctx.areaIds.some(
+        (area) =>
+          Object.hasOwn(ctx.areaValues[area] ?? {}, id) &&
+          !Number.isFinite(ctx.areaValues[area][id]),
+      )
+    )
+      return { value: null, status: "invalid", issue: id };
+    const count = ctx.areaIds.filter((area) =>
+      Number.isFinite(ctx.areaValues[area]?.[id]),
+    ).length;
+    if (!count) return { value: null, status: "missing", issue: id };
+    return {
+      value: 0,
+      status: count < ctx.areaIds.length ? "partial" : "recorded",
+      issue: count < ctx.areaIds.length ? id : undefined,
+    };
+  };
+  for (const field of fields) {
+    let issue: AnalyticsFormulaCell | undefined;
+    const consider = (cell: AnalyticsFormulaCell) => {
+      if (
+        cell.status !== "recorded" &&
+        (!issue || (issue.status === "partial" && cell.status !== "partial"))
+      )
+        issue = cell;
+    };
+    const observer: FormulaObserver = {
+      sourceIds,
+      summaryIds,
+      aggregate: (ids) => {
+        for (const id of ids) consider(sourceStatus(id));
+        if (ids.length === 2) {
+          const [value, weight] = ids;
+          const pairs = ctx.areaIds.filter(
+            (a) =>
+              Number.isFinite(ctx.areaValues[a]?.[value]) &&
+              Number.isFinite(ctx.areaValues[a]?.[weight]),
+          );
+          const denominator = pairs.reduce(
+            (sum, a) => sum + ctx.areaValues[a][weight],
+            0,
+          );
+          if (!pairs.length || denominator === 0)
+            consider({ value: null, status: "missing", issue: weight });
+          else if (pairs.length < ctx.areaIds.length)
+            consider({ value: 0, status: "partial", issue: value });
+        }
+      },
+      variable: (name, kind, sourceId) => {
+        if (kind === "source" && sourceId) consider(sourceStatus(sourceId));
+        else if (kind === "calculated" && Object.hasOwn(results, name))
+          consider(results[name]);
+        else if (
+          kind === "summary" &&
+          !Number.isFinite(ctx.summaryValues[name])
+        )
+          consider({
+            value: null,
+            status: Object.hasOwn(ctx.summaryValues, name)
+              ? "invalid"
+              : "missing",
+            issue: name,
+          });
+      },
+    };
+    const val = evaluateFormula(field.formula, numeric, true, observer);
+    const diagnostic = issue as AnalyticsFormulaCell | undefined;
+    const cell: AnalyticsFormulaCell =
+      diagnostic && diagnostic.status !== "partial"
+        ? { ...diagnostic, value: null }
+        : val === null
+          ? { value: null, status: "invalid" }
+          : {
+              value: val,
+              status: diagnostic?.status ?? "recorded",
+              issue: diagnostic?.issue,
+            };
+    results[field.id] = cell;
+    numeric.calculatedValues[field.id] = val ?? 0;
+  }
   return results;
 }

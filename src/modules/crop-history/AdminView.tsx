@@ -12,7 +12,7 @@ import {
   MapPin,
   CalendarDays,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
@@ -107,6 +107,7 @@ const DEFAULT_SETTINGS: ModuleSettings = {
 };
 
 export default function CropHistoryAdminView() {
+  const reducedMotion = useReducedMotion();
   const {
     settings,
     updateSettings,
@@ -309,10 +310,10 @@ export default function CropHistoryAdminView() {
       <AnimatePresence initial={false}>
         <motion.div
           key={activeTab}
-          initial={{ opacity: 0, y: 6 }}
+          initial={reducedMotion ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, position: "absolute", pointerEvents: "none" }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: reducedMotion ? 0 : 0.15 }}
         >
           {activeTab === "spreadsheet" && (
             <div id="crop-history-spreadsheet-panel" role="tabpanel">
@@ -346,11 +347,23 @@ export default function CropHistoryAdminView() {
           )}
 
           {activeTab === "analytics" && (
-            <div id="crop-history-analytics-panel" role="tabpanel">
+            <div
+              id="crop-history-analytics-panel"
+              role="tabpanel"
+              aria-label="Analytics"
+            >
               <AnalyticsTab
                 crops={settings.crops}
-                allRecords={records}
-                sources={areas}
+                activeCrop={activeCrop}
+                records={activeCropRecords}
+                schedulePeriods={schedulePeriods}
+                areas={areas}
+                setActiveCropId={setActiveCropId}
+                settingsError={settingsError ? String(settingsError) : null}
+                recordsError={recordsError}
+                retry={() => void fetchRecords().catch(() => {})}
+                openSettings={() => setActiveTab("settings")}
+                openSpreadsheet={() => setActiveTab("spreadsheet")}
               />
             </div>
           )}

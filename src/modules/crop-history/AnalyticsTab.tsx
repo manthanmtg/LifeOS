@@ -2,787 +2,916 @@
 
 import { useMemo, useState } from "react";
 import {
-  BarChart,
-  Bar,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-  CartesianGrid,
-  LineChart,
-  Line,
-  AreaChart,
-  Area,
 } from "recharts";
+import type { AreaDef, CropConfig, CropRecord } from "./AdminView";
 import {
-  AlertTriangle,
-  TrendingUp,
-  TrendingDown,
-  Wheat,
-  MapPin,
-  DollarSign,
-  BarChart3,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import { evaluateAllCalculatedFields } from "./FormulaEngine";
-import type { FormulaContext } from "./FormulaEngine";
-import type {
-  CropConfig,
-  AreaDef,
-  CropRecord,
-  CalcFieldDef,
-  FieldDef,
-} from "./AdminView";
+  buildCropAnalyticsModel,
+  type Cell,
+  type Metric,
+  type Period,
+} from "./lib/analytics-data";
+import {
+  cellText,
+  deltaText,
+  formatAxisTick,
+  formatMetric,
+} from "./lib/analytics-format";
 
-const COLORS = [
-  "#34d399",
-  "#60a5fa",
-  "#f59e0b",
-  "#f472b6",
-  "#a78bfa",
-  "#fb923c",
-  "#2dd4bf",
-  "#e879f9",
-];
-
-const INR_FORMATTER = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 0,
-});
-
-const formatINR = (val: number) => INR_FORMATTER.format(val);
-
-const NUM_FORMATTERS: Record<number, Intl.NumberFormat> = {};
-const formatNum = (val: number, decimals = 1) => {
-  if (!NUM_FORMATTERS[decimals]) {
-    NUM_FORMATTERS[decimals] = new Intl.NumberFormat("en-IN", {
-      maximumFractionDigits: decimals,
-    });
-  }
-  return NUM_FORMATTERS[decimals].format(val);
-};
-
-interface AnalyticsTabProps {
+type Props = {
   crops: CropConfig[];
-  allRecords: CropRecord[];
-  sources: AreaDef[];
-}
-
-interface CropAnalyticsProps {
-  activeCrop: CropConfig;
+  activeCrop?: CropConfig;
   records: CropRecord[];
   schedulePeriods: string[];
   areas: AreaDef[];
-}
+  setActiveCropId: (id: string) => void;
+  settingsError: string | null;
+  recordsError: string | null;
+  retry: () => void;
+  openSettings: () => void;
+  openSpreadsheet: () => void;
+};
+const panel =
+  "min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 md:p-6";
+const control =
+  "min-h-11 max-w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-zinc-100 focus-visible:outline-2 focus-visible:outline-accent";
+const button =
+  "min-h-11 rounded-lg border border-zinc-700 px-3 text-zinc-100 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40";
 
-export function AnalyticsTab({
-  crops,
-  allRecords,
-  sources,
-}: AnalyticsTabProps) {
-  const areas = sources || [];
-  const [activeCropId, setActiveCropId] = useState<string | null>(
-    crops?.[0]?.id || null,
-  );
-
-  const activeCrop = useMemo(
-    () => crops?.find((c: CropConfig) => c.id === activeCropId),
-    [crops, activeCropId],
-  );
-
-  const records = useMemo(
-    () =>
-      (allRecords || []).filter(
-        (r: CropRecord) => r.payload.crop_id === activeCropId,
-      ),
-    [allRecords, activeCropId],
-  );
-
-  const schedulePeriods = useMemo(() => {
-    if (!records.length) return [];
-    const periods = Array.from(
-      new Set(records.map((r: CropRecord) => r.payload.schedule_period)),
-    );
-    return periods.sort();
-  }, [records]);
-
-  if (!crops?.length || !areas.length) {
+export function AnalyticsTab(props: Props) {
+  if (props.settingsError)
     return (
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center py-12 shadow-sm">
-        <AlertTriangle className="w-10 h-10 text-warning mx-auto mb-3 opacity-80" />
-        <h3 className="text-lg font-medium text-zinc-200">No Data Available</h3>
-        <p className="text-zinc-500 mt-1">
-          Configure crops and areas, then add data in the Spreadsheet tab to see
-          analytics.
-        </p>
+      <div role="alert" className={panel}>
+        Crop settings could not be loaded.{" "}
+        <button className={button} onClick={() => window.location.reload()}>
+          Reload page
+        </button>
       </div>
     );
-  }
-
-  return (
-    <div className="space-y-6">
-      {/* Crop Selector */}
-      <div className="flex gap-2 bg-zinc-900 p-2 rounded-2xl border border-zinc-800 shadow-sm overflow-x-auto hide-scrollbar">
-        {crops.map((c: CropConfig) => (
-          <button
-            key={c.id}
-            onClick={() => setActiveCropId(c.id)}
-            className={cn(
-              "px-5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap",
-              c.id === activeCropId
-                ? "bg-success/15 text-success border border-success/30 shadow-inner"
-                : "bg-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50",
-            )}
-          >
-            {c.name}
-          </button>
-        ))}
+  if (props.recordsError)
+    return (
+      <div role="alert" className={panel}>
+        {props.recordsError}{" "}
+        <button className={button} onClick={props.retry}>
+          Retry
+        </button>
       </div>
-
-      {activeCrop && (
-        <CropAnalytics
-          activeCrop={activeCrop}
-          records={records}
-          schedulePeriods={schedulePeriods}
-          areas={areas}
-        />
-      )}
-    </div>
+    );
+  if (!props.activeCrop)
+    return (
+      <div className={panel}>
+        No crops configured.{" "}
+        <button className={button} onClick={props.openSettings}>
+          Open Settings
+        </button>
+      </div>
+    );
+  return (
+    <Workspace key={props.activeCrop.id} {...props} crop={props.activeCrop} />
   );
 }
 
-function CropAnalytics({
-  activeCrop,
+function Workspace({
+  crop,
+  crops,
   records,
   schedulePeriods,
   areas,
-}: CropAnalyticsProps) {
-  const areaIds = useMemo(() => areas.map((a: AreaDef) => a.id), [areas]);
-
-  const recordsByPeriod = useMemo(() => {
-    const map: Record<string, CropRecord["payload"]> = {};
-    records.forEach((r: CropRecord) => {
-      map[r.payload.schedule_period] = r.payload;
-    });
-    return map;
-  }, [records]);
-
-  // Resolve which fields to use for analytics
-  const revenueFieldId =
-    activeCrop.analyticsConfig?.revenueFieldId ||
-    activeCrop.calculatedFields.find(
-      (f: CalcFieldDef) => f.format === "currency",
-    )?.id;
-  const yieldFieldId =
-    activeCrop.analyticsConfig?.yieldFieldId || activeCrop.sourceFields[0]?.id;
-
-  const revenueField = activeCrop.calculatedFields.find(
-    (f: CalcFieldDef) => f.id === revenueFieldId,
+  setActiveCropId,
+  openSettings,
+  openSpreadsheet,
+}: Props & { crop: CropConfig }) {
+  const model = useMemo(
+    () =>
+      buildCropAnalyticsModel({
+        crop,
+        areas,
+        records,
+        orderedPeriods: schedulePeriods,
+      }),
+    [crop, areas, records, schedulePeriods],
   );
-  const yieldField = activeCrop.sourceFields.find(
-    (f: FieldDef) => f.id === yieldFieldId,
-  );
-
-  // Build full context per period
-  const contextByPeriod = useMemo(() => {
-    const map: Record<string, Record<string, number>> = {};
-    schedulePeriods.forEach((period: string) => {
-      const rec = recordsByPeriod[period];
-      if (!rec) {
-        map[period] = {};
-        return;
-      }
-
-      const areaValues: Record<string, Record<string, number>> = {};
-      for (const aId of areaIds) {
-        areaValues[aId] = {};
-        for (const f of activeCrop.sourceFields) {
-          areaValues[aId][f.id] = Number(rec.source_data?.[aId]?.[f.id]) || 0;
-        }
-      }
-
-      const summaryValues: Record<string, number> = {};
-      for (const f of activeCrop.summaryFields) {
-        summaryValues[f.id] = Number(rec.summary_data?.[f.id]) || 0;
-      }
-
-      const constants: Record<string, number> = {};
-      if (activeCrop.constants) {
-        for (const c of activeCrop.constants) {
-          constants[c.id] = c.value;
-        }
-      }
-
-      const ctx: FormulaContext = {
-        areaValues,
-        summaryValues,
-        calculatedValues: {},
-        areaIds,
-        constants,
-      };
-      const calcResults = evaluateAllCalculatedFields(
-        activeCrop.calculatedFields,
-        ctx,
-      );
-
-      // Flatten
-      const flat: Record<string, number> = {};
-      for (const f of activeCrop.sourceFields) {
-        let total = 0;
-        for (const aId of areaIds) {
-          total += areaValues[aId]?.[f.id] || 0;
-        }
-        flat[f.id] = total;
-        flat[`total_${f.id}`] = total;
-      }
-      for (const aId of areaIds) {
-        for (const f of activeCrop.sourceFields) {
-          flat[`${aId}_${f.id}`] = areaValues[aId]?.[f.id] || 0;
-        }
-      }
-      Object.assign(flat, summaryValues, calcResults);
-      map[period] = flat;
-    });
-    return map;
-  }, [schedulePeriods, recordsByPeriod, activeCrop, areaIds]);
-
-  // KPIs
-  const kpiData = useMemo(() => {
-    const periods = schedulePeriods.filter(
-      (p: string) => Object.keys(contextByPeriod[p] || {}).length > 0,
-    );
-    if (!periods.length) return null;
-
-    const latest = periods[periods.length - 1];
-    const prev = periods.length >= 2 ? periods[periods.length - 2] : null;
-    const latestCtx = contextByPeriod[latest] || {};
-    const prevCtx = prev ? contextByPeriod[prev] || {} : null;
-
-    let bestArea = areas[0];
-    let bestAreaVal = 0;
-    if (yieldField) {
-      areas.forEach((a: AreaDef) => {
-        const val = latestCtx[`${a.id}_${yieldField.id}`] || 0;
-        if (val > bestAreaVal) {
-          bestAreaVal = val;
-          bestArea = a;
-        }
-      });
+  const [range, setRange] = useState(6);
+  const [chosenPeriod, setChosenPeriod] = useState<string | null>(null);
+  const [chosenBaseline, setChosenBaseline] = useState<string | null>(null); // null is automatic; empty means none
+  const [chosenMetric, setChosenMetric] = useState<string | null>(null);
+  const [areaMode, setAreaMode] = useState(false);
+  const [chosenArea, setChosenArea] = useState<string | null>(null);
+  const [areaPage, setAreaPage] = useState(0);
+  const [trendPage, setTrendPage] = useState<number | null>(null);
+  const [areaTrendPage, setAreaTrendPage] = useState<number | null>(null);
+  const periods = range === 0 ? model.periods : model.periods.slice(-range);
+  const selected =
+    periods.find((p) => p.label === chosenPeriod) ?? periods.at(-1);
+  const selectedIndex = periods.findIndex((p) => p === selected);
+  const earlier = periods.slice(0, selectedIndex);
+  const baseline =
+    chosenBaseline === ""
+      ? undefined
+      : (earlier.find((p) => p.label === chosenBaseline) ?? earlier.at(-1));
+  const [previousModel, setPreviousModel] = useState(model);
+  if (model !== previousModel) {
+    setPreviousModel(model);
+    if (
+      chosenMetric !== null &&
+      !model.metrics.some((m) => m.key === chosenMetric)
+    )
+      setChosenMetric(null);
+    if (chosenArea !== null && !areas.some((area) => area.id === chosenArea))
+      setChosenArea(null);
+    const oldPeriods =
+      range === 0 ? previousModel.periods : previousModel.periods.slice(-range);
+    const oldSelected =
+      oldPeriods.find((p) => p.label === chosenPeriod) ?? oldPeriods.at(-1);
+    if (oldSelected?.label !== selected?.label) {
+      setTrendPage(null);
+      setAreaTrendPage(null);
+      setAreaPage(0);
     }
-
-    const latestRevenue = revenueField ? latestCtx[revenueField.id] || 0 : 0;
-    const prevRevenue =
-      revenueField && prevCtx ? prevCtx[revenueField.id] || 0 : 0;
-    const latestYield = yieldField ? latestCtx[yieldField.id] || 0 : 0;
-    const prevYield = yieldField && prevCtx ? prevCtx[yieldField.id] || 0 : 0;
-
-    let totalRevenue = 0;
-    periods.forEach((p: string) => {
-      totalRevenue += revenueField
-        ? contextByPeriod[p]?.[revenueField.id] || 0
-        : 0;
-    });
-
-    return {
-      latestPeriod: latest,
-      prevPeriod: prev,
-      revenue: {
-        current: latestRevenue,
-        previous: prevRevenue,
-        avg: periods.length ? totalRevenue / periods.length : 0,
-        label: revenueField?.name || "Revenue",
+    if (chosenPeriod !== null && !periods.some((p) => p.label === chosenPeriod))
+      setChosenPeriod(null);
+    if (
+      chosenBaseline !== null &&
+      chosenBaseline !== "" &&
+      !earlier.some((p) => p.label === chosenBaseline)
+    )
+      setChosenBaseline(null);
+  }
+  const metric =
+    model.metrics.find((m) => m.key === chosenMetric) ??
+    model.primary ??
+    model.revenue ??
+    model.metrics[0];
+  const duplicate = model.periods.filter((p) => p.duplicate);
+  const primary = model.primary;
+  const ranked = areas
+    .map((area, index) => ({
+      area: {
+        ...area,
+        name:
+          areas.filter((a) => a.name === area.name).length > 1
+            ? `${area.name} (${area.id})`
+            : area.name,
       },
-      yield: {
-        current: latestYield,
-        previous: prevYield,
-        label: yieldField?.name || "Yield",
-        unit: yieldField?.unit,
-      },
-      bestArea: {
-        name: bestArea?.name || "-",
-        value: bestAreaVal,
-        fieldName: yieldField?.name || "",
-        unit: yieldField?.unit,
-      },
-      totalPeriods: periods.length,
-    };
-  }, [schedulePeriods, contextByPeriod, areas, revenueField, yieldField]);
-
-  // Per-area chart data (uses primary yield field)
-  const perAreaChartData = useMemo(() => {
-    if (!yieldField) return [];
-    return areas.map((a: AreaDef) => {
-      const entry: Record<string, number | string> = { name: a.name };
-      schedulePeriods.forEach((period: string) => {
-        const rec = recordsByPeriod[period];
-        entry[period] = Number(rec?.source_data?.[a.id]?.[yieldField.id]) || 0;
-      });
-      return entry;
-    });
-  }, [areas, schedulePeriods, recordsByPeriod, yieldField]);
-
-  // Revenue trend
-  const revenueTrendData = useMemo(() => {
-    if (!revenueField) return [];
-    return schedulePeriods.map((period: string) => ({
-      name: period,
-      revenue: contextByPeriod[period]?.[revenueField.id] || 0,
-    }));
-  }, [schedulePeriods, contextByPeriod, revenueField]);
-
-  // Yield trends (all source fields)
-  const trendData = useMemo(() => {
-    return schedulePeriods.map((period: string) => {
-      const ctx = contextByPeriod[period] || {};
-      const entry: Record<string, number | string> = { name: period };
-      activeCrop.sourceFields.forEach((f: FieldDef) => {
-        entry[f.name] = ctx[f.id] || 0;
-      });
-      return entry;
-    });
-  }, [schedulePeriods, contextByPeriod, activeCrop]);
-
-  const noData =
-    !kpiData || schedulePeriods.every((p: string) => !recordsByPeriod[p]);
-
-  if (noData) {
+      index,
+      current: selected?.areas.get(`${area.id}\0${primary?.id}`),
+      previous: baseline?.areas.get(`${area.id}\0${primary?.id}`),
+    }))
+    .sort(
+      (a, b) =>
+        (b.current?.value ?? -Infinity) - (a.current?.value ?? -Infinity) ||
+        a.index - b.index,
+    );
+  const activeArea =
+    ranked.find((a) => a.area.id === chosenArea) ??
+    ranked.find(
+      (a) => a.current?.value !== null && a.current?.value !== undefined,
+    ) ??
+    ranked[0];
+  const reset = () => {
+    setRange(6);
+    setChosenPeriod(null);
+    setChosenBaseline(null);
+    setChosenMetric(null);
+    setAreaMode(false);
+    setChosenArea(null);
+    setAreaPage(0);
+    setTrendPage(null);
+    setAreaTrendPage(null);
+  };
+  const changePeriod = (value: string) => {
+    setChosenPeriod(value);
+    const nextIndex = periods.findIndex((p) => p.label === value);
+    if (
+      chosenBaseline !== null &&
+      chosenBaseline !== "" &&
+      !periods.slice(0, nextIndex).some((p) => p.label === chosenBaseline)
+    )
+      setChosenBaseline(null);
+    setTrendPage(null);
+    setAreaTrendPage(null);
+    setAreaPage(0);
+  };
+  const defaultMetric = model.primary ?? model.revenue ?? model.metrics[0];
+  const defaultChanged =
+    range !== 6 ||
+    selected?.label !== model.periods.at(-1)?.label ||
+    (baseline?.label ?? null) !== (model.periods.at(-2)?.label ?? null) ||
+    metric?.key !== defaultMetric?.key ||
+    areaMode;
+  if (!model.periods.length)
     return (
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center py-12 shadow-sm">
-        <BarChart3 className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-        <h3 className="text-lg font-medium text-zinc-200">No Records Yet</h3>
-        <p className="text-zinc-500 mt-1">
-          Add data in the Spreadsheet tab for <strong>{activeCrop.name}</strong>{" "}
-          to see analytics.
-        </p>
+      <div className={panel}>
+        <label className="mb-4 grid gap-1">
+          Crop
+          <select
+            className={control}
+            value={crop.id}
+            onChange={(e) => setActiveCropId(e.target.value)}
+          >
+            {crops.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        No saved records for {crop.name}.{" "}
+        <button className={button} onClick={openSpreadsheet}>
+          Open Spreadsheet
+        </button>
       </div>
     );
-  }
-
-  const pctChange = (curr: number, prev: number) =>
-    prev ? ((curr - prev) / prev) * 100 : null;
-
+  if (!metric)
+    return (
+      <div className={panel}>
+        <label className="mb-4 grid gap-1">
+          Crop
+          <select
+            className={control}
+            value={crop.id}
+            onChange={(e) => setActiveCropId(e.target.value)}
+          >
+            {crops.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        No chartable fields configured.{" "}
+        <button className={button} onClick={openSettings}>
+          Open Settings
+        </button>
+      </div>
+    );
+  const visibleAreaPage = Math.min(
+    areaPage,
+    Math.max(0, Math.ceil(ranked.length / 8) - 1),
+  );
+  const top = ranked.filter(
+    (a) => a.current?.value !== null && a.current?.value !== undefined,
+  );
+  const topValue = top[0]?.current?.value;
+  const ties = top.filter((a) => a.current?.value === topValue);
   return (
-    <>
-      {/* KPI Cards */}
-      {kpiData && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {revenueField && (
-            <div className="relative overflow-hidden bg-zinc-900 border border-zinc-800 p-5 rounded-2xl">
-              <div className="absolute -top-6 -right-6 h-20 w-20 rounded-full bg-success/10 blur-2xl" />
-              <div className="relative">
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="p-1.5 rounded-lg bg-success/10">
-                    <DollarSign className="w-3.5 h-3.5 text-success" />
-                  </div>
-                  <p className="text-xs font-medium text-zinc-400 uppercase tracking-wider">
-                    {kpiData.revenue.label}
-                  </p>
-                </div>
-                <p className="text-2xl font-bold text-success">
-                  {formatINR(kpiData.revenue.current)}
-                </p>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  {kpiData.latestPeriod}
-                </p>
-                {kpiData.prevPeriod &&
-                  (() => {
-                    const c = pctChange(
-                      kpiData.revenue.current,
-                      kpiData.revenue.previous,
-                    );
-                    if (c === null) return null;
-                    return (
-                      <p
-                        className={cn(
-                          "text-xs mt-2 flex items-center gap-1",
-                          c > 0 ? "text-success" : "text-danger",
-                        )}
-                      >
-                        {c > 0 ? (
-                          <TrendingUp className="w-3 h-3" />
-                        ) : (
-                          <TrendingDown className="w-3 h-3" />
-                        )}
-                        {c > 0 ? "+" : ""}
-                        {c.toFixed(1)}% vs {kpiData.prevPeriod}
-                      </p>
-                    );
-                  })()}
-                <p className="text-xs text-zinc-600 mt-2 pt-2 border-t border-zinc-800">
-                  Avg / {kpiData.totalPeriods} periods:{" "}
-                  {formatINR(kpiData.revenue.avg)}
-                </p>
-              </div>
-            </div>
-          )}
-          {yieldField && (
-            <div className="relative overflow-hidden bg-zinc-900 border border-zinc-800 p-5 rounded-2xl">
-              <div className="absolute -top-6 -right-6 h-20 w-20 rounded-full bg-accent/10 blur-2xl" />
-              <div className="relative">
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="p-1.5 rounded-lg bg-accent/10">
-                    <Wheat className="w-3.5 h-3.5 text-accent" />
-                  </div>
-                  <p className="text-xs font-medium text-zinc-400 uppercase tracking-wider">
-                    {kpiData.yield.label}
-                  </p>
-                </div>
-                <p className="text-2xl font-bold text-accent">
-                  {formatNum(kpiData.yield.current, 0)}
-                  {kpiData.yield.unit ? ` ${kpiData.yield.unit}` : ""}
-                </p>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  {kpiData.latestPeriod}
-                </p>
-                {kpiData.prevPeriod &&
-                  (() => {
-                    const c = pctChange(
-                      kpiData.yield.current,
-                      kpiData.yield.previous,
-                    );
-                    if (c === null) return null;
-                    return (
-                      <p
-                        className={cn(
-                          "text-xs mt-2 flex items-center gap-1",
-                          c > 0 ? "text-success" : "text-danger",
-                        )}
-                      >
-                        {c > 0 ? (
-                          <TrendingUp className="w-3 h-3" />
-                        ) : (
-                          <TrendingDown className="w-3 h-3" />
-                        )}
-                        {c > 0 ? "+" : ""}
-                        {c.toFixed(1)}% vs {kpiData.prevPeriod}
-                      </p>
-                    );
-                  })()}
-              </div>
-            </div>
-          )}
-          <div className="relative overflow-hidden bg-zinc-900 border border-zinc-800 p-5 rounded-2xl">
-            <div className="absolute -top-6 -right-6 h-20 w-20 rounded-full bg-warning/10 blur-2xl" />
-            <div className="relative">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="p-1.5 rounded-lg bg-warning/10">
-                  <MapPin className="w-3.5 h-3.5 text-warning" />
-                </div>
-                <p className="text-xs font-medium text-zinc-400 uppercase tracking-wider">
-                  Best Area
-                </p>
-              </div>
-              <p className="text-2xl font-bold text-zinc-100">
-                {kpiData.bestArea.name}
-              </p>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                {kpiData.latestPeriod}
-              </p>
-              <p className="text-xs text-warning mt-2">
-                {formatNum(kpiData.bestArea.value, 0)}{" "}
-                {kpiData.bestArea.unit || kpiData.bestArea.fieldName}
-              </p>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6" style={{ containerType: "inline-size" }}>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1">
+          Crop
+          <select
+            className={control}
+            value={crop.id}
+            onChange={(e) => setActiveCropId(e.target.value)}
+          >
+            {crops.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {model.periods.length > 6 && (
+          <label className="grid gap-1">
+            Range
+            <select
+              className={control}
+              value={range}
+              onChange={(e) => {
+                const nextRange = Number(e.target.value);
+                const nextPeriods =
+                  nextRange === 0
+                    ? model.periods
+                    : model.periods.slice(-nextRange);
+                const nextSelected =
+                  nextPeriods.find((p) => p.label === chosenPeriod) ??
+                  nextPeriods.at(-1);
+                const nextIndex = nextPeriods.findIndex(
+                  (p) => p === nextSelected,
+                );
+                if (
+                  chosenPeriod !== null &&
+                  !nextPeriods.some((p) => p.label === chosenPeriod)
+                )
+                  setChosenPeriod(null);
+                if (
+                  chosenBaseline !== null &&
+                  chosenBaseline !== "" &&
+                  !nextPeriods
+                    .slice(0, nextIndex)
+                    .some((p) => p.label === chosenBaseline)
+                )
+                  setChosenBaseline(null);
+                setRange(nextRange);
+                setTrendPage(null);
+                setAreaTrendPage(null);
+              }}
+            >
+              <option value={6}>Latest 6</option>
+              {model.periods.length > 12 && (
+                <option value={12}>Latest 12</option>
+              )}
+              <option value={0}>All history</option>
+            </select>
+          </label>
+        )}
+        <label className="grid gap-1">
+          Period
+          <select
+            className={control}
+            value={selected?.label ?? ""}
+            onChange={(e) => changePeriod(e.target.value)}
+          >
+            {periods.map((p) => (
+              <option key={p.label}>{p.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1">
+          Compare with
+          <select
+            className={control}
+            disabled={!earlier.length}
+            value={baseline?.label ?? ""}
+            onChange={(e) => setChosenBaseline(e.target.value)}
+          >
+            <option value="">None</option>
+            {earlier.map((p) => (
+              <option key={p.label}>{p.label}</option>
+            ))}
+          </select>
+        </label>
+        {defaultChanged && (
+          <button className={button} onClick={reset}>
+            Reset filters
+          </button>
+        )}
+      </div>
+      <p className="sr-only" role="status">
+        Reviewing {selected?.label}
+        {baseline ? ` compared with ${baseline.label}` : " without comparison"};
+        metric {metric.name};{" "}
+        {areaMode
+          ? `area history for ${activeArea?.area.name ?? "no area"}`
+          : "areas by period"}
+        .
+      </p>
+      {duplicate.length > 0 && (
+        <p
+          role="alert"
+          className="rounded-lg border border-warning p-3 text-warning"
+        >
+          Duplicate records: {duplicate.map((p) => p.label).join(", ")}. Review
+          the conflicting records in Spreadsheet.
+        </p>
       )}
-
-      {/* Per-Area Grouped Bar Chart */}
-      {perAreaChartData.length > 0 && (
-        <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl">
-          <h3 className="text-lg font-medium text-zinc-200 mb-1">
-            {activeCrop.name} by Area
-          </h3>
-          <p className="text-xs text-zinc-500 mb-6">
-            {yieldField?.name || "Primary field"} per area, grouped by period
-          </p>
-          <div className="h-80 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={perAreaChartData}
-                margin={{ top: 10, right: 30, left: 20, bottom: 5 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
-                <XAxis
-                  dataKey="name"
-                  stroke="#52525b"
-                  fontSize={12}
-                  tickMargin={10}
-                />
-                <YAxis
-                  stroke="#52525b"
-                  fontSize={12}
-                  tickFormatter={(val: number) => formatNum(val, 0)}
-                />
-                <Tooltip
-                  cursor={{ fill: "#1a1a1e" }}
-                  contentStyle={{
-                    backgroundColor: "#18181b",
-                    borderColor: "#27272a",
-                    borderRadius: "8px",
-                    fontSize: "12px",
-                  }}
-                  formatter={(value) => formatNum(Number(value), 0)}
-                />
-                <Legend />
-                {schedulePeriods.map((period: string, idx: number) => (
-                  <Bar
-                    key={period}
-                    dataKey={period}
-                    fill={COLORS[idx % COLORS.length]}
-                    radius={[4, 4, 0, 0]}
-                  />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-
-      {/* Revenue Trend */}
-      {revenueTrendData.length > 0 &&
-        revenueTrendData.some((d: { revenue: number }) => d.revenue > 0) && (
-          <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl">
-            <h3 className="text-lg font-medium text-zinc-200 mb-1">
-              Revenue Trend
-            </h3>
-            <p className="text-xs text-zinc-500 mb-6">
-              {revenueField?.name || "Income"} over time
+      <section
+        aria-label="Period summary"
+        className="grid gap-4 md:grid-cols-3"
+      >
+        {primary && (
+          <Summary
+            title={`Recorded ${primary.name} (${primary.aggregation})`}
+            metric={primary}
+            current={selected?.cells.get(primary.key)}
+            previous={baseline?.cells.get(primary.key)}
+            baseline={baseline?.label}
+          />
+        )}
+        {model.revenue && (
+          <Summary
+            title={model.revenue.name}
+            metric={model.revenue}
+            current={selected?.cells.get(model.revenue.key)}
+            previous={baseline?.cells.get(model.revenue.key)}
+            baseline={baseline?.label}
+          />
+        )}
+        {primary && (
+          <div className={panel}>
+            <h2 className="text-zinc-300">Highest recorded area</h2>
+            <p className="mt-2 break-all text-2xl font-semibold tabular-nums">
+              {top.length
+                ? ties.length > 1
+                  ? `${ties.length} areas tied`
+                  : top[0].area.name
+                : "Unavailable"}
             </p>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={revenueTrendData}
-                  margin={{ top: 10, right: 30, left: 20, bottom: 5 }}
-                >
-                  <defs>
-                    <linearGradient
-                      id={`revenueGradient-${activeCrop.id}`}
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop offset="5%" stopColor="#34d399" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#34d399" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
-                  <XAxis dataKey="name" stroke="#52525b" fontSize={12} />
-                  <YAxis
-                    stroke="#52525b"
-                    fontSize={12}
-                    tickFormatter={(val: number) =>
-                      `${(val / 100000).toFixed(1)}L`
-                    }
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#18181b",
-                      borderColor: "#27272a",
-                      borderRadius: "8px",
-                      fontSize: "12px",
-                    }}
-                    formatter={(value) => formatINR(Number(value))}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="revenue"
-                    stroke="#34d399"
-                    fill={`url(#revenueGradient-${activeCrop.id})`}
-                    strokeWidth={2}
-                    name={revenueField?.name || "Revenue"}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            <p className="break-all text-zinc-300">
+              {topValue !== undefined && topValue !== null
+                ? top.every((a) => a.current?.value === 0)
+                  ? `All recorded areas at ${formatMetric(0, primary)}`
+                  : formatMetric(topValue, primary)
+                : "No area values recorded"}
+            </p>
           </div>
         )}
-
-      {/* Yield Trends */}
-      {trendData.length > 0 && activeCrop.sourceFields.length > 0 && (
-        <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl">
-          <h3 className="text-lg font-medium text-zinc-200 mb-1">
-            Yield Trends
-          </h3>
-          <p className="text-xs text-zinc-500 mb-6">
-            Total per-area field values over time
-          </p>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={trendData}
-                margin={{ top: 10, right: 30, left: 20, bottom: 5 }}
+      </section>
+      <div className="grid min-w-0 gap-6 [@container(min-width:1160px)]:grid-cols-2">
+        <section className={panel}>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 className="text-xl font-semibold">{metric.name} over time</h2>
+            <label className="grid gap-1">
+              Metric
+              <select
+                className={control}
+                value={metric.key}
+                onChange={(e) => setChosenMetric(e.target.value)}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
-                <XAxis dataKey="name" stroke="#52525b" fontSize={12} />
-                <YAxis
-                  stroke="#52525b"
-                  fontSize={12}
-                  tickFormatter={(val: number) => formatNum(val, 0)}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#18181b",
-                    borderColor: "#27272a",
-                    borderRadius: "8px",
-                    fontSize: "12px",
-                  }}
-                  formatter={(value) => formatNum(Number(value), 0)}
-                />
-                <Legend />
-                {activeCrop.sourceFields.map((f: FieldDef, idx: number) => (
-                  <Line
-                    key={f.id}
-                    type="monotone"
-                    dataKey={f.name}
-                    stroke={COLORS[idx % COLORS.length]}
-                    strokeWidth={2}
-                    dot={{ r: 4 }}
-                  />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-
-      {/* Comparison Table */}
-      <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl">
-        <h3 className="text-lg font-medium text-zinc-200 mb-1">
-          Period Comparison
-        </h3>
-        <p className="text-xs text-zinc-500 mb-4">
-          All metrics with change indicators
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left px-3 py-2 text-zinc-400 font-medium">
-                  Metric
-                </th>
-                {schedulePeriods.map((p: string) => (
-                  <th
-                    key={p}
-                    className="text-right px-3 py-2 text-zinc-400 font-medium"
+                {(["source", "summary", "calculated"] as const).map((group) => (
+                  <optgroup
+                    label={
+                      group === "source"
+                        ? "Per-area rollups"
+                        : group === "summary"
+                          ? "Period inputs"
+                          : "Calculated"
+                    }
+                    key={group}
                   >
-                    {p}
-                  </th>
+                    {model.metrics
+                      .filter((m) => m.group === group)
+                      .map((m) => (
+                        <option key={m.key} value={m.key}>
+                          {m.aggregation ? `${m.aggregation} ` : ""}
+                          {m.name}
+                          {m.unit && !m.name.includes(`(${m.unit})`)
+                            ? ` (${m.unit})`
+                            : ""}
+                        </option>
+                      ))}
+                  </optgroup>
                 ))}
-                {schedulePeriods.length >= 2 && (
-                  <th className="text-right px-3 py-2 text-zinc-400 font-medium">
-                    Change
-                  </th>
+              </select>
+            </label>
+          </div>
+          <Trend
+            periods={periods}
+            selected={selected}
+            metric={metric}
+            page={trendPage}
+            setPage={setTrendPage}
+          />
+        </section>
+        {primary && (
+          <section className={panel}>
+            <h2 className="text-xl font-semibold">{primary.name} by area</h2>
+            <div className="my-4 flex flex-wrap gap-2">
+              <button
+                className={`${button} aria-pressed:bg-accent/20 aria-pressed:border-accent`}
+                aria-pressed={!areaMode}
+                onClick={() => setAreaMode(false)}
+              >
+                By period
+              </button>
+              <button
+                className={`${button} aria-pressed:bg-accent/20 aria-pressed:border-accent`}
+                aria-pressed={areaMode}
+                onClick={() => setAreaMode(true)}
+              >
+                Area history
+              </button>
+            </div>
+            {!ranked.length ? (
+              <p className="text-zinc-300">
+                No areas configured for this crop.
+              </p>
+            ) : areaMode && activeArea ? (
+              <>
+                <label className="grid gap-1">
+                  Area
+                  <select
+                    className={control}
+                    value={activeArea.area.id}
+                    onChange={(e) => setChosenArea(e.target.value)}
+                  >
+                    {[...ranked]
+                      .sort((a, b) => a.index - b.index)
+                      .map(({ area: a }) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <Trend
+                  periods={periods}
+                  selected={selected}
+                  metric={primary}
+                  areaId={activeArea.area.id}
+                  page={areaTrendPage}
+                  setPage={setAreaTrendPage}
+                />
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-zinc-300">
+                  {selected?.label}
+                  {baseline ? ` / ${baseline.label}` : ""}
+                </p>
+                <AreaRows
+                  rows={ranked}
+                  page={visibleAreaPage}
+                  metric={primary}
+                  baseline={baseline}
+                  selectedLabel={selected?.label}
+                />
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button
+                    className={button}
+                    disabled={visibleAreaPage === 0}
+                    onClick={() => setAreaPage(visibleAreaPage - 1)}
+                  >
+                    Earlier areas
+                  </button>
+                  <span>
+                    {Math.min(visibleAreaPage * 8 + 1, ranked.length)}–
+                    {Math.min((visibleAreaPage + 1) * 8, ranked.length)} of{" "}
+                    {ranked.length}
+                  </span>
+                  <button
+                    className={button}
+                    disabled={(visibleAreaPage + 1) * 8 >= ranked.length}
+                    onClick={() => setAreaPage(visibleAreaPage + 1)}
+                  >
+                    Later areas
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+      </div>
+      <section className={panel}>
+        <h2 className="text-xl font-semibold">Period comparison</h2>
+        <div
+          className="mt-4 overflow-x-auto"
+          role="region"
+          aria-label="Period comparison table"
+          tabIndex={0}
+        >
+          <table className="w-full text-left">
+            <caption className="sr-only">
+              Metrics for selected and comparison periods
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Metric</th>
+                <th scope="col">{selected?.label}</th>
+                {baseline && (
+                  <>
+                    <th scope="col">{baseline.label}</th>
+                    <th scope="col">Change</th>
+                  </>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/50">
-              {activeCrop.sourceFields.map((f: FieldDef) => {
-                const values = schedulePeriods.map(
-                  (p: string) => contextByPeriod[p]?.[f.id] || 0,
-                );
-                const last2 = values.slice(-2);
-                const change =
-                  last2.length === 2 && last2[0] > 0
-                    ? ((last2[1] - last2[0]) / last2[0]) * 100
-                    : null;
-                return (
-                  <tr key={f.id} className="hover:bg-zinc-800/30">
-                    <td className="px-3 py-2.5 text-zinc-300 font-medium">
-                      {f.name} (Total)
-                      {f.unit && (
-                        <span className="text-zinc-500 ml-1 text-xs">
-                          {f.unit}
-                        </span>
-                      )}
-                    </td>
-                    {values.map((v: number, i: number) => (
-                      <td
-                        key={i}
-                        className="text-right px-3 py-2.5 text-zinc-200 font-mono"
-                      >
-                        {formatNum(v, 1)}
-                      </td>
-                    ))}
-                    {schedulePeriods.length >= 2 && (
-                      <td className="text-right px-3 py-2.5">
-                        {change !== null && (
-                          <span
-                            className={cn(
-                              "text-xs font-medium",
-                              change > 0
-                                ? "text-success"
-                                : change < 0
-                                  ? "text-danger"
-                                  : "text-zinc-500",
-                            )}
-                          >
-                            {change > 0 ? "+" : ""}
-                            {change.toFixed(1)}%
-                          </span>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-              {activeCrop.calculatedFields.map((f: CalcFieldDef) => {
-                const values = schedulePeriods.map(
-                  (p: string) => contextByPeriod[p]?.[f.id] || 0,
-                );
-                const last2 = values.slice(-2);
-                const change =
-                  last2.length === 2 && last2[0] > 0
-                    ? ((last2[1] - last2[0]) / last2[0]) * 100
-                    : null;
-                const isCurrency = f.format === "currency";
-                return (
-                  <tr key={f.id} className="hover:bg-zinc-800/30 bg-accent/5">
-                    <td className="px-3 py-2.5 text-accent/80 font-medium">
-                      {f.name}
-                      {f.unit && (
-                        <span className="text-accent/40 ml-1 text-xs">
-                          {f.unit}
-                        </span>
-                      )}
-                    </td>
-                    {values.map((v: number, i: number) => (
-                      <td
-                        key={i}
-                        className="text-right px-3 py-2.5 text-accent font-mono font-medium"
-                      >
-                        {isCurrency ? formatINR(v) : formatNum(v, 1)}
-                      </td>
-                    ))}
-                    {schedulePeriods.length >= 2 && (
-                      <td className="text-right px-3 py-2.5">
-                        {change !== null && (
-                          <span
-                            className={cn(
-                              "text-xs font-medium",
-                              change > 0
-                                ? "text-success"
-                                : change < 0
-                                  ? "text-danger"
-                                  : "text-zinc-500",
-                            )}
-                          >
-                            {change > 0 ? "+" : ""}
-                            {change.toFixed(1)}%
-                          </span>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
+            <tbody>
+              {(["source", "summary", "calculated"] as const).map((group) => (
+                <FragmentRows
+                  key={group}
+                  group={group}
+                  metrics={model.metrics.filter((m) => m.group === group)}
+                  selected={selected}
+                  baseline={baseline}
+                />
+              ))}
             </tbody>
           </table>
         </div>
-      </div>
+        {(selected?.notes || baseline?.notes) && (
+          <details className="mt-4">
+            <summary className="cursor-pointer">Period notes</summary>
+            {[selected, baseline]
+              .filter((p) => p?.notes)
+              .map((p) => (
+                <p
+                  key={p!.label}
+                  className="mt-2 whitespace-pre-wrap break-words"
+                >
+                  <strong>{p!.label}: </strong>
+                  {p!.notes}
+                </p>
+              ))}
+          </details>
+        )}
+      </section>
+    </div>
+  );
+}
+function Summary({
+  title,
+  metric,
+  current,
+  previous,
+  baseline,
+}: {
+  title: string;
+  metric: Metric;
+  current?: Cell;
+  previous?: Cell;
+  baseline?: string;
+}) {
+  return (
+    <div className={panel}>
+      <h2 className="text-zinc-300">{title}</h2>
+      <p className="mt-2 break-all text-2xl font-semibold tabular-nums">
+        {current?.value == null ? "Unavailable" : cellText(current, metric)}
+      </p>
+      <p className="text-zinc-300">
+        {current?.value == null
+          ? cellText(current, metric)
+          : baseline
+            ? `${deltaText(current, previous, metric)} vs ${baseline}`
+            : ""}
+      </p>
+    </div>
+  );
+}
+function FragmentRows({
+  group,
+  metrics,
+  selected,
+  baseline,
+}: {
+  group: string;
+  metrics: Metric[];
+  selected?: Period;
+  baseline?: Period;
+}) {
+  if (!metrics.length) return null;
+  return (
+    <>
+      <tr>
+        <th colSpan={baseline ? 4 : 2} className="pt-4 text-zinc-300">
+          {group === "source"
+            ? "Per-area rollups"
+            : group === "summary"
+              ? "Period inputs"
+              : "Calculated"}
+        </th>
+      </tr>
+      {metrics.map((m) => (
+        <tr key={m.key} className="border-t border-zinc-800">
+          <th scope="row" className="py-2 pr-4 font-medium">
+            {m.aggregation ? `${m.aggregation} ` : ""}
+            {m.name}
+          </th>
+          <td className="p-2 tabular-nums">
+            {cellText(selected?.cells.get(m.key), m)}
+          </td>
+          {baseline && (
+            <>
+              <td className="p-2 tabular-nums">
+                {cellText(baseline.cells.get(m.key), m)}
+              </td>
+              <td className="p-2 tabular-nums">
+                {deltaText(
+                  selected?.cells.get(m.key),
+                  baseline.cells.get(m.key),
+                  m,
+                )}
+              </td>
+            </>
+          )}
+        </tr>
+      ))}
     </>
+  );
+}
+function AreaRows({
+  rows,
+  page,
+  metric,
+  baseline,
+  selectedLabel,
+}: {
+  rows: { area: AreaDef; current?: Cell; previous?: Cell }[];
+  page: number;
+  metric: Metric;
+  baseline?: Period;
+  selectedLabel?: string;
+}) {
+  const values = rows
+    .flatMap((r) => [r.current?.value, r.previous?.value])
+    .filter((v): v is number => v !== null && v !== undefined);
+  const min = Math.min(0, ...values),
+    max = Math.max(0, ...values);
+  // Normalize before subtracting so opposite large finite values cannot overflow.
+  const magnitude = Math.max(Math.abs(min), Math.abs(max));
+  const scaledMin = magnitude ? min / magnitude : 0;
+  const scaledMax = magnitude ? max / magnitude : 0;
+  const span = scaledMax - scaledMin;
+  const zero = span ? (-scaledMin / span) * 100 : 50;
+  return (
+    <ul className="space-y-4">
+      {rows.slice(page * 8, page * 8 + 8).map((r) => (
+        <li key={r.area.id}>
+          <strong className="block break-words">{r.area.name}</strong>
+          {[r.current, ...(baseline ? [r.previous] : [])].map((cell, i) => (
+            <div key={i}>
+              <span className="break-all text-sm text-zinc-300">
+                {i === 0 ? selectedLabel : baseline?.label}:{" "}
+                {cellText(cell, metric)}
+              </span>
+              <div
+                aria-hidden="true"
+                className="relative h-3 rounded bg-zinc-800"
+              >
+                <span
+                  className="absolute h-full border-l border-zinc-300"
+                  style={{ left: `${zero}%` }}
+                />
+                {cell?.value !== null && cell?.value !== undefined && (
+                  <span
+                    className={`absolute top-0 h-full ${i ? "border border-accent" : "bg-accent"}`}
+                    style={{
+                      left: `${Math.min(zero, span ? ((cell.value / magnitude - scaledMin) / span) * 100 : zero)}%`,
+                      width: `${Math.max(0.5, span ? (Math.abs(cell.value / magnitude) / span) * 100 : 0)}%`,
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+function Trend({
+  periods,
+  selected,
+  metric,
+  areaId,
+  page,
+  setPage,
+}: {
+  periods: Period[];
+  selected?: Period;
+  metric: Metric;
+  areaId?: string;
+  page: number | null;
+  setPage: (n: number | null) => void;
+}) {
+  const [dataOpen, setDataOpen] = useState(false);
+  const selectedIndex = periods.findIndex((p) => p === selected);
+  const lastPage = Math.max(0, Math.ceil(periods.length / 12) - 1);
+  const currentPage = Math.min(
+    page ?? Math.max(0, Math.floor(selectedIndex / 12)),
+    lastPage,
+  );
+  const shown = periods.slice(currentPage * 12, currentPage * 12 + 12);
+  const getCell = (p: Period) =>
+    areaId ? p.areas.get(`${areaId}\0${metric.id}`) : p.cells.get(metric.key);
+  const data = shown.map((p) => ({
+    period: p.label,
+    value: getCell(p)?.value ?? null,
+    status: getCell(p)?.status,
+  }));
+  return (
+    <div className="mt-4 min-w-0">
+      <p className="text-sm text-zinc-300">
+        {metric.aggregation ? `${metric.aggregation} · ` : ""}
+        {metric.unit || metric.format}
+        {areaId ? " · area values" : ""}. Gaps indicate unavailable values;
+        partial values are labelled in the data table.
+        {selected && shown.some((p) => p.label === selected.label)
+          ? ` Selected period: ${selected.label}.`
+          : ""}
+      </p>
+      {data.some((d) => d.value !== null) ? (
+        <div className="mt-4 h-60 min-w-0 md:h-72">
+          <ResponsiveContainer
+            width="100%"
+            height="100%"
+            initialDimension={{ width: 400, height: 240 }}
+          >
+            <LineChart data={data} margin={{ left: 12, right: 12 }}>
+              <CartesianGrid vertical={false} stroke="var(--color-zinc-700)" />
+              <XAxis
+                dataKey="period"
+                tick={{ fill: "var(--color-zinc-300)", fontSize: 12 }}
+                minTickGap={35}
+                tickFormatter={(value: string) =>
+                  value.length > 14 ? `${value.slice(0, 13)}…` : value
+                }
+              />
+              <YAxis
+                width={70}
+                tick={{ fill: "var(--color-zinc-300)", fontSize: 12 }}
+                tickFormatter={(v) => formatAxisTick(v, metric)}
+              />
+              <Tooltip
+                contentStyle={{
+                  background: "var(--color-zinc-900)",
+                  color: "var(--color-zinc-50)",
+                  border: "1px solid var(--color-zinc-700)",
+                }}
+                formatter={(v, _name, entry) => {
+                  const label = (
+                    entry.payload as { period?: string } | undefined
+                  )?.period;
+                  const period = shown.find((item) => item.label === label);
+                  return period
+                    ? cellText(getCell(period), metric)
+                    : typeof v === "number"
+                      ? formatMetric(v, metric)
+                      : "Unavailable";
+                }}
+              />
+              <ReferenceLine y={0} stroke="var(--color-zinc-500)" />
+              {selected && shown.some((p) => p.label === selected.label) && (
+                <ReferenceLine
+                  x={selected.label}
+                  stroke="var(--color-accent)"
+                />
+              )}
+              <Line
+                type="linear"
+                dataKey="value"
+                name={metric.name}
+                stroke="var(--color-accent)"
+                strokeWidth={3}
+                dot={(props: {
+                  cx?: number;
+                  cy?: number;
+                  payload?: { status?: string; period?: string };
+                }) => (
+                  <circle
+                    key={`${props.cx}-${props.cy}`}
+                    cx={props.cx}
+                    cy={props.cy}
+                    r={props.payload?.period === selected?.label ? 6 : 4}
+                    stroke="var(--color-accent)"
+                    strokeWidth={2}
+                    fill={
+                      props.payload?.status === "partial"
+                        ? "var(--color-zinc-900)"
+                        : "var(--color-accent)"
+                    }
+                  />
+                )}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <p className="my-6">No values recorded on this page.</p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          className={button}
+          disabled={currentPage === 0}
+          onClick={() => setPage(currentPage - 1)}
+        >
+          Earlier
+        </button>
+        <span>
+          Page {currentPage + 1} of {lastPage + 1}
+        </span>
+        <button
+          className={button}
+          disabled={currentPage === lastPage}
+          onClick={() => setPage(currentPage + 1)}
+        >
+          Later
+        </button>
+      </div>
+      <details
+        className="mt-4"
+        onToggle={(event) => setDataOpen(event.currentTarget.open)}
+      >
+        <summary className="cursor-pointer">View chart data</summary>
+        {dataOpen && (
+          <table className="mt-2 w-full text-left">
+            <caption className="sr-only">{metric.name} chart values</caption>
+            <thead>
+              <tr>
+                <th scope="col">Period</th>
+                <th scope="col">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((p) => (
+                <tr key={p.label}>
+                  <th scope="row">{p.label}</th>
+                  <td>{cellText(getCell(p), metric)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </details>
+    </div>
   );
 }
