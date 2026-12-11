@@ -43,6 +43,10 @@ export interface FieldDef {
   unit?: string; // e.g. "kg", "%", "₹/50kg bag"
 }
 
+export interface SourceFieldDef extends FieldDef {
+  totalsAggregation?: "sum" | "average";
+}
+
 export interface CalcFieldDef {
   id: string;
   name: string;
@@ -66,7 +70,7 @@ export interface CropConfig {
   id: string;
   name: string;
   scheduleType: "yearly" | "half-yearly" | "quarterly" | "monthly" | "custom";
-  sourceFields: FieldDef[]; // Data entered per area, per period (e.g. Undried weight, OT)
+  sourceFields: SourceFieldDef[]; // Data entered per area, per period (e.g. Undried weight, OT)
   summaryFields: FieldDef[]; // Data entered once per period (e.g. Avg Price per 50kg bag)
   calculatedFields: CalcFieldDef[]; // Auto-computed via formulas
   constants?: ConstantDef[]; // Named constants usable in formulas

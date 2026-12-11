@@ -28,43 +28,13 @@ import { CropDownloadMenu } from "./components/CropDownloadMenu";
 import { CropDownloadDialog } from "./components/CropDownloadDialog";
 import type { CropExportFormat } from "./lib/export-data";
 
-// --- Types (from AdminView) ---
-interface FieldDef {
-  id: string;
-  name: string;
-  type: "number" | "text";
-  unit?: string;
-}
-
-interface CalcFieldDef {
-  id: string;
-  name: string;
-  formula: string;
-  format: "number" | "currency" | "percentage";
-  unit?: string;
-}
-
-interface AreaDef {
-  id: string;
-  name: string;
-}
-
-interface ConstantDef {
-  id: string;
-  name: string;
-  value: number;
-}
-
-interface CropConfig {
-  id: string;
-  name: string;
-  scheduleType: "yearly" | "half-yearly" | "quarterly" | "monthly" | "custom";
-  sourceFields: FieldDef[];
-  summaryFields: FieldDef[];
-  calculatedFields: CalcFieldDef[];
-  constants?: ConstantDef[];
-  periodOrder?: string[];
-}
+import type {
+  AreaDef,
+  CalcFieldDef,
+  CropConfig,
+  FieldDef,
+  SourceFieldDef,
+} from "./AdminView";
 
 interface CropRecord {
   _id: string;
@@ -109,6 +79,9 @@ const formatNum = (val: number, decimals = 1) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: decimals }).format(
     val,
   );
+
+const usesAverage = (field: SourceFieldDef) =>
+  field.type === "number" && field.totalsAggregation === "average";
 
 function YoYBadge({
   current,
@@ -355,7 +328,7 @@ export function SpreadsheetTab({
   const handleSourceChange = (
     period: string,
     areaId: string,
-    fieldId: string,
+    field: SourceFieldDef,
     value: string,
   ) => {
     setHasUnsavedChanges(true);
@@ -365,17 +338,19 @@ export function SpreadsheetTab({
         summary_data: {},
         notes: "",
       };
-      const areaData = periodData.source_data[areaId] || {};
+      const areaData = { ...periodData.source_data[areaId] };
+      if (value === "" && usesAverage(field)) {
+        delete areaData[field.id];
+      } else {
+        areaData[field.id] = value === "" ? "" : Number(value);
+      }
       return {
         ...prev,
         [period]: {
           ...periodData,
           source_data: {
             ...periodData.source_data,
-            [areaId]: {
-              ...areaData,
-              [fieldId]: value === "" ? "" : Number(value),
-            },
+            [areaId]: areaData,
           },
         },
       };
@@ -576,15 +551,25 @@ export function SpreadsheetTab({
     return evaluateAllCalculatedFields(activeCrop.calculatedFields, ctx);
   };
 
-  // Get SUM of a source field across areas
-  const getSourceFieldTotal = (period: string, fieldId: string) => {
-    const periodData = localData[period];
-    if (!periodData) return 0;
-    let total = 0;
-    for (const aId of areaIds) {
-      total += Number(periodData.source_data?.[aId]?.[fieldId]) || 0;
+  const getSourceFieldAggregate = (period: string, field: SourceFieldDef) => {
+    const average = usesAverage(field);
+    const sourceData = localData[period]?.source_data;
+    let sum = 0;
+    let count = 0;
+    for (const areaId of areaIds) {
+      const value = sourceData?.[areaId]?.[field.id];
+      if (
+        average &&
+        (value == null ||
+          (typeof value === "string" && !value.trim()) ||
+          !Number.isFinite(Number(value)))
+      ) {
+        continue;
+      }
+      sum += Number(value) || 0;
+      count += 1;
     }
-    return total;
+    return average ? (count > 0 ? sum / count : null) : sum;
   };
 
   return (
@@ -850,7 +835,7 @@ export function SpreadsheetTab({
                       className="px-0 py-0 border-r border-zinc-800 align-top bg-zinc-950/20 min-w-[150px] md:min-w-[180px]"
                     >
                       <div className="flex flex-col h-full divide-y divide-zinc-800/50">
-                        {activeCrop.sourceFields.map((f: FieldDef) => {
+                        {activeCrop.sourceFields.map((f) => {
                           const val =
                             Number(
                               localData[period]?.source_data?.[area.id]?.[f.id],
@@ -894,7 +879,7 @@ export function SpreadsheetTab({
                                       handleSourceChange(
                                         period,
                                         area.id,
-                                        f.id,
+                                        f,
                                         e.target.value,
                                       )
                                     }
@@ -929,7 +914,9 @@ export function SpreadsheetTab({
                       Totals
                     </div>
                     <div className="text-xs text-zinc-500 hidden md:block">
-                      Sum across all areas
+                      {activeCrop.sourceFields.some(usesAverage)
+                        ? "Across all areas"
+                        : "Sum across all areas"}
                     </div>
                   </td>
                   {schedulePeriods.map((period: string, pIdx: number) => (
@@ -938,36 +925,43 @@ export function SpreadsheetTab({
                       className="px-0 py-0 border-r border-zinc-800 align-top min-w-[150px] md:min-w-[180px]"
                     >
                       <div className="flex flex-col h-full divide-y divide-zinc-700/50">
-                        {activeCrop.sourceFields.map((f: FieldDef) => {
-                          const total = getSourceFieldTotal(period, f.id);
+                        {activeCrop.sourceFields.map((f) => {
+                          const average = usesAverage(f);
+                          const label = average ? `Avg. ${f.name}` : f.name;
+                          const total = getSourceFieldAggregate(period, f);
                           const prevPeriod =
                             pIdx > 0 ? schedulePeriods[pIdx - 1] : null;
                           const prevTotal = prevPeriod
-                            ? getSourceFieldTotal(prevPeriod, f.id)
-                            : 0;
+                            ? getSourceFieldAggregate(prevPeriod, f)
+                            : null;
                           return (
                             <div
                               key={f.id}
                               className="flex justify-between items-center px-4 py-2 bg-zinc-800/30"
                             >
-                              <span className="text-xs text-zinc-400 w-16 md:w-24 shrink-0 truncate font-medium">
-                                {f.name}
+                              <span
+                                className="text-xs text-zinc-400 w-16 md:w-24 shrink-0 truncate font-medium"
+                                title={label}
+                              >
+                                {label}
                               </span>
                               <div className="flex items-center gap-1">
                                 <span className="w-24 text-right text-zinc-100 font-mono font-bold p-1">
-                                  {formatNum(total, 1)}
-                                  {f.unit && (
+                                  {total === null ? "—" : formatNum(total, 1)}
+                                  {total !== null && f.unit && (
                                     <span className="text-zinc-500 text-xs ml-0.5">
                                       {f.unit}
                                     </span>
                                   )}
                                 </span>
-                                {pIdx > 0 && total > 0 && (
-                                  <YoYBadge
-                                    current={total}
-                                    previous={prevTotal}
-                                  />
-                                )}
+                                {prevTotal !== null &&
+                                  total !== null &&
+                                  (average || total > 0) && (
+                                    <YoYBadge
+                                      current={total}
+                                      previous={prevTotal}
+                                    />
+                                  )}
                               </div>
                             </div>
                           );

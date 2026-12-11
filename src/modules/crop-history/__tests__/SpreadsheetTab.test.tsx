@@ -117,6 +117,89 @@ function renderSpreadsheet() {
 describe("SpreadsheetTab", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("shows averages beside legacy sums and distinguishes blank entries from zero", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ data: [] }))
+      .mockResolvedValueOnce(Response.json({ data: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+    const configuredCrop = {
+      ...crop,
+      sourceFields: [
+        { id: "undried", name: "Undried", type: "number" as const },
+        {
+          id: "ot",
+          name: "OT",
+          type: "number" as const,
+          totalsAggregation: "average" as const,
+        },
+      ],
+    };
+    const values: Record<string, Record<string, number>>[] = [
+      { north: { ot: 40, undried: 100 }, south: { ot: 0, undried: 200 } },
+      { north: { ot: 40, undried: 150 }, south: { undried: 150 } },
+      { north: { undried: 200 }, south: { undried: 100 } },
+    ];
+    const periods = ["2025-26", "2026-27", "2027-28"];
+    render(
+      <SpreadsheetTab
+        activeCrop={configuredCrop}
+        crops={[configuredCrop]}
+        areas={[
+          { id: "north", name: "North" },
+          { id: "south", name: "South" },
+        ]}
+        records={periods.map((period, index) => ({
+          ...records[0],
+          _id: period,
+          payload: {
+            ...records[0].payload,
+            schedule_period: period,
+            source_data: values[index],
+          },
+        }))}
+        schedulePeriods={periods}
+        setActiveCropId={vi.fn()}
+        onReorderPeriods={vi.fn()}
+        onRefresh={vi.fn()}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Lock 2025-26" }),
+      ).toBeEnabled(),
+    );
+    const totals = within(screen.getByText("Totals").closest("tr")!);
+    const [, first, second, third] = totals.getAllByRole("cell");
+    expect(within(first).getByText("300")).toBeInTheDocument();
+    expect(within(first).getByText("Avg. OT")).toBeInTheDocument();
+    expect(within(first).getByText("20")).toBeInTheDocument();
+    expect(within(second).getByText("40")).toBeInTheDocument();
+    expect(within(second).getByText("+100.0%")).toBeInTheDocument();
+    expect(within(third).getByText("—")).toBeInTheDocument();
+    expect(within(third).queryByText(/%/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const northRow = within(screen.getByText("North").closest("tr")!);
+    const inputs = within(northRow.getAllByRole("cell")[1]).getAllByRole(
+      "spinbutton",
+    );
+    fireEvent.change(inputs[1], { target: { value: "" } });
+    expect(within(first).getByText("0")).toBeInTheDocument();
+
+    const periodHeading = within(
+      screen.getByRole("columnheader", { name: /2025-26/ }),
+    );
+    fireEvent.click(periodHeading.getByTitle("Save this period"));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const request = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(request.payload.source_data).toEqual({
+      north: { undried: 100 },
+      south: { ot: 0, undried: 200 },
+    });
+  });
+
   it("confirms both lock changes and keeps a locked period read-only", async () => {
     const fetchMock = vi
       .fn()

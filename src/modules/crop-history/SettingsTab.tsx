@@ -415,25 +415,55 @@ export function SettingsTab({
                   percentage. Each area will have its own value.
                 </p>
                 <div className="flex flex-wrap gap-2 mb-3">
-                  {cropForm.sourceFields.map((f: FieldDef, i: number) => (
-                    <FieldChip
-                      key={i}
-                      field={f}
-                      color="bg-accent/10 border-accent/20 text-accent"
-                      onRemove={() =>
-                        setCropForm({
-                          ...cropForm,
-                          sourceFields: cropForm.sourceFields.filter(
-                            (_: FieldDef, idx: number) => idx !== i,
-                          ),
-                        })
-                      }
-                      onUpdate={(updated) => {
-                        const next = [...cropForm.sourceFields];
-                        next[i] = updated;
-                        setCropForm({ ...cropForm, sourceFields: next });
-                      }}
-                    />
+                  {cropForm.sourceFields.map((field, index) => (
+                    <div
+                      key={index}
+                      className="flex flex-wrap items-center gap-1.5"
+                    >
+                      <FieldChip
+                        field={field}
+                        color="bg-accent/10 border-accent/20 text-accent"
+                        onRemove={() =>
+                          setCropForm({
+                            ...cropForm,
+                            sourceFields: cropForm.sourceFields.filter(
+                              (_, fieldIndex) => fieldIndex !== index,
+                            ),
+                          })
+                        }
+                        onUpdate={(updated) => {
+                          const next = [...cropForm.sourceFields];
+                          next[index] = { ...field, ...updated };
+                          setCropForm({ ...cropForm, sourceFields: next });
+                        }}
+                      />
+                      {field.type === "number" && (
+                        <label className="flex items-center gap-1 text-xs text-zinc-400">
+                          Totals
+                          <select
+                            aria-label={`Totals calculation for ${field.name}`}
+                            value={
+                              field.totalsAggregation === "average"
+                                ? "average"
+                                : "sum"
+                            }
+                            onChange={(event) => {
+                              const totalsAggregation =
+                                event.currentTarget.value === "average"
+                                  ? "average"
+                                  : "sum";
+                              const next = [...cropForm.sourceFields];
+                              next[index] = { ...field, totalsAggregation };
+                              setCropForm({ ...cropForm, sourceFields: next });
+                            }}
+                            className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-100"
+                          >
+                            <option value="sum">Sum</option>
+                            <option value="average">Average</option>
+                          </select>
+                        </label>
+                      )}
+                    </div>
                   ))}
                 </div>
                 <FieldAddForm
@@ -905,6 +935,7 @@ export function SettingsTab({
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleEditCrop(crop)}
+                    aria-label={`Edit ${crop.name}`}
                     className="p-2 text-zinc-400 hover:bg-zinc-800 rounded-lg hover:text-zinc-200"
                   >
                     <Edit3 className="w-4 h-4" />
