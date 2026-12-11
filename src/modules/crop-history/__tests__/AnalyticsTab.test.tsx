@@ -8,7 +8,11 @@ vi.mock("recharts", () => {
     <div>{children}</div>
   );
   return {
+    Area: Component,
     CartesianGrid: Component,
+    ComposedChart: ({ children }: { children?: React.ReactNode }) => (
+      <svg>{children}</svg>
+    ),
     Line: Component,
     LineChart: Component,
     ReferenceLine: Component,
@@ -286,4 +290,25 @@ it("keeps signed area bars finite for extreme recorded values", () => {
   expect(bars.some((bar) => bar.getAttribute("style")?.includes("50%"))).toBe(
     true,
   );
+});
+
+it("keeps partial coverage separate from the headline value", () => {
+  const latest: CropRecord = {
+    _id: "2026",
+    created_at: "",
+    payload: {
+      crop_id: "coffee",
+      schedule_period: "2026",
+      source_data: { a: { weight: 2159 } },
+      summary_data: { price: 70 },
+    },
+  };
+  render(<AnalyticsTab {...props} records={[props.records[0], latest]} />);
+  const card = screen.getByRole("heading", { name: "Recorded Weight (Total)" })
+    .parentElement?.parentElement?.parentElement;
+  expect(card).toBeDefined();
+  expect(within(card as HTMLElement).getByText("2,159 kg")).toBeDefined();
+  expect(
+    within(card as HTMLElement).getByText("1 of 2 areas recorded"),
+  ).toBeDefined();
 });

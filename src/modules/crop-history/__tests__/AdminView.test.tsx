@@ -28,7 +28,11 @@ vi.mock("recharts", () => {
     <div>{children}</div>
   );
   return {
+    Area: Component,
     CartesianGrid: Component,
+    ComposedChart: ({ children }: { children?: React.ReactNode }) => (
+      <svg>{children}</svg>
+    ),
     Line: Component,
     LineChart: Component,
     ReferenceLine: Component,
