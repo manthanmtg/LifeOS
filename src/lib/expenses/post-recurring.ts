@@ -6,7 +6,11 @@ import {
   ExpenseSchema,
   ExpenseScheduleSchema,
 } from "@/lib/schemas";
-import type { ScheduleDocument } from "./schedules";
+import {
+  migrateScheduleCategory,
+  scheduleCategories,
+  type ScheduleDocument,
+} from "./schedules";
 import type { ContentDocument } from "@/lib/types";
 import { computeDuePeriods } from "@/modules/expenses/lib/recurring";
 
@@ -14,13 +18,16 @@ export async function postRecurringExpenses(db: Db, now = new Date()) {
   const content = db.collection<ContentDocument>("content");
   const result = { created: 0, skipped: 0, failed: 0 };
   const schedules = db.collection<ScheduleDocument>("content");
+  const categories = await scheduleCategories(db);
   const templates = schedules.find({
     module_type: EXPENSE_SCHEDULE_TYPE,
     "payload.active": true,
   });
 
-  for await (const doc of templates) {
+  for await (const original of templates) {
     try {
+      const doc = await migrateScheduleCategory(db, original, categories);
+      if (!doc) continue;
       const template = ExpenseScheduleSchema.parse(doc.payload);
       let batch = doc.pending_post;
       if (!batch) {
@@ -129,7 +136,7 @@ export async function postRecurringExpenses(db: Db, now = new Date()) {
       result.failed += 1;
       console.error(
         "Recurring expense posting failed for template",
-        String(doc._id),
+        String(original._id),
       );
     }
   }

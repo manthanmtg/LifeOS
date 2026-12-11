@@ -7,12 +7,70 @@ import {
   ExpenseScheduleSchema,
 } from "@/lib/schemas";
 import type { ContentDocument } from "@/lib/types";
+import type { ExpenseSettings } from "@/modules/expenses/components/types";
+import {
+  canonicalExpenseCategory,
+  canonicalExpenseSubcategory,
+  normalizeExpenseSettings,
+} from "@/modules/expenses/lib/settings-migration";
 
 export type ScheduleInput = z.output<typeof ExpenseScheduleInputSchema>;
 export type SchedulePayload = z.output<typeof ExpenseScheduleSchema>;
 export type ScheduleDocument = ContentDocument<SchedulePayload> & {
   pending_post?: z.output<typeof ExpensePostingBatchSchema>;
 };
+
+export async function scheduleCategories(db: Db) {
+  const config = await db
+    .collection<{
+      _id: string;
+      expenseSettings?: Partial<ExpenseSettings>;
+    }>("system")
+    .findOne({ _id: "global" });
+  return normalizeExpenseSettings(config?.expenseSettings).categories;
+}
+
+/** Migrate only unchanged schedules with no reserved posting batch. */
+export async function migrateScheduleCategory(
+  db: Db,
+  doc: ScheduleDocument,
+  categories: ExpenseSettings["categories"],
+) {
+  if (doc.pending_post) return doc;
+  const category = canonicalExpenseCategory(doc.payload.category, categories);
+  const subcategory = canonicalExpenseSubcategory(
+    doc.payload.category,
+    doc.payload.subcategory,
+    categories,
+  );
+  if (
+    category === doc.payload.category &&
+    subcategory === (doc.payload.subcategory ?? "")
+  )
+    return doc;
+  const updatedAt = new Date(
+    Math.max(Date.now(), Date.parse(doc.updated_at) + 1),
+  ).toISOString();
+  const set: Record<string, string> = {
+    "payload.category": category,
+    updated_at: updatedAt,
+  };
+  if (doc.payload.subcategory) set["payload.subcategory"] = subcategory;
+  return (
+    (await db
+      .collection<ScheduleDocument>("content")
+      .findOneAndUpdate(
+        {
+          _id: doc._id,
+          module_type: EXPENSE_SCHEDULE_TYPE,
+          updated_at: doc.updated_at,
+          pending_post: { $exists: false },
+        },
+        { $set: set },
+        { returnDocument: "after" },
+      )) ?? null
+  );
+}
 
 function scheduleRecord(doc: ScheduleDocument) {
   const { billing_day, ...input } = doc.payload;
@@ -26,12 +84,26 @@ function scheduleRecord(doc: ScheduleDocument) {
 }
 
 export async function listExpenseSchedules(db: Db) {
+  const categories = await scheduleCategories(db);
   const docs = await db
     .collection<ScheduleDocument>("content")
     .find({ module_type: EXPENSE_SCHEDULE_TYPE })
     .sort({ "payload.next_date": 1, _id: 1 })
     .toArray();
-  return docs.map(scheduleRecord);
+  const migrated = await Promise.all(
+    docs.map(async (doc) => {
+      const updated = await migrateScheduleCategory(db, doc, categories);
+      return (
+        updated ??
+        (await db
+          .collection<ScheduleDocument>("content")
+          .findOne({ _id: doc._id, module_type: EXPENSE_SCHEDULE_TYPE }))
+      );
+    }),
+  );
+  return migrated
+    .filter((doc): doc is ScheduleDocument => doc !== null)
+    .map(scheduleRecord);
 }
 
 export type ExpenseScheduleRecord = ReturnType<typeof scheduleRecord>;

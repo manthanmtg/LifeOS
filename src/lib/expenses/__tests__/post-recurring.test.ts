@@ -7,7 +7,8 @@ import {
   ExpenseScheduleInputSchema,
 } from "@/lib/schemas";
 import { matches } from "@/lib/cli/__tests__/mongo-mock";
-import type { ScheduleDocument } from "../schedules";
+import { migrateScheduleCategory, type ScheduleDocument } from "../schedules";
+import { DEFAULT_CATEGORIES } from "@/modules/expenses/components/types";
 import { postRecurringExpenses } from "../post-recurring";
 
 const input: z.input<typeof ExpenseScheduleInputSchema> = {
@@ -62,6 +63,17 @@ function fixture(overrides: Partial<typeof input> = {}) {
     async findOne(filter: Record<string, unknown>) {
       return matches(filter, doc) ? doc : null;
     },
+    async findOneAndUpdate(
+      filter: Record<string, unknown>,
+      update: { $set: Record<string, string> },
+    ) {
+      if (!matches(filter, doc)) return null;
+      doc.payload.category = update.$set["payload.category"];
+      if (update.$set["payload.subcategory"])
+        doc.payload.subcategory = update.$set["payload.subcategory"];
+      doc.updated_at = update.$set.updated_at;
+      return { ...doc, payload: { ...doc.payload } };
+    },
     updateOne,
   };
   return {
@@ -74,6 +86,55 @@ function fixture(overrides: Partial<typeof input> = {}) {
 }
 
 describe("native expense schedules", () => {
+  it("preserves explicitly configured custom labels and reserved batches", async () => {
+    const { db, doc } = fixture({
+      category: "Tech/Recurring",
+      subcategory: "Domains & Hosting",
+    });
+    const custom = [
+      ...DEFAULT_CATEGORIES,
+      { name: "Tech/Recurring", subcategories: ["Domains & Hosting"] },
+    ];
+    expect(await migrateScheduleCategory(db, doc, custom)).toBe(doc);
+    doc.pending_post = {
+      id: "pending",
+      dates: [],
+      next_date: "2026-02-28",
+      skipped: 0,
+    };
+    expect(await migrateScheduleCategory(db, doc, DEFAULT_CATEGORIES)).toBe(
+      doc,
+    );
+    expect(doc.payload.category).toBe("Tech/Recurring");
+  });
+
+  it("does not overwrite a concurrently edited schedule", async () => {
+    const { db, doc } = fixture({
+      category: "Tech/Recurring",
+      subcategory: "Domains & Hosting",
+    });
+    const stale = { ...doc, payload: { ...doc.payload } };
+    doc.updated_at = "2026-01-02T00:00:00.000Z";
+    expect(
+      await migrateScheduleCategory(db, stale, DEFAULT_CATEGORIES),
+    ).toBeNull();
+    expect(doc.payload.category).toBe("Tech/Recurring");
+  });
+  it("migrates legacy schedule categories before posting", async () => {
+    const { db, doc, posted } = fixture({
+      category: "Tech/Recurring",
+      subcategory: "Domains & Hosting",
+    });
+    await postRecurringExpenses(db, new Date("2026-03-31T12:00:00Z"));
+    expect(doc.payload.category).toBe("Subscriptions");
+    expect(doc.payload.subcategory).toBe("Cloud & Hosting");
+    expect([...posted.values()].length).toBeGreaterThan(0);
+    for (const row of posted.values())
+      expect(row.payload).toMatchObject({
+        category: "Subscriptions",
+        subcategory: "Cloud & Hosting",
+      });
+  });
   it("rejects impossible dates, invalid amounts, and client-supplied billing days", () => {
     expect(ExpenseScheduleInputSchema.safeParse(input).success).toBe(true);
     expect(
