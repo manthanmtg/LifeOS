@@ -78,52 +78,39 @@ export default function LedgerDashboard({
       </div>
 
       {/* Stat strip */}
-      <div
-        className={cn(
-          "grid divide-x divide-zinc-800",
-          trackIncome ? "grid-cols-3" : "grid-cols-2",
-          "pb-4",
-          rule,
-        )}
-      >
-        {[
-          ...(trackIncome
-            ? ([
-                {
-                  name: "Income",
-                  value: `+${sym}${fmt(stats.income)}`,
-                  tone: "text-success",
-                },
-              ] as const)
-            : []),
-          {
-            name: "Spent",
-            value: `${sym}${fmt(stats.expense)}`,
-            tone: "text-zinc-50",
-          },
-          ...(trackIncome
-            ? ([
-                {
-                  name: "Net",
-                  value: `${stats.net >= 0 ? "+" : "−"}${sym}${fmt(Math.abs(stats.net))}`,
-                  tone: stats.net >= 0 ? "text-success" : "text-danger",
-                },
-              ] as const)
-            : []),
-        ].map((col) => (
-          <div key={col.name} className="first:pr-4 px-4 first:pl-0 last:pr-0">
-            <p className={label}>{col.name}</p>
-            <p
-              className={cn(
-                "text-lg font-black tabular-nums tracking-tight",
-                col.tone,
-              )}
+      {trackIncome && (
+        <div
+          className={cn("grid grid-cols-2 divide-x divide-zinc-800 pb-4", rule)}
+        >
+          {[
+            {
+              name: "Income",
+              value: `+${sym}${fmt(stats.income)}`,
+              tone: "text-success",
+            },
+            {
+              name: "Net",
+              value: `${stats.net >= 0 ? "+" : "−"}${sym}${fmt(Math.abs(stats.net))}`,
+              tone: stats.net >= 0 ? "text-success" : "text-danger",
+            },
+          ].map((col) => (
+            <div
+              key={col.name}
+              className="first:pr-4 px-4 first:pl-0 last:pr-0"
             >
-              {col.value}
-            </p>
-          </div>
-        ))}
-      </div>
+              <p className={label}>{col.name}</p>
+              <p
+                className={cn(
+                  "text-lg font-black tabular-nums tracking-tight",
+                  col.tone,
+                )}
+              >
+                {col.value}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       <QuickAddBar
         settings={settings}
