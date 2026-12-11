@@ -4,6 +4,12 @@ import {
   getCropPeriodLock,
   setCropPeriodLock,
 } from "@/lib/crop-history-locks";
+import {
+  CropIdConflictError,
+  CropNotFoundError,
+  CropRenameInputSchema,
+  renameCrop,
+} from "@/lib/crop-history-rename";
 import { CliErrors, zodDetails } from "../errors";
 import { CropHistorySchema } from "@/lib/schemas";
 import {
@@ -32,6 +38,8 @@ export const CropHistoryUpdateInputSchema =
       (value) => Object.keys(value).length > 0,
       "Provide at least one field to update.",
     );
+
+export { CropRenameInputSchema as CropHistoryRenameInputSchema };
 
 function parsePeriod(input: unknown) {
   const parsed = CropPeriodSchema.safeParse(input);
@@ -71,6 +79,24 @@ export function createCropHistoryAdapter() {
     },
     "lock-period": (ctx: ContentActionContext) => changeLock(ctx, true),
     "unlock-period": (ctx: ContentActionContext) => changeLock(ctx, false),
+    async "rename-crop"(ctx: ContentActionContext) {
+      const parsed = CropRenameInputSchema.safeParse(ctx.body?.input);
+      if (!parsed.success) {
+        throw CliErrors.validationFailed(
+          "Provide the current crop_id plus the new_crop_id and/or name to set.",
+          zodDetails(parsed.error),
+        );
+      }
+      try {
+        return { data: await renameCrop(ctx.db, parsed.data) };
+      } catch (error) {
+        if (error instanceof CropNotFoundError)
+          throw CliErrors.recordNotFound("crop-history", error.message);
+        if (error instanceof CropIdConflictError)
+          throw CliErrors.conflict(error.message);
+        throw error;
+      }
+    },
     async list(ctx: ContentActionContext) {
       const limit = parseLimit(ctx.query.get("limit"));
       const filters = parseDeclaredFilters(ctx.query, [

@@ -49,6 +49,7 @@ import {
 } from "./adapters/compass";
 import {
   CropHistoryCreateInputSchema,
+  CropHistoryRenameInputSchema,
   CropHistoryUpdateInputSchema,
 } from "./adapters/crop-history";
 import {
@@ -1632,6 +1633,28 @@ const cropHistoryResource: CliResourceDescriptor = {
         ],
       }),
     ),
+    {
+      name: "rename-crop",
+      verb: "run",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      requiresConfirmation: true,
+      inputSchema: toJsonSchemaSafe(CropHistoryRenameInputSchema),
+      examples: [
+        {
+          title: "Rename a crop id and its display name",
+          command:
+            'lifeos run crop-history rename-crop --crop-id pepper --new-crop-id areca --name "Areca" --yes',
+        },
+        {
+          title: "Change only the display name",
+          command:
+            'lifeos run crop-history rename-crop --crop-id areca --name "Areca Plantation" --yes',
+        },
+      ],
+    },
 
     {
       name: "list",

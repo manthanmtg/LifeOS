@@ -313,6 +313,15 @@ A browser or CLI lock applies to the same crop and exact period. Locked periods
 reject record creation, update, deletion, and moves into or out of the period
 with HTTP 409 (`CONFLICT` for CLI calls). Reads are unaffected.
 
+The `rename-crop` POST action renames a configured crop: `crop_id` identifies
+the crop to change, and `new_crop_id` and/or `name` carry the new stable id
+and/or display name (typed flags `--crop-id`, `--new-crop-id`, `--name`).
+Changing `new_crop_id` migrates every record and period lock to the new id, so
+history stays attached — the response reports `crop_id`, `previous_crop_id`,
+`name`, `records_updated`, `locks_updated`, `id_changed`, and `name_changed`.
+Unknown `crop_id` values return 404 (`RECORD_NOT_FOUND`) and ids owned by
+another configured crop return 409 (`CONFLICT`).
+
 ### Portfolio, Recurring Expenses, Expense Spaces, EMI Tracker, Lending, Calculators
 
 - `portfolio` (`portfolio_profile`): CRUD (`available_for_hire`, `search` filters) plus idempotent `initialize`.

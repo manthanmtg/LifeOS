@@ -369,7 +369,7 @@ Named actions:
 
 ### Crop History
 
-`crop-history` (`crop_history`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--crop-id`, `--schedule-period`, `--notes`) or `--input FILE|-` (use `--input` to supply `source_data` and `summary_data` maps):
+`crop-history` (`crop_history`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--crop-id`, `--new-crop-id`, `--name`, `--schedule-period`, `--notes`) or `--input FILE|-` (use `--input` to supply `source_data` and `summary_data` maps):
 
 - `list` filters: `crop_id` (exact match), `schedule_period` (exact match), and `search` (case-insensitive substring across `crop_id`, `schedule_period`, and `notes`).
 
@@ -386,3 +386,20 @@ lifeos run crop-history unlock-period --input period.json
 Both changes prompt for confirmation. Pass `--yes` when scripting. In the TUI,
 select a Crop History record and open the actions menu to check or change its
 period lock.
+
+#### Renaming a crop (display name and/or crop id)
+
+The spreadsheet shows crops by display name, while records store a stable
+`crop_id` — they can differ (e.g. "Areca" with `crop_id: pepper`). `rename-crop`
+changes either, and changing the id migrates existing records and period locks
+so nothing is orphaned:
+
+```sh
+lifeos run crop-history rename-crop --crop-id pepper --new-crop-id areca --name "Areca" --yes
+lifeos run crop-history rename-crop --crop-id areca --name "Areca Plantation" --yes
+```
+
+The response reports `crop_id`, `previous_crop_id`, `name`,
+`records_updated`, `locks_updated`, `id_changed`, and `name_changed`. This is
+also the supported way to fix a confusing label↔id mismatch from the CLI; the
+same capability lives in the admin UI under Crop History → Settings.

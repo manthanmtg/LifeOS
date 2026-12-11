@@ -226,6 +226,8 @@ MAINTENANCE_FLAGS: dict[str, tuple[str, str]] = {
 
 CROP_HISTORY_FLAGS: dict[str, tuple[str, str]] = {
     "--crop-id": ("crop_id", "string"),
+    "--new-crop-id": ("new_crop_id", "string"),
+    "--name": ("name", "string"),
     "--schedule-period": ("schedule_period", "string"),
     "--notes": ("notes", "string"),
 }

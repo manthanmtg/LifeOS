@@ -29,6 +29,25 @@ function getPath(doc: Doc, path: string): any {
   return path.split(".").reduce<any>((value, key) => value?.[key], doc);
 }
 
+function setPath(doc: Doc, path: string, value: any): void {
+  const keys = path.split(".");
+  let current = doc;
+  for (const key of keys.slice(0, -1)) {
+    if (typeof current[key] !== "object" || current[key] === null) {
+      current[key] = {};
+    }
+    current = current[key];
+  }
+  current[keys[keys.length - 1]] = cloneDoc(value);
+}
+
+/** Apply a `$set` document, expanding dotted keys into nested paths. */
+function applySet(doc: Doc, update: { $set?: Doc }): void {
+  for (const [key, value] of Object.entries(update.$set ?? {})) {
+    setPath(doc, key, value);
+  }
+}
+
 function normalize(value: any): any {
   if (value instanceof ObjectId) return value.toHexString();
   if (value instanceof Date) return value.toISOString();
@@ -157,7 +176,10 @@ export class MockCollection {
   ): Promise<Doc | null> {
     const index = this.docs.findIndex((doc) => matches(query, doc));
     if (index === -1) return null;
-    this.docs[index] = { ...this.docs[index], ...(update.$set ?? {}) };
+    // Copy-on-write: callers holding a previously fetched document keep its
+    // snapshot, matching real Mongo behavior.
+    this.docs[index] = cloneDoc(this.docs[index]);
+    applySet(this.docs[index], update);
     return cloneDoc(this.docs[index]);
   }
 
@@ -171,14 +193,39 @@ export class MockCollection {
   async updateOne(
     query: Doc,
     update: { $set?: Doc },
+    options: { upsert?: boolean } = {},
   ): Promise<{ matchedCount: number; modifiedCount: number }> {
-    for (const doc of this.docs) {
-      if (matches(query, doc)) {
-        Object.assign(doc, update.$set ?? {});
+    for (let i = 0; i < this.docs.length; i++) {
+      if (matches(query, this.docs[i])) {
+        // Copy-on-write keeps earlier fetched snapshots intact.
+        this.docs[i] = cloneDoc(this.docs[i]);
+        applySet(this.docs[i], update);
         return { matchedCount: 1, modifiedCount: 1 };
       }
     }
+    if (options.upsert) {
+      const seed = query._id !== undefined ? { _id: query._id } : {};
+      await this.insertOne({ ...seed, ...(update.$set ?? {}) });
+      return { matchedCount: 0, modifiedCount: 1 };
+    }
     return { matchedCount: 0, modifiedCount: 0 };
+  }
+
+  async updateMany(
+    query: Doc,
+    update: { $set?: Doc },
+  ): Promise<{ matchedCount: number; modifiedCount: number }> {
+    let matched = 0;
+    let modified = 0;
+    for (let i = 0; i < this.docs.length; i++) {
+      if (matches(query, this.docs[i])) {
+        matched += 1;
+        this.docs[i] = cloneDoc(this.docs[i]);
+        applySet(this.docs[i], update);
+        modified += 1;
+      }
+    }
+    return { matchedCount: matched, modifiedCount: modified };
   }
 
   async insertMany(docs: Doc[]) {

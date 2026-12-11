@@ -46,6 +46,8 @@ export function SettingsTab({
     constants: [],
     analyticsConfig: {},
   });
+  // Id of the crop being edited, before any user edits ("" when creating).
+  const [editingOriginalId, setEditingOriginalId] = useState("");
   const [newConstName, setNewConstName] = useState("");
   const [newConstValue, setNewConstValue] = useState("");
 
@@ -124,21 +126,54 @@ export function SettingsTab({
     });
   };
 
-  const handleSaveCrop = () => {
+  const handleSaveCrop = async () => {
     if (!cropForm.name) return;
-    const newId =
-      cropForm.id || cropForm.name.toLowerCase().replace(/[^a-z0-9]/g, "_");
-    const existingIndex = (settings.crops || []).findIndex(
-      (c: CropConfig) => c.id === newId,
-    );
+    const name = cropForm.name.trim();
+    const originalId = editingOriginalId;
+    const editingExisting =
+      !!originalId && !!(settings.crops || []).find((c) => c.id === originalId);
+    const targetId =
+      cropForm.id.trim() || name.toLowerCase().replace(/[^a-z0-9]/g, "_");
+    const cropData = { ...cropForm, id: targetId, name };
+
+    // Changing the id of an existing crop must migrate its records and period
+    // locks on the server first; records join on payload.crop_id, so a plain
+    // settings edit would orphan all history.
+    if (editingExisting && targetId !== originalId) {
+      try {
+        const response = await fetch("/api/crop-history/rename-crop", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            crop_id: originalId,
+            new_crop_id: targetId,
+            name,
+          }),
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+          showToast(
+            (result && result.error) || "Failed to rename crop",
+            "error",
+          );
+          return;
+        }
+      } catch {
+        showToast("Failed to rename crop", "error");
+        return;
+      }
+    }
+
     const newCrops = [...(settings.crops || [])];
-    const cropData = { ...cropForm, id: newId };
+    const existingIndex = newCrops.findIndex(
+      (c) => c.id === (editingExisting ? originalId : targetId),
+    );
     if (existingIndex >= 0) {
       newCrops[existingIndex] = cropData;
     } else {
       newCrops.push(cropData);
     }
-    updateSettings({ crops: newCrops });
+    await updateSettings({ crops: newCrops });
     setIsEditingCrop(false);
     setCropForm({
       id: "",
@@ -150,6 +185,7 @@ export function SettingsTab({
       constants: [],
       analyticsConfig: {},
     });
+    setEditingOriginalId("");
     resetNewFields();
     showToast(existingIndex >= 0 ? "Crop type updated" : "Crop type created");
   };
@@ -172,6 +208,7 @@ export function SettingsTab({
 
   const handleEditCrop = (crop: CropConfig) => {
     setCropForm(crop);
+    setEditingOriginalId(crop.id);
     resetNewFields();
     setIsEditingCrop(true);
   };
@@ -323,6 +360,7 @@ export function SettingsTab({
                 constants: [],
                 analyticsConfig: {},
               });
+              setEditingOriginalId("");
               resetNewFields();
               setIsEditingCrop(true);
             }}
@@ -355,16 +393,22 @@ export function SettingsTab({
                 <input
                   value={cropForm.name}
                   onChange={(e) => {
-                    const newName = e.target.value;
-                    const isNew = !settings.crops.find(
-                      (c) => c.id === cropForm.id,
-                    );
-                    setCropForm({
-                      ...cropForm,
-                      name: newName,
-                      id: isNew
-                        ? newName.toLowerCase().replace(/[^a-z0-9]/g, "_")
-                        : cropForm.id,
+                    const nextName = e.target.value;
+                    setCropForm((prev) => {
+                      const slug = nextName
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]/g, "_");
+                      // Keep any manually-set id; auto-generate while the id
+                      // is empty or still matches the slug of the old name.
+                      const wasAuto =
+                        !prev.id ||
+                        prev.id ===
+                          prev.name.toLowerCase().replace(/[^a-z0-9]/g, "_");
+                      return {
+                        ...prev,
+                        name: nextName,
+                        id: wasAuto ? slug : prev.id,
+                      };
                     });
                   }}
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2.5 text-sm text-zinc-100"
@@ -396,6 +440,28 @@ export function SettingsTab({
                   <option value="monthly">Monthly</option>
                   <option value="custom">Custom</option>
                 </select>
+              </div>
+              <div className="col-span-2">
+                <label className="text-xs text-zinc-500 block mb-1">
+                  Crop ID{" "}
+                  <span className="text-zinc-600">
+                    (used by records and the CLI; editing it on an existing crop
+                    migrates existing history)
+                  </span>
+                </label>
+                <input
+                  value={cropForm.id}
+                  onChange={(e) =>
+                    setCropForm({
+                      ...cropForm,
+                      id: e.target.value
+                        .toLowerCase()
+                        .replace(/[^a-z0-9_]/g, "_"),
+                    })
+                  }
+                  className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2.5 text-sm text-zinc-100 font-mono"
+                  placeholder="e.g. areca"
+                />
               </div>
             </div>
 
@@ -928,9 +994,14 @@ export function SettingsTab({
                   <h3 className="text-zinc-100 font-semibold text-lg">
                     {crop.name}
                   </h3>
-                  <span className="text-xs text-zinc-500 bg-zinc-800 px-2 py-0.5 rounded-full mt-1 inline-block">
-                    {crop.scheduleType}
-                  </span>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    <span className="text-xs text-zinc-500 bg-zinc-800 px-2 py-0.5 rounded-full">
+                      {crop.scheduleType}
+                    </span>
+                    <span className="text-xs text-zinc-500 font-mono">
+                      id: {crop.id}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <button

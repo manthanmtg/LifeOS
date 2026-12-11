@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CropConfig } from "../AdminView";
 import { SettingsTab } from "../SettingsTab";
@@ -69,4 +69,92 @@ it("saves Average for the chosen source field without changing field IDs", () =>
       },
     ],
   });
+});
+
+it("migrates records via the rename API when the crop id changes", async () => {
+  const crop: CropConfig = {
+    id: "pepper",
+    name: "Areca",
+    scheduleType: "yearly",
+    sourceFields: [],
+    summaryFields: [],
+    calculatedFields: [],
+  };
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(JSON.stringify({ success: true, data: {} }), {
+      status: 200,
+    }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const updateSettings = vi.fn().mockResolvedValue(true);
+  render(
+    <SettingsTab
+      settings={{ crops: [crop], sources: [] }}
+      updateSettings={updateSettings}
+      saving={false}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Edit Areca" }));
+  fireEvent.change(screen.getByPlaceholderText("e.g. areca"), {
+    target: { value: "areca" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save Crop Type" }));
+
+  await waitFor(() => {
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/crop-history/rename-crop",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+    crop_id: "pepper",
+    new_crop_id: "areca",
+    name: "Areca",
+  });
+  await waitFor(() => {
+    expect(updateSettings).toHaveBeenCalledWith({
+      crops: [{ ...crop, id: "areca" }],
+    });
+  });
+  vi.unstubAllGlobals();
+});
+
+it("keeps the form open and skips settings when the rename API rejects", async () => {
+  const crop: CropConfig = {
+    id: "pepper",
+    name: "Areca",
+    scheduleType: "yearly",
+    sourceFields: [],
+    summaryFields: [],
+    calculatedFields: [],
+  };
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        success: false,
+        error: 'A crop with crop_id "areca" already exists.',
+      }),
+      { status: 409 },
+    ),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const updateSettings = vi.fn().mockResolvedValue(true);
+  render(
+    <SettingsTab
+      settings={{ crops: [crop], sources: [] }}
+      updateSettings={updateSettings}
+      saving={false}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Edit Areca" }));
+  fireEvent.change(screen.getByPlaceholderText("e.g. areca"), {
+    target: { value: "areca" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save Crop Type" }));
+
+  expect(await screen.findByText(/already exists/i)).toBeInTheDocument();
+  expect(updateSettings).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
 });

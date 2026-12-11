@@ -442,6 +442,15 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("edit crop record", "update crop notes"),
     ),
     FuzzyCommand(
+        'lifeos run crop-history rename-crop --crop-id <CROP_ID> --new-crop-id <NEW_CROP_ID> --name "<TEXT>" --yes',
+        (
+            "rename crop",
+            "change crop name",
+            "rename crop id",
+            "fix crop label",
+        ),
+    ),
+    FuzzyCommand(
         "lifeos list recurring-expenses",
         ("subscriptions", "recurring bills", "monthly charges"),
     ),
