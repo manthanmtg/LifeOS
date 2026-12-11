@@ -151,17 +151,24 @@ export default function ItemSection({
                   <button
                     type="button"
                     aria-label={`${item.purchased ? "Unmark" : "Mark"} ${item.name}`}
+                    aria-pressed={item.purchased}
                     onClick={() => onToggleItem(listId, item.id)}
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       purchased
                         ? "border-success bg-success text-zinc-950"
                         : "border-zinc-700 hover:border-accent"
                     }`}
                   >
                     {purchased ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <CheckCircle2
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5"
+                      />
                     ) : (
-                      <span className="h-2.5 w-2.5 rounded-sm bg-accent/20 opacity-0 transition-opacity group-hover:opacity-100" />
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 rounded-sm bg-accent/20 opacity-0 transition-opacity group-hover:opacity-100"
+                      />
                     )}
                   </button>
 
@@ -186,9 +193,9 @@ export default function ItemSection({
                     type="button"
                     aria-label={`Delete ${item.name}`}
                     onClick={() => onDeleteItem(listId, item.id)}
-                    className="rounded-lg p-1.5 text-zinc-600 opacity-0 transition-all hover:text-danger group-hover:opacity-100"
+                    className="rounded-lg p-1.5 text-zinc-600 opacity-0 transition-all hover:text-danger focus:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent group-hover:opacity-100"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X aria-hidden="true" className="h-3.5 w-3.5" />
                   </button>
                 </motion.div>
               ))}

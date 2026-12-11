@@ -66,10 +66,10 @@ export default function ShoppingListDetailView({
           <button
             type="button"
             onClick={onBack}
-            className="rounded-xl border border-zinc-800 bg-zinc-950 p-2 text-zinc-400 transition-colors hover:text-zinc-200"
+            className="rounded-xl border border-zinc-800 bg-zinc-950 p-2 text-zinc-400 transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             aria-label="Back to shopping lists"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
           </button>
 
           <div>
@@ -87,41 +87,45 @@ export default function ShoppingListDetailView({
             type="button"
             onClick={() => onToggleComplete(list)}
             className={cn(
-              "inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors",
+              "inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
               list.payload.is_completed
                 ? "border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
                 : "border-success/20 bg-success/10 text-success hover:bg-success/20",
             )}
           >
-            <CheckCircle2 className="h-4 w-4" />
+            <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
             {list.payload.is_completed ? "Restore" : "Done"}
           </button>
 
           <button
             type="button"
             onClick={() => onDuplicate(list)}
-            className="rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 text-zinc-400 transition-colors hover:text-accent"
+            className="rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 text-zinc-400 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             aria-label="Duplicate list"
           >
-            <Copy className="h-4 w-4" />
+            <Copy aria-hidden="true" className="h-4 w-4" />
           </button>
 
           <button
             type="button"
             onClick={() => onDelete(list._id)}
-            className="rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 text-zinc-400 transition-colors hover:text-danger"
+            className="rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 text-zinc-400 transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             aria-label="Delete list"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
       </div>
 
       {!list.payload.is_completed ? (
         <form onSubmit={handleAddItemSubmit} className="group relative">
-          <Plus className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500 transition-colors group-focus-within:text-accent" />
+          <Plus
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500 transition-colors group-focus-within:text-accent"
+          />
           <input
             type="text"
+            aria-label="Add item to shopping list"
             value={quickAddItem}
             onChange={(event) => setQuickAddItem(event.target.value)}
             placeholder="Add item... try: Milk 2 ltr"
@@ -131,7 +135,7 @@ export default function ShoppingListDetailView({
           {quickAddItem.trim() ? (
             <div className="mt-3 flex items-center gap-3 rounded-2xl border border-accent/20 bg-accent/5 p-3 text-xs animate-in zoom-in-95 duration-200">
               <div className="rounded-xl border border-accent/20 bg-zinc-950 p-2 text-accent">
-                <Sparkles className="h-4 w-4" />
+                <Sparkles aria-hidden="true" className="h-4 w-4" />
               </div>
               <div className="flex-1">
                 <p className="font-medium text-zinc-400">Smart Preview</p>

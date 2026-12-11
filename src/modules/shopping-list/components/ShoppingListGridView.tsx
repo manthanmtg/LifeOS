@@ -50,6 +50,7 @@ export default function ShoppingListGridView({
           className="group relative lg:col-span-2"
         >
           <Plus
+            aria-hidden="true"
             className={cn(
               "pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500 transition-colors",
               isSaving
@@ -59,6 +60,7 @@ export default function ShoppingListGridView({
           />
           <input
             type="text"
+            aria-label="Create a new shopping list"
             value={newListTitle}
             onChange={(event) => setNewListTitle(event.target.value)}
             placeholder="Create a new shopping list..."
@@ -68,22 +70,26 @@ export default function ShoppingListGridView({
         </form>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+          />
           <input
             type="text"
+            aria-label="Search shopping lists"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search lists..."
-            className="w-full rounded-2xl border border-zinc-800 bg-zinc-900 py-4 pl-11 pr-10 text-sm text-zinc-50 outline-none transition-colors placeholder:text-zinc-600 focus:border-zinc-700"
+            className="w-full rounded-2xl border border-zinc-800 bg-zinc-900 py-4 pl-11 pr-10 text-sm text-zinc-50 outline-none transition-colors placeholder:text-zinc-600 focus:border-zinc-700 focus:ring-1 focus:ring-accent/30"
           />
           {searchQuery ? (
             <button
               type="button"
               onClick={() => onSearchChange("")}
-              className="absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-zinc-500 transition-colors hover:text-zinc-200"
+              className="absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-zinc-500 transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               aria-label="Clear search"
             >
-              <X className="h-3.5 w-3.5" />
+              <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           ) : null}
         </div>
@@ -108,7 +114,7 @@ export default function ShoppingListGridView({
       ) : (
         <div className="rounded-3xl border-2 border-dashed border-zinc-800 bg-zinc-900/20 px-6 py-20 text-center">
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-zinc-900">
-            <ShoppingBag className="h-8 w-8 text-zinc-700" />
+            <ShoppingBag aria-hidden="true" className="h-8 w-8 text-zinc-700" />
           </div>
           <h2 className="text-lg font-semibold text-zinc-200">
             {activeTab === "active"
