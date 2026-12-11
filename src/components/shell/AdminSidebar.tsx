@@ -416,7 +416,6 @@ export default function AdminSidebar() {
             setMobileOpen,
             "Main navigation",
           )}
-          <GlobalModuleSearch variant="sidebar" />
         </div>
         <div className="flex-1 px-4 space-y-1 overflow-y-auto min-h-0">
           {renderNavLinks(

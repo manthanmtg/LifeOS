@@ -9,6 +9,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { navigationState } from "@/test/mocks/navigation";
 import AdminHeader from "../AdminHeader";
 
+vi.mock("@/components/shell/GlobalModuleSearch", () => ({
+  default: () => <div>Module search</div>,
+}));
+
 describe("AdminHeader", () => {
   beforeEach(() => {
     navigationState.pathname = "/admin/blog";

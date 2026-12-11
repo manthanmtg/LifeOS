@@ -110,7 +110,7 @@ const HighlightedText = memo(function HighlightedText({
 export default function GlobalModuleSearch({
   variant = "default",
 }: {
-  variant?: "default" | "sidebar";
+  variant?: "default" | "sidebar" | "header";
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -149,10 +149,14 @@ export default function GlobalModuleSearch({
     ? `module-search-result-${selectedResult.item.key}`
     : undefined;
 
-  const isSidebar = variant === "sidebar";
+  const isSidebar = variant !== "default";
 
   return (
-    <section className={cn(isSidebar ? "px-4 mb-4" : "mb-8")}>
+    <section
+      className={cn(
+        variant === "header" ? "w-48" : isSidebar ? "px-4 mb-4" : "mb-8",
+      )}
+    >
       <div className="relative">
         <div
           className={cn(
@@ -266,7 +270,11 @@ export default function GlobalModuleSearch({
             aria-label="Module search results"
             className={cn(
               "absolute top-full z-[100] mt-2 rounded-xl border border-zinc-800/80 bg-zinc-950/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150",
-              isSidebar ? "left-0 min-w-[240px] w-full" : "inset-x-0",
+              variant === "header"
+                ? "right-0 w-72"
+                : isSidebar
+                  ? "left-0 min-w-[240px] w-full"
+                  : "inset-x-0",
             )}
           >
             {results.length > 0 ? (

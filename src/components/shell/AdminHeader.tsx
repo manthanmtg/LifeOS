@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { moduleRegistry } from "@/registry";
 import { cn } from "@/lib/utils";
+import GlobalModuleSearch from "@/components/shell/GlobalModuleSearch";
 import {
   User,
   FileText,
@@ -31,7 +32,6 @@ import {
   PenLine,
   Tv,
   Presentation,
-  Sparkles,
   Menu,
   WalletCards,
   HandCoins,
@@ -234,10 +234,7 @@ export default function AdminHeader() {
 
           {/* Command Palette Hint */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 text-xs text-zinc-600">
-              <Sparkles className="w-3 h-3" />
-              <span>Quick access</span>
-            </div>
+            <GlobalModuleSearch variant="header" />
             <kbd className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-500 bg-zinc-900/80 border border-zinc-800 rounded-lg font-mono">
               ⌘K
             </kbd>
