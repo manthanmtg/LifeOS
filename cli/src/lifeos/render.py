@@ -262,6 +262,8 @@ def rich_describe(
             requires.append("--parent-id")
         if action.get("requiresVersion"):
             requires.append("--version")
+        if action.get("requiresConfirmation"):
+            requires.append("--yes when scripted")
         filters = [f.get("name", "") for f in action.get("filters") or []]
         details: list[str] = []
         if requires:

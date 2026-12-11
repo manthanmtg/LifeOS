@@ -413,6 +413,19 @@ class RecordsScreen(Screen):
         if not result:
             return
         action, record = result
+        if action.get("method") == "GET" and action.get("filters"):
+            payload = (record or {}).get("payload") or {}
+            initial = {
+                field["name"]: str(payload[field["name"]])
+                for field in action["filters"]
+                if payload.get(field["name"]) is not None
+            }
+            self.app.push_screen(
+                FilterModal(action["filters"], initial),
+                lambda filters: self._execute_run_action(action, record, filters)
+                if filters is not None else None,
+            )
+            return
         if _action_needs_form(action):
             from .form import FormScreen
 
@@ -429,7 +442,10 @@ class RecordsScreen(Screen):
 
     @work(thread=True, group="run-action", exclusive=True)
     def _execute_run_action(
-        self, action: dict[str, Any], record: dict[str, Any] | None
+        self,
+        action: dict[str, Any],
+        record: dict[str, Any] | None,
+        query: dict[str, str] | None = None,
     ) -> None:
         from ..data import run_action
 
@@ -457,6 +473,7 @@ class RecordsScreen(Screen):
                 str(action.get("name")),
                 str(action.get("method", "POST")),
                 body or None,
+                query=query,
             )
         except (ServerError, TransportError, CompatibilityError) as error:
             self.app.call_from_thread(self._load_failed, error)
@@ -517,9 +534,11 @@ class FilterModal(ModalScreen):
     def __init__(
         self,
         declared: list[dict[str, Any]],
+        initial: dict[str, str] | None = None,
     ) -> None:
         super().__init__()
         self._declared = declared
+        self._initial = initial or {}
 
     def compose(self) -> ComposeResult:
         with Vertical(id="filter-box"):
@@ -531,6 +550,7 @@ class FilterModal(ModalScreen):
                     placeholder += f" ({'|'.join(str(v) for v in values)})"
                 yield Input(
                     id=f"filter-{spec.get('name')}",
+                    value=self._initial.get(spec["name"], ""),
                     placeholder=f"{human_label(str(spec.get('name')))}: {placeholder}",
                 )
             yield Label("ctrl+s apply · esc cancel", id="filter-hint")
@@ -707,6 +727,8 @@ def rich_generic_cells(record: dict[str, Any], columns: list[str]) -> list[Text]
 
 
 def _action_needs_form(action: dict[str, Any]) -> bool:
+    if action.get("requiresConfirmation"):
+        return True
     schema = action.get("inputSchema")
     if not isinstance(schema, dict):
         return False

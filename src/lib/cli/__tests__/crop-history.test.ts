@@ -21,6 +21,50 @@ describe("crop-history adapter", () => {
     adapter = createCropHistoryAdapter();
   });
 
+  it("shares period locks across CRUD and lock actions", async () => {
+    const identity = { crop_id: "cotton", schedule_period: "2025-26" };
+    const ctx = { db, query: new URLSearchParams(), body: { input: identity } };
+    const created = await adapter.create(ctx);
+    const record = {
+      ...ctx,
+      id: created.data.id,
+      body: { version: created.data.version, input: { notes: "Edited" } },
+    };
+
+    await adapter["lock-period"](ctx);
+    const status = await adapter["period-lock-status"]({
+      ...ctx,
+      query: new URLSearchParams(identity),
+    });
+    expect(status.data).toEqual({ ...identity, locked: true });
+    for (const write of [
+      () => adapter.create(ctx),
+      () => adapter.update(record),
+      () => adapter.delete(record),
+    ]) {
+      await expect(write()).rejects.toMatchObject({
+        failure: { status: 409, code: "CONFLICT" },
+      });
+    }
+
+    const other = await adapter.create({
+      ...ctx,
+      body: { input: { ...identity, schedule_period: "2026-27" } },
+    });
+    await expect(
+      adapter.update({
+        ...ctx,
+        id: other.data.id,
+        body: { version: other.data.version, input: identity },
+      }),
+    ).rejects.toMatchObject({ failure: { status: 409, code: "CONFLICT" } });
+
+    await adapter["unlock-period"](ctx);
+    await expect(adapter.update(record)).resolves.toMatchObject({
+      data: { payload: { notes: "Edited" } },
+    });
+  });
+
   it("filters crop history records by crop_id, schedule_period, and search", async () => {
     await adapter.create({
       db,

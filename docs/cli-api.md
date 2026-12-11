@@ -302,6 +302,17 @@ current UTC timestamp automatically.
 `schedule_period` (exact match), and `search` (case-insensitive substring across
 `crop_id`, `schedule_period`, and `notes`).
 
+The `period-lock-status` GET action takes `crop_id` and `schedule_period`
+query parameters. The `lock-period` and `unlock-period` POST actions require a
+write token, those fields in `input`, and top-level `confirmed: true`. All
+three return
+`{ crop_id, schedule_period, locked }`. The CLI prompts for confirmation
+when the catalog marks an action with `requiresConfirmation`.
+
+A browser or CLI lock applies to the same crop and exact period. Locked periods
+reject record creation, update, deletion, and moves into or out of the period
+with HTTP 409 (`CONFLICT` for CLI calls). Reads are unaffected.
+
 ### Portfolio, Recurring Expenses, Expense Spaces, EMI Tracker, Lending, Calculators
 
 - `portfolio` (`portfolio_profile`): CRUD (`available_for_hire`, `search` filters) plus idempotent `initialize`.

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 import pytest
 from conftest import VALID_TOKEN
 from fake_server import FakeServer
@@ -13,6 +16,43 @@ from lifeos.ui.app import LifeosApp
 from lifeos.ui.context import AppContext
 from lifeos.ui.screens.form import FormScreen
 from lifeos.ui.screens.records import _generic_cells
+
+
+@pytest.mark.parametrize("action", ["lock-period", "unlock-period"])
+def test_crop_history_run_requires_confirmation(monkeypatch, tmp_path, action) -> None:
+    period = tmp_path / "period.json"
+    period.write_text('{"crop_id":"cotton","schedule_period":"2025-26"}')
+    args = SimpleNamespace(resource="crop-history", action=action, input=str(period))
+    client = Mock()
+    catalog = {
+        "resources": [
+            {
+                "name": "crop-history",
+                "actions": [
+                    {"name": action, "state": "available", "requiresConfirmation": True}
+                ],
+            }
+        ],
+    }
+    monkeypatch.setattr(commands, "fetch_capabilities", lambda _client: catalog)
+    monkeypatch.setattr(commands, "is_headless", lambda: True)
+    monkeypatch.setattr(commands.output, "print_record_result", Mock())
+
+    with pytest.raises(LocalError, match="explicit --yes"):
+        commands.cmd_run(args, client)
+    client.request.assert_not_called()
+
+    args.yes = True
+    assert commands.cmd_run(args, client) == 0
+    client.request.assert_called_once_with(
+        "POST",
+        f"/resources/crop-history/{action}",
+        json_body={
+            "input": {"crop_id": "cotton", "schedule_period": "2025-26"},
+            "confirmed": True,
+        },
+        query={},
+    )
 
 
 def test_crop_history_typed_flags() -> None:
@@ -98,3 +138,28 @@ async def test_tui_form_renders_typed_fields_for_crop_history() -> None:
         screen.query_one("#field-notes").value = "Harvest complete"
         body = screen._build_body()
         assert body["input"] == {"notes": "Harvest complete"}
+
+@pytest.mark.asyncio
+async def test_tui_crop_history_lock_prefills_period_and_requires_confirmation() -> None:
+    server = FakeServer()
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=server.transport())
+    app = LifeosApp(AppContext(client=client, profile="test", origin="https://life.test"))
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        action = {
+            "name": "lock-period",
+            "requiresConfirmation": True,
+            "inputSchema": {"required": ["crop_id", "schedule_period"]},
+        }
+        period = {"crop_id": "cotton", "schedule_period": "2025-26"}
+        screen = FormScreen("crop-history", {}, action, record={"payload": period})
+        await app.push_screen(screen)
+        await pilot.pause()
+        submit = Mock()
+        screen._submit = submit
+
+        screen.action_submit()
+        submit.assert_not_called()
+        screen.query_one("#form-confirm").value = "yes"
+        screen.action_submit()
+        submit.assert_called_once_with({"input": period, "confirmed": True})

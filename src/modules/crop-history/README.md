@@ -82,6 +82,9 @@ Configured under `cropHistorySettings` with these structures:
 - Built-in formula engine for calculated fields and derived metrics
 - Revenue/trend summary surfaced in admin widget via `/api/widgets/summary?module_type=crop_history`
 - Notes support for period context (weather, pests, observations)
+- Use the lock icon next to a saved period to make it read-only for the selected
+  crop. Confirm both locking and unlocking. The CLI uses the same lock.
+
 - Download the selected crop's saved spreadsheet history as Excel, PDF, or a
   standalone HTML report. Choose all periods or a subset and choose whether to
   include notes. Downloads use the configured period order and current formula

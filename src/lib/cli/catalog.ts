@@ -1,3 +1,4 @@
+import { CropPeriodSchema } from "@/lib/crop-history-locks";
 import {
   aiUsageResource,
   analyticsResource,
@@ -1590,6 +1591,48 @@ const cropHistoryResource: CliResourceDescriptor = {
   summary: "Farm records, crop cycles, and seasonal history.",
   contentType: "crop_history",
   actions: [
+    {
+      name: "period-lock-status",
+      verb: "run",
+      mode: "read",
+      method: "GET",
+      outputKind: "record",
+      state: "available",
+      filters: [
+        { name: "crop_id", description: "Crop identifier", type: "string" },
+        {
+          name: "schedule_period",
+          description: "Displayed period label",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "Check a period lock",
+          command:
+            "lifeos run crop-history period-lock-status --filter crop_id cotton --filter schedule_period 2025-26",
+        },
+      ],
+    },
+    ...(["lock-period", "unlock-period"] as const).map<CliActionDescriptor>(
+      (name) => ({
+        name,
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        requiresConfirmation: true,
+        inputSchema: toJsonSchemaSafe(CropPeriodSchema),
+        examples: [
+          {
+            title: name === "lock-period" ? "Lock a period" : "Unlock a period",
+            command: `lifeos run crop-history ${name} --input period.json --yes`,
+          },
+        ],
+      }),
+    ),
+
     {
       name: "list",
       verb: "list",

@@ -10,6 +10,7 @@
 
 import { ObjectId, type Db } from "mongodb";
 import { z, type ZodTypeAny } from "zod";
+import { CropPeriodConflict, writeCropHistory } from "@/lib/crop-history-locks";
 import { SchemaRegistry } from "@/lib/schemas";
 import type { ContentDocument } from "@/lib/types";
 import { CliErrors, zodDetails } from "@/lib/cli/errors";
@@ -53,6 +54,21 @@ export interface ContentActionContext {
   /** POST body: `{ input?: object; version?: string }`. */
   body: { input?: Record<string, unknown>; version?: string } | null;
   id?: string;
+}
+
+async function writeContent<T>(
+  ctx: ContentActionContext,
+  config: ContentAdapterConfig,
+  payloads: unknown[],
+  write: () => Promise<T>,
+) {
+  try {
+    return await writeCropHistory(ctx.db, config.contentType, payloads, write);
+  } catch (error) {
+    if (error instanceof CropPeriodConflict)
+      throw CliErrors.conflict(error.message);
+    throw error;
+  }
 }
 
 function getSchema(config: ContentAdapterConfig): ZodTypeAny {
@@ -398,7 +414,9 @@ export function createContentAdapter(config: ContentAdapterConfig) {
         updated_at: now,
         payload: storedPayload,
       };
-      const result = await ctx.db.collection("content").insertOne(doc as never);
+      const result = await writeContent(ctx, config, [storedPayload], () =>
+        ctx.db.collection("content").insertOne(doc as never),
+      );
       const version = recordVersion({
         payload: storedPayload,
         is_public: isPublic,
@@ -472,12 +490,21 @@ export function createContentAdapter(config: ContentAdapterConfig) {
       }
 
       const now = new Date().toISOString();
-      const updated = await ctx.db.collection("content").findOneAndUpdate(
-        conditionFilter(record),
-        {
-          $set: { updated_at: now, payload: stripUndefinedDeep(parsed.data) },
-        },
-        { returnDocument: "after" },
+      const updated = await writeContent(
+        ctx,
+        config,
+        [record.payload, parsed.data],
+        () =>
+          ctx.db.collection("content").findOneAndUpdate(
+            conditionFilter(record),
+            {
+              $set: {
+                updated_at: now,
+                payload: stripUndefinedDeep(parsed.data),
+              },
+            },
+            { returnDocument: "after" },
+          ),
       );
       if (!updated) {
         throw CliErrors.conflict(
@@ -508,9 +535,9 @@ export function createContentAdapter(config: ContentAdapterConfig) {
           "The record changed since it was observed. Get the current record and retry.",
         );
       }
-      const deleted = await ctx.db
-        .collection("content")
-        .findOneAndDelete(conditionFilter(record));
+      const deleted = await writeContent(ctx, config, [record.payload], () =>
+        ctx.db.collection("content").findOneAndDelete(conditionFilter(record)),
+      );
       if (!deleted) {
         throw CliErrors.conflict(
           "The record changed since it was observed. Get the current record and retry.",

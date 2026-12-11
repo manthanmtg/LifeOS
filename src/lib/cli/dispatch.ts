@@ -275,6 +275,7 @@ export async function readBoundedBody(
 }
 
 export interface ParsedCliBody {
+  confirmed?: boolean;
   input?: Record<string, unknown>;
   version?: string;
   id?: string;
@@ -295,6 +296,7 @@ export function parseCliBody(text: string | null): ParsedCliBody {
   }
   const body = parsed as Record<string, unknown>;
   const result: ParsedCliBody = {};
+  if (body.confirmed === true) result.confirmed = true;
   if (body.input !== undefined) {
     if (
       typeof body.input !== "object" ||
@@ -413,7 +415,7 @@ export async function dispatchCliRequest(
   const { resource, action } = options;
   const startedAt = Date.now();
   let verifiedTokenName: string | undefined;
-  let outcome!: CliDispatchResult;
+  let outcome: CliDispatchResult;
 
   try {
     // 1. Feature flag.
@@ -542,6 +544,12 @@ export async function dispatchCliRequest(
       );
     }
 
+    if (actionDescriptor.requiresConfirmation && !body.confirmed) {
+      throw CliErrors.invalidInput("Confirm this action before submitting.", {
+        hint: "Use an updated lifeos CLI. Pass --yes for scripted use.",
+      });
+    }
+
     const result = await handler({ db, query, body, id, parentId });
 
     outcome = {
@@ -553,30 +561,29 @@ export async function dispatchCliRequest(
         result.nextCursor !== undefined ? result.nextCursor : undefined,
       ) as unknown as Record<string, unknown>,
     };
-    return outcome;
   } catch (error) {
     outcome = {
       requestId,
       status: errorStatus(error),
       body: errorEnvelope(error, requestId, { resource, action }),
     };
-    return outcome;
-  } finally {
-    const errorCode =
-      outcome.status >= 400
-        ? ((outcome.body as { error?: { code?: string } }).error?.code ??
-          "UNKNOWN")
-        : undefined;
-    logCliAccess({
-      requestId,
-      resource,
-      action,
-      status: outcome.status,
-      durationMs: Date.now() - startedAt,
-      tokenName: verifiedTokenName,
-      errorCode,
-    });
   }
+
+  const errorCode =
+    outcome.status >= 400
+      ? ((outcome.body as { error?: { code?: string } }).error?.code ??
+        "UNKNOWN")
+      : undefined;
+  logCliAccess({
+    requestId,
+    resource,
+    action,
+    status: outcome.status,
+    durationMs: Date.now() - startedAt,
+    tokenName: verifiedTokenName,
+    errorCode,
+  });
+  return outcome;
 }
 
 function errorStatus(error: unknown): number {

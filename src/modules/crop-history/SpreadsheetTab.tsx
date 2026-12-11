@@ -15,6 +15,8 @@ import {
   GripVertical,
   Eye,
   Pencil,
+  Lock,
+  LockOpen,
 } from "lucide-react";
 import { Reorder } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -166,6 +168,22 @@ export function SpreadsheetTab({
   const [newPeriodValue, setNewPeriodValue] = useState("");
   const [localPeriods, setLocalPeriods] = useState<string[]>([]);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [lockStatus, setLockStatus] = useState<{
+    cropId: string;
+    periods: string[] | null;
+  }>();
+  const [lockRefresh, setLockRefresh] = useState(0);
+  const [changingLock, setChangingLock] = useState(false);
+  const cropId = activeCrop?.id;
+  const lockedPeriods = useMemo(
+    () => new Set(lockStatus?.cropId === cropId ? lockStatus?.periods : []),
+    [cropId, lockStatus],
+  );
+  const lockStatusReady =
+    lockStatus?.cropId === cropId && Array.isArray(lockStatus?.periods);
+  const lockStatusFailed =
+    lockStatus?.cropId === cropId && lockStatus?.periods === null;
+
   const [exportFormat, setExportFormat] = useState<CropExportFormat | null>(
     null,
   );
@@ -174,6 +192,7 @@ export function SpreadsheetTab({
     isOpen: boolean;
     title: string;
     description: string;
+    confirmLabel?: string;
     onConfirm: () => void;
     variant?: "danger" | "warning";
   }>({
@@ -198,6 +217,31 @@ export function SpreadsheetTab({
   const showToast = (message: string, type: ToastType = "success") => {
     setToastState({ isVisible: true, message, type });
   };
+
+  useEffect(() => {
+    if (!cropId) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ crop_id: cropId });
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/crop-history/period-locks?${query}`,
+          {
+            signal: controller.signal,
+            cache: "no-store",
+          },
+        );
+        if (!response.ok) throw new Error("Failed to load period locks");
+        const { data } = await response.json();
+        if (!controller.signal.aborted)
+          setLockStatus({ cropId, periods: data });
+      } catch {
+        if (!controller.signal.aborted)
+          setLockStatus({ cropId, periods: null });
+      }
+    })();
+    return () => controller.abort();
+  }, [cropId, lockRefresh]);
 
   useEffect(() => {
     setLocalPeriods([...externalPeriods]);
@@ -245,6 +289,68 @@ export function SpreadsheetTab({
   }
 
   if (!activeCrop) return null;
+
+  const handlePeriodLock = (period: string) => {
+    const locked = !lockedPeriods.has(period);
+    const action = locked ? "Lock" : "Unlock";
+    setConfirmState({
+      isOpen: true,
+      title: `${action} ${period}?`,
+      description: locked
+        ? `This makes ${activeCrop.name} records for ${period} read-only in Crop History and the CLI.`
+        : `This allows changes to ${activeCrop.name} records for ${period} again.`,
+      confirmLabel: action,
+      variant: "warning",
+      onConfirm: async () => {
+        setChangingLock(true);
+        try {
+          const response = await fetch("/api/crop-history/period-locks", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              crop_id: activeCrop.id,
+              schedule_period: period,
+              locked,
+            }),
+          });
+          const result = await response.json();
+          if (!response.ok)
+            throw new Error(
+              result.error || "Could not change the period lock.",
+            );
+          setLockStatus((current) => {
+            if (current?.cropId !== activeCrop.id || !current.periods)
+              return current;
+            const periods = new Set(current.periods);
+            if (result.data.locked) periods.add(period);
+            else periods.delete(period);
+            return { ...current, periods: [...periods] };
+          });
+          showToast(`${locked ? "Locked" : "Unlocked"} ${period}.`);
+        } catch (error) {
+          showToast(
+            error instanceof Error
+              ? error.message
+              : "Could not change the period lock.",
+            "error",
+          );
+          setLockRefresh((value) => value + 1);
+        } finally {
+          setChangingLock(false);
+        }
+      },
+    });
+  };
+
+  const requireSuccessfulWrite = async (
+    response: Response,
+    fallback: string,
+  ) => {
+    if (response.ok) return;
+    if (response.status === 409) setLockRefresh((value) => value + 1);
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error || fallback);
+  };
 
   const handleSourceChange = (
     period: string,
@@ -314,6 +420,7 @@ export function SpreadsheetTab({
   };
 
   const handleSavePeriod = async (period: string) => {
+    if (lockedPeriods.has(period)) return;
     setSavingPeriod(period);
     setIsSaving(true);
     try {
@@ -341,13 +448,16 @@ export function SpreadsheetTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(reqBody),
       });
-      if (!res.ok) throw new Error("Failed to save");
+      await requireSuccessfulWrite(res, "Failed to save records.");
       await onRefresh();
       setHasUnsavedChanges(false);
       showToast(`Saved ${period} successfully`);
     } catch (e) {
       console.error("Save failed", e);
-      showToast("Failed to save records.", "error");
+      showToast(
+        e instanceof Error ? e.message : "Failed to save records.",
+        "error",
+      );
     } finally {
       setIsSaving(false);
       setSavingPeriod(null);
@@ -358,7 +468,8 @@ export function SpreadsheetTab({
     setIsSaving(true);
     try {
       for (const period of schedulePeriods) {
-        if (localData[period]) await handleSavePeriod(period);
+        if (localData[period] && !lockedPeriods.has(period))
+          await handleSavePeriod(period);
       }
     } finally {
       setIsSaving(false);
@@ -379,7 +490,8 @@ export function SpreadsheetTab({
     setShowAddPeriod(false);
   };
 
-  const handleDeletePeriod = async (period: string) => {
+  const handleDeletePeriod = (period: string) => {
+    if (lockedPeriods.has(period)) return;
     setConfirmState({
       isOpen: true,
       title: "Delete Period",
@@ -391,13 +503,16 @@ export function SpreadsheetTab({
             const res = await fetch(`/api/content/${periodData._id}`, {
               method: "DELETE",
             });
-            if (!res.ok) throw new Error("Failed to delete");
+            await requireSuccessfulWrite(res, "Failed to delete period.");
             await onRefresh();
             setHasUnsavedChanges(false);
             showToast(`Deleted period ${period}`);
           } catch (e) {
             console.error("Delete failed", e);
-            showToast("Failed to delete period.", "error");
+            showToast(
+              e instanceof Error ? e.message : "Failed to delete period.",
+              "error",
+            );
             return;
           }
         }
@@ -537,6 +652,15 @@ export function SpreadsheetTab({
                 <Pencil className="w-3.5 h-3.5" /> Edit
               </button>
             </div>
+            {lockStatusFailed && (
+              <button
+                type="button"
+                onClick={() => setLockRefresh((value) => value + 1)}
+                className="text-xs text-warning hover:underline"
+              >
+                Retry loading period locks
+              </button>
+            )}
             <CropDownloadMenu
               disabled={Boolean(
                 exportBlockedReason ||
@@ -642,8 +766,42 @@ export function SpreadsheetTab({
                         <span className="font-semibold text-zinc-200">
                           {period}
                         </span>
+                        {localData[period]?._id && (
+                          <button
+                            type="button"
+                            aria-label={`${lockedPeriods.has(period) ? "Unlock" : "Lock"} ${period}`}
+                            title={
+                              hasUnsavedChanges && !lockedPeriods.has(period)
+                                ? "Save changes before locking a period"
+                                : `${lockedPeriods.has(period) ? "Unlock" : "Lock"} ${period}`
+                            }
+                            disabled={
+                              !lockStatusReady ||
+                              changingLock ||
+                              isSaving ||
+                              (hasUnsavedChanges && !lockedPeriods.has(period))
+                            }
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={() => handlePeriodLock(period)}
+                            className={cn(
+                              "rounded p-1 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40",
+                              lockedPeriods.has(period)
+                                ? "text-warning"
+                                : "text-zinc-400",
+                            )}
+                          >
+                            {lockedPeriods.has(period) ? (
+                              <Lock className="size-3.5" aria-hidden="true" />
+                            ) : (
+                              <LockOpen
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        )}
                       </div>
-                      {mode === "edit" && (
+                      {mode === "edit" && !lockedPeriods.has(period) && (
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => handleSavePeriod(period)}
@@ -723,7 +881,8 @@ export function SpreadsheetTab({
                                 )}
                               </span>
                               <div className="flex items-center gap-1">
-                                {mode === "edit" ? (
+                                {mode === "edit" &&
+                                !lockedPeriods.has(period) ? (
                                   <input
                                     type="number"
                                     value={
@@ -876,7 +1035,8 @@ export function SpreadsheetTab({
                                 className="mt-1 flex min-w-0 items-center justify-between gap-2"
                                 data-summary-field-value
                               >
-                                {mode === "edit" ? (
+                                {mode === "edit" &&
+                                !lockedPeriods.has(period) ? (
                                   <input
                                     type="number"
                                     aria-label={`${f.name} for ${period}`}
@@ -992,7 +1152,7 @@ export function SpreadsheetTab({
                     key={`notes-${period}`}
                     className="px-3 py-2 border-r border-zinc-800 align-top min-w-[150px] md:min-w-[180px]"
                   >
-                    {mode === "edit" ? (
+                    {mode === "edit" && !lockedPeriods.has(period) ? (
                       <textarea
                         value={localData[period]?.notes || ""}
                         onChange={(e) =>
@@ -1019,6 +1179,7 @@ export function SpreadsheetTab({
         isOpen={confirmState.isOpen}
         title={confirmState.title}
         description={confirmState.description}
+        confirmLabel={confirmState.confirmLabel}
         onConfirm={confirmState.onConfirm}
         onClose={() => setConfirmState({ ...confirmState, isOpen: false })}
         variant={confirmState.variant}

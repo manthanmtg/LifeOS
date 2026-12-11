@@ -1,3 +1,10 @@
+import {
+  CropPeriodConflict,
+  CropPeriodSchema,
+  getCropPeriodLock,
+  setCropPeriodLock,
+} from "@/lib/crop-history-locks";
+import { CliErrors, zodDetails } from "../errors";
 import { CropHistorySchema } from "@/lib/schemas";
 import {
   decodeCursor,
@@ -26,6 +33,28 @@ export const CropHistoryUpdateInputSchema =
       "Provide at least one field to update.",
     );
 
+function parsePeriod(input: unknown) {
+  const parsed = CropPeriodSchema.safeParse(input);
+  if (!parsed.success) {
+    throw CliErrors.validationFailed(
+      "Provide a crop_id and schedule_period.",
+      zodDetails(parsed.error),
+    );
+  }
+  return parsed.data;
+}
+
+async function changeLock(ctx: ContentActionContext, locked: boolean) {
+  const period = parsePeriod(ctx.body?.input);
+  try {
+    return { data: await setCropPeriodLock(ctx.db, period, locked) };
+  } catch (error) {
+    if (error instanceof CropPeriodConflict)
+      throw CliErrors.conflict(error.message);
+    throw error;
+  }
+}
+
 export function createCropHistoryAdapter() {
   const crud = createContentAdapter({
     resource: "crop-history",
@@ -34,6 +63,14 @@ export function createCropHistoryAdapter() {
 
   return {
     ...crud,
+    async "period-lock-status"(ctx: ContentActionContext) {
+      const period = parsePeriod(
+        parseDeclaredFilters(ctx.query, ["crop_id", "schedule_period"]),
+      );
+      return { data: await getCropPeriodLock(ctx.db, period) };
+    },
+    "lock-period": (ctx: ContentActionContext) => changeLock(ctx, true),
+    "unlock-period": (ctx: ContentActionContext) => changeLock(ctx, false),
     async list(ctx: ContentActionContext) {
       const limit = parseLimit(ctx.query.get("limit"));
       const filters = parseDeclaredFilters(ctx.query, [

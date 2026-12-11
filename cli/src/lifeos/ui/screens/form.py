@@ -159,11 +159,14 @@ class FormScreen(Screen):
                     yield Label(human_label(field), id=f"label-{field}")
                     yield Input(id=f"field-{field}", placeholder=f"{human_label(field)} {hint}".strip())
         else:
-            required = self.action.get("inputSchema", {}).get("required")
+            required = (self.action.get("inputSchema") or {}).get("required")
             if isinstance(required, list) and required:
                 names = ", ".join(human_label(str(name)) for name in required)
                 yield Label(f"Required: {names}", id="form-schema")
             yield TextArea(id="form-json")
+        if self.action.get("requiresConfirmation"):
+            yield Label("Type 'yes' to confirm this change")
+            yield Input(id="form-confirm")
         yield Label("ctrl+s submit · esc cancel", id="form-status")
         yield Footer()
 
@@ -187,6 +190,14 @@ class FormScreen(Screen):
                 self.query_one("#form-json", TextArea).text = json.dumps(
                     payload, indent=2, default=str
                 )
+
+        elif not self.flag_map and self.action.get("requiresConfirmation"):
+            fields = (self.action.get("inputSchema") or {}).get("required", [])
+            selected = {
+                field: self._original[field] for field in fields if field in self._original
+            }
+            if selected:
+                self.query_one("#form-json", TextArea).text = json.dumps(selected, indent=2)
 
     # ------------------------------------------------------------------
     # Field layout
@@ -245,6 +256,10 @@ class FormScreen(Screen):
         error_label = self.query_one("#form-error", Label)
         try:
             body = self._build_body()
+            if self.action.get("requiresConfirmation"):
+                if self.query_one("#form-confirm", Input).value.strip().lower() != "yes":
+                    raise LocalFormError("Type 'yes' to confirm this change.")
+                body["confirmed"] = True
         except (ValueError, LocalFormError, LocalCliError) as error:
             error_label.update(str(error))
             return

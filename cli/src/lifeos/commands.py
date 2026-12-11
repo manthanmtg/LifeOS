@@ -922,6 +922,8 @@ def cmd_describe(args, client) -> int:
             requires.append("--parent-id ID")
         if action.get("requiresVersion"):
             requires.append("--version VERSION")
+        if action.get("requiresConfirmation"):
+            requires.append("--yes when scripted")
         if requires:
             sys.stdout.write(f"    requires: {', '.join(requires)}\n")
         filters = action.get("filters") or []
@@ -1133,7 +1135,15 @@ def cmd_run(args, client) -> int:
         client, resource, entry, action, record_id, args, input_version
     )
 
+    if action_entry and action_entry.get("requiresConfirmation"):
+        if action_entry.get("inputSchema") and input_obj is None:
+            raise missing_input_error(action, resource, action_entry)
+        if not getattr(args, "yes", False):
+            _confirm(f"{action} {resource}")
+
     body = _build_body(args, resource, action, record_id, version, input_obj)
+    if action_entry and action_entry.get("requiresConfirmation"):
+        body["confirmed"] = True
     query = dict(filters)
     path = f"/resources/{resource}/{action}"
     method = action_entry.get("method", "POST") if action_entry else "POST"

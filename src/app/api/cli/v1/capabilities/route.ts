@@ -90,6 +90,7 @@ export async function GET(request: Request) {
         requiresId: action.requiresId ?? false,
         requiresParentId: action.requiresParentId ?? false,
         requiresVersion: action.requiresVersion ?? false,
+        requiresConfirmation: action.requiresConfirmation ?? false,
         inputSchema: action.inputSchema ?? null,
         filters: action.filters ?? [],
         outputKind: action.outputKind,

@@ -112,6 +112,7 @@ export default async function proxy(request: NextRequest) {
     (path.startsWith("/api/metrics") && request.method === "GET") ||
     (path.startsWith("/api/content") && request.method !== "GET") ||
     path.startsWith("/api/bills") ||
+    path.startsWith("/api/crop-history/") ||
     path.startsWith("/api/warranty") ||
     path.startsWith("/api/lending") ||
     path.startsWith("/api/expense-spaces") ||

@@ -1,3 +1,4 @@
+import { CropPeriodConflict, writeCropHistory } from "@/lib/crop-history-locks";
 import {
   FITNESS_BCA,
   FITNESS_CONTENT_TYPES,
@@ -151,13 +152,17 @@ export async function POST(request: Request) {
     if (isFitnessContent(module_type))
       doc.payload = stripUndefinedDeep(doc.payload);
 
-    const result = await contentColl.insertOne(doc as ContentDocument);
+    const result = await writeCropHistory(db, module_type, [doc.payload], () =>
+      contentColl.insertOne(doc as ContentDocument),
+    );
 
     return ApiSuccess(
       { ...doc, _id: result.insertedId, insertedId: result.insertedId },
       201,
     );
   } catch (error) {
+    if (error instanceof CropPeriodConflict)
+      return ApiError(error.message, 409);
     console.error("POST /api/content failed:", error);
     return ApiError("Failed to create content", 500);
   }

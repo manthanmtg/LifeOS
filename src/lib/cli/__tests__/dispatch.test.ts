@@ -12,6 +12,7 @@ vi.mock("@/lib/mongodb", () => ({
 }));
 
 import { getDb } from "@/lib/mongodb";
+import { GET as getCapabilities } from "@/app/api/cli/v1/capabilities/route";
 
 function jsonRequest(
   url: string,
@@ -64,6 +65,51 @@ describe("cli dispatcher", () => {
 
   afterEach(() => {
     delete process.env.LIFEOS_CLI_ENABLED;
+  });
+
+  it("advertises and enforces confirmation for Crop History lock changes", async () => {
+    const request = jsonRequest("http://localhost/api/cli/v1/capabilities", {
+      token: VALID_TOKEN,
+    });
+    const capabilities = await (await getCapabilities(request)).json();
+    const cropHistory = capabilities.data.resources.find(
+      (resource: { name: string }) => resource.name === "crop-history",
+    );
+    expect(cropHistory.actions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "lock-period",
+          requiresConfirmation: true,
+        }),
+        expect.objectContaining({
+          name: "unlock-period",
+          requiresConfirmation: true,
+        }),
+      ]),
+    );
+    const input = { crop_id: "cotton", schedule_period: "2025-26" };
+    for (const [action, locked] of [
+      ["lock-period", true],
+      ["unlock-period", false],
+    ] as const) {
+      const call = (body: unknown) =>
+        dispatchCliRequest({
+          resource: "crop-history",
+          action,
+          request: jsonRequest("http://localhost/x", {
+            token: VALID_TOKEN,
+            body,
+          }),
+        });
+      expect(await call({ input })).toMatchObject({
+        status: 400,
+        body: { error: { code: "INVALID_INPUT" } },
+      });
+      expect(await call({ input, confirmed: true })).toMatchObject({
+        status: 200,
+        body: { data: { ...input, locked } },
+      });
+    }
   });
 
   it("manages blog posts and publication with version checks", async () => {

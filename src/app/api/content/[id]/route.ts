@@ -1,3 +1,4 @@
+import { CropPeriodConflict, writeCropHistory } from "@/lib/crop-history-locks";
 import { isFitnessContent } from "@/modules/fitness/model";
 import {
   conditionFilter,
@@ -164,16 +165,25 @@ export async function PUT(
     }
     if (fitness) updateData.is_public = false;
 
-    const updated = await contentColl.updateOne(
-      fitness ? conditionFilter(existing) : { _id: contentObjectId },
-      { $set: updateData },
+    const versioned = fitness || existing.module_type === "crop_history";
+    const updated = await writeCropHistory(
+      db,
+      existing.module_type,
+      [existing.payload, updateData.payload],
+      () =>
+        contentColl.updateOne(
+          versioned ? conditionFilter(existing) : { _id: contentObjectId },
+          { $set: updateData },
+        ),
     );
-    if (fitness && !updated.matchedCount) {
+    if (versioned && !updated.matchedCount) {
       return ApiError("This record changed. Reload it and try again.", 409);
     }
 
     return ApiSuccess({ success: true });
   } catch (error) {
+    if (error instanceof CropPeriodConflict)
+      return ApiError(error.message, 409);
     console.error("PUT /api/content/[id] failed:", error);
     return ApiError("Failed to update content", 500);
   }
@@ -237,6 +247,7 @@ export async function PATCH(
     };
     if (hasIsPublic) updateFields.is_public = body.is_public;
 
+    let nextPayload: unknown;
     if (hasPayload) {
       const schema = SchemaRegistry[existing.module_type];
       if (!schema) {
@@ -279,6 +290,7 @@ export async function PATCH(
         return ApiValidationError(parsedPayload.error.format());
       }
 
+      nextPayload = parsedPayload.data;
       const validatedPayload = parsedPayload.data as Record<string, unknown>;
       const unknownField = Object.keys(payloadPatch).find(
         (key) => !Object.prototype.hasOwnProperty.call(validatedPayload, key),
@@ -292,13 +304,25 @@ export async function PATCH(
       }
     }
 
-    await contentColl.updateOne(
-      { _id: contentObjectId },
-      { $set: updateFields },
+    const cropHistory = existing.module_type === "crop_history";
+    const updated = await writeCropHistory(
+      db,
+      existing.module_type,
+      [existing.payload, nextPayload],
+      () =>
+        contentColl.updateOne(
+          cropHistory ? conditionFilter(existing) : { _id: contentObjectId },
+          { $set: updateFields },
+        ),
     );
+    if (cropHistory && !updated.matchedCount) {
+      return ApiError("This record changed. Reload it and try again.", 409);
+    }
 
     return ApiSuccess({ success: true });
   } catch (error) {
+    if (error instanceof CropPeriodConflict)
+      return ApiError(error.message, 409);
     console.error("PATCH /api/content/[id] failed:", error);
     return ApiError("Failed to update content", 500);
   }
@@ -320,7 +344,7 @@ export async function DELETE(
 
     const existing = await contentColl.findOne(
       { _id: contentObjectId },
-      { projection: { module_type: 1 } },
+      { projection: { module_type: 1, payload: 1 } },
     );
     if (!existing) return ApiNotFound();
     if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
@@ -347,14 +371,23 @@ export async function DELETE(
       filter = conditionFilter(record);
     }
 
-    const result = await contentColl.deleteOne(filter);
-    if (fitness && !result.deletedCount) {
+    const cropHistory = existing.module_type === "crop_history";
+    if (cropHistory) filter.payload = existing.payload;
+    const result = await writeCropHistory(
+      db,
+      existing.module_type,
+      [existing.payload],
+      () => contentColl.deleteOne(filter),
+    );
+    if ((fitness || cropHistory) && !result.deletedCount) {
       return ApiError("This record changed. Reload it and try again.", 409);
     }
     if (result.deletedCount === 0) return ApiNotFound();
 
     return ApiSuccess({ success: true });
   } catch (error) {
+    if (error instanceof CropPeriodConflict)
+      return ApiError(error.message, 409);
     console.error("DELETE /api/content/[id] failed:", error);
     return ApiError("Failed to delete content", 500);
   }

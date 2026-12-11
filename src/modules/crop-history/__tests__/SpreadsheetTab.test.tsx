@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SpreadsheetTab } from "../SpreadsheetTab";
 
 vi.mock("framer-motion", async () => {
@@ -115,6 +115,51 @@ function renderSpreadsheet() {
 }
 
 describe("SpreadsheetTab", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("confirms both lock changes and keeps a locked period read-only", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ data: [] }))
+      .mockResolvedValueOnce(Response.json({ data: { locked: true } }))
+      .mockResolvedValueOnce(Response.json({ data: { locked: false } }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderSpreadsheet();
+
+    const lock = await screen.findByRole("button", { name: "Lock 2025-26" });
+    await waitFor(() => expect(lock).toBeEnabled());
+    fireEvent.click(lock);
+    const lockDialog = screen.getByRole("alertdialog");
+    fireEvent.click(within(lockDialog).getByRole("button", { name: "Cancel" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(lock);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Lock",
+      }),
+    );
+    const unlock = await screen.findByRole("button", {
+      name: "Unlock 2025-26",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(
+      screen.queryByRole("spinbutton", { name: "Avg Price for 2025-26" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("spinbutton", { name: "Avg Price for 2026-27" }),
+    ).toBeEnabled();
+
+    fireEvent.click(unlock);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Unlock",
+      }),
+    );
+    expect(
+      await screen.findByRole("spinbutton", { name: "Avg Price for 2025-26" }),
+    ).toBeEnabled();
+  });
+
   it("keeps period columns content-sized and renders summary inputs in two tiers", async () => {
     const { container } = renderSpreadsheet();
 

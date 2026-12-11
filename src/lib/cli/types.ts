@@ -63,6 +63,8 @@ export interface CliActionDescriptor {
   requiresParentId?: boolean;
   /** Requires the observed version token for conditional mutation. */
   requiresVersion?: boolean;
+  /** Prompts for confirmation or requires --yes in headless mode. */
+  requiresConfirmation?: boolean;
   /** JSON Schema of `input` for POST bodies / typed flags. */
   inputSchema?: CliJsonSchema;
   /** Declared query filters for list actions. */
