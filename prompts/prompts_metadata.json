@@ -65,13 +65,14 @@
       "category": "feature-quality",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 0,
+      "totalSelected": 1,
       "totalCompleted": 0,
-      "totalNoop": 0,
+      "totalNoop": 1,
       "totalFailed": 0,
-      "lastSelectedAt": null,
-      "lastCompletedAt": null,
-      "lastOutcome": null
+      "lastSelectedAt": "2026-12-12T14:00:30.000Z",
+      "lastCompletedAt": "2026-12-12T14:02:00.000Z",
+      "lastOutcome": "noop",
+      "updatedAt": "2026-12-12T14:02:00.000Z"
     },
     "dead_code_cleaner.md": {
       "id": "dead-code-cleaner",
@@ -112,10 +113,14 @@
       "category": "maintenance",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 0,
-      "totalCompleted": 0,
+      "totalSelected": 1,
+      "totalCompleted": 1,
       "totalNoop": 0,
-      "totalFailed": 0
+      "totalFailed": 0,
+      "lastSelectedAt": "2026-12-12T14:02:05.000Z",
+      "lastCompletedAt": "2026-12-12T14:13:00.000Z",
+      "lastOutcome": "completed",
+      "updatedAt": "2026-12-12T14:13:00.000Z"
     },
     "lint_and_purity_doctor_prompt.md": {
       "id": "lint-and-purity-doctor-prompt",
@@ -172,13 +177,14 @@
       "category": "feature-quality",
       "enabled": true,
       "autonomousSafe": false,
-      "totalSelected": 0,
+      "totalSelected": 1,
       "totalCompleted": 0,
-      "totalNoop": 0,
+      "totalNoop": 1,
       "totalFailed": 0,
-      "lastSelectedAt": null,
-      "lastCompletedAt": null,
-      "lastOutcome": null
+      "lastSelectedAt": "2026-12-12T14:00:30.000Z",
+      "lastCompletedAt": "2026-12-12T14:02:00.000Z",
+      "lastOutcome": "noop",
+      "updatedAt": "2026-12-12T14:02:00.000Z"
     },
     "performance_tuner.md": {
       "id": "performance-tuner",
@@ -236,13 +242,14 @@
       "category": "selector",
       "enabled": false,
       "autonomousSafe": false,
-      "totalSelected": 0,
+      "totalSelected": 1,
       "totalCompleted": 0,
-      "totalNoop": 0,
+      "totalNoop": 1,
       "totalFailed": 0,
-      "lastSelectedAt": null,
-      "lastCompletedAt": null,
-      "lastOutcome": null
+      "lastSelectedAt": "2026-12-12T14:00:30.000Z",
+      "lastCompletedAt": "2026-12-12T14:02:00.000Z",
+      "lastOutcome": "noop",
+      "updatedAt": "2026-12-12T14:02:00.000Z"
     },
     "security_enhancer.md": {
       "id": "security-enhancer",
@@ -373,5 +380,5 @@
       "updatedAt": "2026-11-21T20:19:30.000Z"
     }
   },
-  "updatedAt": "2026-12-12T13:26:07.132Z"
+  "updatedAt": "2026-12-12T14:13:00.000Z"
 }

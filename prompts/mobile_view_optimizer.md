@@ -28,6 +28,7 @@ Optimize one issue only.
 Encourage these mobile layout and interaction patterns across all LifeOS modules and shared surfaces:
 
 ### 1. Navigation & URL State
+
 - Below the desktop sidebar breakpoint (`lg`), avoid wide horizontal multi-tab rails that push tabs offscreen. Prefer a compact bottom navigation bar (up to 4 primary destinations, with a **More** sheet for secondary sections) plus bottom clearance and `env(safe-area-inset-bottom)` padding.
 - Verify that fixed bottom bars never cover bottom-most buttons, pagination, or form actions: ensure the page/scroll container reserves enough bottom clearance (`calc(5.5rem + env(safe-area-inset-bottom))`), and watch out for unlayered module CSS (`padding`, `padding-bottom`, `padding-block-end`) overriding Tailwind utility classes like `pb-24`.
 - Keep a single active content panel and one instance of data hooks; preserve the existing desktop navigation.
@@ -35,30 +36,35 @@ Encourage these mobile layout and interaction patterns across all LifeOS modules
 - Programmatically indicate the current destination and label sheets/menus with the shared dialog primitives.
 
 ### 2. First-Fold & Task-First Prioritization
+
 - At `390 × 664` (and down to `320 px` width), primary actions and content must be reachable on first paint without scrolling past stacked summary cards, multi-field filters, or advanced settings:
   - **Lists & History**: Place search and a compact **Filters** button (with active filter count and clear action) above the list; move multi-field filter controls into a sheet so the first item card appears in the initial viewport.
   - **Forms & Builders**: Lead with the primary input and launch/save action above the fold; tuck advanced/secondary options into labeled disclosures or focused sub-editors.
   - **Settings & Admin**: Replace long vertical stacks of summary cards and resource lists with a compact index (showing counts or status) that opens focused sub-sections with a clear Back action.
 
 ### 3. Compact Cards Instead of Wide Tables
+
 - Below desktop width, render tappable cards instead of wide multi-column tables while sharing filter state, derived rows, and data hooks with the desktop table.
 - Lead each card with scanable essentials (title/name, status, source/cadence, timestamp, duration, and failure indicator).
 - Collapse dense inline sub-lists into expandable summaries, and move secondary row actions (duplicate, delete, export) into an action menu rather than a crowded action strip.
 - Use separate visible focus targets for desktop rows and mobile cards so hidden elements cannot steal focus, and restore scroll position and focus when returning from a detail view.
 
 ### 4. Full-Height Mobile Readers & Drawers
+
 - Open detail views/drawers as full-height edge-to-edge mobile readers (`100dvh` + safe-area insets) with a back button, title/status header, and a single row of section tabs that fits at `320 px`.
 - Use shared overlay primitives for focus trap, `Escape` handling, and focus restoration.
 - Give each section **one vertical scroll container** (no nested scroll traps).
 - Group item actions into a single labeled menu and require confirmation for destructive or stop/cancel actions on mobile.
 
 ### 5. Logs, Output & Scroll Anchoring
+
 - Default to wrapped, selectable text that breaks long unbroken tokens/paths within the viewport width (zero horizontal overflow).
 - Show the message first with compact timestamp and status/severity; keep structured metadata/JSON collapsed until expanded.
 - Keep live/connection status and primary filters outside the scroll area; move secondary details into secondary controls.
 - **Smart tail-follow**: Start live streams at the latest entry, but suspend auto-follow when the user scrolls away from the tail or expands an older entry, offering a **Jump to latest** control.
 
 ### 6. Touch Targets, Forms & Keyboard Safety
+
 - Keep interactive targets at least `44 px` (`min-h-[44px]`), with explicit labels for icon, reorder, and remove controls.
 - Use safe-area padding and **one scroll owner** in mobile modals/editors.
 - Ensure focused inputs and primary submit/save actions remain reachable when the on-screen keyboard is open, without bottom navigation covering either.

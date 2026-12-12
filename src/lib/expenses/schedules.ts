@@ -57,18 +57,16 @@ export async function migrateScheduleCategory(
   };
   if (doc.payload.subcategory) set["payload.subcategory"] = subcategory;
   return (
-    (await db
-      .collection<ScheduleDocument>("content")
-      .findOneAndUpdate(
-        {
-          _id: doc._id,
-          module_type: EXPENSE_SCHEDULE_TYPE,
-          updated_at: doc.updated_at,
-          pending_post: { $exists: false },
-        },
-        { $set: set },
-        { returnDocument: "after" },
-      )) ?? null
+    (await db.collection<ScheduleDocument>("content").findOneAndUpdate(
+      {
+        _id: doc._id,
+        module_type: EXPENSE_SCHEDULE_TYPE,
+        updated_at: doc.updated_at,
+        pending_post: { $exists: false },
+      },
+      { $set: set },
+      { returnDocument: "after" },
+    )) ?? null
   );
 }
 
