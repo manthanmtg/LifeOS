@@ -28,7 +28,7 @@ The LifeOS application utilizes a polymorphic MongoDB layer. Everything lives in
 Check for loose validations:
 
 - **Missing Constraints**: Usage of `.string()` without `.min()`, `.max()`, or `trim()`.
-- **Loose Enums**: String fields that describe a set of known values (e.g. `status`, `category`) that aren't utilizing `.enum()` or `.nativeEnum()`.
+- **Loose Enums**: String fields that describe a set of known values (e.g. `status`, `category`) that aren't utilizing `.enum()`. The repo uses Zod v4, where `z.enum()` also accepts native TypeScript enums directly — `z.nativeEnum()` is deprecated and must not be introduced.
 - **Bad Formats**: URL fields without `.url()`, email fields without `.email()`, or id-like fields without Regex validation.
 - **Form Drift**: Discrepancies between what the `AdminView` frontend form submits and what the backend route expects.
 
