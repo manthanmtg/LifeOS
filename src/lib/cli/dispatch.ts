@@ -79,7 +79,6 @@ const DEFAULT_BODY_LIMIT_BYTES = 256 * 1024;
 const HEALTH_BODY_LIMIT_BYTES = 15 * 1024 * 1024;
 
 export const CLI_API_VERSION = 1 as const;
-export const CLI_API_PREFIX = "/api/cli/v1";
 /** Header carrying the client's API major version. */
 export const CLI_VERSION_HEADER = "x-lifeos-cli-version";
 
