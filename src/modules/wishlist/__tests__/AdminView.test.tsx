@@ -140,6 +140,15 @@ describe("WishlistAdminView", () => {
     });
 
     fireEvent.click(screen.getAllByRole("button", { name: /Add Wish/i })[0]);
+    const details = screen.getByRole("button", { name: /More details/i });
+    expect(details).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(details);
+    expect(details).toHaveAttribute("aria-expanded", "true");
+    expect(
+      document.getElementById(details.getAttribute("aria-controls")!),
+    ).toContainElement(screen.getByLabelText(/Target \/ Deal Price/i));
+    fireEvent.click(details);
+    expect(details).toHaveAttribute("aria-expanded", "false");
     fireEvent.change(screen.getByLabelText(/^Title/i), {
       target: { value: "Travel Tripod" },
     });
