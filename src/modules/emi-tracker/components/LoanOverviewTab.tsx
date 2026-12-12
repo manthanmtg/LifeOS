@@ -1,11 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { ChevronDown, RotateCcw, TrendingDown } from "lucide-react";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
 import { formatMoney, roundTo } from "../lib/emi-utils";
 import type { EmiLoan, ScheduleResult } from "../types";
-import PayoffChart from "./PayoffChart";
+
+const PayoffChart = dynamic(() => import("./PayoffChart"), {
+  ssr: false,
+  loading: () => (
+    <div aria-label="Loading payoff chart" className="mt-5 space-y-3">
+      <SkeletonBlock className="h-4 w-72 max-w-full" />
+      <SkeletonBlock className="h-[240px] w-full rounded-lg md:h-[320px]" />
+    </div>
+  ),
+});
 
 const PRESSABLE =
   "transition-all duration-200 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100";
