@@ -70,6 +70,7 @@ export default function HabitForm({
       animate={{ opacity: 1, height: "auto" }}
       exit={{ opacity: 0, height: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
+      id="habit-form-panel"
       className="overflow-hidden"
     >
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4">
@@ -78,11 +79,12 @@ export default function HabitForm({
             {editingHabit ? "Edit" : "New"} Habit
           </h2>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close form"
-            className="text-zinc-500 hover:text-zinc-300 transition-colors"
+            className="text-zinc-500 hover:text-zinc-300 transition-colors rounded-lg p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            <X className="w-5 h-5" />
+            <X aria-hidden="true" className="w-5 h-5" />
           </button>
         </div>
 
@@ -164,18 +166,29 @@ export default function HabitForm({
           </div>
 
           <div>
-            <label className="block text-xs text-zinc-500 mb-1.5">Color</label>
-            <div className="flex items-center gap-2">
+            <span
+              id="habit-color-label"
+              className="block text-xs text-zinc-500 mb-1.5"
+            >
+              Color
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby="habit-color-label"
+              className="flex items-center gap-2"
+            >
               {COLORS.map((c) => (
                 <motion.button
                   key={c}
                   type="button"
+                  role="radio"
+                  aria-checked={color === c}
                   onClick={() => setColor(c)}
                   aria-label={`Select color ${c}`}
                   className={cn(
-                    "w-7 h-7 rounded-full transition-all",
+                    "w-7 h-7 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900",
                     color === c
-                      ? "ring-2 ring-offset-2 ring-offset-zinc-900 scale-110"
+                      ? "ring-2 ring-zinc-50 ring-offset-2 ring-offset-zinc-900 scale-110"
                       : "hover:scale-105",
                   )}
                   style={{
@@ -190,7 +203,7 @@ export default function HabitForm({
 
           <div className="md:col-span-2 flex justify-end gap-3">
             {formError && (
-              <span className="text-danger text-xs self-center">
+              <span role="alert" className="text-danger text-xs self-center">
                 {formError}
               </span>
             )}

@@ -21,6 +21,7 @@ export default function HabitSettingsPanel({
       animate={{ opacity: 1, height: "auto" }}
       exit={{ opacity: 0, height: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
+      id="habit-settings-panel"
       className="overflow-hidden"
     >
       <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/50 rounded-2xl p-6 space-y-5">

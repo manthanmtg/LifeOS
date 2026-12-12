@@ -118,11 +118,14 @@ export default function HabitCard({
           {/* Streak badges */}
           <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider">
             <span className="flex items-center gap-1 text-warning/80 group-hover:text-warning transition-colors">
-              <Flame className="w-3.5 h-3.5 fill-warning/10" />
+              <Flame
+                aria-hidden="true"
+                className="w-3.5 h-3.5 fill-warning/10"
+              />
               <span>{streakInfo.current}d</span>
             </span>
             <span className="flex items-center gap-1 text-zinc-600 group-hover:text-zinc-500 transition-colors">
-              <Trophy className="w-3 h-3" />
+              <Trophy aria-hidden="true" className="w-3 h-3" />
               <span>{streakInfo.longest}d</span>
             </span>
           </div>
@@ -143,15 +146,16 @@ export default function HabitCard({
 
           {/* Log today button */}
           <motion.button
+            type="button"
             onClick={() => onToggleDay(habit, todayStr)}
             disabled={isLoggingId === habit._id + todayStr}
             aria-label={
               isFullyCompletedToday
-                ? "Mark habit as not done today"
-                : "Mark habit as done today"
+                ? `Mark ${habit.payload.name} as not done today`
+                : `Mark ${habit.payload.name} as done today`
             }
             className={cn(
-              "px-4 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2 disabled:opacity-50 shadow-sm",
+              "px-4 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2 disabled:opacity-50 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               isFullyCompletedToday
                 ? "bg-success/20 text-success border border-success/30 shadow-[0_0_15px_rgba(52,211,153,0.15)]"
                 : countToday > 0
@@ -162,9 +166,9 @@ export default function HabitCard({
             whileTap={{ scale: 0.98 }}
           >
             {isLoggingId === habit._id + todayStr ? (
-              <RefreshCw className="w-3 h-3 animate-spin" />
+              <RefreshCw aria-hidden="true" className="w-3 h-3 animate-spin" />
             ) : isFullyCompletedToday ? (
-              <Check className="w-3 h-3 stroke-[3]" />
+              <Check aria-hidden="true" className="w-3 h-3 stroke-[3]" />
             ) : null}
             {isFullyCompletedToday
               ? "Done"
@@ -176,23 +180,28 @@ export default function HabitCard({
           {/* Edit/Delete */}
           <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-all transform translate-x-1 sm:translate-x-0">
             <button
+              type="button"
               onClick={() => onEdit(habit)}
               disabled={isDeletingId === habit._id}
-              aria-label="Edit habit"
-              className="inline-flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center sm:p-1.5 p-2.5 text-zinc-600 hover:text-zinc-300 rounded-lg hover:bg-zinc-800 transition-colors disabled:opacity-50"
+              aria-label={`Edit ${habit.payload.name}`}
+              className="inline-flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center sm:p-1.5 p-2.5 text-zinc-600 hover:text-zinc-300 rounded-lg hover:bg-zinc-800 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
-              <Edit3 className="w-3.5 h-3.5" />
+              <Edit3 aria-hidden="true" className="w-3.5 h-3.5" />
             </button>
             <button
+              type="button"
               onClick={() => onDelete(habit._id)}
               disabled={isDeletingId === habit._id}
-              aria-label="Delete habit"
-              className="inline-flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center sm:p-1.5 p-2.5 text-zinc-600 hover:text-danger rounded-lg hover:bg-zinc-800 transition-colors disabled:opacity-50"
+              aria-label={`Delete ${habit.payload.name}`}
+              className="inline-flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center sm:p-1.5 p-2.5 text-zinc-600 hover:text-danger rounded-lg hover:bg-zinc-800 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               {isDeletingId === habit._id ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                <RefreshCw
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 animate-spin"
+                />
               ) : (
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 aria-hidden="true" className="w-3.5 h-3.5" />
               )}
             </button>
           </div>

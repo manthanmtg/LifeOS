@@ -199,11 +199,14 @@ export default function HabitsAdminView() {
         </div>
         <div className="flex items-center gap-2">
           <motion.button
+            type="button"
             onClick={() => setShowSettings(!showSettings)}
             aria-label="Habit settings"
+            aria-expanded={showSettings}
+            aria-controls={showSettings ? "habit-settings-panel" : undefined}
             title="Habit settings"
             className={cn(
-              "px-3 py-2.5 rounded-xl text-sm transition-colors",
+              "px-3 py-2.5 rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               showSettings
                 ? "bg-accent/15 text-accent"
                 : "bg-zinc-800 text-zinc-400 hover:text-zinc-300",
@@ -211,16 +214,19 @@ export default function HabitsAdminView() {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
-            <Settings className="w-4 h-4" />
+            <Settings aria-hidden="true" className="w-4 h-4" />
           </motion.button>
           <motion.button
+            type="button"
             onClick={handleOpenForm}
             aria-label="Add new habit"
-            className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2.5 rounded-xl text-sm transition-colors"
+            aria-expanded={showForm}
+            aria-controls={showForm ? "habit-form-panel" : undefined}
+            className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2.5 rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
           >
-            <Plus className="w-4 h-4" /> New Habit
+            <Plus aria-hidden="true" className="w-4 h-4" /> New Habit
           </motion.button>
         </div>
       </motion.div>
