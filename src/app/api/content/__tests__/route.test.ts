@@ -74,6 +74,10 @@ describe("/api/content route", () => {
       await GET(new Request("http://localhost/api/content"));
       expect(mockCollection.find).toHaveBeenCalledWith({
         is_public: true,
+        $or: [
+          { module_type: { $ne: "blog_post" } },
+          { "payload.status": "published" },
+        ],
         module_type: {
           $nin: expect.arrayContaining([
             "fitness_workout",
@@ -96,6 +100,10 @@ describe("/api/content route", () => {
       expect(mockCollection.find).toHaveBeenCalledWith({
         module_type: "blog_post",
         is_public: true,
+        $or: [
+          { module_type: { $ne: "blog_post" } },
+          { "payload.status": "published" },
+        ],
       });
       expect(mockFindChain.sort).toHaveBeenCalledWith({ created_at: -1 });
     });

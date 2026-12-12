@@ -58,10 +58,7 @@ def _hint_for(message: str) -> str:
     """A concrete next step for common argparse failures."""
     lowered = message.lower()
     if "required: id" in lowered:
-        return (
-            "e.g. `lifeos get expenses <record-id>` — "
-            "find ids with `lifeos list expenses`."
-        )
+        return "e.g. `lifeos get expenses <record-id>` — find ids with `lifeos list expenses`."
     if "required" in lowered and "resource" in lowered:
         return "run `lifeos modules` to see available resources."
     if "required" in lowered and "action" in lowered:
@@ -112,9 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"lifeos {__version__}")
 
-    sub = parser.add_subparsers(
-        dest="command", required=True, parser_class=HintArgumentParser
-    )
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=HintArgumentParser)
 
     auth = sub.add_parser("auth", help="Credential management.", parents=[common])
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
@@ -207,6 +202,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     get_p.add_argument("resource")
     get_p.add_argument("id")
+    get_p.add_argument(
+        "--body-only", action="store_true", help="Export only the Blog Markdown body."
+    )
 
     for verb, usage_line, epilog in (
         (
@@ -329,9 +327,7 @@ def collect_typed_flags(extra: list[str]) -> dict[str, list[str]]:
 
 
 def do_auth_login(args: argparse.Namespace) -> int:
-    modes = sum(
-        1 for flag in ("browser", "device", "token_stdin") if getattr(args, flag, False)
-    )
+    modes = sum(1 for flag in ("browser", "device", "token_stdin") if getattr(args, flag, False))
     if modes > 1:
         raise LocalError(
             2,
@@ -346,9 +342,7 @@ def do_auth_login(args: argparse.Namespace) -> int:
         )
     server = getattr(args, "server", None) or __import__("os").environ.get("LIFEOS_SERVER")
     if not server:
-        raise LocalError(
-            2, "auth login requires --server or LIFEOS_SERVER."
-        )
+        raise LocalError(2, "auth login requires --server or LIFEOS_SERVER.")
     if args.device:
         from . import device_login
 
@@ -390,7 +384,9 @@ def do_auth_login(args: argparse.Namespace) -> int:
 
 
 def do_auth_status(args: argparse.Namespace, store: CredentialStore) -> int:
-    credentials = resolve_credentials(select_profile(getattr(args, "profile", None)), getattr(args, "server", None), store)
+    credentials = resolve_credentials(
+        select_profile(getattr(args, "profile", None)), getattr(args, "server", None), store
+    )
     client = CliHttpClient(str(credentials.origin), credentials.token)
     try:
         envelope = client.request("GET", "/session")

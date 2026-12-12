@@ -1,4 +1,10 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+  act,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import BlogAdminView from "../AdminView";
 
@@ -389,5 +395,75 @@ describe("BlogAdminView", () => {
     await waitFor(() => {
       expect(window.alert).toHaveBeenCalledWith("Network failure");
     });
+  });
+  it("retains local text and suspends autosaves after a stale version", async () => {
+    const post = { ...mockPosts[1], version: "v1-observed" };
+    const request = vi.fn((input: RequestInfo | URL | string) => {
+      if (input.toString().includes("?module_type="))
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ data: [post] }),
+        } as Response);
+      return Promise.resolve({
+        ok: false,
+        status: 409,
+        json: async () => ({}),
+      } as Response);
+    });
+    global.fetch = request;
+    render(<BlogAdminView />);
+    await screen.findByText("Draft Post");
+    fireEvent.click(screen.getByRole("button", { name: "Edit post" }));
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "Local edit" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(
+      request.mock.calls.filter(([url]) =>
+        String(url).includes("/api/content/post2"),
+      ),
+    ).toHaveLength(1);
+    expect(
+      window.localStorage.getItem("lifeos-blog-editor-draft-v1:post2"),
+    ).toContain("Local edit");
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "More local work" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(
+      request.mock.calls.filter(([url]) =>
+        String(url).includes("/api/content/post2"),
+      ),
+    ).toHaveLength(1);
+    expect(
+      window.localStorage.getItem("lifeos-blog-editor-draft-v1:post2"),
+    ).toContain("More local work");
+  });
+  it("does not save an existing post without an observed version", async () => {
+    const request = vi.fn(async (input: RequestInfo | URL | string) => {
+      if (input.toString().includes("?module_type="))
+        return {
+          ok: true,
+          json: async () => ({ data: [mockPosts[0]] }),
+        } as Response;
+      throw new Error("Unexpected write");
+    });
+    global.fetch = request;
+    render(<BlogAdminView />);
+    await screen.findByText("First Post");
+    fireEvent.click(screen.getByRole("button", { name: "Edit post" }));
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "Unsaved text" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save post changes" }));
+    await screen.findByText(/has no version/i);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(
+      window.localStorage.getItem("lifeos-blog-editor-draft-v1:post1"),
+    ).toContain("Unsaved text");
   });
 });

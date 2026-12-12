@@ -7,8 +7,9 @@ from typing import Any
 from rich.text import Text
 from textual import work
 from textual.app import ComposeResult
+from textual.containers import VerticalScroll
 from textual.screen import Screen
-from textual.widgets import DataTable, Footer, Header, Label
+from textual.widgets import DataTable, Footer, Header, Label, Markdown
 
 from ..widgets import StatusBar
 from .expense import expense_field_rows, expense_hero
@@ -46,6 +47,10 @@ DETAIL_CSS = """
 #fields {
     height: 1fr;
 }
+#blog-markdown {
+    height: 1fr;
+    padding: 0 2;
+}
 """
 
 
@@ -68,9 +73,7 @@ class DetailScreen(Screen):
 
     CSS = DETAIL_CSS
 
-    def __init__(
-        self, resource: str, entry: dict[str, Any], record: dict[str, Any]
-    ) -> None:
+    def __init__(self, resource: str, entry: dict[str, Any], record: dict[str, Any]) -> None:
         super().__init__()
         self.resource = resource
         self.entry = entry
@@ -92,6 +95,9 @@ class DetailScreen(Screen):
         else:
             yield Label("", id="detail-hero")
         yield DataTable(id="fields", cursor_type="row", zebra_stripes=True)
+        if self.resource == "blog":
+            with VerticalScroll(id="blog-markdown"):
+                yield Markdown("", id="blog-body")
         yield StatusBar(self.app.ctx)  # type: ignore[attr-defined]
         yield Footer()
 
@@ -107,12 +113,17 @@ class DetailScreen(Screen):
             self.query_one("#expense-hero", Label).update(expense_hero(record))
             rows = expense_field_rows(record)
         else:
-            self.query_one("#detail-hero", Label).update(
-                record_hero(self.resource, record)
-            )
+            self.query_one("#detail-hero", Label).update(record_hero(self.resource, record))
             # Generic resources: flatten `payload` into one row per field,
             # skip empty values — never a raw JSON blob in the table.
             rows = detail_rows(record)
+        if self.resource == "blog":
+            import re
+
+            content = str((record.get("payload") or {}).get("content") or "")
+            content = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", "", content)
+            self.query_one("#blog-body", Markdown).update(content)
+            rows = [(key, value) for key, value in rows if key != "payload.content"]
         for key, value in rows:
             raw = _raw_value(record, key)
             label_text = Text(human_label(key), style="bold cyan")
@@ -178,9 +189,7 @@ class DetailScreen(Screen):
         if delete_action is None:
             self.app.notify("Delete is not available for this resource.", severity="warning")
             return
-        self.app.push_screen(
-            DeleteModal(self.resource, self.record), self._delete_confirmed
-        )
+        self.app.push_screen(DeleteModal(self.resource, self.record), self._delete_confirmed)
 
     def _delete_confirmed(self, confirmed: bool | None) -> None:
         if not confirmed:

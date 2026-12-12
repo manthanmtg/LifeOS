@@ -73,7 +73,15 @@ def test_blog_generic_cells_humanize_dates() -> None:
             "payload.estimated_reading_time",
             "updated_at",
         ],
-    ) == ["b1", "Release Notes", "release-notes", "published", "5 Dec 2026", "4", "5 Dec 2026, 10:15"]
+    ) == [
+        "b1",
+        "Release Notes",
+        "release-notes",
+        "published",
+        "5 Dec 2026",
+        "4",
+        "5 Dec 2026, 10:15",
+    ]
 
 
 @pytest.mark.asyncio
@@ -95,9 +103,7 @@ async def test_tui_form_renders_typed_fields_for_blog() -> None:
                     "requiresVersion": True,
                     "inputSchema": {
                         "type": "object",
-                        "properties": {
-                            "status": {"enum": ["draft", "published", "archived"]}
-                        },
+                        "properties": {"status": {"enum": ["draft", "published", "archived"]}},
                     },
                     "state": "available",
                 }
@@ -117,3 +123,107 @@ async def test_tui_form_renders_typed_fields_for_blog() -> None:
         screen.query_one("#field-seo_description").value = "Release summary"
         body = screen._build_body()
         assert body["input"] == {"seo_description": "Release summary"}
+
+
+def test_blog_markdown_file_preserves_bytes_and_rejects_mixed_inputs(tmp_path):
+    from lifeos.commands import build_input
+    from lifeos.errors import LocalError
+
+    source = tmp_path / "post.md"
+    source.write_bytes("# Hello\r\n\r\n世界\n".encode())
+    assert build_input("blog", "create", {"--content-file": [str(source)]}, None) == {
+        "content": "# Hello\r\n\r\n世界\n"
+    }
+    with pytest.raises(LocalError):
+        build_input("blog", "create", {"--content-file": ["-"], "--content": ["x"]}, None)
+
+
+def test_blog_markdown_file_validation(tmp_path):
+    source = tmp_path / "invalid.md"
+    source.write_bytes(b"\xff")
+    with pytest.raises(LocalError, match="Could not read"):
+        commands.build_input("blog", "create", {"--content-file": [str(source)]}, None)
+    source.write_bytes(b"a" * 1_000_001)
+    with pytest.raises(LocalError, match="UTF-16"):
+        commands.build_input("blog", "create", {"--content-file": [str(source)]}, None)
+    with pytest.raises(LocalError, match="exactly once"):
+        commands.build_input("blog", "create", {"--content-file": [str(source), str(source)]}, None)
+
+
+def test_body_only_exports_exact_utf8_and_rejects_invalid_combinations(capfd):
+    from types import SimpleNamespace
+
+    class Client:
+        def request(self, *args, **kwargs):
+            return {
+                "success": True,
+                "meta": {"apiVersion": 1},
+                "data": {"payload": {"content": "# Hello\r\n世界"}},
+            }
+
+    args = SimpleNamespace(resource="blog", id="id", body_only=True, format=None)
+    assert commands.cmd_get(args, Client()) == 0
+    assert capfd.readouterr().out == "# Hello\r\n世界"
+    args.format = "json"
+    with pytest.raises(LocalError, match="cannot be combined"):
+        commands.cmd_get(args, Client())
+    args.format = None
+    args.resource = "expenses"
+    with pytest.raises(LocalError, match="Blog-only"):
+        commands.cmd_get(args, Client())
+
+
+@pytest.mark.asyncio
+async def test_blog_detail_displays_safe_markdown_and_metadata():
+    from textual.widgets import DataTable, Markdown
+
+    from lifeos.ui.screens.detail import DetailScreen
+
+    server = FakeServer()
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=server.transport())
+    app = LifeosApp(AppContext(client=client, profile="test", origin="https://life.test"))
+    async with app.run_test() as pilot:
+        screen = DetailScreen(
+            "blog",
+            {"actions": []},
+            {
+                "id": "abc",
+                "is_public": True,
+                "payload": {
+                    "title": "Notes",
+                    "slug": "notes",
+                    "status": "draft",
+                    "content": "## Hello\x1b[31m",
+                },
+            },
+        )
+        await app.push_screen(screen)
+        await pilot.pause()
+        assert screen.query_one("#blog-body", Markdown)
+        assert screen.query_one("#fields", DataTable).row_count >= 3
+
+
+def test_blog_content_stdin_and_size_limits(monkeypatch):
+    import io
+    from types import SimpleNamespace
+
+    monkeypatch.setattr("sys.stdin", SimpleNamespace(buffer=io.BytesIO("line\r\n🪴".encode())))
+    assert commands.build_input("blog", "update", {"--content-file": ["-"]}, None) == {
+        "content": "line\r\n🪴"
+    }
+    monkeypatch.setattr("sys.stdin", SimpleNamespace(buffer=io.BytesIO(b"x" * 4_000_001)))
+    with pytest.raises(LocalError, match="4,000,000 bytes"):
+        commands.build_input("blog", "update", {"--content-file": ["-"]}, None)
+
+
+def test_body_only_rejects_missing_content():
+    from types import SimpleNamespace
+
+    class Client:
+        def request(self, *args, **kwargs):
+            return {"success": True, "meta": {"apiVersion": 1}, "data": {"payload": {}}}
+
+    with pytest.raises(LocalError, match="did not return"):
+        commands.cmd_get(
+            SimpleNamespace(resource="blog", id="id", body_only=True, format=None), Client()
+        )

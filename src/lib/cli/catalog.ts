@@ -16,7 +16,11 @@ import {
   vehicleResource,
   warrantyResource,
 } from "./catalog-extended";
-import { BlogCreateInputSchema, BlogUpdateInputSchema } from "./adapters/blog";
+import {
+  BlogVisibilityInputSchema,
+  BlogCreateInputSchema,
+  BlogUpdateInputSchema,
+} from "./adapters/blog";
 import {
   BookCreateInputSchema,
   BookProgressInputSchema,
@@ -3176,6 +3180,7 @@ export const cliResources: CliResourceDescriptor[] = [
           "updated_at",
         ],
         filters: [
+          { name: "slug", description: "Exact post slug", type: "string" },
           {
             name: "status",
             description: "Post publication status",
@@ -3296,6 +3301,40 @@ export const cliResources: CliResourceDescriptor[] = [
             title: "Archive a published blog post",
             command:
               'lifeos run blog unpublish "$post_id" --version "$version"',
+          },
+        ],
+      },
+      {
+        name: "restore",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        requiresId: true,
+        requiresVersion: true,
+        examples: [
+          {
+            title: "Restore an archived post to draft",
+            command: 'lifeos run blog restore "$post_id" --version "$version"',
+          },
+        ],
+      },
+      {
+        name: "set-visibility",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        requiresId: true,
+        requiresVersion: true,
+        inputSchema: toJsonSchemaSafe(BlogVisibilityInputSchema),
+        examples: [
+          {
+            title: "Change post visibility",
+            command:
+              'lifeos run blog set-visibility "$post_id" --version "$version" --input visibility.json',
           },
         ],
       },

@@ -189,6 +189,9 @@ BLOG_FLAGS: dict[str, tuple[str, str]] = {
     "--title": ("title", "string"),
     "--slug": ("slug", "string"),
     "--content": ("content", "string"),
+    "--content-file": ("content", "markdown-file"),
+    "--excerpt": ("excerpt", "string"),
+    "--cover-image-alt": ("cover_image_alt", "string"),
     "--status": ("status", "string"),
     "--published-at": ("published_at", "string"),
     "--cover-image-url": ("cover_image_url", "string"),
@@ -557,6 +560,12 @@ def build_input(
 ) -> dict[str, Any] | None:
     """Merge typed flags and generic JSON input; reject mixed modes."""
     typed = None
+    if (
+        resource == "blog"
+        and "--content-file" in flags
+        and (input_spec is not None or "--content" in flags)
+    ):
+        raise LocalError(2, "--content-file cannot be combined with --content or --input.")
     flag_map = RESOURCE_FLAG_MAP.get(resource)
     if flag_map:
         unmapped = [flag for flag in flags if flag not in flag_map]
@@ -574,6 +583,23 @@ def build_input(
             field, kind = mapping
             if kind == "repeat-string":
                 typed[field] = values
+            elif kind == "markdown-file":
+                if len(values) != 1:
+                    raise LocalError(2, "--content-file must be given exactly once.")
+                try:
+                    if values[0] == "-":
+                        raw = sys.stdin.buffer.read(4_000_001)
+                    else:
+                        with open(values[0], "rb") as file:
+                            raw = file.read(4_000_001)
+                    if len(raw) > 4_000_000:
+                        raise LocalError(2, "Markdown file exceeds 4,000,000 bytes.")
+                    body = raw.decode("utf-8")
+                    if len(body.encode("utf-16-le")) // 2 > 1_000_000:
+                        raise LocalError(2, "Markdown exceeds 1,000,000 UTF-16 code units.")
+                    typed[field] = body
+                except (OSError, UnicodeError) as error:
+                    raise LocalError(2, f"Could not read Markdown file: {error}") from error
             elif kind == "number":
                 if len(values) != 1:
                     raise LocalError(2, f"{flag} must be given exactly once.")
@@ -671,15 +697,10 @@ def missing_input_error(
 
     flag_map = RESOURCE_FLAG_MAP.get(resource) or {}
     field_to_flag = {field: flag for flag, (field, _kind) in flag_map.items()}
-    repeatable = {
-        field for _flag, (field, kind) in flag_map.items() if kind == "repeat-string"
-    }
+    repeatable = {field for _flag, (field, kind) in flag_map.items() if kind == "repeat-string"}
 
     if flag_map:
-        lines = [
-            f"`{verb}` on `{resource}` needs input: "
-            "provide typed flags or --input FILE|-."
-        ]
+        lines = [f"`{verb}` on `{resource}` needs input: provide typed flags or --input FILE|-."]
     else:
         lines = [f"`{verb}` on `{resource}` needs input."]
 
@@ -687,8 +708,7 @@ def missing_input_error(
         lines.append(
             "Required: "
             + ", ".join(
-                _schema_field_usage(resource, f, props, field_to_flag, repeatable)
-                for f in required
+                _schema_field_usage(resource, f, props, field_to_flag, repeatable) for f in required
             )
         )
     elif required:
@@ -699,8 +719,7 @@ def missing_input_error(
         lines.append(
             "Optional: "
             + ", ".join(
-                _schema_field_usage(resource, f, props, field_to_flag, repeatable)
-                for f in optional
+                _schema_field_usage(resource, f, props, field_to_flag, repeatable) for f in optional
             )
         )
 
@@ -786,8 +805,7 @@ def require_yes(args: Any, destructive: bool) -> None:
     if is_headless():
         raise LocalError(
             2,
-            "Refusing a destructive command without --yes while input or "
-            "output is redirected.",
+            "Refusing a destructive command without --yes while input or output is redirected.",
         )
     answer = input("Proceed? Type 'yes' to confirm: ")
     if answer.strip().lower() != "yes":
@@ -930,11 +948,7 @@ def cmd_describe(args, client) -> int:
             sys.stdout.write(f"    requires: {', '.join(requires)}\n")
         filters = action.get("filters") or []
         if filters:
-            sys.stdout.write(
-                "    filters: "
-                + ", ".join(f.get("name", "") for f in filters)
-                + "\n"
-            )
+            sys.stdout.write("    filters: " + ", ".join(f.get("name", "") for f in filters) + "\n")
         if action.get("inputSchema"):
             sys.stdout.write("    input: JSON object (see --input FILE)\n")
         if action.get("verb") in ("create", "update") and entry.get("name") in RESOURCE_FLAG_MAP:
@@ -952,24 +966,17 @@ def cmd_list(args, client) -> int:
     action_entry = find_action(entry, "list") if entry else None
     # Unknown resources fall through to the server so its catalog can
     # answer with RESOURCE_UNKNOWN and the closest names.
-    if entry is not None and (
-        action_entry is None or action_entry.get("state") != "available"
-    ):
+    if entry is not None and (action_entry is None or action_entry.get("state") != "available"):
         state = (action_entry or {}).get("state", "unknown")
         raise ServerError(
             code="ACTION_PLANNED" if state == "planned" else "ACTION_NOT_ELIGIBLE",
-            message=(action_entry or {}).get("reason")
-            or f"{resource} list is not available.",
+            message=(action_entry or {}).get("reason") or f"{resource} list is not available.",
             status=501 if state == "planned" else 422,
             resource=resource,
             action="list",
             hint=(action_entry or {}).get("uiHint"),
         )
-    declared = (
-        [f.get("name", "") for f in action_entry.get("filters", [])]
-        if action_entry
-        else []
-    )
+    declared = [f.get("name", "") for f in action_entry.get("filters", [])] if action_entry else []
     filters = filters_from_args(declared, list(getattr(args, "filter", []) or []))
     query: dict[str, str] = {**filters}
     if getattr(args, "limit", None):
@@ -978,11 +985,7 @@ def cmd_list(args, client) -> int:
         query["cursor"] = args.cursor
     with output.spinner(f"Listing {resource}…"):
         envelope = client.request("GET", f"/resources/{resource}/list", query=query)
-    columns = (
-        action_entry.get("tableColumns") or ["id"]
-        if action_entry
-        else ["id"]
-    )
+    columns = action_entry.get("tableColumns") or ["id"] if action_entry else ["id"]
     output.print_list_result(envelope, columns, getattr(args, "format", None))
     return 0
 
@@ -990,9 +993,23 @@ def cmd_list(args, client) -> int:
 def cmd_get(args, client) -> int:
     resource = args.resource
     with output.spinner(f"Fetching {resource} {args.id}…"):
-        envelope = client.request(
-            "GET", f"/resources/{resource}/get", query={"id": args.id}
-        )
+        envelope = client.request("GET", f"/resources/{resource}/get", query={"id": args.id})
+    if getattr(args, "body_only", False):
+        if resource != "blog" or getattr(args, "format", None) is not None:
+            raise LocalError(2, "--body-only is Blog-only and cannot be combined with --format.")
+        output.require_envelope_success(envelope)
+        data = envelope.get("data") or {}
+        body = (data.get("payload") or {}).get("content")
+        if not isinstance(body, str):
+            raise LocalError(2, "The server did not return a Markdown body.")
+        sys.stdout.buffer.write(body.encode("utf-8"))
+        return 0
+    from . import render
+
+    if resource == "blog" and getattr(args, "format", None) is None and render.wants_rich():
+        output.require_envelope_success(envelope)
+        render.rich_blog(envelope.get("data") or {})
+        return 0
     output.print_record_result(envelope, getattr(args, "format", None))
     return 0
 
@@ -1023,14 +1040,11 @@ def cmd_mutate(args, client, verb: str) -> int:
     catalog = fetch_capabilities(client)
     entry = find_resource(catalog, resource)
     action_entry = find_action(entry, verb) if entry else None
-    if entry is not None and (
-        action_entry is None or action_entry.get("state") != "available"
-    ):
+    if entry is not None and (action_entry is None or action_entry.get("state") != "available"):
         state = (action_entry or {}).get("state", "unknown")
         raise ServerError(
             code="ACTION_PLANNED" if state == "planned" else "ACTION_NOT_ELIGIBLE",
-            message=(action_entry or {}).get("reason")
-            or f"{resource} {verb} is not available.",
+            message=(action_entry or {}).get("reason") or f"{resource} {verb} is not available.",
             status=501 if state == "planned" else 422,
             resource=resource,
             action=verb,
@@ -1069,9 +1083,7 @@ def cmd_mutate(args, client, verb: str) -> int:
     require_yes(args, verb in DESTRUCTIVE_VERBS)
 
     body = _build_body(args, resource, verb, record_id, version, input_obj)
-    envelope = client.request(
-        "POST", f"/resources/{resource}/{verb}", json_body=body
-    )
+    envelope = client.request("POST", f"/resources/{resource}/{verb}", json_body=body)
     output.print_record_result(envelope, getattr(args, "format", None))
     return 0
 
@@ -1082,9 +1094,7 @@ def cmd_run(args, client) -> int:
     catalog = fetch_capabilities(client)
     entry = find_resource(catalog, resource)
     action_entry = find_action(entry, action) if entry else None
-    if entry is not None and (
-        action_entry is None or action_entry.get("state") != "available"
-    ):
+    if entry is not None and (action_entry is None or action_entry.get("state") != "available"):
         state = (action_entry or {}).get("state", "unknown")
         raise ServerError(
             code="ACTION_PLANNED" if state == "planned" else "ACTION_NOT_ELIGIBLE",
@@ -1156,7 +1166,15 @@ def cmd_run(args, client) -> int:
     return 0
 
 
-def cmd_auth_status(args, client, credentials: Credentials, generation: str | None, mode: str | None, expires: str | None, token_name: str | None = None) -> int:
+def cmd_auth_status(
+    args,
+    client,
+    credentials: Credentials,
+    generation: str | None,
+    mode: str | None,
+    expires: str | None,
+    token_name: str | None = None,
+) -> int:
     rows = [
         {
             "profile": credentials.profile,

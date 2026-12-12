@@ -36,6 +36,8 @@ interface RawBlogDoc {
     tags?: string[];
     estimated_reading_time?: number;
     seo_description?: string;
+    excerpt?: string;
+    cover_image_alt?: string;
     cover_image_url?: string;
   };
 }
@@ -91,6 +93,8 @@ export function toBlogPost(doc: RawBlogDoc): BlogPost {
       tags: Array.isArray(doc.payload?.tags) ? doc.payload.tags : [],
       estimated_reading_time: doc.payload?.estimated_reading_time,
       seo_description: doc.payload?.seo_description,
+      excerpt: doc.payload?.excerpt || "",
+      cover_image_alt: doc.payload?.cover_image_alt || "",
       cover_image_url: doc.payload?.cover_image_url,
     },
     created_at: doc.created_at || new Date(0).toISOString(),
@@ -159,7 +163,13 @@ async function loadPublicContent(contentType: string) {
     const db = await getDb();
     const documents = await db
       .collection("content")
-      .find({ module_type: contentType, is_public: true })
+      .find({
+        module_type: contentType,
+        is_public: true,
+        ...(contentType === "blog_post"
+          ? { "payload.status": "published" }
+          : {}),
+      })
       .sort({ created_at: -1 })
       .toArray();
     return documents.map((document) =>
@@ -195,38 +205,130 @@ async function loadPublishedBlogPosts(): Promise<BlogPost[]> {
 export const getPublishedBlogPosts = cache(loadPublishedBlogPosts);
 
 async function loadPublishedBlogPost(slug: string) {
-  try {
-    const db = await getDb();
-    const [document, relatedDocuments] = await Promise.all([
-      db.collection("content").findOne({
+  const db = await getDb();
+  const document = await db.collection("content").findOne({
+    module_type: "blog_post",
+    is_public: true,
+    "payload.slug": slug,
+    "payload.status": "published",
+  });
+  if (!document) return { post: null, relatedPosts: [] as BlogPost[] };
+  const post = toBlogPost(document as RawBlogDoc);
+  const related = await db
+    .collection("content")
+    .find(
+      {
         module_type: "blog_post",
         is_public: true,
-        "payload.slug": slug,
         "payload.status": "published",
-      }),
-      db
-        .collection("content")
-        .find({
-          module_type: "blog_post",
-          is_public: true,
-          "payload.status": "published",
-          "payload.slug": { $ne: slug },
-        })
-        .sort({ "payload.published_at": -1, created_at: -1 })
-        .limit(3)
-        .toArray(),
-    ]);
-
-    return {
-      post: document ? toBlogPost(document as RawBlogDoc) : null,
-      relatedPosts: relatedDocuments.map((item) =>
-        toBlogPost(item as RawBlogDoc),
-      ),
-    };
-  } catch (error) {
-    console.error(`Failed to load published blog post ${slug}`, error);
-    return { post: null, relatedPosts: [] as BlogPost[] };
-  }
+        "payload.slug": { $ne: slug },
+      },
+      {
+        projection: {
+          created_at: 1,
+          "payload.title": 1,
+          "payload.slug": 1,
+          "payload.status": 1,
+          "payload.published_at": 1,
+          "payload.tags": 1,
+          "payload.seo_description": 1,
+          "payload.excerpt": 1,
+        },
+      },
+    )
+    .toArray();
+  const tags = new Set(post.payload.tags.map((tag) => tag.toLowerCase()));
+  const relatedPosts = related
+    .map((item) => toBlogPost(item as RawBlogDoc))
+    .sort((a, b) => {
+      const shared = (item: BlogPost) =>
+        item.payload.tags.filter((tag) => tags.has(tag.toLowerCase())).length;
+      return (
+        shared(b) - shared(a) ||
+        Date.parse(b.payload.published_at || b.created_at) -
+          Date.parse(a.payload.published_at || a.created_at) ||
+        b._id.localeCompare(a._id)
+      );
+    })
+    .slice(0, 3);
+  return { post, relatedPosts };
 }
 
 export const getPublishedBlogPost = cache(loadPublishedBlogPost);
+
+export async function getBlogArchive(
+  query: string,
+  tag: string,
+  requestedPage: number,
+) {
+  const {
+    estimateReadingTime,
+    getExcerpt,
+    getUniqueBlogTags,
+    sortPostsByNewest,
+  } = await import("@/modules/blog/utils");
+  const db = await getDb();
+  const documents = await db
+    .collection("content")
+    .find(
+      {
+        module_type: "blog_post",
+        is_public: true,
+        "payload.status": "published",
+      },
+      {
+        projection: {
+          created_at: 1,
+          updated_at: 1,
+          "payload.title": 1,
+          "payload.slug": 1,
+          "payload.status": 1,
+          "payload.published_at": 1,
+          "payload.tags": 1,
+          "payload.content": 1,
+          "payload.excerpt": 1,
+          "payload.seo_description": 1,
+          "payload.cover_image_url": 1,
+          "payload.cover_image_alt": 1,
+          "payload.estimated_reading_time": 1,
+        },
+      },
+    )
+    .toArray();
+  const records = sortPostsByNewest(
+    documents.map((document) => toBlogPost(document as RawBlogDoc)),
+  );
+  const topics = getUniqueBlogTags(records);
+  const needle = query.toLowerCase();
+  const filtered = records.filter(
+    ({ payload }) =>
+      (!tag ||
+        payload.tags.some(
+          (item) => item.toLowerCase() === tag.toLowerCase(),
+        )) &&
+      (!needle ||
+        [
+          payload.title,
+          payload.excerpt,
+          payload.seo_description,
+          ...payload.tags,
+        ].some((item) => item?.toLowerCase().includes(needle))),
+  );
+  const totalPages = Math.max(1, Math.ceil(filtered.length / 12));
+  const page = Math.min(Math.max(1, requestedPage), totalPages);
+  const posts = filtered.slice((page - 1) * 12, page * 12).map((post) => ({
+    ...post,
+    payload: {
+      ...post.payload,
+      excerpt:
+        post.payload.excerpt ||
+        post.payload.seo_description ||
+        getExcerpt(post.payload.content.slice(0, 10000)),
+      estimated_reading_time:
+        post.payload.estimated_reading_time ||
+        estimateReadingTime(post.payload.content),
+      content: "",
+    },
+  }));
+  return { posts, topics, page, totalPages };
+}

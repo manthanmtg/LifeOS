@@ -488,6 +488,7 @@ export async function GET(request: Request) {
       },
       rain_entry: { "payload.date": 1, "payload.rainfall_amount": 1 },
       blog_post: {
+        is_public: 1,
         "payload.status": 1,
         "payload.published_at": 1,
         "payload.estimated_reading_time": 1,
@@ -1080,7 +1081,7 @@ export async function GET(request: Request) {
 
       case "blog_post": {
         const publishedPosts = docs.filter(
-          (doc) => doc.payload.status === "published",
+          (doc) => doc.is_public === true && doc.payload.status === "published",
         );
         const latestPublishedPost =
           publishedPosts

@@ -37,6 +37,8 @@ export interface BlogPostPayload {
   published_at?: string;
   tags?: string[];
   cover_image_url?: string;
+  cover_image_alt?: string;
+  excerpt?: string;
   estimated_reading_time?: number;
   seo_description?: string;
   description?: string;

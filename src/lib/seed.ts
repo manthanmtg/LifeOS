@@ -1,3 +1,4 @@
+import { blogSlugIndexOptions } from "@/lib/blog-publication";
 import "server-only";
 
 import { getDb } from "./mongodb";
@@ -93,6 +94,7 @@ export async function ensureSystemConfig() {
     await metricsColl.createIndex({ path: 1, timestamp: -1 });
 
     await ensureNotificationIndexes(db);
+    await contentColl.createIndex({ "payload.slug": 1 }, blogSlugIndexOptions);
   } catch (error) {
     console.error("[Seed] Could not initialize system config:", error);
   }

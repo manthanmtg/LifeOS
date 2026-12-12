@@ -85,6 +85,12 @@ export default function BlogAdminView() {
   );
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const versionRef = useRef<string | undefined>(undefined);
+  const mutationRef = useRef(false);
+  const conflictRef = useRef(false);
+  const sessionRef = useRef(0);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const baselineSnapshotRef = useRef<string>(
     JSON.stringify(EMPTY_EDITOR_DRAFT),
   );
@@ -124,7 +130,12 @@ export default function BlogAdminView() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      setHasLocalDraft(Boolean(window.localStorage.getItem(LOCAL_DRAFT_KEY)));
+      setHasLocalDraft(
+        Boolean(
+          window.localStorage.getItem(`${LOCAL_DRAFT_KEY}:new`) ||
+          window.localStorage.getItem(LOCAL_DRAFT_KEY),
+        ),
+      );
     } catch {
       setHasLocalDraft(false);
     }
@@ -132,6 +143,9 @@ export default function BlogAdminView() {
 
   const openEditorWithDraft = useCallback(
     (nextDraft: EditorDraft, nextId: string | null, manualSlug: boolean) => {
+      sessionRef.current += 1;
+      conflictRef.current = false;
+      versionRef.current = posts.find((post) => post._id === nextId)?.version;
       setDraft(nextDraft);
       setEditingId(nextId);
       setSlugManual(manualSlug);
@@ -142,7 +156,7 @@ export default function BlogAdminView() {
       setAutoSaveTone("muted");
       baselineSnapshotRef.current = JSON.stringify(nextDraft);
     },
-    [],
+    [posts],
   );
 
   const isSlugTaken = useCallback(
@@ -181,11 +195,13 @@ export default function BlogAdminView() {
   const stats = useMemo(() => buildBlogSummary(posts), [posts]);
 
   const upsertPostLocally = useCallback(
-    (id: string, payload: BlogPayload, savedAt: string) => {
+    (id: string, payload: BlogPayload, savedAt: string, version?: string) => {
       setPosts((previous) =>
         sortPostsByNewest(
           previous.map((post) =>
-            post._id === id ? { ...post, payload, updated_at: savedAt } : post,
+            post._id === id
+              ? { ...post, payload, updated_at: savedAt, version }
+              : post,
           ),
         ),
       );
@@ -195,65 +211,94 @@ export default function BlogAdminView() {
 
   const persistDraftToServer = useCallback(
     async (mode: "manual" | "autosave") => {
-      const savedAt = new Date().toISOString();
-      const payload: BlogPayload = {
-        title: draft.title.trim(),
-        slug: draft.slug.trim(),
-        content: draft.content,
-        status: draft.status,
-        tags: parseTagInput(draft.tagsInput),
-        estimated_reading_time: Math.max(
-          1,
-          Math.ceil(
-            draft.content.trim().split(/\s+/).filter(Boolean).length / 200,
+      if (mutationRef.current) throw new Error("Save already in progress.");
+      mutationRef.current = true;
+      const session = sessionRef.current;
+      try {
+        const savedAt = new Date().toISOString();
+        const payload: BlogPayload = {
+          title: draft.title.trim(),
+          slug: draft.slug.trim(),
+          content: draft.content,
+          status: draft.status,
+          tags: parseTagInput(draft.tagsInput),
+          estimated_reading_time: Math.max(
+            1,
+            Math.ceil(
+              draft.content.trim().split(/\s+/).filter(Boolean).length / 200,
+            ),
           ),
-        ),
-        seo_description: draft.seoDesc.trim() || undefined,
-        cover_image_url: draft.coverImageUrl.trim() || undefined,
-      };
+          seo_description: draft.seoDesc.trim() || undefined,
+          excerpt: draft.excerpt?.trim() || undefined,
+          cover_image_alt: draft.coverImageAlt?.trim() || undefined,
+          cover_image_url: draft.coverImageUrl.trim() || undefined,
+        };
 
-      if (payload.status === "published") {
-        payload.published_at = draft.publishedAt || savedAt;
-      }
+        if (payload.status === "published") {
+          payload.published_at = draft.publishedAt || savedAt;
+        }
 
-      if (editingId) {
-        const response = await fetch(`/api/content/${editingId}`, {
-          method: "PUT",
+        if (editingId) {
+          if (!versionRef.current) {
+            conflictRef.current = true;
+            throw new Error(
+              "This post has no version. Copy your local text and reload before saving.",
+            );
+          }
+          const response = await fetch(`/api/content/${editingId}`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              ...(versionRef.current ? { "If-Match": versionRef.current } : {}),
+            },
+            body: JSON.stringify({ payload }),
+          });
+          if (response.status === 409) conflictRef.current = true;
+          if (!response.ok)
+            throw new Error(
+              response.status === 409
+                ? "This post changed elsewhere. Copy your local text and reload the latest version."
+                : "Save failed",
+            );
+          const data = await response.json();
+          if (session !== sessionRef.current) throw new Error("Editor closed");
+          versionRef.current = data.data?.version;
+          upsertPostLocally(editingId, payload, savedAt, versionRef.current);
+          return { id: editingId, payload, savedAt };
+        }
+
+        const response = await fetch("/api/content", {
+          method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ payload }),
+          body: JSON.stringify({
+            module_type: "blog_post",
+            is_public: true,
+            payload,
+          }),
         });
         if (!response.ok) throw new Error("Save failed");
-        upsertPostLocally(editingId, payload, savedAt);
-        return { id: editingId, payload, savedAt };
-      }
 
-      const response = await fetch("/api/content", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          module_type: "blog_post",
-          is_public: true,
+        const data = await response.json();
+        if (session !== sessionRef.current) throw new Error("Editor closed");
+        versionRef.current = data.data?.version;
+        const id = String(data.data?._id || data.data?.insertedId);
+        const createdPost: BlogPost = {
+          _id: id,
           payload,
-        }),
-      });
-      if (!response.ok) throw new Error("Save failed");
+          created_at: savedAt,
+          updated_at: savedAt,
+        };
 
-      const data = await response.json();
-      const id = String(data.data?._id || data.data?.insertedId);
-      const createdPost: BlogPost = {
-        _id: id,
-        payload,
-        created_at: savedAt,
-        updated_at: savedAt,
-      };
+        if (mode === "manual") {
+          await fetchPosts();
+        } else {
+          setPosts((previous) => sortPostsByNewest([createdPost, ...previous]));
+        }
 
-      if (mode === "manual") {
-        await fetchPosts();
-      } else {
-        setPosts((previous) => sortPostsByNewest([createdPost, ...previous]));
+        return { id, payload, savedAt };
+      } finally {
+        mutationRef.current = false;
       }
-
-      return { id, payload, savedAt };
     },
     [draft, editingId, fetchPosts, upsertPostLocally],
   );
@@ -286,14 +331,16 @@ export default function BlogAdminView() {
     setAutoSaveTone(tone);
   };
 
+  const recoveryKey = `${LOCAL_DRAFT_KEY}:${editingId || "new"}`;
   const saveLocalDraft = useCallback(() => {
     if (typeof window === "undefined") return;
     try {
       window.localStorage.setItem(
-        LOCAL_DRAFT_KEY,
+        recoveryKey,
         JSON.stringify({
           draft,
           slugManual,
+          version: versionRef.current,
           savedAt: new Date().toISOString(),
         }),
       );
@@ -301,15 +348,15 @@ export default function BlogAdminView() {
     } catch {
       setHasLocalDraft(false);
     }
-  }, [draft, slugManual]);
+  }, [draft, slugManual, recoveryKey]);
 
   const clearLocalDraft = useCallback(() => {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.removeItem(LOCAL_DRAFT_KEY);
+      window.localStorage.removeItem(recoveryKey);
       setHasLocalDraft(false);
     } catch {}
-  }, []);
+  }, [recoveryKey]);
 
   const handleManualSave = useCallback(async () => {
     setFormError("");
@@ -319,10 +366,12 @@ export default function BlogAdminView() {
       return;
     }
 
+    const session = sessionRef.current;
     setManualSaving(true);
     updateAutoSaveStatus("Saving...", "muted");
     try {
       const result = await persistDraftToServer("manual");
+      if (session !== sessionRef.current) return;
       const normalizedDraft: EditorDraft = {
         title: result.payload.title,
         slug: result.payload.slug,
@@ -330,28 +379,48 @@ export default function BlogAdminView() {
         status: result.payload.status,
         tagsInput: result.payload.tags.join(", "),
         seoDesc: result.payload.seo_description || "",
+        excerpt: result.payload.excerpt || "",
+        coverImageAlt: result.payload.cover_image_alt || "",
         coverImageUrl: result.payload.cover_image_url || "",
         publishedAt: result.payload.published_at,
       };
-      setDraft(normalizedDraft);
+      if (JSON.stringify(draftRef.current) === JSON.stringify(draft)) {
+        setDraft(normalizedDraft);
+        clearLocalDraft();
+      }
       setEditingId(result.id);
+      setSlugManual(true);
       baselineSnapshotRef.current = JSON.stringify(normalizedDraft);
       setLastSavedAt(result.savedAt);
       updateAutoSaveStatus("Saved", "success");
-      clearLocalDraft();
-    } catch {
-      setFormError("Failed to save post.");
+    } catch (error) {
+      if (session !== sessionRef.current) return;
+      saveLocalDraft();
+      setFormError(
+        error instanceof Error ? error.message : "Failed to save post.",
+      );
       updateAutoSaveStatus("Save failed", "danger");
     } finally {
-      setManualSaving(false);
+      if (session === sessionRef.current) setManualSaving(false);
     }
-  }, [clearLocalDraft, persistDraftToServer, validateDraft]);
+  }, [
+    clearLocalDraft,
+    draft,
+    persistDraftToServer,
+    saveLocalDraft,
+    validateDraft,
+  ]);
 
   useEffect(() => {
     if (!showEditor || !isDirty || manualSaving) return;
 
     const timer = window.setTimeout(async () => {
-      if (!editingId) {
+      if (
+        conflictRef.current ||
+        !editingId ||
+        draft.status !== "draft" ||
+        posts.find((post) => post._id === editingId)?.payload.status !== "draft"
+      ) {
         saveLocalDraft();
         baselineSnapshotRef.current = JSON.stringify(draft);
         setLastSavedAt(new Date().toISOString());
@@ -378,9 +447,11 @@ export default function BlogAdminView() {
         return;
       }
 
+      const session = sessionRef.current;
       updateAutoSaveStatus("Autosaving...", "muted");
       try {
         const result = await persistDraftToServer("autosave");
+        if (session !== sessionRef.current) return;
         const normalizedDraft: EditorDraft = {
           title: result.payload.title,
           slug: result.payload.slug,
@@ -388,16 +459,24 @@ export default function BlogAdminView() {
           status: result.payload.status,
           tagsInput: result.payload.tags.join(", "),
           seoDesc: result.payload.seo_description || "",
+          excerpt: result.payload.excerpt || "",
+          coverImageAlt: result.payload.cover_image_alt || "",
           coverImageUrl: result.payload.cover_image_url || "",
           publishedAt: result.payload.published_at,
         };
-        setDraft(normalizedDraft);
+        if (JSON.stringify(draftRef.current) === JSON.stringify(draft))
+          setDraft(normalizedDraft);
         setEditingId(result.id);
         baselineSnapshotRef.current = JSON.stringify(normalizedDraft);
         setLastSavedAt(result.savedAt);
         updateAutoSaveStatus("Auto-saved", "success");
       } catch {
-        updateAutoSaveStatus("Autosave failed", "danger");
+        if (session !== sessionRef.current) return;
+        saveLocalDraft();
+        updateAutoSaveStatus(
+          "Autosave failed. Local changes retained.",
+          "danger",
+        );
       }
     }, AUTOSAVE_DELAY_MS);
 
@@ -409,6 +488,7 @@ export default function BlogAdminView() {
     isDirty,
     manualSaving,
     persistDraftToServer,
+    posts,
     saveLocalDraft,
     showEditor,
     validateDraft,
@@ -427,12 +507,15 @@ export default function BlogAdminView() {
   }, [showEditor, handleManualSave]);
 
   const closeEditor = useCallback(() => {
+    if (isDirty) saveLocalDraft();
+    sessionRef.current += 1;
     setShowEditor(false);
+    setManualSaving(false);
     setEditingId(null);
     setDraft(EMPTY_EDITOR_DRAFT);
     setSlugManual(false);
     setFormError("");
-  }, []);
+  }, [isDirty, saveLocalDraft]);
 
   const openNewPost = useCallback(() => {
     openEditorWithDraft(EMPTY_EDITOR_DRAFT, null, false);
@@ -441,7 +524,9 @@ export default function BlogAdminView() {
   const restoreLocalDraft = useCallback(() => {
     if (typeof window === "undefined") return;
     try {
-      const raw = window.localStorage.getItem(LOCAL_DRAFT_KEY);
+      const raw =
+        window.localStorage.getItem(`${LOCAL_DRAFT_KEY}:new`) ||
+        window.localStorage.getItem(LOCAL_DRAFT_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw) as {
         draft?: EditorDraft;
@@ -458,6 +543,30 @@ export default function BlogAdminView() {
 
   const handleEdit = useCallback(
     (post: BlogPost) => {
+      try {
+        const raw = window.localStorage.getItem(
+          `${LOCAL_DRAFT_KEY}:${post._id}`,
+        );
+        if (
+          raw &&
+          window.confirm("Restore unsaved local changes for this post?")
+        ) {
+          const recovery = JSON.parse(raw) as {
+            draft: EditorDraft;
+            slugManual?: boolean;
+            version?: string;
+          };
+          openEditorWithDraft(
+            recovery.draft,
+            post._id,
+            Boolean(recovery.slugManual),
+          );
+          versionRef.current = recovery.version;
+          return;
+        }
+      } catch {
+        /* Keep the server copy available if recovery is unreadable. */
+      }
       openEditorWithDraft(
         {
           title: post.payload.title,
@@ -466,6 +575,8 @@ export default function BlogAdminView() {
           status: post.payload.status,
           tagsInput: (post.payload.tags || []).join(", "),
           seoDesc: post.payload.seo_description || "",
+          excerpt: post.payload.excerpt || "",
+          coverImageAlt: post.payload.cover_image_alt || "",
           coverImageUrl: post.payload.cover_image_url || "",
           publishedAt: post.payload.published_at,
         },
@@ -485,6 +596,9 @@ export default function BlogAdminView() {
       try {
         const response = await fetch(`/api/content/${id}`, {
           method: "DELETE",
+          headers: posts.find((post) => post._id === id)?.version
+            ? { "If-Match": posts.find((post) => post._id === id)!.version! }
+            : {},
         });
         const payload = await response.json();
         if (!response.ok) {
@@ -500,7 +614,7 @@ export default function BlogAdminView() {
         setIsDeletingId(null);
       }
     },
-    [closeEditor, editingId, fetchPosts],
+    [closeEditor, editingId, fetchPosts, posts],
   );
 
   const handleStatusToggle = useCallback(
@@ -521,7 +635,10 @@ export default function BlogAdminView() {
 
         const response = await fetch(`/api/content/${post._id}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(post.version ? { "If-Match": post.version } : {}),
+          },
           body: JSON.stringify({ payload }),
         });
         const data = await response.json();
@@ -532,7 +649,9 @@ export default function BlogAdminView() {
         setPosts((previous) =>
           sortPostsByNewest(
             previous.map((item) =>
-              item._id === post._id ? { ...item, payload } : item,
+              item._id === post._id
+                ? { ...item, payload, version: data.data?.version }
+                : item,
             ),
           ),
         );
@@ -545,6 +664,39 @@ export default function BlogAdminView() {
       }
     },
     [setPosts],
+  );
+
+  const handleMakePublic = useCallback(
+    async (post: BlogPost) => {
+      try {
+        const response = await fetch(`/api/content/${post._id}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...(post.version ? { "If-Match": post.version } : {}),
+          },
+          body: JSON.stringify({ is_public: true }),
+        });
+        if (!response.ok)
+          throw new Error(
+            response.status === 409
+              ? "This post changed. Reload it and try again."
+              : "Could not change visibility.",
+          );
+        const result = await response.json();
+        if (editingId === post._id && versionRef.current === post.version) {
+          versionRef.current = result.data?.version;
+        }
+        await fetchPosts();
+      } catch (error) {
+        alert(
+          error instanceof Error
+            ? error.message
+            : "Could not change visibility.",
+        );
+      }
+    },
+    [editingId, fetchPosts],
   );
 
   const applyInline = useCallback(
@@ -745,6 +897,7 @@ export default function BlogAdminView() {
             onDelete={handleDelete}
             onEdit={handleEdit}
             onToggleStatus={handleStatusToggle}
+            onMakePublic={handleMakePublic}
           />
         </>
       )}

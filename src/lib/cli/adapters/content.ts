@@ -1,3 +1,4 @@
+import { isBlogSlugConflict } from "@/lib/blog-publication";
 /**
  * Generic content adapter for schema-backed CLI resources (wave B).
  *
@@ -65,6 +66,10 @@ async function writeContent<T>(
   try {
     return await writeCropHistory(ctx.db, config.contentType, payloads, write);
   } catch (error) {
+    if (config.contentType === "blog_post" && isBlogSlugConflict(error))
+      throw CliErrors.conflict(
+        "A Blog post already uses this slug. Choose another slug.",
+      );
     if (error instanceof CropPeriodConflict)
       throw CliErrors.conflict(error.message);
     throw error;

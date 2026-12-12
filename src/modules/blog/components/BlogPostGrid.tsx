@@ -30,6 +30,7 @@ interface BlogPostGridProps {
   onEdit: (post: BlogPost) => void;
   onDelete: (id: string) => void;
   onToggleStatus: (post: BlogPost) => void;
+  onMakePublic: (post: BlogPost) => void;
 }
 
 function BlogPostGrid({
@@ -40,6 +41,7 @@ function BlogPostGrid({
   onDelete,
   onEdit,
   onToggleStatus,
+  onMakePublic,
 }: BlogPostGridProps) {
   if (loading) {
     return (
@@ -100,6 +102,19 @@ function BlogPostGrid({
                 </span>
               </div>
 
+              {post.payload.status === "published" &&
+                post.is_public === false && (
+                  <div className="mt-2 flex items-center gap-2 text-xs text-warning">
+                    <span>Private</span>
+                    <button
+                      type="button"
+                      onClick={() => onMakePublic(post)}
+                      className="underline"
+                    >
+                      Make public
+                    </button>
+                  </div>
+                )}
               <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-500">
                 <span className="font-mono">/{post.payload.slug}</span>
                 <span className="inline-flex items-center gap-1">
@@ -134,12 +149,16 @@ function BlogPostGrid({
                 aria-label={
                   post.payload.status === "published"
                     ? "Archive post"
-                    : "Publish post"
+                    : post.payload.status === "archived"
+                      ? "Restore to draft"
+                      : "Publish post"
                 }
                 title={
                   post.payload.status === "published"
                     ? "Archive post"
-                    : "Publish post"
+                    : post.payload.status === "archived"
+                      ? "Restore to draft"
+                      : "Publish post"
                 }
                 className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 disabled:opacity-50"
               >

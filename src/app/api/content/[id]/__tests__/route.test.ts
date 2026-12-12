@@ -44,6 +44,49 @@ describe("/api/content/[id] route", () => {
     } as any);
   });
 
+  it("rejects stale Blog updates and preserves the first publication date", async () => {
+    const record = {
+      _id: "507f1f77bcf86cd799439011",
+      module_type: "blog_post",
+      is_public: true,
+      created_at: "2024-07-25T12:00:00.000Z",
+      updated_at: "2024-07-25T12:00:00.000Z",
+      payload: {
+        title: "Example",
+        slug: "example",
+        content: "text",
+        status: "archived",
+        tags: [],
+        published_at: "2024-07-25T12:00:00.000Z",
+      },
+    };
+    mockFindOne.mockResolvedValue(record);
+    const context = { params: Promise.resolve({ id: record._id }) };
+    const stale = createJsonRequest({ payload: { status: "draft" } }, "PATCH");
+    stale.headers.set("If-Match", "v1-stale");
+    expect((await PATCH(stale, context)).status).toBe(409);
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+
+    const request = createJsonRequest(
+      { payload: { status: "published" } },
+      "PATCH",
+    );
+    request.headers.set("If-Match", recordVersion(record));
+    mockUpdateOne.mockResolvedValue({ matchedCount: 1 });
+    expect((await PATCH(request, context)).status).toBe(200);
+    expect(mockUpdateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: record.payload }),
+      {
+        $set: expect.objectContaining({
+          payload: expect.objectContaining({
+            status: "published",
+            published_at: record.payload.published_at,
+          }),
+        }),
+      },
+    );
+  });
+
   it("keeps a historically public Fitness record private and rejects stale writes", async () => {
     const record = {
       _id: "507f1f77bcf86cd799439011",

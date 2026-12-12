@@ -106,3 +106,23 @@ it("rejects duplicate schedule and linked entry IDs before deleting any data", a
   });
   expect(getDb).not.toHaveBeenCalled();
 });
+
+it("rejects duplicate Blog slugs before touching the database", async () => {
+  vi.mocked(getDb).mockClear();
+  const response = await POST(
+    new NextRequest("http://localhost/api/import", {
+      method: "POST",
+      body: JSON.stringify({
+        data: {
+          system: [{ site_title: "Test" }],
+          content: [
+            { module_type: "blog_post", payload: { slug: "same" } },
+            { module_type: "blog_post", payload: { slug: "same" } },
+          ],
+        },
+      }),
+    }),
+  );
+  expect(response.status).toBe(409);
+  expect(getDb).not.toHaveBeenCalled();
+});

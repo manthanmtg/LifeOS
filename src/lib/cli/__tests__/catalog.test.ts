@@ -368,6 +368,7 @@ describe("cli catalog", () => {
       "updated_at",
     ]);
     expect(blogList?.filters?.map((f) => f.name)).toEqual([
+      "slug",
       "status",
       "tag",
       "search",

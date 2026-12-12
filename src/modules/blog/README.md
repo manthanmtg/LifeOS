@@ -116,3 +116,28 @@ Content-Type: application/json
 - [Admin UI](./AdminView.tsx)
 - [Widget](./Widget.tsx)
 - [Public view](./View.tsx)
+
+### Slug index rollout
+
+Before deploying the Blog slug constraint, back up the database and pause Blog writes. On a disposable copy first, group `blog_post` documents with string `payload.slug` values by exact slug. Resolve collisions with the owner, retaining the public post's existing URL where possible. Then create the index before resuming writes:
+
+```javascript
+db.content.aggregate([
+  { $match: { module_type: "blog_post", "payload.slug": { $type: "string" } } },
+  { $group: { _id: "$payload.slug", count: { $sum: 1 } } },
+  { $match: { count: { $gt: 1 } } },
+]);
+db.content.createIndex(
+  { "payload.slug": 1 },
+  {
+    name: "blog_slug_unique",
+    unique: true,
+    partialFilterExpression: {
+      module_type: "blog_post",
+      "payload.slug": { $type: "string" },
+    },
+  },
+);
+```
+
+Restore rejects duplicate Blog slugs before deleting data. Keep the index and the published-and-public visibility rule during a rollback. A slug change breaks old links. Published edits are stored locally until **Update live post** is selected; if another writer changed the post, copy the local Markdown and reload the latest version before reconciling it.

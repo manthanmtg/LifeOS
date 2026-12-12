@@ -153,7 +153,11 @@ describe("ensureSystemConfig", () => {
 
     await ensureSystemConfig();
 
-    expect(mocks.contentCreateIndex).toHaveBeenCalledTimes(7);
+    expect(mocks.contentCreateIndex).toHaveBeenCalledTimes(8);
+    expect(mocks.contentCreateIndex).toHaveBeenCalledWith(
+      { "payload.slug": 1 },
+      expect.objectContaining({ name: "blog_slug_unique", unique: true }),
+    );
     expect(mocks.contentCreateIndex).toHaveBeenNthCalledWith(1, {
       module_type: 1,
     });

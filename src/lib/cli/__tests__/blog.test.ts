@@ -87,4 +87,53 @@ describe("blog adapter", () => {
       failure: { status: 400, code: "INVALID_INPUT" },
     });
   });
+  it("filters by slug and versions restore and visibility transitions", async () => {
+    const created = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          title: "Archived post",
+          slug: "archived-post",
+          content: "Body",
+          status: "archived",
+          tags: [],
+        },
+      },
+    });
+    const id = String(created.data.id);
+    const version = String(created.data.version);
+    const listed = await adapter.list({
+      db,
+      query: new URLSearchParams({ slug: "archived-post" }),
+      body: null,
+    });
+    expect(listed.data).toHaveLength(1);
+    const restored = await adapter.restore({
+      db,
+      id,
+      query: new URLSearchParams(),
+      body: { version },
+    });
+    expect(restored.data.payload).toMatchObject({ status: "draft" });
+    await expect(
+      adapter.restore({
+        db,
+        id,
+        query: new URLSearchParams(),
+        body: { version: String(restored.data.version) },
+      }),
+    ).rejects.toMatchObject({ failure: { status: 409 } });
+    const privatePost = await adapter["set-visibility"]({
+      db,
+      id,
+      query: new URLSearchParams(),
+      body: {
+        version: String(restored.data.version),
+        input: { public: false },
+      },
+    });
+    expect(privatePost.data.is_public).toBe(false);
+    expect(privatePost.data.payload).toMatchObject({ status: "draft" });
+  });
 });

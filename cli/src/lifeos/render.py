@@ -187,9 +187,7 @@ def rich_record(data: dict[str, Any], stream: IO[str] | None = None) -> None:
             console.print(Text("  ·  ".join(meta_parts), style=FOOTER_STYLE))
         return
 
-    scalars = {
-        key: value for key, value in data.items() if not isinstance(value, (dict, list))
-    }
+    scalars = {key: value for key, value in data.items() if not isinstance(value, (dict, list))}
     if scalars:
         table = Table(
             box=box.ROUNDED,
@@ -306,3 +304,33 @@ def spinner(message: str) -> Iterator[None]:
     console = Console(stderr=True, highlight=False, emoji=False)
     with console.status(message):
         yield
+
+
+def rich_blog(record: dict[str, Any]) -> None:
+    """Show Blog metadata and Markdown without terminal control characters."""
+    from rich.markdown import Markdown
+
+    payload = record.get("payload") or {}
+
+    def clean(value: Any) -> str:
+        return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", "", str(value or ""))
+
+    console = _console()
+    console.print(Text(clean(payload.get("title")), style="bold"))
+    console.print(
+        Text(
+            " · ".join(
+                filter(
+                    None,
+                    [
+                        clean(payload.get("status")),
+                        "Public" if record.get("is_public") else "Private",
+                        clean(payload.get("slug")),
+                        ", ".join(clean(tag) for tag in payload.get("tags", [])),
+                    ],
+                )
+            ),
+            style="dim",
+        )
+    )
+    console.print(Markdown(clean(payload.get("content"))))

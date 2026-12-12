@@ -526,6 +526,8 @@ export const BlogPostSchema = z.object({
   status: z.enum(["draft", "published", "archived"]).default("draft"),
   published_at: z.string().datetime().optional(),
   tags: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
+  excerpt: z.string().trim().max(280).optional(),
+  cover_image_alt: z.string().trim().max(200).optional(),
   cover_image_url: z.string().trim().url().max(2048).optional(),
   estimated_reading_time: z
     .number()

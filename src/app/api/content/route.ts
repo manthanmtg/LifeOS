@@ -1,10 +1,14 @@
+import {
+  isBlogSlugConflict,
+  normalizeBlogPublication,
+} from "@/lib/blog-publication";
 import { CropPeriodConflict, writeCropHistory } from "@/lib/crop-history-locks";
 import {
   FITNESS_BCA,
   FITNESS_CONTENT_TYPES,
   isFitnessContent,
 } from "@/modules/fitness/model";
-import { stripUndefinedDeep } from "@/lib/cli/version";
+import { recordVersion, stripUndefinedDeep } from "@/lib/cli/version";
 import { LENDING_TYPE } from "@/modules/lending/model";
 import { getDb } from "@/lib/mongodb";
 import { EXPENSE_SCHEDULE_TYPE, SchemaRegistry } from "@/lib/schemas";
@@ -58,6 +62,10 @@ export async function GET(request: Request) {
     } else {
       // General public can ONLY see public content
       query.is_public = true;
+      query.$or = [
+        { module_type: { $ne: "blog_post" } },
+        { "payload.status": "published" },
+      ];
       if (!module_type)
         query.module_type = {
           $nin: [LENDING_TYPE, EXPENSE_SCHEDULE_TYPE, ...FITNESS_CONTENT_TYPES],
@@ -74,7 +82,15 @@ export async function GET(request: Request) {
         : contentColl.find(query);
     const results = await cursor.sort({ created_at: -1 }).toArray();
 
-    return ApiSuccess(results);
+    return ApiSuccess(
+      isAdmin
+        ? results.map((record) =>
+            record.module_type === "blog_post"
+              ? { ...record, version: recordVersion(record) }
+              : record,
+          )
+        : results,
+    );
   } catch (error) {
     console.error("GET /api/content failed:", error);
     return ApiError("Failed to fetch content", 500);
@@ -144,12 +160,15 @@ export async function POST(request: Request) {
       is_public: is_public ?? false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-      payload: parsed.data,
+      payload:
+        module_type === "blog_post"
+          ? normalizeBlogPublication(parsed.data as Record<string, unknown>)
+          : parsed.data,
     };
 
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
-    if (isFitnessContent(module_type))
+    if (isFitnessContent(module_type) || module_type === "blog_post")
       doc.payload = stripUndefinedDeep(doc.payload);
 
     const result = await writeCropHistory(db, module_type, [doc.payload], () =>
@@ -157,10 +176,20 @@ export async function POST(request: Request) {
     );
 
     return ApiSuccess(
-      { ...doc, _id: result.insertedId, insertedId: result.insertedId },
+      {
+        ...doc,
+        _id: result.insertedId,
+        insertedId: result.insertedId,
+        ...(module_type === "blog_post" ? { version: recordVersion(doc) } : {}),
+      },
       201,
     );
   } catch (error) {
+    if (isBlogSlugConflict(error))
+      return ApiError(
+        "A Blog post already uses this slug. Choose another slug.",
+        409,
+      );
     if (error instanceof CropPeriodConflict)
       return ApiError(error.message, 409);
     console.error("POST /api/content failed:", error);

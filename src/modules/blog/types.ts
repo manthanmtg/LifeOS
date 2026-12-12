@@ -12,6 +12,8 @@ export interface BlogPayload {
   estimated_reading_time?: number;
   seo_description?: string;
   cover_image_url?: string;
+  cover_image_alt?: string;
+  excerpt?: string;
 }
 
 export interface BlogPost {
@@ -19,6 +21,8 @@ export interface BlogPost {
   payload: BlogPayload;
   created_at: string;
   updated_at?: string;
+  is_public?: boolean;
+  version?: string;
 }
 
 export interface BlogHeading {
@@ -34,6 +38,8 @@ export interface EditorDraft {
   status: PostStatus;
   tagsInput: string;
   seoDesc: string;
+  excerpt?: string;
+  coverImageAlt?: string;
   coverImageUrl: string;
   publishedAt?: string;
 }

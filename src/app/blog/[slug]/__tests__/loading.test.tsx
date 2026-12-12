@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import BlogPostLoading from "../loading";
+import BlogPostLoading from "../reader-skeleton";
 
 vi.mock("@/components/shell/PublicHeader", () => ({
   default: ({ initialUserName = "Life OS" }: { initialUserName?: string }) => (

@@ -44,10 +44,7 @@ export default function BlogWidget() {
       href="/admin/blog"
     >
       <div className="space-y-3">
-        <WidgetStat
-          value={summary.published}
-          label={`published · ${summary.totalReadMinutes}m total read time`}
-        />
+        <WidgetStat value={summary.published} label="published" />
         {summary.latestPublishedPost ? (
           <WidgetHighlight
             icon={FileText}

@@ -103,17 +103,19 @@ class FormScreen(Screen):
         self.action = action
         self.mode = str(action.get("name", "run"))
         self.record = record
-        self.flag_map = RESOURCE_FLAG_MAP.get(resource) if self.mode in ("create", "update") else None
-        self.version = record.get("version") if record else None
-        self._original: dict[str, Any] = (
-            dict(record.get("payload", {})) if record else {}
+        self.flag_map = (
+            RESOURCE_FLAG_MAP.get(resource) if self.mode in ("create", "update") else None
         )
+        self.version = record.get("version") if record else None
+        self._original: dict[str, Any] = dict(record.get("payload", {})) if record else {}
 
     def compose(self) -> ComposeResult:
         yield Header()
-        title = (f" EXPENSES  /  {'New transaction' if self.mode == 'create' else 'Edit transaction'} "
-                 if self.resource == "expenses" and self.mode in ("create", "update")
-                 else f" {human_resource_label(self.resource)} · {human_label(self.mode)} ")
+        title = (
+            f" EXPENSES  /  {'New transaction' if self.mode == 'create' else 'Edit transaction'} "
+            if self.resource == "expenses" and self.mode in ("create", "update")
+            else f" {human_resource_label(self.resource)} · {human_label(self.mode)} "
+        )
         if self.record and self.record.get("id"):
             title += f"· {short_id(str(self.record['id']))}"
         yield Label(Text(title, style="bold"), id="form-title")
@@ -126,6 +128,8 @@ class FormScreen(Screen):
             )
             with VerticalScroll(id="form-fields"):
                 for _spec_flag, (field, kind) in self.flag_map.items():
+                    if kind == "markdown-file":
+                        continue
                     prop = schema_props.get(field) if isinstance(schema_props, dict) else None
                     enum_vals = prop.get("enum") if isinstance(prop, dict) else None
                     if isinstance(enum_vals, list) and enum_vals:
@@ -157,7 +161,12 @@ class FormScreen(Screen):
                     else:
                         hint = ""
                     yield Label(human_label(field), id=f"label-{field}")
-                    yield Input(id=f"field-{field}", placeholder=f"{human_label(field)} {hint}".strip())
+                    if self.resource == "blog" and field == "content":
+                        yield TextArea(id=f"field-{field}")
+                    else:
+                        yield Input(
+                            id=f"field-{field}", placeholder=f"{human_label(field)} {hint}".strip()
+                        )
         else:
             required = (self.action.get("inputSchema") or {}).get("required")
             if isinstance(required, list) and required:
@@ -174,6 +183,11 @@ class FormScreen(Screen):
         if self.flag_map and self.mode == "update":
             payload = self._payload()
             for _flag, (field, _kind) in self.flag_map.items():
+                if _kind == "markdown-file":
+                    continue
+                if self.resource == "blog" and field == "content":
+                    self.query_one(f"#field-{field}", TextArea).text = str(payload.get(field) or "")
+                    continue
                 widget = self.query_one(f"#field-{field}", Input)
                 value = payload.get(field)
                 if value is None:
@@ -193,9 +207,7 @@ class FormScreen(Screen):
 
         elif not self.flag_map and self.action.get("requiresConfirmation"):
             fields = (self.action.get("inputSchema") or {}).get("required", [])
-            selected = {
-                field: self._original[field] for field in fields if field in self._original
-            }
+            selected = {field: self._original[field] for field in fields if field in self._original}
             if selected:
                 self.query_one("#form-json", TextArea).text = json.dumps(selected, indent=2)
 
@@ -215,7 +227,11 @@ class FormScreen(Screen):
         if kind == "repeat-string":
             if original is None:
                 return False
-            joined = ", ".join(str(item) for item in original) if isinstance(original, list) else str(original)
+            joined = (
+                ", ".join(str(item) for item in original)
+                if isinstance(original, list)
+                else str(original)
+            )
             return text == joined
         if original is None:
             return False
@@ -275,9 +291,7 @@ class FormScreen(Screen):
                 body["id"] = record_id
             if needs_version:
                 if not self.version:
-                    raise LocalFormError(
-                        "This record has no observed version; re-open it first."
-                    )
+                    raise LocalFormError("This record has no observed version; re-open it first.")
                 body["version"] = self.version
         input_obj = self._build_input()
         if input_obj is not None:
@@ -288,8 +302,13 @@ class FormScreen(Screen):
         if self.flag_map:
             values: dict[str, Any] = {}
             for _flag, (field, kind) in self.flag_map.items():
-                widget = self.query_one(f"#field-{field}", Input)
-                text = widget.value.strip()
+                if kind == "markdown-file":
+                    continue
+                if self.resource == "blog" and field == "content":
+                    text = self.query_one(f"#field-{field}", TextArea).text
+                else:
+                    widget = self.query_one(f"#field-{field}", Input)
+                    text = widget.value.strip()
                 if not text:
                     continue
                 if self.mode == "update" and self._unchanged(field, kind, text):
@@ -357,9 +376,7 @@ class FormScreen(Screen):
         self.query_one("#form-error", Label).update(message)
 
     def _succeeded(self, envelope: dict[str, Any]) -> None:
-        self.app.notify(
-            f"{self.mode} succeeded.", title=self.resource, timeout=6
-        )
+        self.app.notify(f"{self.mode} succeeded.", title=self.resource, timeout=6)
         self.app.pop_screen()
         below = self.app.screen
         reload = getattr(below, "reload", None)
@@ -394,7 +411,11 @@ class DeleteModal(ModalScreen):
                 if isinstance(record, dict)
                 else None
             )
-            subject = f" '{what}'" if what else f" {self._resource} {short_id(str(self._record.get('id', '')))}"
+            subject = (
+                f" '{what}'"
+                if what
+                else f" {self._resource} {short_id(str(self._record.get('id', '')))}"
+            )
             yield Label(
                 Text(
                     f" Delete{subject}? This cannot be undone.",

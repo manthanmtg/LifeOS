@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { normalizeBlogPublication } from "@/lib/blog-publication";
 import { BlogPostSchema } from "@/lib/schemas";
 import { CliErrors } from "../errors";
 import {
@@ -9,6 +11,8 @@ import {
   type ContentRecord,
 } from "../version";
 import {
+  casUpdateRecord,
+  loadTypedRecord,
   CliDateInputSchema,
   createContentAdapter,
   hasMatchingTag,
@@ -19,6 +23,10 @@ import {
   withNormalizedId,
   type ContentActionContext,
 } from "./content";
+
+export const BlogVisibilityInputSchema = z
+  .object({ public: z.boolean() })
+  .strict();
 
 const BLOG_STATUSES = ["draft", "published", "archived"] as const;
 
@@ -54,12 +62,6 @@ export function createBlogAdapter() {
       return crud.update(ctx);
     }
     const normalized = normalizeBlogInput(input);
-    if (normalized.status !== "published") {
-      return crud.update({
-        ...ctx,
-        body: { ...ctx.body, input: normalized },
-      });
-    }
     const current = (await crud.get(ctx)).data.payload as Record<
       string,
       unknown
@@ -68,13 +70,7 @@ export function createBlogAdapter() {
       ...ctx,
       body: {
         ...ctx.body,
-        input: {
-          ...normalized,
-          published_at:
-            normalized.published_at ??
-            current.published_at ??
-            new Date().toISOString(),
-        },
+        input: normalizeBlogPublication(normalized, current),
       },
     });
   }
@@ -85,6 +81,7 @@ export function createBlogAdapter() {
       const limit = parseLimit(ctx.query.get("limit"));
       const filters = parseDeclaredFilters(ctx.query, [
         "status",
+        "slug",
         "tag",
         "search",
       ]);
@@ -106,6 +103,7 @@ export function createBlogAdapter() {
 
       const extraFilter: Record<string, unknown> = {};
       if (filters.status) extraFilter["payload.status"] = filters.status;
+      if (filters.slug) extraFilter["payload.slug"] = filters.slug;
 
       if (!filters.tag && !filters.search) {
         const { records, nextCursor } = await fetchContentPage(ctx.db, {
@@ -157,12 +155,9 @@ export function createBlogAdapter() {
         return crud.create(ctx);
       }
       const normalized = normalizeBlogInput(input);
-      if (normalized.status === "published" && !normalized.published_at) {
-        normalized.published_at = new Date().toISOString();
-      }
       return crud.create({
         ...ctx,
-        body: { ...ctx.body, input: normalized },
+        body: { ...ctx.body, input: normalizeBlogPublication(normalized) },
       });
     },
     update,
@@ -171,6 +166,29 @@ export function createBlogAdapter() {
         ...ctx,
         body: { ...ctx.body, input: { status: "published" } },
       });
+    },
+    async restore(ctx: ContentActionContext) {
+      const record = await loadTypedRecord(ctx.db, "blog_post", ctx.id);
+      if ((record.payload as Record<string, unknown>).status !== "archived")
+        throw CliErrors.conflict(
+          "Only archived posts can be restored to draft.",
+        );
+      return update({
+        ...ctx,
+        body: { ...ctx.body, input: { status: "draft" } },
+      });
+    },
+    async "set-visibility"(ctx: ContentActionContext) {
+      const input = BlogVisibilityInputSchema.safeParse(ctx.body?.input);
+      if (!input.success)
+        throw CliErrors.invalidInput("Provide a boolean public field.");
+      const record = await loadTypedRecord(ctx.db, "blog_post", ctx.id);
+      return {
+        data: await casUpdateRecord(ctx.db, record, ctx.body?.version, {
+          payload: record.payload as Record<string, unknown>,
+          is_public: input.data.public,
+        }),
+      };
     },
     unpublish(ctx: ContentActionContext) {
       return update({

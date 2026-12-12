@@ -70,7 +70,10 @@ function getPostTimestamp(post: BlogPost): number {
 }
 
 export function sortPostsByNewest<T extends BlogPost>(posts: T[]): T[] {
-  return [...posts].sort((a, b) => getPostTimestamp(b) - getPostTimestamp(a));
+  return [...posts].sort(
+    (a, b) =>
+      getPostTimestamp(b) - getPostTimestamp(a) || b._id.localeCompare(a._id),
+  );
 }
 
 export function getUniqueBlogTags(posts: BlogPost[]): string[] {

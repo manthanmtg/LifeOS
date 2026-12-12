@@ -143,6 +143,24 @@ export async function POST(req: NextRequest) {
       restoredIds.add(id);
     }
 
+    const blogSlugs = new Set<string>();
+    for (const document of contentDocs ?? []) {
+      if (
+        document.module_type !== "blog_post" ||
+        !document.payload ||
+        typeof document.payload !== "object"
+      )
+        continue;
+      const slug = (document.payload as Record<string, unknown>).slug;
+      if (typeof slug !== "string") continue;
+      if (blogSlugs.has(slug))
+        return ApiError(
+          "Backup contains duplicate Blog slugs. Resolve them before restoring.",
+          409,
+        );
+      blogSlugs.add(slug);
+    }
+
     const db = await getDb();
     const results: Record<string, number> = {};
 

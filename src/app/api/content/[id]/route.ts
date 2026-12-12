@@ -1,3 +1,7 @@
+import {
+  isBlogSlugConflict,
+  normalizeBlogPublication,
+} from "@/lib/blog-publication";
 import { CropPeriodConflict, writeCropHistory } from "@/lib/crop-history-locks";
 import { isFitnessContent } from "@/modules/fitness/model";
 import {
@@ -55,6 +59,8 @@ export async function GET(
     // Security check for private documents
     if (
       !result.is_public ||
+      (result.module_type === "blog_post" &&
+        (result.payload as { status?: string })?.status !== "published") ||
       result.module_type === LENDING_TYPE ||
       isFitnessContent(result.module_type) ||
       WARRANTY_DOMAIN_MANAGED_TYPES.has(result.module_type)
@@ -69,7 +75,7 @@ export async function GET(
     }
 
     return ApiSuccess(
-      isFitnessContent(result.module_type)
+      isFitnessContent(result.module_type) || result.module_type === "blog_post"
         ? { ...result, version: recordVersion(result) }
         : result,
     );
@@ -116,6 +122,15 @@ export async function PUT(
     }
 
     const fitness = isFitnessContent(existing.module_type);
+    const blog = existing.module_type === "blog_post";
+    const suppliedVersion = request.headers.get("if-match");
+    if (
+      blog &&
+      suppliedVersion &&
+      suppliedVersion !== recordVersion(existing)
+    ) {
+      return ApiError("This record changed. Reload it and try again.", 409);
+    }
     if (fitness && is_public === true) {
       return ApiError("Fitness records are private.", 400);
     }
@@ -159,13 +174,21 @@ export async function PUT(
     };
     if (is_public !== undefined) updateData.is_public = is_public;
     if (parsedPayload?.success) {
-      updateData.payload = fitness
-        ? stripUndefinedDeep(parsedPayload.data)
-        : parsedPayload.data;
+      updateData.payload = blog
+        ? stripUndefinedDeep(
+            normalizeBlogPublication(
+              parsedPayload.data as Record<string, unknown>,
+              existing.payload as Record<string, unknown>,
+            ),
+          )
+        : fitness
+          ? stripUndefinedDeep(parsedPayload.data)
+          : parsedPayload.data;
     }
     if (fitness) updateData.is_public = false;
 
-    const versioned = fitness || existing.module_type === "crop_history";
+    const versioned =
+      fitness || blog || existing.module_type === "crop_history";
     const updated = await writeCropHistory(
       db,
       existing.module_type,
@@ -180,8 +203,18 @@ export async function PUT(
       return ApiError("This record changed. Reload it and try again.", 409);
     }
 
-    return ApiSuccess({ success: true });
+    return ApiSuccess({
+      success: true,
+      ...(blog
+        ? { version: recordVersion({ ...existing, ...updateData }) }
+        : {}),
+    });
   } catch (error) {
+    if (isBlogSlugConflict(error))
+      return ApiError(
+        "A Blog post already uses this slug. Choose another slug.",
+        409,
+      );
     if (error instanceof CropPeriodConflict)
       return ApiError(error.message, 409);
     console.error("PUT /api/content/[id] failed:", error);
@@ -242,6 +275,16 @@ export async function PATCH(
       return ApiError("Use a versioned PUT to update Fitness records.", 405);
     }
 
+    const blog = existing.module_type === "blog_post";
+    const suppliedVersion = request.headers.get("if-match");
+    if (
+      blog &&
+      suppliedVersion &&
+      suppliedVersion !== recordVersion(existing)
+    ) {
+      return ApiError("This record changed. Reload it and try again.", 409);
+    }
+
     const updateFields: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
@@ -290,7 +333,14 @@ export async function PATCH(
         return ApiValidationError(parsedPayload.error.format());
       }
 
-      nextPayload = parsedPayload.data;
+      nextPayload = blog
+        ? stripUndefinedDeep(
+            normalizeBlogPublication(
+              parsedPayload.data as Record<string, unknown>,
+              existing.payload,
+            ),
+          )
+        : parsedPayload.data;
       const validatedPayload = parsedPayload.data as Record<string, unknown>;
       const unknownField = Object.keys(payloadPatch).find(
         (key) => !Object.prototype.hasOwnProperty.call(validatedPayload, key),
@@ -299,8 +349,12 @@ export async function PATCH(
         return ApiError(`Unknown payload field: ${unknownField}`, 400);
       }
 
-      for (const key of Object.keys(payloadPatch)) {
-        updateFields[`payload.${key}`] = validatedPayload[key];
+      if (blog) {
+        updateFields.payload = nextPayload;
+      } else {
+        for (const key of Object.keys(payloadPatch)) {
+          updateFields[`payload.${key}`] = validatedPayload[key];
+        }
       }
     }
 
@@ -311,16 +365,28 @@ export async function PATCH(
       [existing.payload, nextPayload],
       () =>
         contentColl.updateOne(
-          cropHistory ? conditionFilter(existing) : { _id: contentObjectId },
+          cropHistory || blog
+            ? conditionFilter(existing)
+            : { _id: contentObjectId },
           { $set: updateFields },
         ),
     );
-    if (cropHistory && !updated.matchedCount) {
+    if ((cropHistory || blog) && !updated.matchedCount) {
       return ApiError("This record changed. Reload it and try again.", 409);
     }
 
-    return ApiSuccess({ success: true });
+    return ApiSuccess({
+      success: true,
+      ...(blog
+        ? { version: recordVersion({ ...existing, ...updateFields }) }
+        : {}),
+    });
   } catch (error) {
+    if (isBlogSlugConflict(error))
+      return ApiError(
+        "A Blog post already uses this slug. Choose another slug.",
+        409,
+      );
     if (error instanceof CropPeriodConflict)
       return ApiError(error.message, 409);
     console.error("PATCH /api/content/[id] failed:", error);
@@ -342,10 +408,7 @@ export async function DELETE(
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
 
-    const existing = await contentColl.findOne(
-      { _id: contentObjectId },
-      { projection: { module_type: 1, payload: 1 } },
-    );
+    const existing = await contentColl.findOne({ _id: contentObjectId });
     if (!existing) return ApiNotFound();
     if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
       return ApiError("Use the Expenses schedules API", 400);
@@ -362,6 +425,14 @@ export async function DELETE(
 
     let filter: Record<string, unknown> = { _id: contentObjectId };
     const fitness = isFitnessContent(existing.module_type);
+    const blog = existing.module_type === "blog_post";
+    if (blog) {
+      const suppliedVersion = request.headers.get("if-match");
+      if (suppliedVersion && suppliedVersion !== recordVersion(existing)) {
+        return ApiError("This record changed. Reload it and try again.", 409);
+      }
+      filter = conditionFilter(existing);
+    }
     if (fitness) {
       const record = await contentColl.findOne({ _id: contentObjectId });
       if (!record) return ApiNotFound();
@@ -379,13 +450,18 @@ export async function DELETE(
       [existing.payload],
       () => contentColl.deleteOne(filter),
     );
-    if ((fitness || cropHistory) && !result.deletedCount) {
+    if ((fitness || cropHistory || blog) && !result.deletedCount) {
       return ApiError("This record changed. Reload it and try again.", 409);
     }
     if (result.deletedCount === 0) return ApiNotFound();
 
     return ApiSuccess({ success: true });
   } catch (error) {
+    if (isBlogSlugConflict(error))
+      return ApiError(
+        "A Blog post already uses this slug. Choose another slug.",
+        409,
+      );
     if (error instanceof CropPeriodConflict)
       return ApiError(error.message, 409);
     console.error("DELETE /api/content/[id] failed:", error);

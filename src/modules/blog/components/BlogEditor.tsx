@@ -99,7 +99,7 @@ export default function BlogEditor({
                     "border-zinc-700 bg-zinc-800 text-zinc-400",
                 )}
               >
-                {autoSaveMessage}
+                <span aria-live="polite">{autoSaveMessage}</span>
               </div>
 
               <button
@@ -124,7 +124,11 @@ export default function BlogEditor({
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
-                {manualSaving ? "Saving..." : "Save Post"}
+                {manualSaving
+                  ? "Saving..."
+                  : draft.status === "published" && editingId
+                    ? "Update live post"
+                    : "Save Post"}
               </button>
             </div>
           </div>
@@ -171,6 +175,11 @@ export default function BlogEditor({
                   slugConflict ? "border-danger/50" : "border-zinc-700",
                 )}
               />
+              {editingId && (
+                <p className="mt-1 text-xs text-warning">
+                  Changing this slug breaks existing links.
+                </p>
+              )}
               {slugConflict && (
                 <p className="mt-1 text-xs text-danger">Slug already exists.</p>
               )}
@@ -184,6 +193,7 @@ export default function BlogEditor({
                 onClick={() => onSetViewMode(mode)}
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors",
+                  mode === "split" && "hidden lg:inline-flex",
                   viewMode === mode
                     ? "bg-accent/15 text-accent"
                     : "bg-zinc-800 text-zinc-500 hover:text-zinc-300",
@@ -212,7 +222,13 @@ export default function BlogEditor({
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="space-y-4">
+            <div
+              className={cn(
+                "space-y-4",
+                viewMode === "split" &&
+                  "lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0",
+              )}
+            >
               {viewMode !== "preview" && (
                 <textarea
                   ref={textareaRef}
@@ -316,6 +332,46 @@ export default function BlogEditor({
                   />
                 </div>
 
+                <div>
+                  <label
+                    htmlFor="post-excerpt"
+                    className="mb-1.5 block text-xs text-zinc-500"
+                  >
+                    Excerpt
+                  </label>
+                  <textarea
+                    id="post-excerpt"
+                    maxLength={280}
+                    value={draft.excerpt || ""}
+                    onChange={(event) =>
+                      onSetDraft((previous) => ({
+                        ...previous,
+                        excerpt: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-50"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="post-cover-alt"
+                    className="mb-1.5 block text-xs text-zinc-500"
+                  >
+                    Cover description
+                  </label>
+                  <input
+                    id="post-cover-alt"
+                    maxLength={200}
+                    value={draft.coverImageAlt || ""}
+                    onChange={(event) =>
+                      onSetDraft((previous) => ({
+                        ...previous,
+                        coverImageAlt: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-50"
+                  />
+                </div>
                 <div>
                   <label className="mb-1.5 block text-xs text-zinc-500">
                     Cover image URL
