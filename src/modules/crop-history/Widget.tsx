@@ -79,8 +79,16 @@ export default function CropHistoryWidget() {
             <WidgetStat value="0" label="revenue data" />
             <WidgetHighlight
               icon={Wheat}
-              text="No records yet"
-              subtext="Add crop data to see trends"
+              text={
+                summary && summary.totalPeriods > 0
+                  ? "No revenue data"
+                  : "No records yet"
+              }
+              subtext={
+                summary && summary.totalPeriods > 0
+                  ? "Add revenue data to see trends"
+                  : "Add crop data to see trends"
+              }
             />
           </div>
         )}
