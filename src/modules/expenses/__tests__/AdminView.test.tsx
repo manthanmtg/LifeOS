@@ -6,13 +6,39 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { _resetSystemCache } from "@/hooks/useModuleSettings";
 import ExpenseAdminView from "../AdminView";
 import { navigationState } from "@/test/mocks/navigation";
+
+// Resolve next/dynamic loaders directly via React.lazy. Next's own lazy
+// machinery is timing-sensitive in jsdom and can leave a tab stuck on its
+// loading placeholder under full-suite load, flaking the settings test.
+vi.mock("next/dynamic", async () => {
+  const React = await import("react");
+
+  return {
+    default: (
+      _loader: () => Promise<{ default: React.ComponentType<unknown> }>,
+      options?: { loading?: () => React.ReactNode },
+    ) => {
+      const Lazy = React.lazy(async () => await _loader());
+
+      const MockDynamic = (props: Record<string, unknown>) => (
+        <React.Suspense fallback={options?.loading?.() ?? null}>
+          <Lazy {...props} />
+        </React.Suspense>
+      );
+
+      return MockDynamic;
+    },
+  };
+});
 
 describe("ExpenseAdminView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     window.history.replaceState(null, "", "/admin/expenses?source=preview");
+    _resetSystemCache();
     global.fetch = vi.fn().mockImplementation((url) => {
       if (url === "/api/system") {
         return Promise.resolve({
