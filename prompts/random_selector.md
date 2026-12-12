@@ -32,10 +32,40 @@ You are an autonomous improvement agent for the LifeOS project. Your job is to *
 ### 1. Select a Prompt
 
 - Read `prompts/README.md` first. Its run contract applies to every selected prompt.
-- Identify and pick one **autonomous-safe prompt** at random by running the following shell command. `prompts_optimizer.md` should run rarely, about 1 in 25 runs, because it maintains the prompt suite itself. This run also avoids prompts with no-op-heavy behavior by requiring `totalNoop < totalCompleted` and keeping no-op ratio low (`totalNoop / max(totalCompleted, 1) < 20%`), so selection stays action-oriented:
+- Pick one **autonomous-safe prompt** using **weighted, anti-starvation selection** with a 3-run recency cooldown:
+  - `prompts_optimizer.md` still runs rarely (~1 in 25 runs) because it maintains the prompt suite itself.
+  - Eligible prompts use `weight` from `prompts/prompts_metadata.json` (default `1.0`; lower-frequency or high-no-op prompts use lower weights such as `0.4`–`0.6` instead of being permanently excluded).
+  - Exclude the 3 most recently selected prompts (`lastSelectedAt` descending) when more than 3 candidates exist so no prompt runs back-to-back.
+  - Score each remaining candidate by `weight / (totalSelected / weight + 10)` so new or under-selected prompts catch up smoothly without starving or spamming any single prompt:
 
 ```bash
-node -e 'const fs=require("fs"); const isOptimizer=Math.floor(Math.random()*25)===0; const metadata=JSON.parse(fs.readFileSync("prompts/prompts_metadata.json","utf8")); const NOOP_RATIO_LIMIT=0.20; const isNoopSafe=(prompt)=>((prompt.totalNoop || 0) / Math.max(prompt.totalCompleted || 1, 1)) < NOOP_RATIO_LIMIT; const isCandidate=(prompt)=>Boolean(prompt&&prompt.enabled&&prompt.autonomousSafe&&(prompt.totalNoop||0)<prompt.totalCompleted&&isNoopSafe(prompt)); if(isOptimizer){const optimizerPrompt="prompts/prompts_optimizer.md"; const optimizer=Object.values(metadata.prompts).find((prompt)=>prompt.file==="prompts_optimizer.md"); if(optimizer&&isCandidate(optimizer)&&fs.existsSync(optimizerPrompt)){console.log(optimizerPrompt);process.exit(0);} console.error("prompts_optimizer prompt unavailable or filtered; selecting normal prompt pool instead.");} const candidates=Object.values(metadata.prompts).filter((prompt)=>isCandidate(prompt)&&prompt.file!=="prompts_optimizer.md").map((prompt)=>"prompts/"+prompt.file).filter((candidate)=>fs.existsSync(candidate)).sort(); if(candidates.length===0){console.error("No eligible prompts found in prompts/prompts_metadata.json."); process.exit(1);} console.log(candidates[Math.floor(Math.random()*candidates.length)]);'
+node -e '
+  const fs = require("fs");
+  const isOptimizer = Math.floor(Math.random() * 25) === 0;
+  const metadata = JSON.parse(fs.readFileSync("prompts/prompts_metadata.json", "utf8"));
+  const isEligible = (p) => Boolean(p && p.enabled && p.autonomousSafe && p.file !== "module_generator_prompt.md" && p.category !== "selector" && fs.existsSync(`prompts/${p.file}`));
+  if (isOptimizer) {
+    const optimizer = Object.values(metadata.prompts).find((p) => p.file === "prompts_optimizer.md");
+    if (isEligible(optimizer)) { console.log(`prompts/${optimizer.file}`); process.exit(0); }
+  }
+  const all = Object.values(metadata.prompts).filter((p) => isEligible(p) && p.file !== "prompts_optimizer.md");
+  if (all.length === 0) { console.error("No eligible prompts found in prompts/prompts_metadata.json."); process.exit(1); }
+  const byRecent = [...all].sort((a, b) => String(b.lastSelectedAt || "").localeCompare(String(a.lastSelectedAt || "")));
+  const cooldown = all.length > 3 ? new Set(byRecent.slice(0, 3).map((p) => p.file)) : new Set();
+  const pool = all.filter((p) => !cooldown.has(p.file));
+  const scored = pool.map((p) => {
+    const w = typeof p.weight === "number" && p.weight > 0 ? p.weight : 1;
+    const score = w / ((p.totalSelected || 0) / w + 10);
+    return { file: `prompts/${p.file}`, score };
+  });
+  const total = scored.reduce((sum, item) => sum + item.score, 0);
+  let r = Math.random() * total;
+  for (const item of scored) {
+    r -= item.score;
+    if (r <= 0) { console.log(item.file); process.exit(0); }
+  }
+  console.log(scored[scored.length - 1].file);
+'
 ```
 
 - Log which prompt you selected so the run is traceable.
