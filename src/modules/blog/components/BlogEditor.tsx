@@ -1,6 +1,6 @@
 "use client";
 
-import { RefObject, useMemo } from "react";
+import { RefObject, useMemo, useState, useSyncExternalStore } from "react";
 import { Bold, RefreshCw, Save, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,23 @@ interface BlogEditorProps {
   onSetViewMode: (value: ViewMode) => void;
 }
 
+const settingsMediaQuery = "(min-width: 1280px)";
+
+function subscribeToSettingsViewport(callback: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(settingsMediaQuery);
+  if (!media) return () => {};
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function getSettingsViewport() {
+  return (
+    typeof window.matchMedia !== "function" ||
+    (window.matchMedia(settingsMediaQuery)?.matches ?? true)
+  );
+}
+
 export default function BlogEditor({
   autoSaveMessage,
   autoSaveTone,
@@ -65,6 +82,12 @@ export default function BlogEditor({
   onSetSlugManual,
   onSetViewMode,
 }: BlogEditorProps) {
+  const desktopSettings = useSyncExternalStore(
+    subscribeToSettingsViewport,
+    getSettingsViewport,
+    () => false,
+  );
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
   const words = wordCount(draft.content);
   const readTime = estimateReadingTime(draft.content);
   const lastSavedLabel = useMemo(() => {
@@ -267,7 +290,17 @@ export default function BlogEditor({
               )}
             </div>
 
-            <aside className="space-y-4">
+            <details
+              className="space-y-4"
+              open={desktopSettings || mobileSettingsOpen}
+              onToggle={(event) => {
+                if (!desktopSettings)
+                  setMobileSettingsOpen(event.currentTarget.open);
+              }}
+            >
+              <summary className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent xl:hidden">
+                Publishing settings
+              </summary>
               <div className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
                 <p className="text-xs uppercase tracking-wide text-zinc-500">
                   Publishing
@@ -436,7 +469,7 @@ export default function BlogEditor({
                   </p>
                 </div>
               </div>
-            </aside>
+            </details>
           </div>
 
           {conflict && (

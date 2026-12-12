@@ -1,29 +1,43 @@
-import ReactMarkdown, { type Components } from "react-markdown";
+import { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import { unified } from "unified";
+import { toJsxRuntime } from "hast-util-to-jsx-runtime";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { cn } from "@/lib/utils";
-import { blogHeadings } from "./markdown-headings";
+import { collectBlogHeadings } from "./markdown-headings";
 
 export default function MarkdownPreview({
   content,
   className,
+  showOutline = false,
 }: {
   content: string;
   className?: string;
+  showOutline?: boolean;
 }) {
-  const headings = blogHeadings(content);
-  let index = 0;
+  const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
+  const tree = processor.parse(content);
+  const headings = collectBlogHeadings(tree);
   const components: Components = {
-    h1: ({ children }) => <h2 id={headings[index++]?.id}>{children}</h2>,
-    h2: ({ children }) => <h2 id={headings[index++]?.id}>{children}</h2>,
-    h3: ({ children }) => <h3 id={headings[index++]?.id}>{children}</h3>,
-    a: ({ href, children, ...props }) => (
+    h1: ({ children, node: _node, ...props }) => <h2 {...props}>{children}</h2>,
+    a: ({ href, children, node: _node, ...props }) => (
       <a
-        href={href}
+        href={href ? defaultUrlTransform(href) : undefined}
         rel={href?.startsWith("http") ? "noopener noreferrer" : undefined}
         {...props}
       >
         {children}
       </a>
+    ),
+    img: ({ src, node: _node, ...props }) => (
+      // Markdown images must use the same URL policy as links.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={typeof src === "string" ? defaultUrlTransform(src) : undefined}
+        {...props}
+      />
     ),
     pre: ({ children }) => (
       <pre className="overflow-x-auto rounded-lg border border-zinc-700 bg-zinc-900 p-4">
@@ -36,16 +50,54 @@ export default function MarkdownPreview({
       </div>
     ),
   };
+  const rendered = toJsxRuntime(processor.runSync(tree), {
+    Fragment,
+    jsx,
+    jsxs,
+    components,
+    ignoreInvalidStyle: true,
+    passKeys: true,
+    passNode: true,
+  });
+  const outline = (
+    <ol className="space-y-2 text-sm text-zinc-400">
+      {headings.map((heading) => (
+        <li key={heading.id} className={heading.level === 3 ? "ml-4" : ""}>
+          <a className="hover:text-accent" href={`#${heading.id}`}>
+            {heading.text}
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
   return (
-    <div
-      className={cn(
-        "prose prose-invert max-w-none prose-headings:scroll-mt-28 prose-headings:text-zinc-100 prose-p:text-zinc-300 prose-p:leading-[1.7] prose-a:text-accent prose-strong:text-zinc-100",
-        className,
+    <>
+      {showOutline && headings.length >= 2 && (
+        <>
+          <details className="mb-8 min-[1100px]:hidden">
+            <summary className="cursor-pointer text-sm text-zinc-300">
+              Contents
+            </summary>
+            <div className="mt-4">{outline}</div>
+          </details>
+          <aside className="absolute left-full top-0 ml-16 hidden h-full w-48 min-[1100px]:block">
+            <div className="sticky top-24">
+              <p className="mb-4 text-xs uppercase tracking-wider text-zinc-500">
+                Contents
+              </p>
+              {outline}
+            </div>
+          </aside>
+        </>
       )}
-    >
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {content}
-      </ReactMarkdown>
-    </div>
+      <div
+        className={cn(
+          "prose max-w-none [--tw-prose-body:var(--zinc-300)] [--tw-prose-headings:var(--zinc-100)] [--tw-prose-lead:var(--zinc-300)] [--tw-prose-links:var(--accent)] [--tw-prose-bold:var(--zinc-100)] [--tw-prose-counters:var(--zinc-400)] [--tw-prose-bullets:var(--zinc-400)] [--tw-prose-hr:var(--zinc-700)] [--tw-prose-quotes:var(--zinc-200)] [--tw-prose-quote-borders:var(--zinc-700)] [--tw-prose-captions:var(--zinc-400)] [--tw-prose-code:var(--zinc-100)] [--tw-prose-pre-code:var(--zinc-200)] [--tw-prose-pre-bg:var(--zinc-900)] [--tw-prose-th-borders:var(--zinc-700)] [--tw-prose-td-borders:var(--zinc-800)] prose-headings:scroll-mt-28 prose-p:leading-[1.7]",
+          className,
+        )}
+      >
+        {rendered}
+      </div>
+    </>
   );
 }

@@ -30,4 +30,29 @@ describe("BlogView", () => {
       screen.getByRole("searchbox", { name: "Search posts" }),
     ).toBeVisible();
   });
+
+  it("gives legacy non-HTTP covers the text-only lead layout", () => {
+    render(
+      <BlogView
+        initialPosts={[
+          {
+            _id: "post-1",
+            created_at: "2026-08-20T00:00:00.000Z",
+            payload: {
+              title: "Legacy cover",
+              slug: "legacy-cover",
+              content: "A post.",
+              status: "published",
+              tags: [],
+              cover_image_url: "ftp://example.com/cover.jpg",
+            },
+          },
+        ]}
+      />,
+    );
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Legacy cover" }).parentElement,
+    ).toHaveClass("md:col-span-2");
+  });
 });

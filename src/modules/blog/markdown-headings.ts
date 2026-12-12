@@ -18,7 +18,12 @@ function headingText(nodes: PhrasingContent[]): string {
 
 export function blogHeadings(content: string) {
   const tree = unified().use(remarkParse).use(remarkGfm).parse(content) as Root;
+  return collectBlogHeadings(tree);
+}
+
+export function collectBlogHeadings(tree: Root) {
   const counts = new Map<string, number>();
+  const usedIds = new Set<string>();
   const headings: { id: string; text: string; level: 2 | 3 }[] = [];
   function visit(nodes: RootContent[]) {
     for (const node of nodes) {
@@ -26,10 +31,20 @@ export function blogHeadings(content: string) {
         const heading = node as Heading;
         const text = headingText(heading.children).trim();
         const base = headingToId(text) || `section-${headings.length + 1}`;
-        const count = (counts.get(base) || 0) + 1;
+        let count = (counts.get(base) || 0) + 1;
+        let id = count === 1 ? base : `${base}-${count}`;
+        while (usedIds.has(id)) {
+          count += 1;
+          id = `${base}-${count}`;
+        }
         counts.set(base, count);
+        usedIds.add(id);
+        heading.data = {
+          ...heading.data,
+          hProperties: { ...heading.data?.hProperties, id },
+        };
         headings.push({
-          id: count === 1 ? base : `${base}-${count}`,
+          id,
           text,
           level: heading.depth === 3 ? 3 : 2,
         });

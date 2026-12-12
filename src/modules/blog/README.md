@@ -31,7 +31,9 @@ authoring, tag filtering, SEO metadata, and a public reading surface under
 | `tags`                   | string array    | Optional up to 20 tags, defaults to `[]`.                  |
 | `estimated_reading_time` | number          | Optional integer read-time override (minutes).             |
 | `seo_description`        | string          | Optional SEO text, max 160 chars.                          |
+| `excerpt`                | string          | Optional summary, max 280 characters.                      |
 | `cover_image_url`        | URL string      | Optional hero image link.                                  |
+| `cover_image_alt`        | string          | Optional cover description, max 200 characters.            |
 
 ### Runtime DTOs in `src/modules/blog/types.ts`
 
@@ -58,19 +60,14 @@ Valid new drafts autosave after 1.2 seconds and continue saving using the return
 
 - Fetches compact data from `/api/widgets/summary?module_type=blog_post`.
 - Shows hero published-count metric via `WidgetStat`.
-- Uses `WidgetHighlight` and `WidgetCard` footer chips for drafts and total posts.
+- Highlights the latest public post, or the draft backlog when there is none.
 
 ## Public Experience
 
-`View.tsx` powers `/blog`:
-
-- loads published posts from `/api/content?module_type=blog_post`,
-- filters by search keyword and tag,
-- renders summary cards with totals and derived read-time,
-- features a highlighted top post and animated empty states.
-
-There is no `PublicView.tsx`; the module uses `View.tsx` directly from
-`src/app/blog/page.tsx`.
+`View.tsx` renders the server-loaded `/blog` archive. Search, tag, and page
+parameters work without JavaScript. Only posts that are both published and
+public appear in the archive, article pages, and anonymous content reads.
+The article and private editor preview share the Markdown renderer.
 
 ## API Quickstart
 
@@ -97,16 +94,21 @@ Content-Type: application/json
   }
 }
 
-# Update a post
-PUT /api/content/{id}
+# Publish a post using the version returned by an authenticated read
+PATCH /api/content/{id}
 Content-Type: application/json
+If-Match: <version>
 {
   "payload": {
-    "status": "published",
-    "published_at": "2026-05-17T00:00:00.000Z"
+    "status": "published"
   }
 }
 ```
+
+The first publication stamps `published_at` when no date exists. Archiving and
+restoring preserve it. A stale `If-Match` returns 409; reload the record and
+reconcile local edits before retrying. `PUT` replaces the entire payload;
+`PATCH` merges only the supplied fields. Visibility is independent of status.
 
 ## Related Files
 

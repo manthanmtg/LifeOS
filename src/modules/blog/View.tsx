@@ -1,5 +1,5 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
+import BlogCover from "./components/BlogCover";
 import type { BlogPost } from "./types";
 import {
   estimateReadingTime,
@@ -38,6 +38,9 @@ export default function BlogView({
   const posts = sortPostsByNewest(initialPosts);
   const tags = topics ?? getUniqueBlogTags(posts);
   const lead = !query && !tag && page === 1 ? posts[0] : undefined;
+  const hasLeadCover = /^https?:\/\//i.test(
+    lead?.payload.cover_image_url || "",
+  );
   const rest = lead ? posts.slice(1) : posts;
   const excerpt = (post: BlogPost) =>
     post.payload.excerpt ||
@@ -96,14 +99,14 @@ export default function BlogView({
       </header>
       {lead && (
         <article className="grid gap-8 border-b border-zinc-800 py-10 md:grid-cols-2 md:items-center">
-          {/^https?:\/\//i.test(lead.payload.cover_image_url || "") && (
-            <img
-              src={lead.payload.cover_image_url}
+          {hasLeadCover && (
+            <BlogCover
+              src={lead.payload.cover_image_url!}
               alt={lead.payload.cover_image_alt || ""}
               className="aspect-[5/4] w-full rounded-lg bg-zinc-900 object-cover"
             />
           )}
-          <div className={!lead.payload.cover_image_url ? "md:col-span-2" : ""}>
+          <div className={!hasLeadCover ? "md:col-span-2" : ""}>
             <p className="text-sm text-zinc-500">
               {formatPostDate(lead.payload.published_at || lead.created_at)} ·{" "}
               {lead.payload.estimated_reading_time ||

@@ -1,7 +1,6 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import MarkdownPreview from "./MarkdownPreview";
-import { blogHeadings } from "./markdown-headings";
+import BlogCover from "./components/BlogCover";
 import { estimateReadingTime, formatPostDate } from "./utils";
 import type { BlogPost } from "./types";
 
@@ -12,18 +11,6 @@ export default function PostReader({
   post: BlogPost;
   relatedPosts: BlogPost[];
 }) {
-  const headings = blogHeadings(post.payload.content);
-  const outline = (
-    <ol className="space-y-2 text-sm text-zinc-400">
-      {headings.map((heading) => (
-        <li key={heading.id} className={heading.level === 3 ? "ml-4" : ""}>
-          <a className="hover:text-accent" href={`#${heading.id}`}>
-            {heading.text}
-          </a>
-        </li>
-      ))}
-    </ol>
-  );
   const cover = post.payload.cover_image_url;
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 sm:px-8">
@@ -48,7 +35,7 @@ export default function PostReader({
       </header>
       {cover && /^https?:\/\//i.test(cover) && (
         <div className="mx-auto mt-10 max-w-4xl">
-          <img
+          <BlogCover
             src={cover}
             alt={post.payload.cover_image_alt || ""}
             className="aspect-[5/3] w-full rounded-lg bg-zinc-900 object-cover"
@@ -56,26 +43,8 @@ export default function PostReader({
         </div>
       )}
       <div className="relative mx-auto mt-12 max-w-[66ch]">
-        {headings.length >= 2 && (
-          <details className="mb-8 min-[1100px]:hidden">
-            <summary className="cursor-pointer text-sm text-zinc-300">
-              Contents
-            </summary>
-            <div className="mt-4">{outline}</div>
-          </details>
-        )}
-        {headings.length >= 2 && (
-          <aside className="absolute left-full top-0 ml-16 hidden h-full w-48 min-[1100px]:block">
-            <div className="sticky top-24">
-              <p className="mb-4 text-xs uppercase tracking-wider text-zinc-500">
-                Contents
-              </p>
-              {outline}
-            </div>
-          </aside>
-        )}
         <article className="text-lg leading-[1.7]">
-          <MarkdownPreview content={post.payload.content} />
+          <MarkdownPreview content={post.payload.content} showOutline />
         </article>
         {relatedPosts.length > 0 && (
           <section className="mt-16 border-t border-zinc-800 pt-8">
