@@ -83,7 +83,7 @@ export default function HabitHeatmap({
     <div className="overflow-x-auto no-scrollbar">
       <div className="min-w-max pb-1">
         {/* Month labels */}
-        <div className="h-4 relative mb-1 ml-8">
+        <div aria-hidden="true" className="h-4 relative mb-1 ml-8">
           {monthLabels.map((m) => (
             <span
               key={`${m.label}-${m.col}`}
@@ -99,7 +99,10 @@ export default function HabitHeatmap({
 
         <div className="flex">
           {/* Day-of-week labels */}
-          <div className="flex flex-col gap-[3px] mr-2 pt-0.5">
+          <div
+            aria-hidden="true"
+            className="flex flex-col gap-[3px] mr-2 pt-0.5"
+          >
             {dayLabels.map((label, i) => (
               <div key={i} className="h-3 flex items-center justify-end">
                 <span className="text-xs text-zinc-600 w-6 text-right font-medium">
@@ -131,12 +134,14 @@ export default function HabitHeatmap({
                   return (
                     <motion.button
                       key={dayIdx}
+                      type="button"
                       onClick={() => onToggleDay(date)}
                       disabled={isLogging}
                       title={`${date}${isFullyCompleted ? " ✓" : isCompleted ? ` (${count}/${targetCount})` : ""}`}
                       aria-label={`${date}${isFullyCompleted ? ", Completed" : isCompleted ? `, Partially completed ${count} of ${targetCount}` : ", Not completed"}${isToday ? ", Today" : ""}`}
+                      aria-pressed={isCompleted}
                       className={cn(
-                        "w-3 h-3 rounded-[2px] transition-all disabled:opacity-50",
+                        "w-3 h-3 rounded-[2px] transition-all disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                         isToday &&
                           "ring-1 ring-zinc-500 ring-offset-1 ring-offset-zinc-950",
                         isCompleted &&

@@ -341,6 +341,82 @@ describe("HabitsAdminView", () => {
 
     expect(await screen.findByText("Read daily")).toBeInTheDocument();
   });
+
+  it("exposes accessible disclosure state, radiogroup color picker, error alert, and habit-specific controls", async () => {
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url === "/api/system") {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: {} }),
+        });
+      }
+      if (url.includes("/api/content")) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              data: [
+                {
+                  _id: "habit-1",
+                  payload: {
+                    name: "Morning Run",
+                    frequency: "daily",
+                    target_count: 1,
+                    color: "#10b981",
+                    completions: [],
+                  },
+                },
+              ],
+            }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    });
+
+    render(<HabitsAdminView />);
+
+    const logButton = await screen.findByRole("button", {
+      name: "Mark Morning Run as done today",
+    });
+    expect(logButton).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Edit Morning Run" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Delete Morning Run" }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", { name: "Habit settings" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Habit settings" }));
+    expect(
+      screen.getByRole("button", { name: "Habit settings" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("button", { name: "Habit settings" }),
+    ).toHaveAttribute("aria-controls", "habit-settings-panel");
+
+    expect(
+      screen.getByRole("button", { name: "Add new habit" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Add new habit" }));
+    expect(
+      screen.getByRole("button", { name: "Add new habit" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("button", { name: "Add new habit" }),
+    ).toHaveAttribute("aria-controls", "habit-form-panel");
+
+    const colorGroup = screen.getByRole("radiogroup", { name: "Color" });
+    expect(colorGroup).toBeInTheDocument();
+    const radios = screen.getAllByRole("radio");
+    expect(radios.length).toBeGreaterThan(0);
+    expect(radios[0]).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Create habit" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Name required");
+  });
 });
 
 describe("HabitsWidget", () => {
