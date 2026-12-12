@@ -1512,6 +1512,7 @@ export default function RecurringExpensesAdminView() {
               ).map((opt) => (
                 <button
                   key={opt.key}
+                  aria-pressed={statusFilter === opt.key}
                   onClick={() => setStatusFilter(opt.key)}
                   className={cn(
                     "px-3 py-1.5 rounded-lg text-xs border transition-colors",
@@ -1529,6 +1530,7 @@ export default function RecurringExpensesAdminView() {
                 Sort by:
               </label>
               <select
+                aria-label="Sort recurring expenses"
                 value={sortBy}
                 onChange={(e) => {
                   const val = e.target.value as RecurringSortMode;
