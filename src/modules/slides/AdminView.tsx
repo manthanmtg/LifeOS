@@ -5,16 +5,11 @@ import {
   Plus,
   Trash2,
   Edit3,
-  X,
   Presentation,
   Search,
-  RefreshCw,
-  Check,
   Copy,
   Tag,
   Folder,
-  Upload,
-  Link as LinkIcon,
   Play,
   Globe,
   Lock,
@@ -23,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { SlideViewer } from "./Viewer";
 import { DeckPreview } from "./DeckPreview";
+import { DeckForm } from "./DeckForm";
 import {
   DeckItem,
   FORMATS,
@@ -67,28 +63,13 @@ function DeckGridSkeleton() {
 export default function SlidesAdminView() {
   const [items, setItems] = useState<DeckItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
-
   const [formatFilter, setFormatFilter] = useState<string>("all");
   const [visibilityFilter, setVisibilityFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [format, setFormat] = useState<string>("url");
-  const [visibility, setVisibility] = useState<string>("private");
-  const [tagsInput, setTagsInput] = useState("");
-  const [author, setAuthor] = useState("");
-  const [topic, setTopic] = useState("");
-  const [folder, setFolder] = useState("");
-  const [embedEnabled, setEmbedEnabled] = useState(false);
-  const [deckUrl, setDeckUrl] = useState("");
-  const [thumbnailUrl, setThumbnailUrl] = useState("");
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [formError, setFormError] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [editingDeck, setEditingDeck] = useState<DeckItem | null>(null);
+  const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
 
   const [viewingDeck, setViewingDeck] = useState<DeckItem | null>(null);
 
@@ -110,151 +91,12 @@ export default function SlidesAdminView() {
   }, [fetchItems]);
 
   const resetForm = () => {
-    setTitle("");
-    setDescription("");
-    setFormat("url");
-    setVisibility("private");
-    setTagsInput("");
-    setAuthor("");
-    setTopic("");
-    setFolder("");
-    setEmbedEnabled(false);
-    setDeckUrl("");
-    setThumbnailUrl("");
-    setUploadedFile(null);
-    setEditingId(null);
-    setFormError("");
+    setEditingDeck(null);
     setShowForm(false);
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const ext = file.name.split(".").pop()?.toLowerCase();
-    const allowedTypes = ["pdf", "ppt", "pptx", "html", "htm"];
-
-    if (!ext || !allowedTypes.includes(ext)) {
-      setFormError("Please upload a PDF, PowerPoint, or HTML file");
-      e.target.value = "";
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      setFormError("File too large (max 10MB)");
-      e.target.value = "";
-      return;
-    }
-
-    setUploadedFile(file);
-
-    if (ext === "pdf") setFormat("pdf");
-    else if (ext === "pptx" || ext === "ppt") setFormat("pptx");
-    else if (ext === "html" || ext === "htm") setFormat("html");
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const base64 = reader.result as string;
-      setDeckUrl(base64);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setFormError("");
-
-    if (!title.trim()) {
-      setFormError("Title is required");
-      return;
-    }
-
-    if (!deckUrl.trim()) {
-      setFormError("Please provide a URL or upload a file");
-      return;
-    }
-
-    const tags = tagsInput
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-
-    if (tags.length > 20) {
-      setFormError("Use 20 tags or fewer.");
-      return;
-    }
-
-    if (tags.some((tag) => tag.length > 50)) {
-      setFormError("Keep each tag to 50 characters or fewer.");
-      return;
-    }
-
-    const finalDeckUrl = deckUrl.trim();
-    const fileName = uploadedFile?.name;
-    const fileSize = uploadedFile?.size;
-
-    const payload: Record<string, unknown> = {
-      title: title.trim(),
-      description: description.trim() || undefined,
-      format,
-      visibility,
-      tags,
-      author: author.trim() || undefined,
-      topic: topic.trim() || undefined,
-      folder: folder.trim() || undefined,
-      deck_url: finalDeckUrl || undefined,
-      file_name: fileName || undefined,
-      file_size: fileSize || undefined,
-      thumbnail_url: thumbnailUrl.trim() || undefined,
-      embed_enabled: embedEnabled,
-    };
-
-    setIsSubmitting(true);
-    try {
-      const res = editingId
-        ? await fetch(`/api/content/${editingId}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              is_public: visibility === "public",
-              payload,
-            }),
-          })
-        : await fetch("/api/content", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              module_type: "deck",
-              is_public: visibility === "public",
-              payload,
-            }),
-          });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to save");
-
-      resetForm();
-      await fetchItems();
-    } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : "Failed to save");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleEdit = (item: DeckItem) => {
-    setTitle(item.payload.title);
-    setDescription(item.payload.description || "");
-    setFormat(item.payload.format);
-    setVisibility(item.payload.visibility);
-    setTagsInput((item.payload.tags || []).join(", "));
-    setAuthor(item.payload.author || "");
-    setTopic(item.payload.topic || "");
-    setFolder(item.payload.folder || "");
-    setEmbedEnabled(item.payload.embed_enabled);
-    setDeckUrl(item.payload.deck_url || "");
-    setThumbnailUrl(item.payload.thumbnail_url || "");
-    setEditingId(item._id);
+    setEditingDeck(item);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -349,7 +191,7 @@ export default function SlidesAdminView() {
             <div className="flex items-center gap-2 md:pt-1">
               <button
                 onClick={() => {
-                  resetForm();
+                  setEditingDeck(null);
                   setShowForm(true);
                 }}
                 className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2.5 rounded-xl text-sm transition-colors"
@@ -383,284 +225,15 @@ export default function SlidesAdminView() {
       </div>
 
       {showForm && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 animate-fade-in-up space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-zinc-50">
-              {editingId ? "Edit" : "Create"} Deck
-            </h2>
-            <button
-              onClick={resetForm}
-              className="text-zinc-500 hover:text-zinc-300"
-              aria-label="Close form"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-          <form
-            onSubmit={handleSubmit}
-            className="grid grid-cols-1 md:grid-cols-2 gap-4"
-          >
-            <div className="md:col-span-2">
-              <label
-                htmlFor="deck-title"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Title <span className="text-danger">*</span>
-              </label>
-              <input
-                id="deck-title"
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="My Presentation"
-                maxLength={200}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                autoFocus
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label
-                htmlFor="deck-desc"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Description
-              </label>
-              <textarea
-                id="deck-desc"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={2}
-                placeholder="Brief description..."
-                maxLength={1000}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="deck-format"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Format
-              </label>
-              <select
-                id="deck-format"
-                value={format}
-                onChange={(e) => setFormat(e.target.value)}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                disabled={isSubmitting}
-              >
-                {FORMATS.map((f) => (
-                  <option key={f} value={f}>
-                    {FORMAT_LABELS[f]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="deck-visibility"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Visibility
-              </label>
-              <select
-                id="deck-visibility"
-                value={visibility}
-                onChange={(e) => setVisibility(e.target.value)}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                disabled={isSubmitting}
-              >
-                {VISIBILITIES.map((v) => (
-                  <option key={v} value={v}>
-                    {VISIBILITY_LABELS[v]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <label
-                htmlFor="deck-url"
-                className="block text-xs text-zinc-500 mb-1.5 flex items-center gap-1.5"
-              >
-                <LinkIcon className="w-3 h-3" /> Deck URL
-              </label>
-              <input
-                id="deck-url"
-                type="url"
-                value={deckUrl}
-                onChange={(e) => setDeckUrl(e.target.value)}
-                placeholder="https://docs.google.com/presentation/..."
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label
-                htmlFor="deck-file"
-                className="block text-xs text-zinc-500 mb-1.5 flex items-center gap-1.5"
-              >
-                <Upload className="w-3 h-3" /> Or Upload File
-              </label>
-              <input
-                id="deck-file"
-                type="file"
-                accept=".pdf,.ppt,.pptx,.html,.htm"
-                onChange={handleFileChange}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 file:mr-4 file:py-1 file:px-3 file:rounded file:border-0 file:text-xs file:bg-accent file:text-zinc-50 hover:file:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-accent/40"
-                disabled={isSubmitting}
-              />
-              {uploadedFile && (
-                <p className="text-xs text-zinc-400 mt-1.5">
-                  Selected: {uploadedFile.name} (
-                  {(uploadedFile.size / 1024).toFixed(2)} KB)
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="deck-author"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Author
-              </label>
-              <input
-                id="deck-author"
-                type="text"
-                value={author}
-                onChange={(e) => setAuthor(e.target.value)}
-                placeholder="Author name"
-                maxLength={100}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="deck-topic"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Topic
-              </label>
-              <input
-                id="deck-topic"
-                type="text"
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                placeholder="e.g. JavaScript, Design"
-                maxLength={100}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="deck-folder"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Folder
-              </label>
-              <input
-                id="deck-folder"
-                type="text"
-                value={folder}
-                onChange={(e) => setFolder(e.target.value)}
-                placeholder="e.g. Work, Courses"
-                maxLength={100}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="deck-tags"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Tags (comma-separated)
-              </label>
-              <input
-                id="deck-tags"
-                type="text"
-                value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
-                placeholder="react, design, tutorial"
-                maxLength={1038}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="deck-thumb-url"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Thumbnail URL
-              </label>
-              <input
-                id="deck-thumb-url"
-                type="url"
-                value={thumbnailUrl}
-                onChange={(e) => setThumbnailUrl(e.target.value)}
-                placeholder="https://..."
-                maxLength={500}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={embedEnabled}
-                  onChange={(e) => setEmbedEnabled(e.target.checked)}
-                  disabled={isSubmitting}
-                  className="w-4 h-4 rounded accent-accent"
-                />
-                <span className="text-sm text-zinc-300">Enable embedding</span>
-              </label>
-            </div>
-
-            <div className="md:col-span-2 flex justify-end gap-3">
-              {formError && (
-                <span className="text-danger text-xs self-center">
-                  {formError}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={resetForm}
-                className="px-4 py-2.5 rounded-lg text-sm text-zinc-400 hover:text-zinc-200 transition-colors"
-                disabled={isSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-5 py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 flex items-center gap-2"
-              >
-                {isSubmitting ? (
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Check className="w-4 h-4" />
-                )}
-                {isSubmitting ? "Saving..." : editingId ? "Update" : "Create"}
-              </button>
-            </div>
-          </form>
-        </div>
+        <DeckForm
+          key={editingDeck?._id ?? "new"}
+          editingDeck={editingDeck}
+          onCancel={resetForm}
+          onSaved={async () => {
+            resetForm();
+            await fetchItems();
+          }}
+        />
       )}
 
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-3">
