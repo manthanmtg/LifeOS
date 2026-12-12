@@ -1,4 +1,5 @@
 "use client";
+import CategoryMark from "../components/CategoryMark";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -283,7 +284,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
         >
           <h3
             className={cn(
-              "flex items-center gap-2 text-xs font-black uppercase tracking-widest text-zinc-400",
+              "flex items-center gap-2 text-xs font-semibold tracking-normal text-zinc-400",
               mobile && "hidden",
             )}
           >
@@ -305,7 +306,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
                 clearAll();
                 setPage(1);
               }}
-              className="min-h-11 px-2 text-xs font-bold text-zinc-400 transition-colors hover:text-danger lg:min-h-0 lg:px-0 lg:font-black lg:uppercase lg:tracking-widest"
+              className="min-h-11 px-2 text-xs font-bold text-zinc-400 transition-colors hover:text-danger lg:min-h-0 lg:px-0 lg:font-semibold tracking-normal"
             >
               Clear all
             </button>
@@ -413,7 +414,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
             <label
               className={cn(
                 fieldLabel,
-                "lg:not-sr-only lg:text-zinc-600 lg:uppercase lg:tracking-widest",
+                "lg:not-sr-only lg:text-zinc-600 tracking-normal",
               )}
               htmlFor={id("date-from")}
             >
@@ -433,7 +434,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
             <label
               className={cn(
                 fieldLabel,
-                "lg:not-sr-only lg:text-zinc-600 lg:uppercase lg:tracking-widest",
+                "lg:not-sr-only lg:text-zinc-600 tracking-normal",
               )}
               htmlFor={id("date-to")}
             >
@@ -467,7 +468,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
                   }
                   setPage(1);
                 }}
-                className="flex items-center gap-1 px-2 py-1 bg-accent/10 border border-accent/20 text-accent rounded-lg text-xs font-black uppercase tracking-widest hover:bg-accent/20 transition-colors"
+                className="flex items-center gap-1 px-2 py-1 bg-accent/10 border border-accent/20 text-accent rounded-lg text-xs font-semibold tracking-normal hover:bg-accent/20 transition-colors"
               >
                 {chip.label}: {chip.value}
                 <X className="w-2.5 h-2.5" aria-hidden="true" />
@@ -484,7 +485,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
         <div>
-          <h2 className="font-serif text-xl tracking-tight text-zinc-50 lg:text-3xl">
+          <h2 className="font-semibold text-xl tracking-tight text-zinc-50 lg:text-2xl">
             <span className="lg:hidden">Transactions</span>
             <span className="hidden lg:inline">Transaction ledger</span>
           </h2>
@@ -514,8 +515,16 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
         <div className="hidden items-center gap-2 lg:flex">
           <button
             type="button"
+            onClick={() => setShowNewEntry(true)}
+            className="flex items-center gap-2 rounded-xl bg-zinc-50 text-zinc-950 px-4 py-2.5 text-sm font-semibold hover:bg-zinc-200"
+          >
+            <Plus size={16} aria-hidden />
+            New entry
+          </button>
+          <button
+            type="button"
             onClick={exportCsv}
-            className="flex items-center gap-2 px-4 py-2.5 bg-zinc-950 border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-zinc-50 rounded-xl text-xs font-black uppercase tracking-widest transition-colors"
+            className="flex items-center gap-2 px-4 py-2.5 bg-zinc-950 border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-zinc-50 rounded-xl text-xs font-semibold tracking-normal transition-colors"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" /> Export
           </button>
@@ -523,7 +532,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
             type="button"
             onClick={() => setShowImporter((v) => !v)}
             aria-expanded={showImporter}
-            className="flex items-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent-hover text-zinc-50 rounded-xl text-xs font-black uppercase tracking-widest transition-colors"
+            className="flex items-center gap-2 px-4 py-2.5 bg-zinc-950 border border-zinc-800 hover:border-accent text-zinc-200 rounded-xl text-xs font-semibold transition-colors"
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" /> Import
           </button>
@@ -565,7 +574,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
       {showImporter && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black uppercase tracking-widest text-zinc-400">
+            <h3 className="text-xs font-semibold tracking-normal text-zinc-400">
               Import CSV
             </h3>
             <button
@@ -635,7 +644,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
                 type="button"
                 onClick={() => void runImport()}
                 disabled={importing || importResult.parsed.valid.length === 0}
-                className="flex min-h-11 items-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent-hover text-zinc-50 rounded-xl text-xs font-black uppercase tracking-widest disabled:opacity-50 lg:min-h-0"
+                className="flex min-h-11 items-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent-hover text-zinc-50 rounded-xl text-xs font-semibold tracking-normal disabled:opacity-50 lg:min-h-0"
               >
                 {importing ? (
                   <Loader2
@@ -806,6 +815,10 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
                       <span className="shrink-0 text-xs tabular-nums text-zinc-400 sm:w-20">
                         {date.toLocaleDateString(undefined, { timeZone })}
                       </span>
+                      <CategoryMark
+                        name={e.payload.category}
+                        income={isIncome}
+                      />
                       <div className="w-full min-w-0">
                         <p className="text-sm font-bold text-zinc-100 group-hover:text-accent truncate">
                           {e.payload.description}
@@ -865,7 +878,7 @@ export default function LedgerTab({ data, settings }: LedgerTabProps) {
           <button
             type="button"
             onClick={() => setPage((p) => p + 1)}
-            className="mt-2 min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-900 text-sm font-semibold text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-accent lg:mt-0 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-zinc-950/40 lg:py-4 lg:text-xs lg:font-black lg:uppercase lg:tracking-[0.3em] lg:text-zinc-500"
+            className="mt-2 min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-900 text-sm font-semibold text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-accent lg:mt-0 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-zinc-950/40 lg:py-4 lg:text-xs lg:font-semibold tracking-normal lg:text-zinc-500"
           >
             Load more ({filtered.length - paged.length} remaining)
           </button>

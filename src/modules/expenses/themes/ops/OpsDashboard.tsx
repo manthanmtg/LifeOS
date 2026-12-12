@@ -9,35 +9,17 @@ import {
   formatExpenseAmount,
   formatNumber,
 } from "../../lib/format";
-import { periodLabel } from "../../lib/stats";
+
 import MonthNavigator from "../../components/MonthNavigator";
 import QuickAddBar from "../../components/QuickAddBar";
 import RecurringDueStrip from "../../components/RecurringDueStrip";
-
-/** Tiny inline sparkline (pure SVG, no deps). */
-function Sparkline({ data, color }: { data: number[]; color: string }) {
-  if (data.length < 2) return null;
-  const max = Math.max(...data, 1);
-  const min = Math.min(...data, 0);
-  const range = max - min || 1;
-  const points = data
-    .map(
-      (v, i) =>
-        `${(i / (data.length - 1)) * 90},${26 - ((v - min) / range) * 26}`,
-    )
-    .join(" ");
-  return (
-    <svg width="90" height="30" viewBox="0 0 90 30" aria-hidden="true">
-      <polyline points={points} fill="none" stroke={color} strokeWidth="2" />
-    </svg>
-  );
-}
 
 /**
  * "Ops Command Center" theme — dense bento grid, tabular numbers,
  * sparklines. A trading terminal for your money.
  */
 export default function OpsDashboard({
+  overview,
   loading,
   period,
   onPeriodChange,
@@ -67,13 +49,14 @@ export default function OpsDashboard({
     .slice(0, 10);
 
   const panel = "rounded-xl border border-zinc-800 bg-zinc-900";
-  const label = "text-xs uppercase tracking-[0.18em] text-zinc-500 font-black";
+  const label = "text-xs tracking-normal text-zinc-500 font-semibold";
 
   return (
     <div className="space-y-3">
-      {/* Command bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={cn(label, "text-zinc-400")}>{periodLabel(period)}</p>
+        <h2 className="hidden text-lg font-semibold tracking-tight sm:block">
+          Monthly overview
+        </h2>
         <MonthNavigator
           period={period}
           onChange={onPeriodChange}
@@ -82,7 +65,7 @@ export default function OpsDashboard({
           variant="inline"
         />
       </div>
-
+      {overview}
       <QuickAddBar
         settings={settings}
         onQuickAdd={onQuickAdd}
@@ -107,28 +90,19 @@ export default function OpsDashboard({
         >
           <div>
             <p className={label}>Burn rate</p>
-            <p className="text-2xl font-black tabular-nums text-zinc-50 tracking-tight">
+            <p className="text-2xl font-semibold tabular-nums text-zinc-50 tracking-tight">
               {stats.burnRate ? `${sym}${fmt(stats.burnRate)}` : "—"}
-              <span className="text-xs text-zinc-600 font-black uppercase tracking-widest">
+              <span className="text-xs text-zinc-600 font-semibold tracking-normal">
                 {" "}
                 /day
               </span>
             </p>
-            <p className="text-xs font-bold text-zinc-600 uppercase tracking-widest mt-1">
+            <p className="text-xs font-bold text-zinc-600 tracking-normal mt-1">
               {stats.expenseTrend === 0
                 ? "flat vs last month"
                 : `${stats.expenseTrend > 0 ? "▲" : "▼"} ${Math.abs(stats.expenseTrend).toFixed(0)}% vs last month`}
             </p>
           </div>
-          <Sparkline
-            data={[
-              stats.expense * 0.7,
-              stats.expense * 0.85,
-              stats.expense * 1.05,
-              stats.expense,
-            ]}
-            color="var(--color-accent)"
-          />
         </motion.div>
 
         {trackBudgets && (
@@ -136,7 +110,7 @@ export default function OpsDashboard({
             <p className={label}>Budget</p>
             <p
               className={cn(
-                "text-2xl font-black tabular-nums tracking-tight",
+                "text-2xl font-semibold tabular-nums tracking-tight",
                 stats.budgetUsage > 100
                   ? "text-danger"
                   : stats.budgetUsage > 85
@@ -177,7 +151,7 @@ export default function OpsDashboard({
         {trackIncome && (
           <div className={cn(panel, "p-3")}>
             <p className={label}>Income</p>
-            <p className="text-lg font-black tabular-nums text-success tracking-tight">
+            <p className="text-lg font-semibold tabular-nums text-success tracking-tight">
               +{sym}
               {fmt(stats.income)}
             </p>
@@ -188,7 +162,7 @@ export default function OpsDashboard({
             <p className={label}>Net</p>
             <p
               className={cn(
-                "text-lg font-black tabular-nums tracking-tight",
+                "text-lg font-semibold tabular-nums tracking-tight",
                 stats.net >= 0 ? "text-zinc-50" : "text-danger",
               )}
             >
@@ -200,7 +174,7 @@ export default function OpsDashboard({
         )}
         <div className={cn(panel, "p-3")}>
           <p className={label}>Auto-post due</p>
-          <p className="text-lg font-black tabular-nums text-accent tracking-tight">
+          <p className="text-lg font-semibold tabular-nums text-accent tracking-tight">
             {recurring.filter((t) => t.auto_post).length}
           </p>
         </div>
@@ -213,7 +187,7 @@ export default function OpsDashboard({
           <div className="space-y-2">
             {budgets.map((b) => (
               <div key={b.name} className="flex items-center gap-3">
-                <span className="w-24 shrink-0 text-xs font-black uppercase tracking-widest text-zinc-500 truncate">
+                <span className="w-24 shrink-0 text-xs font-semibold tracking-normal text-zinc-500 truncate">
                   {b.name}
                 </span>
                 <div className="flex-1 h-1 bg-zinc-800 rounded-full overflow-hidden">
@@ -231,7 +205,7 @@ export default function OpsDashboard({
                 </div>
                 <span
                   className={cn(
-                    "w-28 text-right text-xs font-black tabular-nums uppercase",
+                    "w-28 text-right text-xs font-semibold tabular-nums uppercase",
                     b.status === "over"
                       ? "text-danger"
                       : b.status === "near"
@@ -286,14 +260,14 @@ export default function OpsDashboard({
                       <span className="truncate font-bold text-zinc-300 group-hover:text-zinc-50">
                         {e.payload.description}
                       </span>
-                      <span className="hidden shrink-0 uppercase tracking-widest text-zinc-600 lg:inline">
+                      <span className="hidden shrink-0 tracking-normal text-zinc-600 lg:inline">
                         {e.payload.category}
                       </span>
                     </button>
                     <span className="flex items-center gap-2 shrink-0">
                       <span
                         className={cn(
-                          "font-black tabular-nums",
+                          "font-semibold tabular-nums",
                           isIncome ? "text-success" : "text-zinc-400",
                         )}
                       >
@@ -333,7 +307,7 @@ export default function OpsDashboard({
                     <span className="font-bold text-zinc-500">{w.name}</span>
                     <span
                       className={cn(
-                        "font-black tabular-nums",
+                        "font-semibold tabular-nums",
                         w.total >= 0 ? "text-success" : "text-zinc-400",
                       )}
                     >

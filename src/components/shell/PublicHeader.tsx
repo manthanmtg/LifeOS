@@ -35,7 +35,7 @@ export default function PublicHeader({
 
   return (
     <header
-      className={`border-b border-zinc-800 sticky top-0 z-30 backdrop-blur-xl transition-all duration-300 [padding-top:env(safe-area-inset-top)] ${
+      className={`border-b border-zinc-800 sticky top-0 z-30 backdrop-blur-md shadow-sm transition-all duration-300 [padding-top:env(safe-area-inset-top)] ${
         scrolled
           ? "bg-zinc-950/95 shadow-lg shadow-zinc-950/20"
           : "bg-zinc-950/80"
@@ -57,19 +57,19 @@ export default function PublicHeader({
         </Link>
 
         {/* Desktop nav */}
-        <nav className="hidden md:flex items-center gap-6">
+        <nav className="hidden md:flex items-center gap-3">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="px-3 py-1.5 text-sm text-zinc-400 hover:text-zinc-50 hover:bg-zinc-900/70 transition-all duration-200 rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
+              className="px-3 py-1.5 text-sm text-zinc-400 hover:text-zinc-50 hover:bg-zinc-900/70 transition-all duration-200 rounded-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
             >
               {link.label}
             </Link>
           ))}
           <Link
             href="/admin/login"
-            className="px-3 py-1.5 text-sm text-zinc-400 hover:text-zinc-50 hover:bg-zinc-900/70 transition-all duration-200 font-medium rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
+            className="px-3 py-1.5 text-sm text-zinc-400 hover:text-zinc-50 hover:bg-zinc-900/70 transition-all duration-200 font-medium rounded-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
           >
             Admin
           </Link>
@@ -83,7 +83,7 @@ export default function PublicHeader({
             mobileOpen ? "Close navigation menu" : "Open navigation menu"
           }
           aria-expanded={mobileOpen}
-          className="md:hidden flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
+          className="md:hidden flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
         >
           {mobileOpen ? (
             <X className="w-5 h-5" />
@@ -108,7 +108,7 @@ export default function PublicHeader({
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
-                  className="block px-3 py-2.5 rounded-md text-sm text-zinc-400 hover:bg-zinc-900 hover:text-zinc-50 min-h-[44px] flex items-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
+                  className="block px-3 py-2.5 rounded-lg text-sm text-zinc-400 hover:bg-zinc-900 hover:text-zinc-50 min-h-[44px] flex items-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
                 >
                   {link.label}
                 </Link>
@@ -116,7 +116,7 @@ export default function PublicHeader({
               <Link
                 href="/admin/login"
                 onClick={() => setMobileOpen(false)}
-                className="block px-3 py-2.5 rounded-md text-sm text-zinc-400 hover:bg-zinc-900 hover:text-zinc-50 font-medium min-h-[44px] flex items-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
+                className="block px-3 py-2.5 rounded-lg text-sm text-zinc-400 hover:bg-zinc-900 hover:text-zinc-50 font-medium min-h-[44px] flex items-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
               >
                 Admin
               </Link>

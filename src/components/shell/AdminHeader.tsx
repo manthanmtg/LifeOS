@@ -181,7 +181,7 @@ export default function AdminHeader() {
       {/* Desktop: Standard header */}
       <header
         data-zen-chrome
-        className="hidden lg:block pb-5 mb-5 border-b border-zinc-800/50"
+        className="hidden lg:block pb-3 mb-5 border-b border-zinc-800"
       >
         <div className="flex items-center justify-between gap-4">
           {/* Quick Access Modules */}
@@ -198,9 +198,9 @@ export default function AdminHeader() {
                   href={`/admin/${mod.slug}`}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "group relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all duration-200 shrink-0",
+                    "group relative flex items-center gap-1.5 px-2.5 py-2 rounded-lg transition-all duration-200 shrink-0",
                     isActive
-                      ? "bg-accent/15 text-accent shadow-sm shadow-accent/10"
+                      ? "bg-accent/10 text-accent"
                       : "text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800/60",
                   )}
                 >
@@ -223,7 +223,7 @@ export default function AdminHeader() {
                   </span>
                   {isActive && (
                     <span
-                      className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-accent"
+                      className="absolute -bottom-1 inset-x-3 h-0.5 rounded-full bg-accent"
                       aria-hidden="true"
                     />
                   )}

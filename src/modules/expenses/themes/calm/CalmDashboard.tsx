@@ -1,6 +1,7 @@
 "use client";
+import CategoryMark from "../../components/CategoryMark";
 
-import { ArrowDownLeft, ArrowUpRight, ReceiptText, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ReceiptText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import type { ThemeDashboardProps } from "../registry";
@@ -11,6 +12,7 @@ import QuickAddBar from "../../components/QuickAddBar";
 import RecurringDueStrip from "../../components/RecurringDueStrip";
 
 export default function CalmDashboard({
+  overview,
   loading,
   period,
   onPeriodChange,
@@ -36,14 +38,10 @@ export default function CalmDashboard({
     .slice()
     .sort((a, b) => b.payload.date.localeCompare(a.payload.date))
     .slice(0, 8);
-  const otherCurrencies = entries.some(
-    ({ payload }) => (payload.currency || "USD") !== settings.defaultCurrency,
-  );
-
   return (
     <div className="space-y-3 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="sr-only font-serif text-3xl tracking-tight text-zinc-50 sm:not-sr-only">
+        <h2 className="sr-only font-semibold text-3xl tracking-tight text-zinc-50 sm:not-sr-only">
           Monthly overview
         </h2>
         <MonthNavigator
@@ -54,102 +52,90 @@ export default function CalmDashboard({
         />
       </div>
 
-      <section className="rounded-2xl border border-zinc-800 bg-gradient-to-br from-accent/8 to-zinc-900/70 p-3.5 lg:bg-none lg:bg-zinc-900/50 lg:p-5">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-              <Wallet size={13} className="text-accent" aria-hidden="true" />{" "}
-              Total spent
-            </p>
-            <p className="mt-1 break-words font-serif text-3xl leading-none tracking-tight text-zinc-50 sm:text-4xl">
-              {money(stats.expense)}
-            </p>
-            {otherCurrencies && (
-              <p className="mt-1.5 text-xs text-zinc-400">
-                Totals in {settings.defaultCurrency}. All currencies in
-                activity.
-              </p>
+      {overview}
+      {(trackIncome || trackBudgets) && (
+        <section className="surface p-4">
+          <div>
+            {trackIncome && (
+              <dl className="flex flex-wrap gap-x-8 gap-y-2">
+                <div className="min-w-0">
+                  <dt className="flex items-center gap-1.5 text-xs text-zinc-400">
+                    <ArrowDownLeft
+                      size={13}
+                      className="text-success"
+                      aria-hidden="true"
+                    />{" "}
+                    Income
+                  </dt>
+                  <dd className="mt-1 break-words text-sm font-semibold tabular-nums text-zinc-100">
+                    {money(stats.income)}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="flex items-center gap-1.5 text-xs text-zinc-400">
+                    <ArrowUpRight
+                      size={13}
+                      className="text-accent"
+                      aria-hidden="true"
+                    />{" "}
+                    Net cash flow
+                  </dt>
+                  <dd
+                    className={cn(
+                      "mt-1 break-words text-sm font-semibold tabular-nums",
+                      stats.net < 0 ? "text-danger" : "text-zinc-100",
+                    )}
+                  >
+                    {stats.net < 0 ? "−" : ""}
+                    {money(Math.abs(stats.net))}
+                  </dd>
+                </div>
+              </dl>
             )}
           </div>
-          {trackIncome && (
-            <dl className="flex flex-wrap gap-x-8 gap-y-2">
-              <div className="min-w-0">
-                <dt className="flex items-center gap-1.5 text-xs text-zinc-400">
-                  <ArrowDownLeft
-                    size={13}
-                    className="text-success"
-                    aria-hidden="true"
-                  />{" "}
-                  Income
-                </dt>
-                <dd className="mt-1 break-words text-sm font-semibold tabular-nums text-zinc-100">
-                  {money(stats.income)}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="flex items-center gap-1.5 text-xs text-zinc-400">
-                  <ArrowUpRight
-                    size={13}
-                    className="text-accent"
-                    aria-hidden="true"
-                  />{" "}
-                  Net cash flow
-                </dt>
-                <dd
+
+          {budget > 0 && (
+            <div className="mt-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <p className="text-xs text-zinc-400">
+                  {remaining < 0 ? "Over budget by" : "Left to spend"}
+                </p>
+                <p
                   className={cn(
-                    "mt-1 break-words text-sm font-semibold tabular-nums",
-                    stats.net < 0 ? "text-danger" : "text-zinc-100",
+                    "break-words text-sm font-semibold tabular-nums",
+                    remaining < 0 ? "text-danger" : "text-zinc-50",
                   )}
                 >
-                  {stats.net < 0 ? "−" : ""}
-                  {money(Math.abs(stats.net))}
-                </dd>
+                  {money(Math.abs(remaining))}
+                </p>
               </div>
-            </dl>
-          )}
-        </div>
-
-        {budget > 0 && (
-          <div className="mt-3 border-t border-zinc-800 pt-2.5 lg:mt-4 lg:pt-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <p className="text-xs text-zinc-400">
-                {remaining < 0 ? "Over budget by" : "Left to spend"}
-              </p>
-              <p
-                className={cn(
-                  "break-words text-sm font-semibold tabular-nums",
-                  remaining < 0 ? "text-danger" : "text-zinc-50",
-                )}
-              >
-                {money(Math.abs(remaining))}
-              </p>
-            </div>
-            <div
-              className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800"
-              role="progressbar"
-              aria-label="Monthly budget used"
-              aria-valuenow={Math.min(100, Math.round(stats.budgetUsage))}
-              aria-valuetext={`${Math.round(stats.budgetUsage)}% used`}
-            >
               <div
-                className={cn(
-                  "h-full rounded-full",
-                  remaining < 0 ? "bg-danger" : "bg-accent",
-                )}
-                style={{ width: `${Math.min(100, stats.budgetUsage)}%` }}
-              />
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800"
+                role="progressbar"
+                aria-label="Monthly budget used"
+                aria-valuenow={Math.min(100, Math.round(stats.budgetUsage))}
+                aria-valuetext={`${Math.round(stats.budgetUsage)}% used`}
+              >
+                <div
+                  className={cn(
+                    "h-full rounded-full",
+                    remaining < 0 ? "bg-danger" : "bg-accent",
+                  )}
+                  style={{ width: `${Math.min(100, stats.budgetUsage)}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-xs text-zinc-400">
+                {money(stats.expense)} of {money(budget)} used
+              </p>
             </div>
-            <p className="mt-1.5 text-xs text-zinc-400">
-              {money(stats.expense)} of {money(budget)} used
+          )}
+          {budget <= 0 && trackBudgets && (
+            <p className="text-xs text-zinc-400">
+              Set a monthly budget in Settings to track what’s left.
             </p>
-          </div>
-        )}
-        {budget <= 0 && trackBudgets && (
-          <p className="mt-3 border-t border-zinc-800 pt-3 text-xs text-zinc-400">
-            Set a monthly budget in Settings to track what’s left.
-          </p>
-        )}
-      </section>
+          )}
+        </section>
+      )}
 
       <QuickAddBar
         settings={settings}
@@ -196,20 +182,7 @@ export default function CalmDashboard({
                       onClick={() => onEdit(_id)}
                       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-800/50 sm:px-5"
                     >
-                      <span
-                        className={cn(
-                          "grid size-9 shrink-0 place-content-center rounded-xl",
-                          income
-                            ? "bg-success/10 text-success"
-                            : "bg-zinc-800 text-zinc-400",
-                        )}
-                      >
-                        {income ? (
-                          <ArrowDownLeft size={17} aria-hidden="true" />
-                        ) : (
-                          <ArrowUpRight size={17} aria-hidden="true" />
-                        )}
-                      </span>
+                      <CategoryMark name={payload.category} income={income} />{" "}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-zinc-100">
                           {payload.description}

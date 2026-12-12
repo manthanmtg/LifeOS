@@ -40,21 +40,23 @@ import {
 import { cn } from "@/lib/utils";
 import { resolveTimeZone } from "../lib/timezone";
 
+import { chartColors } from "../components/SpendingOverview";
 const CHART_COLORS = [
-  "var(--color-accent)",
-  "var(--color-warning)",
-  "var(--color-success)",
-  "var(--color-danger)",
+  ...chartColors,
+  "var(--accent)",
+  "var(--warning)",
+  "var(--success)",
+  "var(--danger)",
   "var(--color-zinc-400)",
   "var(--color-accent-hover)",
   "var(--color-warning-muted)",
   "var(--color-success-muted)",
   "var(--color-danger-muted)",
-  "var(--color-zinc-500)",
+  "var(--zinc-400)",
 ];
 
-const INCOME_COLOR = "var(--color-success)";
-const EXPENSE_COLOR = "var(--color-danger)";
+const INCOME_COLOR = "var(--success)";
+const EXPENSE_COLOR = "var(--series-primary)";
 
 export default function AnalyticsTab({
   expenses,
@@ -183,7 +185,7 @@ export default function AnalyticsTab({
 
   return (
     <div className="min-w-0 space-y-3 lg:space-y-6 lg:pb-8">
-      <h2 className="font-serif text-xl text-zinc-50 lg:text-3xl">
+      <h2 className="font-semibold text-xl text-zinc-50 lg:text-2xl">
         Spending analytics{" "}
         <span className="ml-2 font-sans text-sm text-zinc-400">
           {settings.defaultCurrency}
@@ -200,7 +202,7 @@ export default function AnalyticsTab({
               id="analytics-year"
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="cursor-pointer bg-transparent text-base font-semibold tracking-tight text-zinc-50 focus-visible:outline-accent max-lg:min-h-11 lg:text-sm lg:font-black"
+              className="cursor-pointer bg-transparent text-base font-semibold tracking-tight text-zinc-50 focus-visible:outline-accent max-lg:min-h-11 lg:text-sm lg:font-semibold"
             >
               {years.map((y) => (
                 <option key={y} value={y.toString()} className="bg-zinc-900">
@@ -221,7 +223,7 @@ export default function AnalyticsTab({
                 }
                 aria-pressed={activeTab === t}
                 className={cn(
-                  "min-h-11 rounded-lg px-1 py-1.5 text-xs font-medium capitalize transition-colors lg:min-h-0 lg:rounded-xl lg:px-4 lg:font-black lg:uppercase lg:tracking-widest",
+                  "min-h-11 rounded-lg px-1 py-1.5 text-xs font-medium capitalize transition-colors lg:min-h-0 lg:rounded-xl lg:px-4 lg:font-semibold tracking-normal",
                   activeTab === t
                     ? "bg-zinc-800 text-zinc-50"
                     : "text-zinc-500 hover:text-zinc-300",
@@ -234,97 +236,110 @@ export default function AnalyticsTab({
         </div>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <div className="px-4 py-2 bg-zinc-950 rounded-2xl border border-zinc-800 text-xs font-black text-zinc-400 uppercase tracking-widest">
+          <div className="px-4 py-2 bg-zinc-950 rounded-2xl border border-zinc-800 text-xs font-semibold text-zinc-400 tracking-normal">
             {mom.label}
           </div>
         </div>
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
-        {trackIncome && (
+      <div className={trackIncome ? "space-y-4" : "grid gap-3 sm:grid-cols-2"}>
+        <div
+          className={
+            trackIncome
+              ? "grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4"
+              : "grid"
+          }
+        >
+          {trackIncome && (
+            <StatCard
+              label="Income"
+              value={`${sym}${fmt(summary.totalIncome)}`}
+              tone="text-success"
+              icon={TrendingUp}
+              delay={0}
+            />
+          )}
           <StatCard
-            label="Income"
-            value={`${sym}${fmt(summary.totalIncome)}`}
-            tone="text-success"
-            icon={TrendingUp}
-            delay={0}
+            label="Spending"
+            value={`${sym}${fmt(summary.totalExpense)}`}
+            tone="text-zinc-50"
+            icon={TrendingDown}
+            delay={0.1}
           />
-        )}
-        <StatCard
-          label="Spending"
-          value={`${sym}${fmt(summary.totalExpense)}`}
-          tone="text-zinc-50"
-          icon={TrendingDown}
-          delay={0.1}
-        />
-        {trackIncome && (
-          <>
-            <StatCard
-              label="Net cash flow"
-              value={`${summary.netSavings < 0 ? "-" : "+"}${sym}${fmt(Math.abs(summary.netSavings))}`}
-              tone={summary.netSavings >= 0 ? "text-accent" : "text-danger"}
-              icon={Scale}
-              delay={0.2}
-            />
-            <StatCard
-              label="Savings rate"
-              value={`${summary.savingsRate.toFixed(1)}%`}
-              tone="text-zinc-50"
-              icon={Target}
-              delay={0.3}
-              progress={Math.max(0, Math.min(100, summary.savingsRate))}
-            />
-          </>
-        )}
-      </div>
+          {trackIncome && (
+            <>
+              <StatCard
+                label="Net cash flow"
+                value={`${summary.netSavings < 0 ? "-" : "+"}${sym}${fmt(Math.abs(summary.netSavings))}`}
+                tone={summary.netSavings >= 0 ? "text-accent" : "text-danger"}
+                icon={Scale}
+                delay={0.2}
+              />
+              <StatCard
+                label="Savings rate"
+                value={`${summary.savingsRate.toFixed(1)}%`}
+                tone="text-zinc-50"
+                icon={Target}
+                delay={0.3}
+                progress={Math.max(0, Math.min(100, summary.savingsRate))}
+              />
+            </>
+          )}
+        </div>
 
-      {/* MoM comparison */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:gap-4">
-        {momRows.map((row) => {
-          const delta =
-            row.previous === 0
-              ? null
-              : ((row.current - row.previous) / Math.abs(row.previous)) * 100;
-          return (
-            <div
-              key={row.name}
-              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 lg:block lg:rounded-2xl lg:p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-x-2 lg:mb-1">
-                <p className="text-xs font-black uppercase tracking-widest text-zinc-500">
-                  {row.name} · {mom.label}
+        {/* MoM comparison */}
+        <div
+          className={
+            trackIncome
+              ? "grid grid-cols-1 gap-2 sm:grid-cols-3 lg:gap-4"
+              : "grid"
+          }
+        >
+          {momRows.map((row) => {
+            const delta =
+              row.previous === 0
+                ? null
+                : ((row.current - row.previous) / Math.abs(row.previous)) * 100;
+            return (
+              <div
+                key={row.name}
+                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 lg:block lg:rounded-2xl lg:p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-x-2 lg:mb-1">
+                  <p className="text-xs font-semibold tracking-normal text-zinc-500">
+                    {row.name} · {mom.label}
+                  </p>
+                  {delta !== null && (
+                    <span
+                      className={cn(
+                        "text-xs font-semibold",
+                        row.name === "Expense"
+                          ? delta > 0
+                            ? "text-danger"
+                            : "text-success"
+                          : delta >= 0
+                            ? "text-success"
+                            : "text-danger",
+                      )}
+                    >
+                      {delta >= 0 ? "▲" : "▼"} {Math.abs(delta).toFixed(0)}%
+                    </span>
+                  )}
+                </div>
+                <p className="text-right text-sm font-bold tracking-tight text-zinc-50 tabular-nums lg:text-left lg:text-lg lg:font-semibold">
+                  {sym}
+                  {fmt(row.current)}
                 </p>
-                {delta !== null && (
-                  <span
-                    className={cn(
-                      "text-xs font-black",
-                      row.name === "Expense"
-                        ? delta > 0
-                          ? "text-danger"
-                          : "text-success"
-                        : delta >= 0
-                          ? "text-success"
-                          : "text-danger",
-                    )}
-                  >
-                    {delta >= 0 ? "▲" : "▼"} {Math.abs(delta).toFixed(0)}%
-                  </span>
-                )}
+                <p className="col-span-2 text-xs text-zinc-400 lg:mt-0.5 lg:font-bold tracking-normal lg:text-zinc-600">
+                  prev {sym}
+                  {fmt(row.previous)}
+                </p>
               </div>
-              <p className="text-right text-sm font-bold tracking-tight text-zinc-50 tabular-nums lg:text-left lg:text-lg lg:font-black">
-                {sym}
-                {fmt(row.current)}
-              </p>
-              <p className="col-span-2 text-xs text-zinc-400 lg:mt-0.5 lg:font-bold lg:uppercase lg:tracking-widest lg:text-zinc-600">
-                prev {sym}
-                {fmt(row.previous)}
-              </p>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
-
       <AnimatePresence mode="wait">
         {activeTab === "overview" && (
           <motion.div
@@ -332,22 +347,24 @@ export default function AnalyticsTab({
             {...sectionTransition}
             className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6"
           >
-            <div className="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 relative">
+            <div className="min-w-0 lg:col-span-2 surface p-4 sm:p-5 relative">
               <div className="flex items-center justify-between mb-8">
                 <div>
-                  <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2">
+                  <h3 className="text-xl font-semibold text-zinc-50 tracking-tight flex items-center gap-2">
                     <TrendingUp
                       className="w-5 h-5 text-accent"
                       aria-hidden="true"
                     />{" "}
                     Cash Flow Trend
                   </h3>
-                  <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mt-1">
-                    Income vs expense by month
+                  <p className="text-zinc-500 text-xs font-bold tracking-normal mt-1">
+                    {trackIncome
+                      ? "Income vs expense by month"
+                      : "Spending by month"}
                   </p>
                 </div>
               </div>
-              <div className="h-[260px] min-w-0 w-full lg:h-[400px]">
+              <div className="h-[260px] min-w-0 w-full lg:h-[320px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={annualStats}>
                     <defs>
@@ -378,7 +395,7 @@ export default function AnalyticsTab({
                     </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
-                      stroke="var(--color-zinc-800)"
+                      stroke="var(--zinc-800)"
                       vertical={false}
                     />
                     <XAxis
@@ -386,7 +403,7 @@ export default function AnalyticsTab({
                       axisLine={false}
                       tickLine={false}
                       tick={{
-                        fill: "var(--color-zinc-500)",
+                        fill: "var(--zinc-400)",
                         fontSize: 11,
                         fontWeight: 900,
                       }}
@@ -396,7 +413,7 @@ export default function AnalyticsTab({
                       axisLine={false}
                       tickLine={false}
                       tick={{
-                        fill: "var(--color-zinc-500)",
+                        fill: "var(--zinc-400)",
                         fontSize: 10,
                         fontWeight: 700,
                       }}
@@ -406,20 +423,21 @@ export default function AnalyticsTab({
                     />
                     <ReTooltip
                       contentStyle={{
-                        backgroundColor: "var(--color-zinc-950)",
-                        borderRadius: "24px",
-                        border: "1px solid var(--color-zinc-800)",
-                        padding: "20px",
+                        backgroundColor: "var(--surface)",
+                        borderRadius: "12px",
+                        border: "1px solid var(--zinc-800)",
+                        padding: "12px",
                       }}
                       itemStyle={{
                         fontSize: "12px",
-                        fontWeight: "900",
-                        textTransform: "uppercase",
+                        fontWeight: "600",
                       }}
                     />
                     <Legend verticalAlign="top" height={36} iconType="circle" />
                     {trackIncome && (
                       <Area
+                        isAnimationActive={!reduceMotion}
+                        animationDuration={350}
                         name="Income"
                         type="monotone"
                         dataKey="income"
@@ -430,6 +448,8 @@ export default function AnalyticsTab({
                       />
                     )}
                     <Area
+                      isAnimationActive={!reduceMotion}
+                      animationDuration={350}
                       name="Expense"
                       type="monotone"
                       dataKey="expense"
@@ -437,19 +457,19 @@ export default function AnalyticsTab({
                       strokeWidth={2}
                       fillOpacity={1}
                       fill="url(#colorExp)"
-                      strokeDasharray="5 5"
+                      strokeDasharray={trackIncome ? "5 5" : undefined}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 flex flex-col relative overflow-hidden">
-              <h3 className="text-xl font-black text-zinc-50 tracking-tight mb-2 flex items-center gap-2">
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col relative overflow-hidden">
+              <h3 className="text-xl font-semibold text-zinc-50 tracking-tight mb-2 flex items-center gap-2">
                 <Target className="w-5 h-5 text-accent" aria-hidden="true" />{" "}
                 Monthly Summary
               </h3>
-              <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-10">
+              <p className="text-zinc-500 text-xs font-bold tracking-normal mb-10">
                 Averages and biggest categories
               </p>
 
@@ -457,10 +477,10 @@ export default function AnalyticsTab({
                 {trackIncome && (
                   <div>
                     <div className="flex justify-between items-end mb-3">
-                      <span className="text-xs font-black text-zinc-500 uppercase tracking-widest">
+                      <span className="text-xs font-semibold text-zinc-500 tracking-normal">
                         Net saved
                       </span>
-                      <span className="text-lg font-black text-zinc-50 italic">
+                      <span className="text-lg font-semibold text-zinc-50 italic">
                         {fmt(summary.netSavings)} {sym}
                       </span>
                     </div>
@@ -476,23 +496,28 @@ export default function AnalyticsTab({
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-4">
+                <div
+                  className={cn(
+                    "grid gap-3",
+                    trackIncome && "sm:grid-cols-2 lg:grid-cols-1",
+                  )}
+                >
                   {trackIncome && (
-                    <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-3xl group">
-                      <p className="text-xs font-black text-zinc-600 uppercase mb-1">
+                    <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-2xl group">
+                      <p className="text-xs font-semibold text-zinc-600 uppercase mb-1">
                         Avg Monthly In
                       </p>
-                      <p className="text-xl font-black text-success tracking-tighter">
+                      <p className="text-xl font-semibold text-success tracking-tighter">
                         {sym}
                         {fmt(summary.totalIncome / 12)}
                       </p>
                     </div>
                   )}
-                  <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-3xl group">
-                    <p className="text-xs font-black text-zinc-600 uppercase mb-1">
+                  <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-2xl group">
+                    <p className="text-xs font-semibold text-zinc-600 uppercase mb-1">
                       Avg Monthly Out
                     </p>
-                    <p className="text-xl font-black text-zinc-50 tracking-tighter">
+                    <p className="text-xl font-semibold text-zinc-50 tracking-tighter">
                       {sym}
                       {fmt(summary.totalExpense / 12)}
                     </p>
@@ -500,7 +525,7 @@ export default function AnalyticsTab({
                 </div>
 
                 <div className="pt-6 border-t border-zinc-800/50">
-                  <h4 className="text-xs font-black text-zinc-500 uppercase tracking-widest mb-4">
+                  <h4 className="text-xs font-semibold text-zinc-500 tracking-normal mb-4">
                     Top categories
                   </h4>
                   <div className="space-y-4">
@@ -510,14 +535,14 @@ export default function AnalyticsTab({
                         className="flex items-center justify-between"
                       >
                         <div className="flex items-center gap-3">
-                          <span className="text-xs font-black text-zinc-700 italic">
+                          <span className="text-xs font-semibold text-zinc-700 italic">
                             0{idx + 1}
                           </span>
-                          <span className="text-xs font-black text-zinc-300 uppercase">
+                          <span className="text-xs font-semibold text-zinc-300 uppercase">
                             {item.name}
                           </span>
                         </div>
-                        <span className="text-xs font-black text-danger/70">
+                        <span className="text-xs font-semibold text-danger/70">
                           -{sym}
                           {fmt(item.value)}
                         </span>
@@ -534,12 +559,15 @@ export default function AnalyticsTab({
           <motion.div
             key="categories"
             {...sectionTransition}
-            className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6"
+            className={cn(
+              "grid grid-cols-1 gap-4 sm:gap-6",
+              trackIncome && "lg:grid-cols-2",
+            )}
           >
             {/* Expense Breakdown with subcategory drill-down */}
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 relative">
+            <div className="surface p-4 sm:p-5 relative">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2">
+                <h3 className="text-xl font-semibold text-zinc-50 tracking-tight flex items-center gap-2">
                   <Layers className="w-5 h-5 text-danger" aria-hidden="true" />{" "}
                   Expense Breakdown
                 </h3>
@@ -547,13 +575,13 @@ export default function AnalyticsTab({
                   <button
                     type="button"
                     onClick={() => setDrillCategory(null)}
-                    className="text-xs font-black uppercase tracking-widest text-accent hover:text-accent-hover"
+                    className="text-xs font-semibold tracking-normal text-accent hover:text-accent-hover"
                   >
                     ← All categories
                   </button>
                 )}
               </div>
-              <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-8">
+              <p className="text-zinc-500 text-xs font-bold tracking-normal mb-8">
                 {drillCategory
                   ? `Subcategory breakdown · ${drillCategory}`
                   : "Click a slice to drill into subcategories"}
@@ -569,10 +597,10 @@ export default function AnalyticsTab({
                     drillSubcategories.map((sub, i) => (
                       <div key={sub.name}>
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-black text-zinc-300 uppercase">
+                          <span className="text-xs font-semibold text-zinc-300 uppercase">
                             {sub.name}
                           </span>
-                          <span className="text-xs font-black text-zinc-50">
+                          <span className="text-xs font-semibold text-zinc-50">
                             {sym}
                             {fmt(sub.value)}
                           </span>
@@ -602,6 +630,8 @@ export default function AnalyticsTab({
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
+                          isAnimationActive={!reduceMotion}
+                          animationDuration={350}
                           data={categoryData.expense}
                           innerRadius={60}
                           outerRadius={90}
@@ -635,10 +665,10 @@ export default function AnalyticsTab({
                         className="w-full text-left group"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-black text-zinc-400 uppercase tracking-tighter group-hover:text-accent transition-colors">
+                          <span className="text-xs font-semibold text-zinc-400 tracking-normal group-hover:text-accent transition-colors">
                             {cat.name}
                           </span>
-                          <span className="text-xs font-black text-zinc-50">
+                          <span className="text-xs font-semibold text-zinc-50">
                             {summary.totalExpense > 0
                               ? (
                                   (cat.value / summary.totalExpense) *
@@ -672,12 +702,12 @@ export default function AnalyticsTab({
 
             {/* Income Breakdown */}
             {trackIncome && (
-              <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 relative">
-                <h3 className="text-xl font-black text-zinc-50 tracking-tight mb-2 flex items-center gap-2">
+              <div className="surface p-4 sm:p-5 relative">
+                <h3 className="text-xl font-semibold text-zinc-50 tracking-tight mb-2 flex items-center gap-2">
                   <Layers className="w-5 h-5 text-success" aria-hidden="true" />{" "}
                   Income Sources
                 </h3>
-                <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-8">
+                <p className="text-zinc-500 text-xs font-bold tracking-normal mb-8">
                   Where income comes from
                 </p>
 
@@ -686,6 +716,8 @@ export default function AnalyticsTab({
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
+                          isAnimationActive={!reduceMotion}
+                          animationDuration={350}
                           data={categoryData.income}
                           innerRadius={60}
                           outerRadius={90}
@@ -708,10 +740,10 @@ export default function AnalyticsTab({
                     {categoryData.income.slice(0, 5).map((cat, i) => (
                       <div key={cat.name} className="flex flex-col gap-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-black text-zinc-400 uppercase tracking-tighter">
+                          <span className="text-xs font-semibold text-zinc-400 tracking-normal">
                             {cat.name}
                           </span>
-                          <span className="text-xs font-black text-success">
+                          <span className="text-xs font-semibold text-success">
                             {summary.totalIncome > 0
                               ? (
                                   (cat.value / summary.totalIncome) *
@@ -749,15 +781,15 @@ export default function AnalyticsTab({
           <motion.div
             key="tags"
             {...sectionTransition}
-            className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8"
+            className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-5"
           >
             <div className="flex items-center justify-between mb-10">
               <div>
-                <h3 className="text-2xl font-black text-zinc-50 tracking-tight flex items-center gap-3">
+                <h3 className="text-2xl font-semibold text-zinc-50 tracking-tight flex items-center gap-3">
                   <Tag className="w-6 h-6 text-accent" aria-hidden="true" />{" "}
                   Tags
                 </h3>
-                <p className="text-zinc-500 text-xs font-bold uppercase tracking-[0.2em] mt-2">
+                <p className="text-zinc-500 text-xs font-bold tracking-normal mt-2">
                   Amounts by tag
                 </p>
               </div>
@@ -770,13 +802,13 @@ export default function AnalyticsTab({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.05 }}
-                  className="min-w-0 bg-zinc-950 p-3 lg:p-6 rounded-2xl lg:rounded-[2.5rem] border border-zinc-800 hover:border-accent/40 hover:bg-zinc-900/50 transition-all group relative overflow-hidden"
+                  className="min-w-0 bg-zinc-950 p-3 lg:p-6 rounded-2xl lg:rounded-2xl border border-zinc-800 hover:border-accent/40 hover:bg-zinc-900/50 transition-all group relative overflow-hidden"
                 >
                   <div className="relative z-10 flex flex-col items-center text-center">
-                    <span className="text-xs font-black text-zinc-600 uppercase tracking-widest mb-2 group-hover:text-accent transition-colors">
+                    <span className="text-xs font-semibold text-zinc-600 tracking-normal mb-2 group-hover:text-accent transition-colors">
                       {tag.name}
                     </span>
-                    <p className="text-xl font-black text-zinc-50 tracking-tighter mb-4 italic">
+                    <p className="text-xl font-semibold text-zinc-50 tracking-tighter mb-4 italic">
                       {sym}
                       {fmt(tag.total)}
                     </p>
@@ -795,10 +827,10 @@ export default function AnalyticsTab({
                       />
                     </div>
                     <div className="flex justify-between w-full mt-2 opacity-30 group-hover:opacity-100 transition-opacity">
-                      <span className="text-xs font-black text-success">
+                      <span className="text-xs font-semibold text-success">
                         +{fmt(tag.income)}
                       </span>
-                      <span className="text-xs font-black text-danger">
+                      <span className="text-xs font-semibold text-danger">
                         -{fmt(tag.expense)}
                       </span>
                     </div>
@@ -806,8 +838,8 @@ export default function AnalyticsTab({
                 </motion.div>
               ))}
               {tagData.length === 0 && (
-                <div className="col-span-full py-20 text-center border border-dashed border-zinc-800 rounded-[3rem]">
-                  <p className="text-zinc-600 font-bold uppercase tracking-widest italic">
+                <div className="col-span-full py-20 text-center border border-dashed border-zinc-800 rounded-2xl">
+                  <p className="text-zinc-600 font-bold tracking-normal italic">
                     No tagged entries yet
                   </p>
                 </div>
@@ -818,7 +850,7 @@ export default function AnalyticsTab({
       </AnimatePresence>
 
       {loading && expenses.length === 0 && (
-        <p className="text-center text-xs font-black uppercase tracking-widest text-zinc-600">
+        <p className="text-center text-xs font-semibold tracking-normal text-zinc-600">
           Loading analytics…
         </p>
       )}
@@ -845,7 +877,7 @@ function StatCard({
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay }}
+      transition={{ delay: delay / 3, duration: 0.18 }}
       className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 sm:p-5"
     >
       <p className="flex items-center gap-2 text-sm font-medium text-zinc-400">
@@ -853,7 +885,7 @@ function StatCard({
       </p>
       <h3
         className={cn(
-          "mt-1 break-words font-serif text-xl tracking-tight sm:mt-2 sm:text-3xl",
+          "mt-1 break-words font-semibold text-xl tracking-tight sm:mt-2 sm:text-3xl",
           tone,
         )}
       >

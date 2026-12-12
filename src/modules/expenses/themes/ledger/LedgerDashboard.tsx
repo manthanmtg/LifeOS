@@ -1,4 +1,5 @@
 "use client";
+import CategoryMark from "../../components/CategoryMark";
 
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -8,7 +9,7 @@ import {
   formatExpenseAmount,
   formatNumber,
 } from "../../lib/format";
-import { periodLabel } from "../../lib/stats";
+
 import { resolveTimeZone } from "../../lib/timezone";
 import MonthNavigator from "../../components/MonthNavigator";
 import QuickAddBar from "../../components/QuickAddBar";
@@ -19,6 +20,7 @@ import RecurringDueStrip from "../../components/RecurringDueStrip";
  * instead of boxes, table-first rows. An accountant's book.
  */
 export default function LedgerDashboard({
+  overview,
   loading,
   period,
   onPeriodChange,
@@ -49,25 +51,14 @@ export default function LedgerDashboard({
     .slice(0, 14);
 
   const rule = "border-b border-zinc-800";
-  const label = "text-xs uppercase tracking-[0.25em] text-zinc-600 font-bold";
+  const label = "text-xs tracking-normal text-zinc-600 font-bold";
 
   return (
     <div className="space-y-5">
-      {/* Masthead */}
-      <div
-        className={cn(
-          "flex flex-wrap items-end justify-between gap-3",
-          "pb-4",
-          rule,
-        )}
-      >
-        <div>
-          <p className={label}>{periodLabel(period)}</p>
-          <p className="text-3xl font-black tracking-tight text-zinc-50 tabular-nums">
-            {sym}
-            {fmt(stats.expense)}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="hidden text-lg font-semibold tracking-tight sm:block">
+          Monthly overview
+        </h2>
         <MonthNavigator
           period={period}
           onChange={onPeriodChange}
@@ -76,7 +67,7 @@ export default function LedgerDashboard({
           variant="inline"
         />
       </div>
-
+      {overview}
       {/* Stat strip */}
       {trackIncome && (
         <div
@@ -101,7 +92,7 @@ export default function LedgerDashboard({
               <p className={label}>{col.name}</p>
               <p
                 className={cn(
-                  "text-lg font-black tabular-nums tracking-tight",
+                  "text-lg font-semibold tabular-nums tracking-tight",
                   col.tone,
                 )}
               >
@@ -175,10 +166,11 @@ export default function LedgerDashboard({
       )}
 
       {/* Ledger table */}
-      <div>
+      <div className="surface overflow-hidden">
+        <h3 className="px-4 py-4 font-semibold">Recent transactions</h3>
         <div
           className={cn(
-            "hidden grid-cols-[64px_minmax(0,1fr)_110px] gap-3 pb-2 lg:grid",
+            "hidden grid-cols-[64px_minmax(0,1fr)_145px] gap-3 px-5 py-2 bg-zinc-900/60 lg:grid",
             rule,
           )}
         >
@@ -203,9 +195,9 @@ export default function LedgerDashboard({
               return (
                 <li
                   key={e._id}
-                  className="group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 text-sm transition-colors hover:bg-zinc-900/40 lg:grid-cols-[64px_minmax(0,1fr)_110px] lg:gap-3"
+                  className="group grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,max-content)] items-center gap-x-2 px-3 lg:px-5 py-3 text-sm transition-colors hover:bg-zinc-900/40 lg:grid-cols-[64px_minmax(0,1fr)_145px] lg:gap-3"
                 >
-                  <span className="text-xs tabular-nums text-zinc-400 max-lg:order-3 lg:pt-0.5 lg:text-zinc-600">
+                  <span className="text-xs tabular-nums text-zinc-400 max-lg:order-3 max-lg:pl-12 max-lg:col-span-2 lg:pt-0.5">
                     {new Date(e.payload.date).toLocaleDateString(undefined, {
                       timeZone,
                       month: "short",
@@ -215,23 +207,26 @@ export default function LedgerDashboard({
                   <button
                     type="button"
                     onClick={() => onEdit(e._id)}
-                    className="min-w-0 text-left focus:outline-none focus-visible:underline max-lg:min-h-11"
+                    className="flex items-center gap-3 min-w-0 text-left focus:outline-none focus-visible:underline max-lg:min-h-11"
                   >
-                    <span className="font-bold text-zinc-200 group-hover:text-zinc-50 truncate block">
-                      {e.payload.description}
-                    </span>
-                    <span className="block truncate text-xs text-zinc-400 lg:whitespace-normal lg:uppercase lg:tracking-widest lg:text-zinc-600">
-                      {e.payload.category}
-                      {e.payload.subcategory
-                        ? ` › ${e.payload.subcategory}`
-                        : ""}
-                      {e.payload.merchant ? ` · ${e.payload.merchant}` : ""}
+                    <CategoryMark name={e.payload.category} income={isIncome} />
+                    <span className="min-w-0">
+                      <span className="font-medium text-zinc-100 group-hover:text-zinc-50 max-lg:line-clamp-2 lg:truncate lg:block">
+                        {e.payload.description}
+                      </span>
+                      <span className="block truncate text-xs text-zinc-400 mt-0.5">
+                        {e.payload.category}
+                        {e.payload.subcategory
+                          ? ` › ${e.payload.subcategory}`
+                          : ""}
+                        {e.payload.merchant ? ` · ${e.payload.merchant}` : ""}
+                      </span>
                     </span>
                   </button>
                   <span className="flex min-w-0 items-center justify-end gap-1 lg:gap-2">
                     <span
                       className={cn(
-                        "font-black tabular-nums tracking-tight",
+                        "font-semibold tabular-nums tracking-tight",
                         isIncome ? "text-success" : "text-zinc-50",
                       )}
                     >
@@ -246,7 +241,7 @@ export default function LedgerDashboard({
                       type="button"
                       onClick={() => onDelete(e._id)}
                       aria-label={`Delete ${e.payload.description}`}
-                      className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-400 transition-colors hover:text-danger focus-visible:opacity-100 lg:size-auto lg:p-1 lg:text-zinc-700 lg:opacity-0 lg:group-hover:opacity-100"
+                      className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-400 transition-colors hover:text-danger hover:bg-danger/10 focus-visible:opacity-100 lg:size-8 lg:opacity-0 lg:group-hover:opacity-100"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -274,7 +269,7 @@ export default function LedgerDashboard({
                   <span className="font-bold text-zinc-400">{w.name}</span>
                   <span
                     className={cn(
-                      "font-black tabular-nums",
+                      "font-semibold tabular-nums",
                       w.total >= 0 ? "text-success" : "text-zinc-50",
                     )}
                   >
@@ -295,7 +290,7 @@ export default function LedgerDashboard({
         type="button"
         onClick={() => onEdit("")}
         className={cn(
-          "w-full py-3 border border-zinc-800 rounded-xl text-xs font-black uppercase tracking-[0.3em] text-zinc-500 hover:text-zinc-50 hover:border-zinc-600 transition-colors flex items-center justify-center gap-2",
+          "w-full py-3 border border-zinc-800 rounded-xl text-xs font-semibold tracking-normal text-zinc-500 hover:text-zinc-50 hover:border-zinc-600 transition-colors flex items-center justify-center gap-2",
         )}
       >
         <Plus className="w-3.5 h-3.5" aria-hidden="true" /> New entry

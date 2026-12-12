@@ -153,15 +153,15 @@ export default function ExpensesAdminView() {
   if (!settingsLoaded) return <AdminModuleSkeleton />;
 
   return (
-    <div className="min-w-0 space-y-3 max-sm:-mx-2 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:space-y-7 lg:pb-24">
-      <header className="lg:border-b lg:border-zinc-800">
-        <h1 className="font-serif text-3xl tracking-tight text-zinc-50 lg:mb-4 lg:text-5xl">
+    <div className="expenses min-w-0 space-y-3 max-sm:-mx-2 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:space-y-5 lg:pb-24">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 lg:text-4xl">
           Expenses
         </h1>
         <div
           role="tablist"
           aria-label="Expense views"
-          className="hidden items-center gap-1 lg:flex"
+          className="surface hidden items-center gap-1 p-1 lg:flex"
         >
           {tabs.map((tab, index) => {
             const Icon = tab.icon;
@@ -189,16 +189,16 @@ export default function ExpensesAdminView() {
                   document.getElementById(`${tabs[next].id}-tab`)?.focus();
                 }}
                 className={cn(
-                  "relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap text-xs font-medium transition-colors sm:px-4 sm:text-sm",
+                  "relative isolate flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors",
                   isActive
-                    ? "text-accent"
+                    ? "text-zinc-950"
                     : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/30",
                 )}
               >
                 <Icon
                   className={cn(
                     "hidden size-4 sm:block",
-                    isActive ? "text-accent" : "text-zinc-500",
+                    isActive ? "text-zinc-950" : "text-zinc-500",
                   )}
                   aria-hidden="true"
                 />
@@ -206,8 +206,8 @@ export default function ExpensesAdminView() {
                 {isActive && (
                   <motion.div
                     layoutId="activeTab"
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full"
-                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                    className="absolute inset-0 -z-10 bg-zinc-50 rounded-lg"
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.26 }}
                   />
                 )}
               </button>
@@ -220,7 +220,7 @@ export default function ExpensesAdminView() {
         createPortal(
           <nav
             aria-label="Expenses navigation"
-            className="fixed inset-x-0 bottom-0 z-[55] border-t border-zinc-800 bg-zinc-950/95 shadow-lg backdrop-blur-lg [padding-bottom:env(safe-area-inset-bottom)] [padding-left:env(safe-area-inset-left)] [padding-right:env(safe-area-inset-right)] lg:hidden"
+            className="fixed inset-x-0 bottom-0 z-[55] border-t border-zinc-800 bg-[var(--surface)] shadow-lg [padding-bottom:env(safe-area-inset-bottom)] [padding-left:env(safe-area-inset-left)] [padding-right:env(safe-area-inset-right)] lg:hidden"
           >
             <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 py-1.5">
               {primaryTabs.map(({ id, label, icon: Icon }) => (

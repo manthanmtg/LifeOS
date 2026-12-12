@@ -102,11 +102,14 @@ export default function QuickAddBar({
         id={formId}
         onSubmit={submit}
         className={cn(
-          "flex-col items-stretch gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3 md:flex lg:flex-row",
+          "surface flex-col items-stretch gap-2 p-3 md:flex lg:flex-row lg:flex-wrap",
           expanded ? "mt-2 flex md:mt-0" : "hidden",
         )}
         aria-label="Quick add expense"
       >
+        <div className="hidden items-center px-2 text-sm font-semibold xl:flex">
+          Quick add
+        </div>
         <div className="flex p-0.5 bg-zinc-950 border border-zinc-800 rounded-xl self-start lg:self-auto">
           <button
             type="button"
@@ -174,7 +177,7 @@ export default function QuickAddBar({
             id="quick-add-category"
             value={selectedCategory}
             onChange={(e) => setCategory(e.target.value)}
-            className="min-h-11 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-base text-zinc-50 md:text-sm focus:outline-none focus:border-accent transition-colors appearance-none cursor-pointer"
+            className="min-h-11 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-base text-zinc-50 md:text-sm focus:outline-none focus:border-accent transition-colors cursor-pointer"
           >
             {availableCategories.map((c) => (
               <option key={c} value={c}>
@@ -185,7 +188,10 @@ export default function QuickAddBar({
         </div>
 
         {error && (
-          <p role="alert" className="text-xs font-bold text-danger self-center">
+          <p
+            role="alert"
+            className="order-last basis-full text-xs font-medium text-danger"
+          >
             {error}
           </p>
         )}
@@ -194,7 +200,7 @@ export default function QuickAddBar({
           <button
             type="submit"
             disabled={saving}
-            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 px-4 py-2.5 bg-accent hover:bg-accent-hover text-zinc-50 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60"
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 px-4 py-2.5 bg-zinc-50 hover:bg-zinc-200 text-zinc-950 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60"
           >
             {saving ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />

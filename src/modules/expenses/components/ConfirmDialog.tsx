@@ -43,7 +43,7 @@ export default function ConfirmDialog({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-zinc-950/80 backdrop-blur-xl"
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-zinc-950/80 backdrop-blur-sm"
         >
           <motion.div
             ref={dialogRef}
@@ -55,7 +55,7 @@ export default function ConfirmDialog({
             aria-labelledby="confirm-dialog-title"
             aria-describedby="confirm-dialog-message"
             tabIndex={-1}
-            className="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-3xl p-6 shadow-2xl"
+            className="surface w-full max-w-sm p-6 shadow-2xl"
           >
             <div className="flex items-start gap-3 mb-4">
               <div className="p-2 bg-danger/10 rounded-xl shrink-0">
@@ -67,7 +67,7 @@ export default function ConfirmDialog({
               <div>
                 <h2
                   id="confirm-dialog-title"
-                  className="text-base font-black text-zinc-50"
+                  className="text-base font-semibold text-zinc-50"
                 >
                   {title}
                 </h2>
@@ -84,14 +84,14 @@ export default function ConfirmDialog({
                 ref={cancelRef}
                 type="button"
                 onClick={onCancel}
-                className="min-h-11 flex-1 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-black text-xs uppercase tracking-widest rounded-xl transition-colors"
+                className="min-h-11 flex-1 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold text-xs tracking-normal rounded-xl transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={onConfirm}
-                className="min-h-11 flex-1 py-3 bg-danger hover:bg-danger-muted text-zinc-50 font-black text-xs uppercase tracking-widest rounded-xl transition-colors"
+                className="min-h-11 flex-1 py-3 bg-danger/10 hover:bg-danger/20 text-danger font-semibold text-xs tracking-normal rounded-xl transition-colors"
               >
                 {confirmLabel}
               </button>

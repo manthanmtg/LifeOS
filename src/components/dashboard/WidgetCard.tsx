@@ -83,9 +83,8 @@ function WidgetCard({
       ref={cardRef}
       style={{ maxHeight: WIDGET_MAX_HEIGHT }}
       className={cn(
-        "relative overflow-hidden bg-zinc-900/50 backdrop-blur-md border border-zinc-800/50 rounded-2xl p-5 flex flex-col justify-between h-full transition-all duration-300 ease-out group",
-        href &&
-          "hover:bg-zinc-900/70 hover:border-accent/40 hover:shadow-xl hover:shadow-accent/10 hover:-translate-y-0.5",
+        "relative overflow-hidden surface p-5 flex flex-col justify-between h-full transition-all duration-300 ease-out group",
+        href && "hover:border-accent/40 hover:shadow-md hover:-translate-y-0.5",
         showOverflow && "ring-2 ring-danger/60",
         className,
       )}
@@ -105,7 +104,7 @@ function WidgetCard({
 
       {/* Header */}
       <div className="flex items-center justify-between gap-3 mb-4 relative z-10 min-w-0">
-        <span className="min-w-0 truncate text-xs font-bold text-zinc-500 uppercase tracking-[0.2em]">
+        <span className="min-w-0 truncate text-sm font-semibold text-zinc-200">
           {title}
         </span>
         <div className="flex shrink-0 items-center gap-2">

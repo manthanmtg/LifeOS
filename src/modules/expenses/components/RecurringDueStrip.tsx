@@ -41,7 +41,7 @@ export default function RecurringDueStrip({
           Scheduled expenses
         </h4>
         {sweep.running && (
-          <span className="flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-zinc-500">
+          <span className="flex items-center gap-1.5 text-xs font-semibold tracking-normal text-zinc-500">
             <RefreshCw className="w-3 h-3 animate-spin" aria-hidden="true" />{" "}
             Syncing
           </span>

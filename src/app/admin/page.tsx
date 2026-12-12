@@ -5,7 +5,11 @@ import dynamic from "next/dynamic";
 import { Settings2, X, Check, LayoutGrid, Calendar } from "lucide-react";
 import { motion } from "framer-motion";
 import { moduleRegistry } from "@/registry";
-import { WidgetSkeleton, DashboardSkeleton } from "@/components/ui/Skeletons";
+import {
+  WidgetSkeleton,
+  DashboardSkeleton,
+  SkeletonBlock,
+} from "@/components/ui/Skeletons";
 import { Switch } from "@/components/ui/Switch";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
@@ -241,18 +245,23 @@ export default function AdminDashboard() {
 
   return (
     <div className="animate-fade-in-up">
-      <header className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <header className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-zinc-50 mb-2">
+          <h1 className="text-3xl lg:text-4xl font-semibold tracking-tight text-zinc-50 mb-2">
             Command Center
           </h1>
-          <div className="flex items-center gap-3">
-            <p className="text-zinc-400">{greeting}.</p>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-500 text-xs font-bold uppercase tracking-wider">
-              <Calendar className="w-3 h-3" />
-              {todayStr}
-            </span>
-          </div>
+          {/* The server and browser may use different locales and time zones. */}
+          {loaded ? (
+            <div className="flex items-center gap-3 text-sm">
+              <p className="text-zinc-400">{greeting}.</p>
+              <span className="inline-flex items-center gap-2 pl-3 border-l border-zinc-700 text-zinc-400 font-medium">
+                <Calendar className="w-3 h-3" />
+                {todayStr}
+              </span>
+            </div>
+          ) : (
+            <SkeletonBlock className="h-5 w-52" />
+          )}
         </div>
         <div className="flex items-center gap-2">
           {isSettingsMode ? (

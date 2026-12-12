@@ -282,11 +282,11 @@ export default function ExpenseForm({
   const subcategoryOptions = subcategoriesFor(settings, category);
 
   const formActions = (
-    <div className="flex items-center gap-2 lg:gap-3 lg:pt-6">
+    <div className="flex items-center gap-2 lg:gap-3 lg:pt-4">
       <button
         type="button"
         onClick={onClose}
-        className="min-h-11 flex-1 px-3 py-3 lg:px-6 lg:py-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-50 font-black text-xs uppercase tracking-[0.2em] rounded-2xl transition-all"
+        className="min-h-11 flex-1 px-3 py-3 lg:px-6 lg:py-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-50 font-semibold text-xs tracking-normal rounded-2xl transition-all"
       >
         Cancel
       </button>
@@ -295,7 +295,7 @@ export default function ExpenseForm({
         form={formId}
         disabled={isSubmitting}
         className={cn(
-          "min-h-11 flex-[2] px-3 py-3 lg:px-6 lg:py-4 rounded-2xl transition-all flex items-center justify-center gap-2 shadow-xl font-black text-xs uppercase tracking-[0.2em] disabled:opacity-50 max-lg:bg-zinc-50 max-lg:text-zinc-950 max-lg:hover:bg-zinc-200",
+          "min-h-11 flex-[2] px-3 py-3 lg:px-6 lg:py-4 rounded-2xl transition-all flex items-center justify-center gap-2 shadow-sm font-semibold text-xs tracking-normal disabled:opacity-50 max-lg:bg-zinc-50 max-lg:text-zinc-950 max-lg:hover:bg-zinc-200",
           type === "income"
             ? "bg-success hover:bg-success-muted text-zinc-50 shadow-success/20"
             : "bg-accent hover:bg-accent-hover text-zinc-50 shadow-accent/20",
@@ -317,7 +317,7 @@ export default function ExpenseForm({
       initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-x-0 top-[var(--expense-editor-top,0px)] z-[100] flex h-[var(--expense-editor-height,100dvh)] items-center justify-center bg-zinc-950/80 backdrop-blur-xl lg:inset-0 lg:h-auto lg:p-4"
+      className="expenses fixed inset-x-0 top-[var(--expense-editor-top,0px)] z-[100] flex h-[var(--expense-editor-height,100dvh)] items-center justify-center bg-zinc-950/80 backdrop-blur-sm lg:inset-0 lg:h-auto lg:p-4"
     >
       <motion.div
         ref={dialogRef}
@@ -328,13 +328,13 @@ export default function ExpenseForm({
         aria-labelledby="expense-form-title"
         aria-describedby="expense-form-description"
         tabIndex={-1}
-        className="flex h-full min-w-0 w-full flex-col overflow-hidden bg-zinc-900 shadow-2xl max-lg:[padding-top:env(safe-area-inset-top)] max-lg:[padding-left:env(safe-area-inset-left)] max-lg:[padding-right:env(safe-area-inset-right)] lg:h-auto lg:max-w-xl lg:rounded-[2.5rem] lg:border lg:border-zinc-800"
+        className="flex h-full min-w-0 w-full flex-col overflow-hidden bg-zinc-900 shadow-2xl max-lg:[padding-top:env(safe-area-inset-top)] max-lg:[padding-left:env(safe-area-inset-left)] max-lg:[padding-right:env(safe-area-inset-right)] lg:h-auto lg:max-w-xl lg:rounded-2xl lg:border lg:border-zinc-800"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800 bg-gradient-to-r from-accent/5 to-transparent px-4 py-2 lg:p-8">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800 bg-[var(--surface)] px-4 py-2 lg:p-5">
           <div>
             <h2
               id="expense-form-title"
-              className="font-serif text-2xl tracking-tight text-zinc-50 lg:font-sans lg:font-black"
+              className="font-semibold text-2xl tracking-tight text-zinc-50 lg:font-sans lg:font-semibold"
             >
               {editingId
                 ? `Edit ${type === "income" ? "Income" : "Expense"}`
@@ -342,7 +342,7 @@ export default function ExpenseForm({
             </h2>
             <p
               id="expense-form-description"
-              className="text-zinc-500 text-xs font-bold uppercase tracking-widest mt-1"
+              className="text-zinc-500 text-xs font-bold tracking-normal mt-1"
             >
               Record a transaction
             </p>
@@ -360,7 +360,7 @@ export default function ExpenseForm({
         <form
           id={formId}
           onSubmit={handleSubmit}
-          className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 max-lg:flex max-lg:flex-col max-lg:[&>*]:shrink-0 lg:max-h-[calc(70dvh-6rem)] lg:space-y-6 lg:p-8"
+          className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 max-lg:flex max-lg:flex-col max-lg:[&>*]:shrink-0 lg:max-h-[calc(70dvh-6rem)] lg:space-y-4 lg:p-5"
         >
           {error && (
             <div
@@ -387,7 +387,7 @@ export default function ExpenseForm({
                 onClick={() => setType("expense")}
                 aria-pressed={type === "expense"}
                 className={cn(
-                  "flex-1 flex min-h-11 items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                  "flex-1 flex min-h-11 items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold tracking-normal transition-all",
                   type === "expense"
                     ? "bg-zinc-800 text-zinc-50 shadow-lg"
                     : "text-zinc-500 hover:text-zinc-300",
@@ -407,7 +407,7 @@ export default function ExpenseForm({
                 onClick={() => setType("income")}
                 aria-pressed={type === "income"}
                 className={cn(
-                  "flex-1 flex min-h-11 items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                  "flex-1 flex min-h-11 items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold tracking-normal transition-all",
                   type === "income"
                     ? "bg-zinc-800 text-zinc-50 shadow-lg"
                     : "text-zinc-500 hover:text-zinc-300",
@@ -427,7 +427,7 @@ export default function ExpenseForm({
 
           {!editingId && suggestions.length > 0 && (
             <div className="space-y-3 max-lg:order-last">
-              <p className="text-xs font-black uppercase tracking-widest text-zinc-600 px-2 block">
+              <p className="text-xs font-semibold tracking-normal text-zinc-600 px-2 block">
                 Frequent entries
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -446,11 +446,11 @@ export default function ExpenseForm({
                         )}
                         aria-hidden="true"
                       />
-                      <span className="text-xs font-black group-hover:text-zinc-50 truncate">
+                      <span className="text-xs font-semibold group-hover:text-zinc-50 truncate">
                         {p.description}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between w-full opacity-40 text-xs font-black uppercase tracking-tighter">
+                    <div className="flex items-center justify-between w-full opacity-40 text-xs font-semibold tracking-normal">
                       <span>{p.category}</span>
                       <span>{p.account}</span>
                     </div>
@@ -464,15 +464,15 @@ export default function ExpenseForm({
             <div className="lg:col-span-2">
               <label
                 htmlFor="expense-amount"
-                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+                className="text-xs font-semibold tracking-normal text-zinc-500 px-2 block mb-2"
               >
                 Amount
               </label>
               <div className="relative max-lg:flex max-lg:items-center max-lg:gap-2 max-lg:rounded-2xl max-lg:border max-lg:border-zinc-800 max-lg:bg-zinc-950 max-lg:px-4 max-lg:focus-within:border-accent">
                 <span
                   className={cn(
-                    "text-2xl font-semibold transition-colors lg:absolute lg:left-6 lg:top-1/2 lg:-translate-y-1/2 lg:text-4xl lg:font-black",
-                    type === "income" ? "text-success/50" : "text-zinc-700",
+                    "text-2xl font-semibold transition-colors lg:absolute lg:left-6 lg:top-1/2 lg:-translate-y-1/2 lg:text-3xl lg:font-semibold",
+                    type === "income" ? "text-success" : "text-zinc-400",
                   )}
                 >
                   {currencySymbol(currency)}
@@ -488,7 +488,7 @@ export default function ExpenseForm({
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0.00"
                   className={cn(
-                    "min-w-0 w-full bg-transparent py-3 text-3xl font-semibold tabular-nums transition-colors placeholder:text-zinc-500 focus:outline-none lg:rounded-3xl lg:border lg:border-zinc-800 lg:bg-zinc-950 lg:py-6 lg:pl-16 lg:pr-8 lg:text-5xl lg:font-black lg:placeholder:text-zinc-900",
+                    "min-w-0 w-full bg-transparent py-3 text-3xl font-semibold tabular-nums transition-colors placeholder:text-zinc-500 focus:outline-none lg:rounded-3xl lg:border lg:border-zinc-800 lg:bg-zinc-950 lg:py-4 lg:pl-16 lg:pr-6 lg:text-4xl lg:font-semibold lg:placeholder:text-zinc-500",
                     type === "income"
                       ? "text-success focus:border-success/40"
                       : "text-zinc-50 focus:border-accent",
@@ -500,7 +500,7 @@ export default function ExpenseForm({
             <div className="lg:col-span-2 relative">
               <label
                 htmlFor="expense-description"
-                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+                className="text-xs font-semibold tracking-normal text-zinc-500 px-2 block mb-2"
               >
                 Description
               </label>
@@ -525,7 +525,7 @@ export default function ExpenseForm({
             >
               <label
                 htmlFor="expense-merchant"
-                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+                className="text-xs font-semibold tracking-normal text-zinc-500 px-2 block mb-2"
               >
                 Merchant / Source
               </label>
@@ -551,7 +551,7 @@ export default function ExpenseForm({
             <div>
               <label
                 htmlFor="expense-account"
-                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+                className="text-xs font-semibold tracking-normal text-zinc-500 px-2 block mb-2"
               >
                 Account
               </label>
@@ -580,7 +580,7 @@ export default function ExpenseForm({
             <div>
               <label
                 htmlFor="expense-category"
-                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+                className="text-xs font-semibold tracking-normal text-zinc-500 px-2 block mb-2"
               >
                 Category
               </label>
@@ -606,7 +606,7 @@ export default function ExpenseForm({
             >
               <label
                 htmlFor="expense-subcategory"
-                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+                className="text-xs font-semibold tracking-normal text-zinc-500 px-2 block mb-2"
               >
                 Subcategory
               </label>
@@ -632,7 +632,7 @@ export default function ExpenseForm({
             >
               <label
                 htmlFor="expense-date"
-                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+                className="text-xs font-semibold tracking-normal text-zinc-500 px-2 block mb-2"
               >
                 Date &amp; time
               </label>
@@ -649,7 +649,7 @@ export default function ExpenseForm({
                   className="min-w-0 w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-base lg:text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
                 />
               </div>
-              <p className="mt-1 px-2 text-xs font-bold uppercase tracking-widest text-zinc-600">
+              <p className="mt-1 px-2 text-xs font-bold tracking-normal text-zinc-600">
                 Interpreted in {timeZone}
               </p>
             </div>
@@ -657,7 +657,7 @@ export default function ExpenseForm({
             <div
               className={cn("max-lg:order-1", !showDetails && "max-lg:hidden")}
             >
-              <span className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2">
+              <span className="text-xs font-semibold tracking-normal text-zinc-500 px-2 block mb-2">
                 Recurring label
               </span>
               <button
@@ -703,7 +703,7 @@ export default function ExpenseForm({
             >
               <label
                 htmlFor="expense-tags"
-                className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
+                className="text-xs font-semibold tracking-normal text-zinc-500 px-2 block mb-2"
               >
                 Tags
               </label>
@@ -749,7 +749,7 @@ export default function ExpenseForm({
             </div>
           </div>
         </form>
-        <div className="shrink-0 bg-zinc-900 px-4 pt-3 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))] max-lg:border-t max-lg:border-zinc-800 lg:px-8 lg:pt-0 lg:pb-8">
+        <div className="shrink-0 bg-zinc-900 px-4 pt-3 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))] max-lg:border-t max-lg:border-zinc-800 lg:px-5 lg:pt-0 lg:pb-5">
           {formActions}
         </div>
       </motion.div>

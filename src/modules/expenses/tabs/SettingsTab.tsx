@@ -186,7 +186,7 @@ export default function SettingsTab({
           </button>
         ) : (
           <>
-            <h2 className="mb-3 font-serif text-xl text-zinc-50">
+            <h2 className="mb-3 font-semibold text-xl text-zinc-50">
               Expense settings
             </h2>
             <div className="space-y-2">
@@ -228,11 +228,11 @@ export default function SettingsTab({
           activeSection?.id !== "theme" && "max-lg:hidden",
         )}
       >
-        <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
+        <h3 className="text-sm font-semibold text-zinc-50 tracking-normal flex items-center gap-2">
           <Palette className="w-4 h-4 text-accent" aria-hidden="true" /> Theme
         </h3>
         <div
-          className="mt-3 inline-flex flex-wrap gap-1 p-1 bg-zinc-950 border border-zinc-800 rounded-xl"
+          className="mt-4 grid gap-3 sm:grid-cols-3"
           role="radiogroup"
           aria-label="Dashboard theme"
         >
@@ -248,13 +248,19 @@ export default function SettingsTab({
                   title={THEME_LABELS[id].description}
                   onClick={() => handleUpdate({ theme: id })}
                   className={cn(
-                    "px-3 py-2 rounded-lg text-xs font-bold transition-all max-lg:min-h-11",
+                    "p-3 rounded-xl text-left border text-sm font-semibold transition-colors min-h-11",
                     active
-                      ? "bg-zinc-800 text-zinc-50"
-                      : "text-zinc-500 hover:text-zinc-300",
+                      ? "bg-accent/10 border-accent text-zinc-50"
+                      : "border-zinc-800 text-zinc-300 hover:border-accent",
                   )}
                 >
                   {THEME_LABELS[id].label}
+                  <span
+                    aria-hidden
+                    className="mt-1 block text-xs font-normal leading-relaxed text-zinc-400"
+                  >
+                    {THEME_LABELS[id].description}
+                  </span>
                 </button>
               );
             },
@@ -275,11 +281,11 @@ export default function SettingsTab({
             activeSection?.id !== "categories" && "max-lg:hidden",
           )}
         >
-          <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2 mb-2">
+          <h3 className="text-xl font-semibold text-zinc-50 tracking-tight flex items-center gap-2 mb-2">
             <TagIcon className="w-5 h-5 text-accent" aria-hidden="true" />{" "}
             Categories &amp; Subcategories
           </h3>
-          <p className="text-zinc-500 text-xs font-bold uppercase tracking-widest mb-8">
+          <p className="text-zinc-500 text-xs font-bold tracking-normal mb-8">
             Group entries with optional subcategories
           </p>
 
@@ -301,7 +307,7 @@ export default function SettingsTab({
               type="button"
               onClick={addCategory}
               disabled={saving}
-              className="min-h-11 px-3 lg:px-6 py-3 bg-accent text-zinc-50 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-accent-hover transition-all flex items-center gap-2 shadow-lg shadow-accent/20"
+              className="min-h-11 px-3 lg:px-6 py-3 bg-accent text-zinc-50 rounded-2xl font-semibold text-xs tracking-normal hover:bg-accent-hover transition-all flex items-center gap-2 shadow-lg shadow-accent/20"
             >
               <Plus className="w-4 h-4 stroke-[3]" aria-hidden="true" /> Add
             </button>
@@ -326,7 +332,7 @@ export default function SettingsTab({
                       maxLength={80}
                       className="bg-transparent text-sm font-bold text-zinc-200 focus:outline-none focus:text-zinc-50 focus:bg-zinc-900 rounded-lg px-2 py-1 -ml-2 flex-1 min-w-0"
                     />
-                    <span className="text-xs font-black uppercase tracking-widest text-zinc-600 shrink-0">
+                    <span className="text-xs font-semibold tracking-normal text-zinc-600 shrink-0">
                       {usedCategories.get(cat.name) || 0} entries
                     </span>
                     <button
@@ -361,7 +367,7 @@ export default function SettingsTab({
             )}
           >
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-zinc-50 tracking-normal flex items-center gap-2">
                 <Target className="w-4 h-4 text-accent" aria-hidden="true" />{" "}
                 Budgets
               </h3>
@@ -411,7 +417,7 @@ export default function SettingsTab({
                 <div>
                   <label
                     htmlFor="overall-budget"
-                    className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1"
+                    className="text-xs font-semibold tracking-normal text-zinc-600 block mb-2 px-1"
                   >
                     Overall Monthly Budget
                   </label>
@@ -430,7 +436,7 @@ export default function SettingsTab({
                 </div>
 
                 <div className="space-y-3">
-                  <p className="text-xs font-black uppercase tracking-widest text-zinc-600 px-1">
+                  <p className="text-xs font-semibold tracking-normal text-zinc-600 px-1">
                     Per-category budgets
                   </p>
                   {settings.categories.map((c) => (
@@ -470,7 +476,7 @@ export default function SettingsTab({
                       return (
                         <p
                           className={cn(
-                            "text-xs font-black uppercase tracking-widest",
+                            "text-xs font-semibold tracking-normal",
                             pct > 100 ? "text-warning" : "text-zinc-600",
                           )}
                         >
@@ -490,7 +496,7 @@ export default function SettingsTab({
               activeSection?.id !== "general" && "max-lg:hidden",
             )}
           >
-            <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-zinc-50 tracking-normal flex items-center gap-2">
               <DollarSign className="w-4 h-4 text-accent" aria-hidden="true" />{" "}
               General
             </h3>
@@ -498,7 +504,7 @@ export default function SettingsTab({
             <div>
               <label
                 htmlFor="default-currency"
-                className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1"
+                className="text-xs font-semibold tracking-normal text-zinc-600 block mb-2 px-1"
               >
                 Default Currency
               </label>
@@ -527,7 +533,7 @@ export default function SettingsTab({
             <div>
               <label
                 htmlFor="default-account"
-                className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1"
+                className="text-xs font-semibold tracking-normal text-zinc-600 block mb-2 px-1"
               >
                 Default Account
               </label>
@@ -559,7 +565,7 @@ export default function SettingsTab({
             <div>
               <label
                 htmlFor="month-start-day"
-                className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1"
+                className="text-xs font-semibold tracking-normal text-zinc-600 block mb-2 px-1"
               >
                 Month Starts On (day 1–28)
               </label>
@@ -582,7 +588,7 @@ export default function SettingsTab({
             </div>
 
             <div>
-              <span className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1">
+              <span className="text-xs font-semibold tracking-normal text-zinc-600 block mb-2 px-1">
                 Track Income
               </span>
               <button
@@ -621,7 +627,7 @@ export default function SettingsTab({
                   />
                 </span>
               </button>
-              <p className="mt-1 px-1 text-xs font-bold uppercase tracking-widest text-zinc-600">
+              <p className="mt-1 px-1 text-xs font-bold tracking-normal text-zinc-600">
                 When off, income entries are hidden and can&apos;t be added
               </p>
             </div>
@@ -629,7 +635,7 @@ export default function SettingsTab({
             <div>
               <label
                 htmlFor="expense-timezone"
-                className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1"
+                className="text-xs font-semibold tracking-normal text-zinc-600 block mb-2 px-1"
               >
                 Timezone
               </label>
@@ -646,14 +652,14 @@ export default function SettingsTab({
                   </option>
                 ))}
               </select>
-              <p className="mt-1 px-1 text-xs font-bold uppercase tracking-widest text-zinc-600">
+              <p className="mt-1 px-1 text-xs font-bold tracking-normal text-zinc-600">
                 Used for entry times and day/month grouping — currently{" "}
                 {resolveTimeZone(settings)}
               </p>
             </div>
 
             <div>
-              <span className="text-xs font-black uppercase tracking-widest text-zinc-600 block mb-2 px-1">
+              <span className="text-xs font-semibold tracking-normal text-zinc-600 block mb-2 px-1">
                 Number Formatting
               </span>
               <div className="grid grid-cols-2 gap-2">
@@ -677,7 +683,7 @@ export default function SettingsTab({
                         : "bg-zinc-950 border-zinc-800 text-zinc-500 hover:border-zinc-700",
                     )}
                   >
-                    <p className="text-xs font-black uppercase tracking-widest mb-1">
+                    <p className="text-xs font-semibold tracking-normal mb-1">
                       {f.label}
                     </p>
                     <p className="text-xs font-bold opacity-50 tracking-tighter">
@@ -693,7 +699,7 @@ export default function SettingsTab({
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-3 justify-center text-accent font-black text-xs uppercase tracking-widest"
+              className="flex items-center gap-3 justify-center text-accent font-semibold text-xs tracking-normal"
             >
               <SettingsIcon
                 className="w-3 h-3 animate-spin"
@@ -748,7 +754,7 @@ function SubcategoryEditor({
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="min-h-11 text-xs font-black uppercase tracking-widest text-zinc-400 hover:text-accent transition-colors lg:min-h-0 lg:text-zinc-600"
+        className="min-h-11 text-xs font-semibold tracking-normal text-zinc-400 hover:text-accent transition-colors lg:min-h-0 lg:text-zinc-600"
       >
         Subcategories ({category.subcategories.length}) {expanded ? "▾" : "▸"}
       </button>
@@ -801,7 +807,7 @@ function SubcategoryEditor({
             <button
               type="button"
               onClick={add}
-              className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-black uppercase tracking-widest transition-colors"
+              className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold tracking-normal transition-colors"
             >
               Add
             </button>

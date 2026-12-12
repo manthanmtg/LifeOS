@@ -26,12 +26,12 @@ export default function ExpenseSheet({
       onClose={onClose}
       aria-labelledby={titleId}
       containerClassName="items-end p-0 [padding-top:env(safe-area-inset-top)] [padding-inline:0] [padding-bottom:0]"
-      className="flex max-h-[90dvh] flex-col rounded-b-none border-x-0 border-b-0 bg-zinc-900 [padding-left:env(safe-area-inset-left)] [padding-right:env(safe-area-inset-right)] [padding-bottom:env(safe-area-inset-bottom)]"
+      className="expenses flex max-h-[90dvh] flex-col rounded-b-none border-x-0 border-b-0 bg-[var(--surface)] [padding-left:env(safe-area-inset-left)] [padding-right:env(safe-area-inset-right)] [padding-bottom:env(safe-area-inset-bottom)]"
     >
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800 px-4 py-2">
         <h2
           id={titleId}
-          className="min-w-0 break-words font-serif text-xl text-zinc-50"
+          className="min-w-0 break-words font-semibold text-xl text-zinc-50"
         >
           {title}
         </h2>

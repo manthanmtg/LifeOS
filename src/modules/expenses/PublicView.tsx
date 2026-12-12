@@ -62,17 +62,17 @@ export default function ExpensesPublicView({
   const sym = (currency: string) => currencySymbol(currency);
 
   return (
-    <div className="space-y-6">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 flex items-center justify-between">
+    <div className="grid gap-4 lg:grid-cols-[1fr_2fr] lg:items-start">
+      <div className="surface lg:col-span-2 p-5 flex items-center justify-between">
         <span className="text-sm text-zinc-400">
           {expenses.length} expenses
         </span>
-        <span className="text-lg font-semibold text-zinc-50">
+        <span className="text-xl font-semibold tabular-nums text-zinc-50">
           {sym(expenses[0].payload.currency)}
           {total.toFixed(2)}
         </span>
       </div>
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
+      <div className="surface p-5">
         <h3 className="text-sm font-medium text-zinc-400 mb-3">By Category</h3>
         <div className="space-y-2">
           {cats.map(([cat, amount]) => (
@@ -88,7 +88,10 @@ export default function ExpensesPublicView({
               >
                 {cat}
               </span>
-              <span className="text-zinc-300">${amount.toFixed(2)}</span>
+              <span className="text-zinc-300">
+                {sym(expenses[0].payload.currency)}
+                {amount.toFixed(2)}
+              </span>
             </div>
           ))}
         </div>
@@ -97,7 +100,7 @@ export default function ExpensesPublicView({
         {expenses.slice(0, 20).map((exp) => (
           <div
             key={exp._id}
-            className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex items-center gap-4 hover:border-zinc-700 transition-colors"
+            className="surface p-4 flex items-center gap-4 hover:border-zinc-700 transition-colors"
           >
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-zinc-50 truncate">
@@ -115,7 +118,7 @@ export default function ExpensesPublicView({
                 <span className="text-xs text-zinc-500">{exp.displayDate}</span>
               </div>
             </div>
-            <span className="text-lg font-semibold text-zinc-50 whitespace-nowrap">
+            <span className="text-xl font-semibold tabular-nums text-zinc-50 whitespace-nowrap">
               {sym(exp.payload.currency)}
               {exp.payload.amount.toFixed(2)}
             </span>

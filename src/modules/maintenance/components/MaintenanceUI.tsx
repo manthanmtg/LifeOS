@@ -27,7 +27,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "bg-zinc-900 border rounded-2xl p-4 flex items-center gap-4 transition-colors",
+        "bg-zinc-900 border rounded-2xl p-3 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:p-4 sm:gap-4 transition-colors",
         highlight ? "border-danger/30 bg-danger/10" : "border-zinc-800",
       )}
     >

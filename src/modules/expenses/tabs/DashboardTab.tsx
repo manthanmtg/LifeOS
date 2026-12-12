@@ -9,6 +9,7 @@ import { resolveTimeZone } from "../lib/timezone";
 import type { ExpenseScheduleRecord } from "@/lib/expenses/schedules";
 import type { QuickAddInput, RecurringDueItem } from "../themes/registry";
 import { THEMES } from "../themes/registry";
+import SpendingOverview from "../components/SpendingOverview";
 import ExpenseForm from "../components/ExpenseForm";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
@@ -114,6 +115,14 @@ export default function DashboardTab({
         period={period}
         onPeriodChange={setPeriod}
         settings={settings}
+        overview={
+          <SpendingOverview
+            key={period.year + "-" + period.month}
+            bundle={statsBundle}
+            period={period}
+            settings={settings}
+          />
+        }
         stats={statsBundle.stats}
         wallets={statsBundle.wallets}
         budgets={statsBundle.budgets}

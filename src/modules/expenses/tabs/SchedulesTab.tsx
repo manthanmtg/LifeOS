@@ -1,4 +1,5 @@
 "use client";
+import CategoryMark from "../components/CategoryMark";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CalendarClock, Plus, Trash2 } from "lucide-react";
@@ -182,7 +183,7 @@ export default function SchedulesTab({
     <section className="min-w-0 space-y-3 lg:space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="font-serif text-xl text-zinc-50 lg:text-3xl">
+          <h2 className="font-semibold text-xl text-zinc-50 lg:text-2xl">
             Scheduled expenses
           </h2>
           <p className="mt-1 max-w-lg text-xs leading-relaxed text-zinc-400 lg:text-sm">
@@ -210,7 +211,7 @@ export default function SchedulesTab({
       {error && (
         <p
           role="alert"
-          className="rounded-xl bg-danger-muted p-3 text-sm text-danger"
+          className="rounded-xl bg-danger/10 p-3 text-sm text-danger"
         >
           {error}
         </p>
@@ -396,25 +397,28 @@ export default function SchedulesTab({
               key={schedule.id}
               className="flex flex-wrap items-center justify-between gap-3 p-4"
             >
-              <div className="min-w-0">
-                <h3 className="break-words font-medium text-zinc-100">
-                  {schedule.description}
-                </h3>
-                <p className="text-sm text-zinc-400">
-                  {schedule.posting_pending
-                    ? "Posting pending"
-                    : schedule.active
-                      ? "Active"
-                      : "Paused"}{" "}
-                  · {schedule.billing_cycle} · {schedule.next_date} ·{" "}
-                  {schedule.category}
-                  {schedule.subcategory ? ` · ${schedule.subcategory}` : ""}
-                  {schedule.merchant ? ` · ${schedule.merchant}` : ""} ·{" "}
-                  {schedule.account}
-                </p>
+              <div className="flex min-w-0 items-center gap-3">
+                <CategoryMark name={schedule.category} />
+                <div className="min-w-0">
+                  <h3 className="break-words font-medium text-zinc-100">
+                    {schedule.description}
+                  </h3>
+                  <p className="text-sm text-zinc-400">
+                    {schedule.posting_pending
+                      ? "Posting pending"
+                      : schedule.active
+                        ? "Active"
+                        : "Paused"}{" "}
+                    · {schedule.billing_cycle} · {schedule.next_date} ·{" "}
+                    {schedule.category}
+                    {schedule.subcategory ? ` · ${schedule.subcategory}` : ""}
+                    {schedule.merchant ? ` · ${schedule.merchant}` : ""} ·{" "}
+                    {schedule.account}
+                  </p>
+                </div>
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-2 lg:gap-3">
-                <span className="tabular-nums text-zinc-200">
+                <span className="tabular-nums text-zinc-50 font-semibold">
                   {new Intl.NumberFormat(undefined, {
                     style: "currency",
                     currency: schedule.currency,
@@ -428,7 +432,7 @@ export default function SchedulesTab({
                   Edit<span className="sr-only"> {schedule.description}</span>
                 </button>
                 <button
-                  className={`${button} border-danger/40 text-danger hover:bg-danger-muted`}
+                  className={`${button} border-danger/40 text-danger hover:bg-danger/10`}
                   disabled={busy || !!editing}
                   onClick={() => setDeleteTarget(schedule)}
                   aria-label={`Delete schedule ${schedule.description}`}

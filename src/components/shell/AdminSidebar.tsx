@@ -77,16 +77,16 @@ function renderNavLinks(
             onClick={() => setMobileOpen(false)}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "relative flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950 text-zinc-400 hover:text-zinc-200",
+              "relative flex items-center gap-3 px-3 py-2 rounded-lg transition-colors min-h-[44px] lg:min-h-10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950 text-zinc-400 hover:text-zinc-200",
               isActive
-                ? "text-accent font-medium"
+                ? "text-zinc-50 font-semibold"
                 : "hover:bg-zinc-900 hover:text-zinc-300",
             )}
           >
             {isActive && (
               <motion.div
                 layoutId="sidebar-active-pill"
-                className="absolute inset-0 rounded-md bg-zinc-800/50 border-l-2 border-accent shadow-[inset_3px_0_8px_-4px_var(--accent)]"
+                className="absolute inset-0 rounded-lg bg-accent/12"
                 transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
               />
             )}
@@ -97,7 +97,7 @@ function renderNavLinks(
               )}
               aria-hidden="true"
             />
-            <span className="relative z-10">{link.name}</span>
+            <span className="relative z-10 truncate">{link.name}</span>
           </Link>
         );
       })}
@@ -191,16 +191,15 @@ export default function AdminSidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [siteTitle, setSiteTitle] = useState("Life OS");
   const [config, setConfig] = useState<SystemConfig | null>(null);
+  // Start with the server order during hydration, then use the cached order while loading.
   const [cachedModuleOrder, setCachedModuleOrder] = useState<string[] | null>(
-    () => {
-      if (typeof window === "undefined") return null;
-      return readCachedModuleOrder();
-    },
+    null,
   );
 
   useEffect(() => {
     async function loadConfig() {
       const cached = readCachedModuleOrder();
+      if (cached) setCachedModuleOrder(cached);
       try {
         const r = await fetch("/api/system");
         const d = await r.json();
@@ -293,7 +292,7 @@ export default function AdminSidebar() {
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="lg:hidden fixed left-0 top-0 h-dvh w-[85vw] max-w-[280px] bg-gradient-to-b from-zinc-950 via-zinc-950 to-zinc-900 border-r border-zinc-800/80 flex flex-col text-sm text-zinc-400 z-[70] shadow-lg shadow-zinc-950/40 [padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)]"
+              className="lg:hidden fixed left-0 top-0 h-dvh w-[85vw] max-w-[280px] bg-[var(--surface)] border-r border-zinc-800/80 flex flex-col text-sm text-zinc-400 z-[70] shadow-lg shadow-zinc-950/40 [padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)]"
             >
               <div className="flex items-center justify-between p-6">
                 <div className="flex items-center gap-3 min-w-0">
@@ -381,7 +380,7 @@ export default function AdminSidebar() {
       {/* Desktop sidebar */}
       <div
         data-zen-chrome
-        className="hidden lg:flex h-full w-64 bg-gradient-to-b from-zinc-950 via-zinc-950 to-zinc-900 border-r border-zinc-800/80 flex-col text-sm text-zinc-400 shrink-0 shadow-xl shadow-zinc-950/25"
+        className="hidden lg:flex h-full w-60 bg-[var(--surface)] border-r border-zinc-800/80 flex-col text-sm text-zinc-400 shrink-0 "
       >
         <div className="p-6">
           <div className="flex items-center gap-3 min-w-0">
@@ -425,7 +424,7 @@ export default function AdminSidebar() {
             "Modules",
           )}
         </div>
-        <div className="p-4 border-t border-zinc-800 mt-auto space-y-1">
+        <div className="p-3 border-t border-zinc-800 mt-auto space-y-1">
           <Link
             href="/admin/settings"
             aria-current={pathname === "/admin/settings" ? "page" : undefined}

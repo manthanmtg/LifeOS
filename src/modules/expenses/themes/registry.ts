@@ -44,6 +44,7 @@ export interface ThemeDashboardProps {
   period: Period;
   onPeriodChange: (period: Period) => void;
   settings: ExpenseSettings;
+  overview?: React.ReactNode;
   stats: PeriodStats;
   wallets: WalletData[];
   budgets: BudgetProgress[];
@@ -77,11 +78,11 @@ export const THEME_LABELS: Record<
   },
   ledger: {
     label: "Ledger",
-    description: "Dense typographic tables with thin rules.",
+    description: "A compact transaction list with dates and account totals.",
   },
   ops: {
     label: "Ops",
-    description: "Dense bento grid with sparklines and tabular numbers.",
+    description: "Daily burn rate, upcoming payments and account totals.",
   },
 };
 
