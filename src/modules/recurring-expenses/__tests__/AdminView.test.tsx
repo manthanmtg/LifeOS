@@ -61,6 +61,93 @@ describe("RecurringExpensesAdminView", () => {
     });
   });
 
+  it("exposes the sort name and selected filter as focus moves", async () => {
+    vi.mocked(global.fetch).mockImplementation((url) => {
+      if (String(url) === "/api/content?module_type=recurring_expense") {
+        return mockResponse({
+          data: [
+            {
+              _id: "overdue",
+              payload: {
+                name: "Overdue fixture",
+                cost: 10,
+                currency: "USD",
+                billing_cycle: "monthly",
+                next_renewal_date: "2020-01-01",
+                category: "Other",
+                is_active: true,
+              },
+            },
+            {
+              _id: "upcoming",
+              payload: {
+                name: "Upcoming fixture",
+                cost: 20,
+                currency: "USD",
+                billing_cycle: "monthly",
+                next_renewal_date: "2099-01-01",
+                category: "Other",
+                is_active: true,
+              },
+            },
+          ],
+        });
+      }
+      return mockResponse({ data: {} });
+    });
+
+    render(<RecurringExpensesAdminView />);
+    expect(await screen.findByText("Upcoming fixture")).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Sort recurring expenses" }),
+    ).toBeInTheDocument();
+
+    const all = screen.getByRole("button", { name: "All", pressed: true });
+    const overdue = screen.getByRole("button", {
+      name: "Overdue",
+      pressed: false,
+    });
+    const due = screen.getByRole("button", {
+      name: "Due ≤ 7d",
+      pressed: false,
+    });
+    const inactive = screen.getByRole("button", {
+      name: "Inactive",
+      pressed: false,
+    });
+    const filters = [all, overdue, due, inactive];
+    expect(
+      filters.filter(
+        (button) => button.getAttribute("aria-pressed") === "true",
+      ),
+    ).toHaveLength(1);
+
+    overdue.focus();
+    fireEvent.click(overdue);
+    expect(overdue).toHaveFocus();
+    expect(overdue).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Overdue fixture")).toBeInTheDocument();
+    expect(screen.queryByText("Upcoming fixture")).not.toBeInTheDocument();
+    expect(
+      filters.filter(
+        (button) => button.getAttribute("aria-pressed") === "true",
+      ),
+    ).toHaveLength(1);
+
+    due.focus();
+    expect(due).toHaveFocus();
+    expect(overdue).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(all);
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(
+      filters.filter(
+        (button) => button.getAttribute("aria-pressed") === "true",
+      ),
+    ).toHaveLength(1);
+    expect(screen.getByText("Overdue fixture")).toBeInTheDocument();
+    expect(screen.getByText("Upcoming fixture")).toBeInTheDocument();
+  });
+
   it("renders the Recurring Expenses view", async () => {
     render(<RecurringExpensesAdminView />);
     await waitFor(
