@@ -342,6 +342,8 @@ function WishlistFormContent({
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
+          aria-expanded={showAdvanced}
+          aria-controls="wish-extra-details"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:text-accent-hover"
         >
           {showAdvanced ? (
@@ -355,7 +357,10 @@ function WishlistFormContent({
         </button>
 
         {showAdvanced && (
-          <div className="space-y-3 pt-1 border-t border-zinc-800/70">
+          <div
+            id="wish-extra-details"
+            className="space-y-3 pt-1 border-t border-zinc-800/70"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
               <div>
                 <label
