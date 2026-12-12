@@ -18,7 +18,7 @@ const BUTTON_VARIANTS: Record<NonNullable<ButtonProps["variant"]>, string> = {
   default:
     "bg-zinc-50 text-zinc-950 hover:bg-zinc-200 shadow-lg shadow-zinc-50/5",
   destructive:
-    "bg-danger text-zinc-50 hover:bg-danger shadow-lg shadow-danger/10",
+    "bg-danger text-zinc-50 hover:bg-danger-muted shadow-lg shadow-danger/10",
   outline:
     "border border-zinc-800 bg-transparent hover:bg-zinc-900 text-zinc-300",
   secondary: "bg-zinc-800 text-zinc-50 hover:bg-zinc-700",
