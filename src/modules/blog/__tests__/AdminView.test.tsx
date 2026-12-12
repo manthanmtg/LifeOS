@@ -466,4 +466,210 @@ describe("BlogAdminView", () => {
       window.localStorage.getItem("lifeos-blog-editor-draft-v1:post1"),
     ).toContain("Unsaved text");
   });
+  it("autosaves a new draft once and sends newer edits to the created record", async () => {
+    let resolveCreate!: (value: Response) => void;
+    const pendingCreate = new Promise<Response>((resolve) => {
+      resolveCreate = resolve;
+    });
+    const request = vi.fn(
+      (input: RequestInfo | URL | string, init?: RequestInit) => {
+        if (input.toString().includes("?module_type="))
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ data: [] }),
+          } as Response);
+        if (init?.method === "POST") return pendingCreate;
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ data: { version: "v1-second" } }),
+        } as Response);
+      },
+    );
+    global.fetch = request;
+    render(<BlogAdminView />);
+    await screen.findByText(/Start with a draft/i);
+    fireEvent.click(screen.getByRole("button", { name: /new post/i }));
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "New note" },
+    });
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "First text" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1300);
+    });
+    expect(
+      request.mock.calls.filter(([, init]) => init?.method === "POST"),
+    ).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "Newer text" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1300);
+    });
+    expect(
+      request.mock.calls.filter(([, init]) => init?.method === "POST"),
+    ).toHaveLength(1);
+    await act(async () => {
+      resolveCreate({
+        ok: true,
+        json: async () => ({
+          data: { _id: "created-id", version: "v1-first" },
+        }),
+      } as Response);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1300);
+    });
+    const writes = request.mock.calls.filter(
+      ([url, init]) =>
+        String(url).endsWith("/created-id") && init?.method === "PUT",
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0][1]?.body).toContain("Newer text");
+    expect(writes[0][1]?.headers).toMatchObject({ "If-Match": "v1-first" });
+  });
+
+  it("retains an ambiguous create and does not retry automatically", async () => {
+    const request = vi.fn(
+      (input: RequestInfo | URL | string, init?: RequestInit) => {
+        if (input.toString().includes("?module_type="))
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ data: [] }),
+          } as Response);
+        if (init?.method === "POST")
+          return Promise.reject(new Error("connection lost"));
+        return Promise.reject(new Error("unexpected write"));
+      },
+    );
+    global.fetch = request;
+    render(<BlogAdminView />);
+    await screen.findByText(/Start with a draft/i);
+    fireEvent.click(screen.getByRole("button", { name: /new post/i }));
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "New note" },
+    });
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "First text" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1300);
+    });
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "Still writing" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1300);
+    });
+    expect(
+      request.mock.calls.filter(([, init]) => init?.method === "POST"),
+    ).toHaveLength(1);
+    expect(
+      window.localStorage.getItem("lifeos-blog-editor-draft-v1:new"),
+    ).toContain("Still writing");
+    expect(
+      window.localStorage.getItem("lifeos-blog-editor-draft-v1:new"),
+    ).toContain('"ambiguousCreate":true');
+    fireEvent.click(screen.getByRole("button", { name: "Publish new post" }));
+    await waitFor(() =>
+      expect(
+        request.mock.calls.filter(([, init]) => init?.method === "POST"),
+      ).toHaveLength(2),
+    );
+    expect(window.confirm).toHaveBeenCalledWith(
+      expect.stringContaining("Retry creating"),
+    );
+  });
+  it("marks the create outcome uncertain if the editor closes during insertion", async () => {
+    let finish!: (value: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    global.fetch = vi.fn(
+      (input: RequestInfo | URL | string, init?: RequestInit) => {
+        if (input.toString().includes("?module_type="))
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ data: [] }),
+          } as Response);
+        if (init?.method === "POST") return pending;
+        return Promise.reject(new Error("unexpected write"));
+      },
+    );
+    render(<BlogAdminView />);
+    await screen.findByText(/Start with a draft/i);
+    fireEvent.click(screen.getByRole("button", { name: /new post/i }));
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Pending note" },
+    });
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "Pending content" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1300);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close editor" }));
+    expect(
+      window.localStorage.getItem("lifeos-blog-editor-draft-v1:new"),
+    ).toContain('"ambiguousCreate":true');
+    await act(async () => {
+      finish({
+        ok: true,
+        json: async () => ({
+          data: { _id: "created-id", version: "v1-first" },
+        }),
+      } as Response);
+      await Promise.resolve();
+    });
+    expect(
+      screen.queryByRole("button", { name: "Save post changes" }),
+    ).not.toBeInTheDocument();
+  });
+  it("does not retry an uncertain create when the slug now exists on the server", async () => {
+    let loads = 0;
+    const request = vi.fn(
+      (input: RequestInfo | URL | string, init?: RequestInit) => {
+        if (input.toString().includes("?module_type=")) {
+          loads += 1;
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              data:
+                loads === 1
+                  ? []
+                  : [
+                      {
+                        ...mockPosts[1],
+                        payload: { ...mockPosts[1].payload, slug: "new-note" },
+                      },
+                    ],
+            }),
+          } as Response);
+        }
+        if (init?.method === "POST")
+          return Promise.reject(new Error("connection lost"));
+        return Promise.reject(new Error("unexpected write"));
+      },
+    );
+    global.fetch = request;
+    render(<BlogAdminView />);
+    await screen.findByText(/Start with a draft/i);
+    fireEvent.click(screen.getByRole("button", { name: /new post/i }));
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "New note" },
+    });
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "First text" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1300);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Publish new post" }));
+    await screen.findByText(/A post with this slug already exists/i);
+    expect(
+      request.mock.calls.filter(([, init]) => init?.method === "POST"),
+    ).toHaveLength(1);
+  });
 });

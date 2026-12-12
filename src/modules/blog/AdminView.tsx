@@ -88,6 +88,7 @@ export default function BlogAdminView() {
   const versionRef = useRef<string | undefined>(undefined);
   const mutationRef = useRef(false);
   const conflictRef = useRef(false);
+  const ambiguousCreateRef = useRef(false);
   const sessionRef = useRef(0);
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -145,6 +146,7 @@ export default function BlogAdminView() {
     (nextDraft: EditorDraft, nextId: string | null, manualSlug: boolean) => {
       sessionRef.current += 1;
       conflictRef.current = false;
+      ambiguousCreateRef.current = false;
       versionRef.current = posts.find((post) => post._id === nextId)?.version;
       setDraft(nextDraft);
       setEditingId(nextId);
@@ -267,18 +269,62 @@ export default function BlogAdminView() {
           return { id: editingId, payload, savedAt };
         }
 
-        const response = await fetch("/api/content", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            module_type: "blog_post",
-            is_public: true,
-            payload,
-          }),
-        });
-        if (!response.ok) throw new Error("Save failed");
+        if (ambiguousCreateRef.current) {
+          throw new Error(
+            "A previous create may have succeeded. Reload the queue and check the slug before retrying.",
+          );
+        }
+        // A lost response or a closed tab can leave the insert outcome unknown.
+        // Persist that uncertainty before sending the non-idempotent request.
+        try {
+          window.localStorage.setItem(
+            `${LOCAL_DRAFT_KEY}:new`,
+            JSON.stringify({
+              draft: draftRef.current,
+              slugManual,
+              ambiguousCreate: true,
+              savedAt: new Date().toISOString(),
+            }),
+          );
+        } catch {
+          /* The editor buffer remains available while the page is open. */
+        }
+        let response: Response;
+        try {
+          response = await fetch("/api/content", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              module_type: "blog_post",
+              is_public: true,
+              payload,
+            }),
+          });
+        } catch {
+          ambiguousCreateRef.current = true;
+          throw new Error(
+            "The create response was lost. Reload the queue and check the slug before retrying.",
+          );
+        }
+        if (!response.ok) {
+          if (response.status >= 500 || response.status === 409)
+            ambiguousCreateRef.current = true;
+          throw new Error(
+            response.status === 409
+              ? "A post already uses this slug. Reload the queue before retrying."
+              : "Save failed. Check the queue before retrying.",
+          );
+        }
 
-        const data = await response.json();
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          ambiguousCreateRef.current = true;
+          throw new Error(
+            "The create response was unreadable. Reload the queue and check the slug before retrying.",
+          );
+        }
         if (session !== sessionRef.current) throw new Error("Editor closed");
         versionRef.current = data.data?.version;
         const id = String(data.data?._id || data.data?.insertedId);
@@ -287,6 +333,8 @@ export default function BlogAdminView() {
           payload,
           created_at: savedAt,
           updated_at: savedAt,
+          version: versionRef.current,
+          is_public: true,
         };
 
         if (mode === "manual") {
@@ -300,7 +348,7 @@ export default function BlogAdminView() {
         mutationRef.current = false;
       }
     },
-    [draft, editingId, fetchPosts, upsertPostLocally],
+    [draft, editingId, fetchPosts, slugManual, upsertPostLocally],
   );
 
   const validateDraft = useCallback(
@@ -338,8 +386,10 @@ export default function BlogAdminView() {
       window.localStorage.setItem(
         recoveryKey,
         JSON.stringify({
-          draft,
+          draft: draftRef.current,
           slugManual,
+          ambiguousCreate:
+            ambiguousCreateRef.current || (!editingId && mutationRef.current),
           version: versionRef.current,
           savedAt: new Date().toISOString(),
         }),
@@ -348,7 +398,7 @@ export default function BlogAdminView() {
     } catch {
       setHasLocalDraft(false);
     }
-  }, [draft, slugManual, recoveryKey]);
+  }, [editingId, slugManual, recoveryKey]);
 
   const clearLocalDraft = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -364,6 +414,34 @@ export default function BlogAdminView() {
     if (validation) {
       setFormError(validation);
       return;
+    }
+
+    if (!editingId && ambiguousCreateRef.current) {
+      try {
+        const response = await fetch("/api/content?module_type=blog_post");
+        if (!response.ok) throw new Error("Could not reload the post queue.");
+        const data = await response.json();
+        const latest = (data.data || []) as BlogPost[];
+        setPosts(sortPostsByNewest(latest));
+        if (latest.some((post) => post.payload.slug === draft.slug.trim())) {
+          setFormError(
+            "A post with this slug already exists. Open it from the queue and reconcile your local text.",
+          );
+          return;
+        }
+        if (
+          !window.confirm(
+            "No post with this slug was found. Retry creating the recovered draft?",
+          )
+        )
+          return;
+        ambiguousCreateRef.current = false;
+      } catch {
+        setFormError(
+          "Could not reload the post queue. Your local text is retained; retry after the connection is restored.",
+        );
+        return;
+      }
     }
 
     const session = sessionRef.current;
@@ -406,6 +484,7 @@ export default function BlogAdminView() {
   }, [
     clearLocalDraft,
     draft,
+    editingId,
     persistDraftToServer,
     saveLocalDraft,
     validateDraft,
@@ -415,11 +494,15 @@ export default function BlogAdminView() {
     if (!showEditor || !isDirty || manualSaving) return;
 
     const timer = window.setTimeout(async () => {
+      saveLocalDraft();
       if (
         conflictRef.current ||
-        !editingId ||
+        ambiguousCreateRef.current ||
+        mutationRef.current ||
         draft.status !== "draft" ||
-        posts.find((post) => post._id === editingId)?.payload.status !== "draft"
+        (editingId &&
+          posts.find((post) => post._id === editingId)?.payload.status !==
+            "draft")
       ) {
         saveLocalDraft();
         baselineSnapshotRef.current = JSON.stringify(draft);
@@ -464,15 +547,40 @@ export default function BlogAdminView() {
           coverImageUrl: result.payload.cover_image_url || "",
           publishedAt: result.payload.published_at,
         };
-        if (JSON.stringify(draftRef.current) === JSON.stringify(draft))
+        const unchanged =
+          JSON.stringify(draftRef.current) === JSON.stringify(draft);
+        if (unchanged) {
           setDraft(normalizedDraft);
+          clearLocalDraft();
+        } else if (!editingId) {
+          try {
+            window.localStorage.setItem(
+              `${LOCAL_DRAFT_KEY}:${result.id}`,
+              JSON.stringify({
+                draft: draftRef.current,
+                slugManual: true,
+                version: versionRef.current,
+                savedAt: new Date().toISOString(),
+              }),
+            );
+            window.localStorage.removeItem(`${LOCAL_DRAFT_KEY}:new`);
+          } catch {
+            /* The current editor buffer remains available. */
+          }
+        }
         setEditingId(result.id);
+        setSlugManual(true);
         baselineSnapshotRef.current = JSON.stringify(normalizedDraft);
         setLastSavedAt(result.savedAt);
         updateAutoSaveStatus("Auto-saved", "success");
       } catch {
         if (session !== sessionRef.current) return;
         saveLocalDraft();
+        if (ambiguousCreateRef.current) {
+          setFormError(
+            "The draft may have been created. Reload the queue and check its slug before retrying.",
+          );
+        }
         updateAutoSaveStatus(
           "Autosave failed. Local changes retained.",
           "danger",
@@ -483,6 +591,7 @@ export default function BlogAdminView() {
     return () => window.clearTimeout(timer);
   }, [
     canPersistServer,
+    clearLocalDraft,
     draft,
     editingId,
     isDirty,
@@ -531,9 +640,11 @@ export default function BlogAdminView() {
       const parsed = JSON.parse(raw) as {
         draft?: EditorDraft;
         slugManual?: boolean;
+        ambiguousCreate?: boolean;
       };
       if (!parsed?.draft) return;
       openEditorWithDraft(parsed.draft, null, Boolean(parsed.slugManual));
+      ambiguousCreateRef.current = Boolean(parsed.ambiguousCreate);
       setAutoSaveMessage("Restored local draft");
       setAutoSaveTone("success");
     } catch {
@@ -906,8 +1017,8 @@ export default function BlogAdminView() {
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 text-sm text-zinc-400">
           <p className="inline-flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-accent" />
-            The editor keeps local drafts safe before first save, then switches
-            to server autosave once the post exists.
+            Valid drafts autosave to the server, with local recovery for unsaved
+            changes.
           </p>
         </div>
       )}

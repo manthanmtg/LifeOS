@@ -50,8 +50,7 @@ authoring, tag filtering, SEO metadata, and a public reading surface under
 - computes reading-time, tag input parsing, and searchable/sortable list views,
 - supports status transitions and delete flows.
 
-The editor intentionally persists local state while drafting and can restore local
-drafts across sessions.
+Valid new drafts autosave after 1.2 seconds and continue saving using the returned record ID and version. The editor also stores local recovery data. If the first create response is lost or the editor closes while creation is in flight, automatic retries stop. Use the saved local draft, reload the queue, and check the slug. If the post exists, open it and reconcile the local text; otherwise, an explicit save checks the queue again and offers a retry.
 
 ## Widget
 
