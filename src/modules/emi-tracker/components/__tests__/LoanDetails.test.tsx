@@ -104,4 +104,12 @@ describe("LoanDetails", () => {
     expect(balance).toHaveClass("whitespace-nowrap");
     expect(balance).not.toHaveClass("break-words");
   });
+
+  it("loads the insights section dynamically", async () => {
+    renderDetails({ activeSection: "insights" });
+
+    expect(
+      await screen.findByRole("heading", { name: /paid and remaining/i }),
+    ).toBeInTheDocument();
+  });
 });

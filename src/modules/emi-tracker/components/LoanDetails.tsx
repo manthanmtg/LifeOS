@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -9,6 +10,7 @@ import {
   Percent,
   WalletCards,
 } from "lucide-react";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
 import {
   CURR_SYM,
@@ -24,10 +26,19 @@ import {
 import type { EmiLoan, EmiTrackerSettings } from "../types";
 import PayoffRunway from "./PayoffRunway";
 import LoanOverviewTab from "./LoanOverviewTab";
-import LoanAnalysis from "./LoanAnalysis";
 import ScheduleTable from "./ScheduleTable";
 import ActivityTab from "./ActivityTab";
 import DocumentList from "./DocumentList";
+
+const LoanAnalysis = dynamic(() => import("./LoanAnalysis"), {
+  ssr: false,
+  loading: () => (
+    <div aria-label="Loading loan insights" className="space-y-6">
+      <SkeletonBlock className="h-56 w-full rounded-lg" />
+      <SkeletonBlock className="h-[340px] w-full rounded-lg" />
+    </div>
+  ),
+});
 
 interface LoanDetailsProps {
   loan: EmiLoan;
