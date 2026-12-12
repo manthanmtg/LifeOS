@@ -15,7 +15,12 @@ const REMARK_PLUGINS = [remarkGfm];
 const MARKDOWN_COMPONENTS: Components = {
   table({ className, ...props }) {
     return (
-      <div className="w-full overflow-x-auto">
+      <div
+        role="region"
+        aria-label="Scrollable table"
+        tabIndex={0}
+        className="w-full overflow-x-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
         <table className={cn("min-w-max", className)} {...props} />
       </div>
     );

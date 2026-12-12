@@ -70,6 +70,23 @@ describe("MarkdownRenderer", () => {
     expect(table.parentElement).toHaveClass("overflow-x-auto");
   });
 
+  it("makes wide tables keyboard-scrollable via a labeled region", () => {
+    render(
+      <MarkdownRenderer
+        content={[
+          "| Long module name | Detailed status |",
+          "| --- | --- |",
+          "| Portfolio publishing pipeline | Ready for review |",
+        ].join("\n")}
+      />,
+    );
+
+    const region = screen.getByRole("region", { name: "Scrollable table" });
+
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(region).toContainElement(screen.getByRole("table"));
+  });
+
   it("supports GitHub-flavored markdown task lists", () => {
     render(<MarkdownRenderer content={"- [x] Tested\n- [ ] Documented"} />);
 
