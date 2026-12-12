@@ -43,7 +43,8 @@ node -e '
   const fs = require("fs");
   const isOptimizer = Math.floor(Math.random() * 25) === 0;
   const metadata = JSON.parse(fs.readFileSync("prompts/prompts_metadata.json", "utf8"));
-  const isEligible = (p) => Boolean(p && p.enabled && p.autonomousSafe && p.file !== "module_generator_prompt.md" && p.category !== "selector" && fs.existsSync(`prompts/${p.file}`));
+  const excluded = new Set((process.env.EXCLUDE_PROMPTS || "").split(",").map((s) => s.trim()).filter(Boolean));
+  const isEligible = (p) => Boolean(p && p.enabled && p.autonomousSafe && !excluded.has(p.file) && p.file !== "module_generator_prompt.md" && p.category !== "selector" && fs.existsSync(`prompts/${p.file}`));
   if (isOptimizer) {
     const optimizer = Object.values(metadata.prompts).find((p) => p.file === "prompts_optimizer.md");
     if (isEligible(optimizer)) { console.log(`prompts/${optimizer.file}`); process.exit(0); }
@@ -86,9 +87,11 @@ Before making any code change, ask yourself:
 
 If the answer to **any** of these is "no", **do NOT make the change.** Instead:
 
-- Create a markdown file in `issues_to_look/` describing the issue, your proposed fix, and why you held back.
+- Create a markdown file in `issues_to_look/` describing the issue, your proposed fix, and why you held back (unless `issues_to_look/` already has an entry for the same issue).
 - Name format: `issues_to_look/YYYY-MM-DD_<short-slug>.md`
-- Then **stop** — do not attempt another prompt in the same run.
+- Record the `noop` outcome in `prompts/prompts_metadata.json` (`totalNoop`, `lastOutcome: "noop"`, `lastCompletedAt`).
+- **Configurable No-Op Retry**: Read `maxNoopRetries` from `prompts/prompts_metadata.json` (default `1`; `0` disables retries). If `retriesUsed < maxNoopRetries` and the working tree has no uncommitted code edits, re-run **Step 1 (Select a Prompt)** with `EXCLUDE_PROMPTS` set to the comma-separated prompt filename(s) already tried in this run, and execute that fallback prompt.
+- Once `retriesUsed >= maxNoopRetries` (or if no other eligible prompt remains), **stop** — do not attempt another prompt in the same run.
 
 **Also no-op if:**
 

@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "maxNoopRetries": 1,
   "description": "Prompt-suite observability metadata. Keep static identity here aligned with prompt frontmatter and update counters during random_selector runs.",
   "outcomeDefinitions": {
     "selected": "The prompt has been selected and the run has not recorded a terminal outcome yet.",
@@ -103,6 +104,18 @@
       "lastOutcome": "completed",
       "lastSelectedAt": "2026-12-12T05:21:03Z",
       "updatedAt": "2026-12-12T05:23:47Z"
+    },
+    "issue_resolver.md": {
+      "id": "issue-resolver",
+      "file": "issue_resolver.md",
+      "title": "Issue Resolver Prompt",
+      "category": "maintenance",
+      "enabled": true,
+      "autonomousSafe": true,
+      "totalSelected": 0,
+      "totalCompleted": 0,
+      "totalNoop": 0,
+      "totalFailed": 0
     },
     "lint_and_purity_doctor_prompt.md": {
       "id": "lint-and-purity-doctor-prompt",
