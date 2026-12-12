@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useId, useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
+  ChevronDown,
   Check,
   Tag as TagIcon,
   Building,
@@ -14,7 +16,7 @@ import {
   TrendingUp,
   Repeat,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Expense,
   ExpenseSettings,
@@ -82,12 +84,40 @@ export default function ExpenseForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [autoPosted, setAutoPosted] = useState(false);
+  const formId = useId();
+  const reduceMotion = useReducedMotion();
+  const [showDetails, setShowDetails] = useState(false);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useDialogAccessibility({
     isOpen: true,
     onClose,
     initialFocusRef: amountInputRef,
   });
+
+  // The visual viewport shrinks with the software keyboard on mobile.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const overlay = viewportRef.current;
+    if (!viewport || !overlay) return;
+    const resize = () => {
+      overlay.style.setProperty(
+        "--expense-editor-height",
+        `${viewport.height}px`,
+      );
+      overlay.style.setProperty(
+        "--expense-editor-top",
+        `${viewport.offsetTop}px`,
+      );
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, []);
 
   const [suggestions, setSuggestions] = useState<
     (Prediction & { type: "income" | "expense" })[]
@@ -251,29 +281,60 @@ export default function ExpenseForm({
       : configuredCategories;
   const subcategoryOptions = subcategoriesFor(settings, category);
 
-  return (
+  const formActions = (
+    <div className="flex items-center gap-2 lg:gap-3 lg:pt-6">
+      <button
+        type="button"
+        onClick={onClose}
+        className="min-h-11 flex-1 px-3 py-3 lg:px-6 lg:py-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-50 font-black text-xs uppercase tracking-[0.2em] rounded-2xl transition-all"
+      >
+        Cancel
+      </button>
+      <button
+        type="submit"
+        form={formId}
+        disabled={isSubmitting}
+        className={cn(
+          "min-h-11 flex-[2] px-3 py-3 lg:px-6 lg:py-4 rounded-2xl transition-all flex items-center justify-center gap-2 shadow-xl font-black text-xs uppercase tracking-[0.2em] disabled:opacity-50 max-lg:bg-zinc-50 max-lg:text-zinc-950 max-lg:hover:bg-zinc-200",
+          type === "income"
+            ? "bg-success hover:bg-success-muted text-zinc-50 shadow-success/20"
+            : "bg-accent hover:bg-accent-hover text-zinc-50 shadow-accent/20",
+        )}
+      >
+        {isSubmitting ? (
+          <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <Check className="w-4 h-4 stroke-[3]" aria-hidden="true" />
+        )}
+        {editingId ? "Update Entry" : "Save Entry"}
+      </button>
+    </div>
+  );
+
+  return createPortal(
     <motion.div
-      initial={{ opacity: 0 }}
+      ref={viewportRef}
+      initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-zinc-950/80 backdrop-blur-xl"
+      className="fixed inset-x-0 top-[var(--expense-editor-top,0px)] z-[100] flex h-[var(--expense-editor-height,100dvh)] items-center justify-center bg-zinc-950/80 backdrop-blur-xl lg:inset-0 lg:h-auto lg:p-4"
     >
       <motion.div
         ref={dialogRef}
-        initial={{ scale: 0.9, y: 20 }}
-        animate={{ scale: 1, y: 0 }}
+        initial={reduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="expense-form-title"
         aria-describedby="expense-form-description"
         tabIndex={-1}
-        className="bg-zinc-900 border border-zinc-800 w-full max-w-xl rounded-[2.5rem] shadow-2xl overflow-hidden"
+        className="flex h-full min-w-0 w-full flex-col overflow-hidden bg-zinc-900 shadow-2xl max-lg:[padding-top:env(safe-area-inset-top)] max-lg:[padding-left:env(safe-area-inset-left)] max-lg:[padding-right:env(safe-area-inset-right)] lg:h-auto lg:max-w-xl lg:rounded-[2.5rem] lg:border lg:border-zinc-800"
       >
-        <div className="p-8 border-b border-zinc-800 flex justify-between items-center bg-gradient-to-r from-accent/5 to-transparent">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800 bg-gradient-to-r from-accent/5 to-transparent px-4 py-2 lg:p-8">
           <div>
             <h2
               id="expense-form-title"
-              className="text-2xl font-black text-zinc-50 tracking-tight"
+              className="font-serif text-2xl tracking-tight text-zinc-50 lg:font-sans lg:font-black"
             >
               {editingId
                 ? `Edit ${type === "income" ? "Income" : "Expense"}`
@@ -290,18 +351,22 @@ export default function ExpenseForm({
             type="button"
             onClick={onClose}
             aria-label="Close expense form"
-            className="p-2 hover:bg-zinc-800 rounded-xl transition-colors"
+            className="grid size-11 shrink-0 place-items-center rounded-xl transition-colors hover:bg-zinc-800 lg:size-auto lg:p-2"
           >
             <X className="w-6 h-6 text-zinc-500" aria-hidden="true" />
           </button>
         </div>
 
         <form
+          id={formId}
           onSubmit={handleSubmit}
-          className="p-8 space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar"
+          className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 max-lg:flex max-lg:flex-col max-lg:[&>*]:shrink-0 lg:max-h-[calc(70dvh-6rem)] lg:space-y-6 lg:p-8"
         >
           {error && (
-            <div className="p-4 bg-danger/10 border border-danger/20 rounded-2xl text-danger text-sm font-bold flex items-center gap-2 animate-shake">
+            <div
+              role="alert"
+              className="p-4 bg-danger/10 border border-danger/20 rounded-2xl text-danger text-sm font-bold flex items-center gap-2 animate-shake"
+            >
               <Zap className="w-4 h-4" aria-hidden="true" /> {error}
             </div>
           )}
@@ -320,8 +385,9 @@ export default function ExpenseForm({
               <button
                 type="button"
                 onClick={() => setType("expense")}
+                aria-pressed={type === "expense"}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                  "flex-1 flex min-h-11 items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
                   type === "expense"
                     ? "bg-zinc-800 text-zinc-50 shadow-lg"
                     : "text-zinc-500 hover:text-zinc-300",
@@ -339,8 +405,9 @@ export default function ExpenseForm({
               <button
                 type="button"
                 onClick={() => setType("income")}
+                aria-pressed={type === "income"}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                  "flex-1 flex min-h-11 items-center justify-center gap-2 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
                   type === "income"
                     ? "bg-zinc-800 text-zinc-50 shadow-lg"
                     : "text-zinc-500 hover:text-zinc-300",
@@ -359,10 +426,10 @@ export default function ExpenseForm({
           )}
 
           {!editingId && suggestions.length > 0 && (
-            <div className="space-y-3">
-              <label className="text-xs font-black uppercase tracking-widest text-zinc-600 px-2 block">
+            <div className="space-y-3 max-lg:order-last">
+              <p className="text-xs font-black uppercase tracking-widest text-zinc-600 px-2 block">
                 Frequent entries
-              </label>
+              </p>
               <div className="grid grid-cols-2 gap-2">
                 {suggestions.slice(0, 4).map((p, i) => (
                   <button
@@ -393,18 +460,18 @@ export default function ExpenseForm({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="md:col-span-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+            <div className="lg:col-span-2">
               <label
                 htmlFor="expense-amount"
                 className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
               >
                 Amount
               </label>
-              <div className="relative">
+              <div className="relative max-lg:flex max-lg:items-center max-lg:gap-2 max-lg:rounded-2xl max-lg:border max-lg:border-zinc-800 max-lg:bg-zinc-950 max-lg:px-4 max-lg:focus-within:border-accent">
                 <span
                   className={cn(
-                    "absolute left-6 top-1/2 -translate-y-1/2 text-4xl font-black transition-colors",
+                    "text-2xl font-semibold transition-colors lg:absolute lg:left-6 lg:top-1/2 lg:-translate-y-1/2 lg:text-4xl lg:font-black",
                     type === "income" ? "text-success/50" : "text-zinc-700",
                   )}
                 >
@@ -416,11 +483,12 @@ export default function ExpenseForm({
                   type="number"
                   step="0.01"
                   min="0.01"
+                  inputMode="decimal"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0.00"
                   className={cn(
-                    "w-full bg-zinc-950 border border-zinc-800 rounded-3xl pl-16 pr-8 py-6 text-5xl font-black transition-all placeholder:text-zinc-900 focus:outline-none",
+                    "min-w-0 w-full bg-transparent py-3 text-3xl font-semibold tabular-nums transition-colors placeholder:text-zinc-500 focus:outline-none lg:rounded-3xl lg:border lg:border-zinc-800 lg:bg-zinc-950 lg:py-6 lg:pl-16 lg:pr-8 lg:text-5xl lg:font-black lg:placeholder:text-zinc-900",
                     type === "income"
                       ? "text-success focus:border-success/40"
                       : "text-zinc-50 focus:border-accent",
@@ -429,7 +497,7 @@ export default function ExpenseForm({
               </div>
             </div>
 
-            <div className="md:col-span-2 relative">
+            <div className="lg:col-span-2 relative">
               <label
                 htmlFor="expense-description"
                 className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
@@ -452,7 +520,9 @@ export default function ExpenseForm({
               />
             </div>
 
-            <div>
+            <div
+              className={cn("max-lg:order-1", !showDetails && "max-lg:hidden")}
+            >
               <label
                 htmlFor="expense-merchant"
                 className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
@@ -473,7 +543,7 @@ export default function ExpenseForm({
                   placeholder={
                     type === "income" ? "e.g. Employer" : "e.g. Amazon"
                   }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-base lg:text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
                 />
               </div>
             </div>
@@ -496,7 +566,7 @@ export default function ExpenseForm({
                   onChange={(e) =>
                     setAccount(e.target.value as Prediction["account"])
                   }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-base lg:text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all"
                 >
                   {ACCOUNTS.map((a) => (
                     <option key={a} value={a}>
@@ -521,7 +591,7 @@ export default function ExpenseForm({
                   setCategory(e.target.value);
                   setSubcategory("");
                 }}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-3 text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-3 text-base lg:text-sm text-zinc-50 appearance-none focus:outline-none focus:border-zinc-600 transition-all"
               >
                 {categoryOptions.map((c) => (
                   <option key={c} value={c}>
@@ -531,7 +601,9 @@ export default function ExpenseForm({
               </select>
             </div>
 
-            <div>
+            <div
+              className={cn("max-lg:order-1", !showDetails && "max-lg:hidden")}
+            >
               <label
                 htmlFor="expense-subcategory"
                 className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
@@ -546,7 +618,7 @@ export default function ExpenseForm({
                 onChange={(e) => setSubcategory(e.target.value)}
                 maxLength={80}
                 placeholder="Optional"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-3 text-base lg:text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
               />
               <datalist id="expense-subcategory-options">
                 {subcategoryOptions.map((s) => (
@@ -555,7 +627,9 @@ export default function ExpenseForm({
               </datalist>
             </div>
 
-            <div>
+            <div
+              className={cn("max-lg:order-1", !showDetails && "max-lg:hidden")}
+            >
               <label
                 htmlFor="expense-date"
                 className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
@@ -572,7 +646,7 @@ export default function ExpenseForm({
                   type="datetime-local"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
+                  className="min-w-0 w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-base lg:text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
                 />
               </div>
               <p className="mt-1 px-2 text-xs font-bold uppercase tracking-widest text-zinc-600">
@@ -580,7 +654,9 @@ export default function ExpenseForm({
               </p>
             </div>
 
-            <div>
+            <div
+              className={cn("max-lg:order-1", !showDetails && "max-lg:hidden")}
+            >
               <span className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2">
                 Recurring label
               </span>
@@ -603,7 +679,28 @@ export default function ExpenseForm({
               </button>
             </div>
 
-            <div className="md:col-span-2">
+            <button
+              type="button"
+              aria-expanded={showDetails}
+              onClick={() => setShowDetails(!showDetails)}
+              className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-4 text-sm font-medium text-zinc-200 lg:hidden"
+            >
+              Transaction details
+              <ChevronDown
+                className={cn(
+                  "size-4 text-zinc-400",
+                  showDetails && "rotate-180",
+                )}
+                aria-hidden="true"
+              />
+            </button>
+
+            <div
+              className={cn(
+                "max-lg:order-1 lg:col-span-2",
+                !showDetails && "max-lg:hidden",
+              )}
+            >
               <label
                 htmlFor="expense-tags"
                 className="text-xs font-black uppercase tracking-widest text-zinc-500 px-2 block mb-2"
@@ -620,6 +717,7 @@ export default function ExpenseForm({
                     <button
                       type="button"
                       aria-label={`Remove tag ${t}`}
+                      className="grid place-items-center max-lg:size-11"
                       onClick={() => setTags(tags.filter((tag) => tag !== t))}
                     >
                       <X
@@ -645,43 +743,17 @@ export default function ExpenseForm({
                     e.key === "Enter" && (e.preventDefault(), handleAddTag())
                   }
                   placeholder="Add tags..."
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-11 pr-4 py-3 text-base lg:text-sm text-zinc-50 focus:outline-none focus:border-zinc-600 transition-all"
                 />
               </div>
             </div>
           </div>
-
-          <div className="flex items-center gap-3 pt-6">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-4 px-6 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-50 font-black text-xs uppercase tracking-[0.2em] rounded-2xl transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className={cn(
-                "flex-[2] py-4 px-6 rounded-2xl transition-all flex items-center justify-center gap-2 shadow-xl font-black text-xs uppercase tracking-[0.2em] disabled:opacity-50",
-                type === "income"
-                  ? "bg-success hover:bg-success-muted text-zinc-50 shadow-success/20"
-                  : "bg-accent hover:bg-accent-hover text-zinc-50 shadow-accent/20",
-              )}
-            >
-              {isSubmitting ? (
-                <RefreshCw
-                  className="w-4 h-4 animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Check className="w-4 h-4 stroke-[3]" aria-hidden="true" />
-              )}
-              {editingId ? "Update Entry" : "Save Entry"}
-            </button>
-          </div>
         </form>
+        <div className="shrink-0 bg-zinc-900 px-4 pt-3 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))] max-lg:border-t max-lg:border-zinc-800 lg:px-8 lg:pt-0 lg:pb-8">
+          {formActions}
+        </div>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }

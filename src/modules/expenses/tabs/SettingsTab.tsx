@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Plus,
   Trash2,
   DollarSign,
+  ChevronLeft,
+  ChevronRight,
   Target,
   Globe,
   Settings as SettingsIcon,
@@ -25,6 +28,7 @@ import {
   timeZoneOptions,
 } from "../lib/timezone";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { updateExpenseQuery } from "../lib/navigation";
 
 interface SettingsTabProps {
   settings: ExpenseSettings;
@@ -39,6 +43,7 @@ export default function SettingsTab({
   expenses = [],
 }: SettingsTabProps) {
   const [newCategory, setNewCategory] = useState("");
+  const openedSection = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pendingDeleteCategory, setPendingDeleteCategory] = useState<
     string | null
@@ -128,10 +133,101 @@ export default function SettingsTab({
     ? usedCategories.get(pendingDeleteCategory) || 0
     : 0;
 
+  const sections = [
+    {
+      id: "theme",
+      label: "Dashboard theme",
+      icon: Palette,
+      detail: THEME_LABELS[settings.theme].label,
+    },
+    {
+      id: "categories",
+      label: "Categories",
+      icon: TagIcon,
+      detail: `${settings.categories.length} categories`,
+    },
+    {
+      id: "budgets",
+      label: "Budgets",
+      icon: Target,
+      detail: !settings.trackBudgets
+        ? "Tracking off"
+        : settings.monthlyBudget > 0
+          ? "Monthly budget set"
+          : "Tracking on",
+    },
+    {
+      id: "general",
+      label: "General",
+      icon: SettingsIcon,
+      detail: `${settings.defaultCurrency} · ${settings.defaultAccount}`,
+    },
+  ];
+  const searchParams = useSearchParams();
+  const activeSection = sections.find(
+    ({ id }) => id === searchParams?.get("expenseSection"),
+  );
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-3 max-lg:[&_input:not([type=checkbox])]:min-h-11 max-lg:[&_input:not([type=checkbox])]:text-base max-lg:[&_select]:min-h-11 max-lg:[&_select]:text-base lg:space-y-8">
+      <div className="lg:hidden">
+        {activeSection ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (openedSection.current === activeSection.id)
+                window.history.back();
+              else updateExpenseQuery({ expenseSection: null }, true);
+            }}
+            className="flex min-h-11 items-center gap-2 rounded-xl pr-3 text-sm font-medium text-accent hover:underline"
+          >
+            <ChevronLeft className="size-4" aria-hidden="true" />
+            Expense settings
+          </button>
+        ) : (
+          <>
+            <h2 className="mb-3 font-serif text-xl text-zinc-50">
+              Expense settings
+            </h2>
+            <div className="space-y-2">
+              {sections.map(({ id, label, icon: Icon, detail }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    openedSection.current = id;
+                    updateExpenseQuery({ expenseSection: id });
+                  }}
+                  className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3 text-left hover:border-accent/50 active:bg-zinc-800"
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-zinc-100">
+                      {label}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-zinc-400">
+                      {detail}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-zinc-400"
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
       {/* Theme picker — compact segmented control */}
-      <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
+      <section
+        className={cn(
+          "bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6",
+          activeSection?.id !== "theme" && "max-lg:hidden",
+        )}
+      >
         <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
           <Palette className="w-4 h-4 text-accent" aria-hidden="true" /> Theme
         </h3>
@@ -152,7 +248,7 @@ export default function SettingsTab({
                   title={THEME_LABELS[id].description}
                   onClick={() => handleUpdate({ theme: id })}
                   className={cn(
-                    "px-3 py-2 rounded-lg text-xs font-bold transition-all",
+                    "px-3 py-2 rounded-lg text-xs font-bold transition-all max-lg:min-h-11",
                     active
                       ? "bg-zinc-800 text-zinc-50"
                       : "text-zinc-500 hover:text-zinc-300",
@@ -166,9 +262,19 @@ export default function SettingsTab({
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+      <div
+        className={cn(
+          "grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6",
+          (!activeSection || activeSection.id === "theme") && "max-lg:hidden",
+        )}
+      >
         {/* Categories & Subcategories */}
-        <section className="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
+        <section
+          className={cn(
+            "lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6",
+            activeSection?.id !== "categories" && "max-lg:hidden",
+          )}
+        >
           <h3 className="text-xl font-black text-zinc-50 tracking-tight flex items-center gap-2 mb-2">
             <TagIcon className="w-5 h-5 text-accent" aria-hidden="true" />{" "}
             Categories &amp; Subcategories
@@ -189,13 +295,13 @@ export default function SettingsTab({
               maxLength={80}
               onKeyDown={(e) => e.key === "Enter" && addCategory()}
               placeholder="Add new category..."
-              className="flex-1 bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-3 text-sm text-zinc-50 focus:outline-none focus:border-accent transition-all"
+              className="min-w-0 flex-1 bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-3 text-sm text-zinc-50 focus:outline-none focus:border-accent transition-all"
             />
             <button
               type="button"
               onClick={addCategory}
               disabled={saving}
-              className="px-6 py-3 bg-accent text-zinc-50 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-accent-hover transition-all flex items-center gap-2 shadow-lg shadow-accent/20"
+              className="min-h-11 px-3 lg:px-6 py-3 bg-accent text-zinc-50 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-accent-hover transition-all flex items-center gap-2 shadow-lg shadow-accent/20"
             >
               <Plus className="w-4 h-4 stroke-[3]" aria-hidden="true" /> Add
             </button>
@@ -228,7 +334,7 @@ export default function SettingsTab({
                       onClick={() => setPendingDeleteCategory(cat.name)}
                       aria-label={`Remove category ${cat.name}`}
                       title={`Remove ${cat.name}`}
-                      className="p-1.5 text-zinc-600 hover:text-danger transition-all shrink-0"
+                      className="grid size-11 place-items-center text-zinc-400 hover:text-danger transition-all shrink-0 lg:size-auto lg:p-1.5"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -241,9 +347,19 @@ export default function SettingsTab({
         </section>
 
         {/* Right column */}
-        <div className="space-y-8">
+        <div
+          className={cn(
+            "space-y-8",
+            activeSection?.id === "categories" && "max-lg:hidden",
+          )}
+        >
           {/* Budgets */}
-          <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 space-y-6">
+          <section
+            className={cn(
+              "bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 space-y-6",
+              activeSection?.id !== "budgets" && "max-lg:hidden",
+            )}
+          >
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
                 <Target className="w-4 h-4 text-accent" aria-hidden="true" />{" "}
@@ -368,7 +484,12 @@ export default function SettingsTab({
           </section>
 
           {/* General */}
-          <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 space-y-6">
+          <section
+            className={cn(
+              "bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 space-y-6",
+              activeSection?.id !== "general" && "max-lg:hidden",
+            )}
+          >
             <h3 className="text-sm font-black text-zinc-50 uppercase tracking-[0.2em] flex items-center gap-2">
               <DollarSign className="w-4 h-4 text-accent" aria-hidden="true" />{" "}
               General
@@ -627,7 +748,7 @@ function SubcategoryEditor({
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="text-xs font-black uppercase tracking-widest text-zinc-600 hover:text-accent transition-colors"
+        className="min-h-11 text-xs font-black uppercase tracking-widest text-zinc-400 hover:text-accent transition-colors lg:min-h-0 lg:text-zinc-600"
       >
         Subcategories ({category.subcategories.length}) {expanded ? "▾" : "▸"}
       </button>
@@ -644,6 +765,7 @@ function SubcategoryEditor({
                   <button
                     type="button"
                     aria-label={`Remove subcategory ${sub}`}
+                    className="grid place-items-center max-lg:size-11"
                     onClick={() =>
                       onSet(
                         category,

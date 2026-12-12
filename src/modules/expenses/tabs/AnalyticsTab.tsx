@@ -14,7 +14,7 @@ import {
   Cell,
   Legend,
 } from "recharts";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Calendar,
   Tag,
@@ -61,6 +61,13 @@ export default function AnalyticsTab({
   loading,
   settings,
 }: AnalyticsTabProps) {
+  const reduceMotion = useReducedMotion();
+  const sectionTransition = {
+    initial: reduceMotion ? (false as const) : { opacity: 0 },
+    animate: { opacity: 1 },
+    exit: { opacity: 0 },
+    transition: { duration: reduceMotion ? 0 : 0.16 },
+  };
   const [selectedYear, setSelectedYear] = useState(() =>
     new Date().getFullYear().toString(),
   );
@@ -175,16 +182,16 @@ export default function AnalyticsTab({
   ] as const;
 
   return (
-    <div className="space-y-4 pb-8 sm:space-y-6">
-      <h2 className="font-serif text-3xl text-zinc-50">
+    <div className="min-w-0 space-y-3 lg:space-y-6 lg:pb-8">
+      <h2 className="font-serif text-xl text-zinc-50 lg:text-3xl">
         Spending analytics{" "}
         <span className="ml-2 font-sans text-sm text-zinc-400">
           {settings.defaultCurrency}
         </span>
       </h2>
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 px-4 py-2 bg-zinc-950 rounded-2xl border border-zinc-800 shadow-inner">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-2 lg:gap-4 lg:p-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-lg:w-full lg:gap-3">
+          <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 shadow-inner lg:rounded-2xl lg:px-4 lg:py-2">
             <Calendar className="w-4 h-4 text-accent" aria-hidden="true" />
             <label className="sr-only" htmlFor="analytics-year">
               Year
@@ -193,7 +200,7 @@ export default function AnalyticsTab({
               id="analytics-year"
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="bg-transparent text-sm font-black text-zinc-50 focus:outline-none cursor-pointer tracking-tighter"
+              className="cursor-pointer bg-transparent text-base font-semibold tracking-tight text-zinc-50 focus-visible:outline-accent max-lg:min-h-11 lg:text-sm lg:font-black"
             >
               {years.map((y) => (
                 <option key={y} value={y.toString()} className="bg-zinc-900">
@@ -204,7 +211,7 @@ export default function AnalyticsTab({
             <ChevronDown className="w-3 h-3 text-zinc-600" aria-hidden="true" />
           </div>
 
-          <div className="flex flex-wrap p-1 bg-zinc-950 rounded-2xl border border-zinc-800">
+          <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-zinc-800 bg-zinc-950 p-1 lg:flex lg:w-auto lg:flex-wrap lg:rounded-2xl">
             {["overview", "categories", "tags"].map((t) => (
               <button
                 key={t}
@@ -214,7 +221,7 @@ export default function AnalyticsTab({
                 }
                 aria-pressed={activeTab === t}
                 className={cn(
-                  "px-4 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                  "min-h-11 rounded-lg px-1 py-1.5 text-xs font-medium capitalize transition-colors lg:min-h-0 lg:rounded-xl lg:px-4 lg:font-black lg:uppercase lg:tracking-widest",
                   activeTab === t
                     ? "bg-zinc-800 text-zinc-50"
                     : "text-zinc-500 hover:text-zinc-300",
@@ -226,7 +233,7 @@ export default function AnalyticsTab({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="hidden items-center gap-2 lg:flex">
           <div className="px-4 py-2 bg-zinc-950 rounded-2xl border border-zinc-800 text-xs font-black text-zinc-400 uppercase tracking-widest">
             {mom.label}
           </div>
@@ -273,7 +280,7 @@ export default function AnalyticsTab({
       </div>
 
       {/* MoM comparison */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:gap-4">
         {momRows.map((row) => {
           const delta =
             row.previous === 0
@@ -282,9 +289,9 @@ export default function AnalyticsTab({
           return (
             <div
               key={row.name}
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4"
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 lg:block lg:rounded-2xl lg:p-4"
             >
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 lg:mb-1">
                 <p className="text-xs font-black uppercase tracking-widest text-zinc-500">
                   {row.name} · {mom.label}
                 </p>
@@ -305,11 +312,11 @@ export default function AnalyticsTab({
                   </span>
                 )}
               </div>
-              <p className="text-lg font-black tabular-nums text-zinc-50 tracking-tight">
+              <p className="text-right text-sm font-bold tracking-tight text-zinc-50 tabular-nums lg:text-left lg:text-lg lg:font-black">
                 {sym}
                 {fmt(row.current)}
               </p>
-              <p className="text-xs font-bold text-zinc-600 uppercase tracking-widest mt-0.5">
+              <p className="col-span-2 text-xs text-zinc-400 lg:mt-0.5 lg:font-bold lg:uppercase lg:tracking-widest lg:text-zinc-600">
                 prev {sym}
                 {fmt(row.previous)}
               </p>
@@ -322,9 +329,7 @@ export default function AnalyticsTab({
         {activeTab === "overview" && (
           <motion.div
             key="overview"
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 20 }}
+            {...sectionTransition}
             className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6"
           >
             <div className="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8 relative">
@@ -342,7 +347,7 @@ export default function AnalyticsTab({
                   </p>
                 </div>
               </div>
-              <div className="h-[400px] w-full">
+              <div className="h-[260px] min-w-0 w-full lg:h-[400px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={annualStats}>
                     <defs>
@@ -528,9 +533,7 @@ export default function AnalyticsTab({
         {activeTab === "categories" && (
           <motion.div
             key="categories"
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 20 }}
+            {...sectionTransition}
             className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6"
           >
             {/* Expense Breakdown with subcategory drill-down */}
@@ -745,9 +748,7 @@ export default function AnalyticsTab({
         {activeTab === "tags" && (
           <motion.div
             key="tags"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.05 }}
+            {...sectionTransition}
             className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-8"
           >
             <div className="flex items-center justify-between mb-10">
@@ -762,14 +763,14 @@ export default function AnalyticsTab({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 lg:gap-6">
               {tagData.map((tag, idx) => (
                 <motion.div
                   key={tag.name}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.05 }}
-                  className="bg-zinc-950 p-6 rounded-[2.5rem] border border-zinc-800 hover:border-accent/40 hover:bg-zinc-900/50 transition-all group relative overflow-hidden"
+                  className="min-w-0 bg-zinc-950 p-3 lg:p-6 rounded-2xl lg:rounded-[2.5rem] border border-zinc-800 hover:border-accent/40 hover:bg-zinc-900/50 transition-all group relative overflow-hidden"
                 >
                   <div className="relative z-10 flex flex-col items-center text-center">
                     <span className="text-xs font-black text-zinc-600 uppercase tracking-widest mb-2 group-hover:text-accent transition-colors">

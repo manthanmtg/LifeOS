@@ -75,23 +75,29 @@ export default function QuickAddBar({
 
   return (
     <div>
-      <button
-        type="button"
-        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 text-sm font-medium text-zinc-100 md:hidden"
-        aria-controls={formId}
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-      >
-        <Plus className="size-4 text-accent" aria-hidden="true" />
-        Quick add
-        <ChevronDown
-          className={cn(
-            "ml-auto size-4 text-zinc-400",
-            expanded && "rotate-180",
-          )}
-          aria-hidden="true"
-        />
-      </button>
+      <div className="grid grid-cols-2 gap-2 md:hidden">
+        <button
+          type="button"
+          onClick={onOpenForm}
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zinc-50 px-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          New entry
+        </button>
+        <button
+          type="button"
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/50 px-2 text-sm font-medium text-zinc-100 active:bg-zinc-800"
+          aria-controls={formId}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          Quick add
+          <ChevronDown
+            className={cn("size-4 text-zinc-400", expanded && "rotate-180")}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
       <form
         id={formId}
         onSubmit={submit}
@@ -200,7 +206,7 @@ export default function QuickAddBar({
           <button
             type="button"
             onClick={onOpenForm}
-            className="min-h-11 px-3 py-2.5 bg-zinc-950 border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-zinc-50 rounded-xl text-sm font-semibold transition-colors"
+            className="hidden min-h-11 px-3 py-2.5 bg-zinc-950 md:block border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-zinc-50 rounded-xl text-sm font-semibold transition-colors"
           >
             Details
           </button>

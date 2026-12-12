@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import type { DashboardTabProps } from "../components/types";
 import { useExpenseStats } from "../hooks/useExpenseStats";
 import { toPeriod, type Period } from "../lib/stats";
@@ -109,28 +109,22 @@ export default function DashboardTab({
 
   return (
     <>
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-      >
-        <ThemeDashboard
-          loading={loading}
-          period={period}
-          onPeriodChange={setPeriod}
-          settings={settings}
-          stats={statsBundle.stats}
-          wallets={statsBundle.wallets}
-          budgets={statsBundle.budgets}
-          entries={statsBundle.periodEntries}
-          recurring={recurring}
-          sweep={sweep}
-          onQuickAdd={handleQuickAdd}
-          onEdit={openForm}
-          onDelete={setPendingDelete}
-          onRefresh={() => void refetch()}
-        />
-      </motion.div>
+      <ThemeDashboard
+        loading={loading}
+        period={period}
+        onPeriodChange={setPeriod}
+        settings={settings}
+        stats={statsBundle.stats}
+        wallets={statsBundle.wallets}
+        budgets={statsBundle.budgets}
+        entries={statsBundle.periodEntries}
+        recurring={recurring}
+        sweep={sweep}
+        onQuickAdd={handleQuickAdd}
+        onEdit={openForm}
+        onDelete={setPendingDelete}
+        onRefresh={() => void refetch()}
+      />
 
       <AnimatePresence>
         {showForm && (

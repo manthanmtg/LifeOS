@@ -7,10 +7,12 @@ import {
 } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import ExpenseAdminView from "../AdminView";
+import { navigationState } from "@/test/mocks/navigation";
 
 describe("ExpenseAdminView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    window.history.replaceState(null, "", "/admin/expenses?source=preview");
     global.fetch = vi.fn().mockImplementation((url) => {
       if (url === "/api/system") {
         return Promise.resolve({
@@ -137,13 +139,17 @@ describe("ExpenseAdminView", () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     });
 
-    render(<ExpenseAdminView />);
+    const { rerender } = render(<ExpenseAdminView />);
 
     await screen.findByRole("alert", {
       name: /couldn't load your expenses/i,
     });
 
     fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    navigationState.searchParams = new URLSearchParams(window.location.search);
+    expect(navigationState.searchParams.get("tab")).toBe("settings");
+    expect(navigationState.searchParams.get("source")).toBe("preview");
+    rerender(<ExpenseAdminView />);
 
     expect(
       await screen.findByRole("tabpanel", { name: "Settings" }),

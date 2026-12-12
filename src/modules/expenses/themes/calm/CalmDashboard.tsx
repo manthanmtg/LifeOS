@@ -54,7 +54,7 @@ export default function CalmDashboard({
         />
       </div>
 
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 sm:p-5">
+      <section className="rounded-2xl border border-zinc-800 bg-gradient-to-br from-accent/8 to-zinc-900/70 p-3.5 lg:bg-none lg:bg-zinc-900/50 lg:p-5">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
@@ -110,7 +110,7 @@ export default function CalmDashboard({
         </div>
 
         {budget > 0 && (
-          <div className="mt-4 border-t border-zinc-800 pt-3">
+          <div className="mt-3 border-t border-zinc-800 pt-2.5 lg:mt-4 lg:pt-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <p className="text-xs text-zinc-400">
                 {remaining < 0 ? "Over budget by" : "Left to spend"}

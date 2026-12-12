@@ -66,7 +66,7 @@ export default function OpsDashboard({
     )
     .slice(0, 10);
 
-  const panel = "bg-[#111114] border border-[#232329] rounded-xl";
+  const panel = "rounded-xl border border-zinc-800 bg-zinc-900";
   const label = "text-xs uppercase tracking-[0.18em] text-zinc-500 font-black";
 
   return (
@@ -269,12 +269,12 @@ export default function OpsDashboard({
                 return (
                   <li
                     key={e._id}
-                    className="group flex items-center justify-between gap-2 py-2 text-xs"
+                    className="group flex min-w-0 items-center justify-between gap-2 py-2 text-xs"
                   >
                     <button
                       type="button"
                       onClick={() => onEdit(e._id)}
-                      className="text-left min-w-0 flex items-center gap-2 focus:outline-none focus-visible:underline"
+                      className="flex min-w-0 items-center gap-2 text-left focus:outline-none focus-visible:underline max-lg:min-h-11"
                     >
                       <Zap
                         className={cn(
@@ -286,7 +286,7 @@ export default function OpsDashboard({
                       <span className="truncate font-bold text-zinc-300 group-hover:text-zinc-50">
                         {e.payload.description}
                       </span>
-                      <span className="text-zinc-600 uppercase tracking-widest shrink-0">
+                      <span className="hidden shrink-0 uppercase tracking-widest text-zinc-600 lg:inline">
                         {e.payload.category}
                       </span>
                     </button>
@@ -308,7 +308,7 @@ export default function OpsDashboard({
                         type="button"
                         onClick={() => onDelete(e._id)}
                         aria-label={`Delete ${e.payload.description}`}
-                        className="p-1 opacity-0 group-hover:opacity-100 text-zinc-700 hover:text-danger rounded transition-all"
+                        className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-400 transition-colors hover:text-danger focus-visible:opacity-100 lg:size-auto lg:p-1 lg:text-zinc-700 lg:opacity-0 lg:group-hover:opacity-100"
                       >
                         <Trash2 className="w-3 h-3" aria-hidden="true" />
                       </button>

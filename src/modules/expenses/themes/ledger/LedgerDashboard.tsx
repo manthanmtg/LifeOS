@@ -176,7 +176,12 @@ export default function LedgerDashboard({
 
       {/* Ledger table */}
       <div>
-        <div className={cn("grid grid-cols-[64px_1fr_110px] gap-3 pb-2", rule)}>
+        <div
+          className={cn(
+            "hidden grid-cols-[64px_minmax(0,1fr)_110px] gap-3 pb-2 lg:grid",
+            rule,
+          )}
+        >
           <span className={label}>Date</span>
           <span className={label}>Description</span>
           <span className={cn(label, "text-right")}>Amount</span>
@@ -198,9 +203,9 @@ export default function LedgerDashboard({
               return (
                 <li
                   key={e._id}
-                  className="group grid grid-cols-[64px_1fr_110px] gap-3 py-2 text-sm hover:bg-zinc-900/40 transition-colors"
+                  className="group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 text-sm transition-colors hover:bg-zinc-900/40 lg:grid-cols-[64px_minmax(0,1fr)_110px] lg:gap-3"
                 >
-                  <span className="text-xs text-zinc-600 tabular-nums pt-0.5">
+                  <span className="text-xs tabular-nums text-zinc-400 max-lg:order-3 lg:pt-0.5 lg:text-zinc-600">
                     {new Date(e.payload.date).toLocaleDateString(undefined, {
                       timeZone,
                       month: "short",
@@ -210,12 +215,12 @@ export default function LedgerDashboard({
                   <button
                     type="button"
                     onClick={() => onEdit(e._id)}
-                    className="text-left min-w-0 focus:outline-none focus-visible:underline"
+                    className="min-w-0 text-left focus:outline-none focus-visible:underline max-lg:min-h-11"
                   >
                     <span className="font-bold text-zinc-200 group-hover:text-zinc-50 truncate block">
                       {e.payload.description}
                     </span>
-                    <span className="text-xs uppercase tracking-widest text-zinc-600">
+                    <span className="block truncate text-xs text-zinc-400 lg:whitespace-normal lg:uppercase lg:tracking-widest lg:text-zinc-600">
                       {e.payload.category}
                       {e.payload.subcategory
                         ? ` › ${e.payload.subcategory}`
@@ -223,7 +228,7 @@ export default function LedgerDashboard({
                       {e.payload.merchant ? ` · ${e.payload.merchant}` : ""}
                     </span>
                   </button>
-                  <span className="flex items-center justify-end gap-2">
+                  <span className="flex min-w-0 items-center justify-end gap-1 lg:gap-2">
                     <span
                       className={cn(
                         "font-black tabular-nums tracking-tight",
@@ -241,7 +246,7 @@ export default function LedgerDashboard({
                       type="button"
                       onClick={() => onDelete(e._id)}
                       aria-label={`Delete ${e.payload.description}`}
-                      className="p-1 opacity-0 group-hover:opacity-100 text-zinc-700 hover:text-danger rounded transition-all"
+                      className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-400 transition-colors hover:text-danger focus-visible:opacity-100 lg:size-auto lg:p-1 lg:text-zinc-700 lg:opacity-0 lg:group-hover:opacity-100"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>

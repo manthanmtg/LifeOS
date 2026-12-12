@@ -52,11 +52,14 @@ export default function MonthNavigator({
 
   return (
     <div
-      className={cn("flex max-w-full flex-wrap items-center gap-2", className)}
+      className={cn(
+        "flex max-w-full items-start gap-1 lg:flex-wrap lg:items-center lg:gap-2",
+        className,
+      )}
     >
       <div
         className={cn(
-          "flex max-w-full flex-wrap items-center gap-1.5",
+          "flex min-w-0 max-w-full flex-wrap items-center lg:gap-1.5",
           variant === "pill" &&
             "bg-zinc-900/60 border border-zinc-800 rounded-xl p-0.5",
         )}
@@ -70,10 +73,10 @@ export default function MonthNavigator({
           <ChevronLeft className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <div className="flex items-center gap-1.5 px-1">
+        <div className="flex min-w-0 flex-1 items-center gap-1 px-1 lg:gap-1.5">
           <CalendarDays
             className={cn(
-              "hidden size-3.5 sm:block",
+              "hidden size-3.5 lg:block",
               variant === "pill" ? "text-accent" : "text-zinc-500",
             )}
             aria-hidden="true"
@@ -88,7 +91,7 @@ export default function MonthNavigator({
               onChange({ ...period, month: Number(e.target.value) })
             }
             className={cn(
-              "min-h-11 max-w-full bg-transparent text-sm font-semibold cursor-pointer focus-visible:outline-accent",
+              "min-h-11 min-w-0 max-w-full cursor-pointer bg-transparent text-sm font-semibold focus-visible:outline-accent max-lg:appearance-none max-lg:underline max-lg:decoration-zinc-600 max-lg:underline-offset-4",
               variant === "pill"
                 ? "text-zinc-50 tracking-tight"
                 : "text-zinc-300",
@@ -109,7 +112,7 @@ export default function MonthNavigator({
             onChange={(e) =>
               onChange({ ...period, year: Number(e.target.value) })
             }
-            className="min-h-11 bg-transparent text-sm font-semibold text-zinc-50 cursor-pointer focus-visible:outline-accent"
+            className="min-h-11 w-auto cursor-pointer bg-transparent text-sm font-semibold text-zinc-50 focus-visible:outline-accent max-lg:appearance-none max-lg:underline max-lg:decoration-zinc-600 max-lg:underline-offset-4"
           >
             {Array.from(
               { length: 6 },
@@ -135,7 +138,7 @@ export default function MonthNavigator({
           <button
             type="button"
             onClick={() => onChange(thisPeriod)}
-            className="px-2.5 py-1 text-xs font-black uppercase tracking-widest text-accent hover:bg-accent/10 rounded-lg transition-colors"
+            className="min-h-11 rounded-lg px-2.5 py-1 text-xs font-bold text-accent transition-colors hover:bg-accent/10 lg:min-h-0 lg:font-black lg:uppercase lg:tracking-widest"
           >
             Today
           </button>

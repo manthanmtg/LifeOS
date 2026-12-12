@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { createPortal } from "react-dom";
 import { TriangleAlert } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
@@ -33,7 +34,9 @@ export default function ConfirmDialog({
     initialFocusRef: cancelRef,
   });
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -81,14 +84,14 @@ export default function ConfirmDialog({
                 ref={cancelRef}
                 type="button"
                 onClick={onCancel}
-                className="flex-1 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-black text-xs uppercase tracking-widest rounded-xl transition-colors"
+                className="min-h-11 flex-1 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-black text-xs uppercase tracking-widest rounded-xl transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={onConfirm}
-                className="flex-1 py-3 bg-danger hover:bg-danger-muted text-zinc-50 font-black text-xs uppercase tracking-widest rounded-xl transition-colors"
+                className="min-h-11 flex-1 py-3 bg-danger hover:bg-danger-muted text-zinc-50 font-black text-xs uppercase tracking-widest rounded-xl transition-colors"
               >
                 {confirmLabel}
               </button>
@@ -96,6 +99,7 @@ export default function ConfirmDialog({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

@@ -13,7 +13,7 @@ import {
 } from "../components/types";
 
 const field =
-  "min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-zinc-100";
+  "min-h-11 min-w-0 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100";
 const button =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 text-sm font-medium hover:bg-zinc-800 disabled:opacity-50";
 const cycles = ["daily", "weekly", "monthly", "quarterly", "yearly"];
@@ -179,18 +179,18 @@ export default function SchedulesTab({
   }
 
   return (
-    <section className="space-y-5">
+    <section className="min-w-0 space-y-3 lg:space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="font-serif text-3xl text-zinc-50">
+          <h2 className="font-serif text-xl text-zinc-50 lg:text-3xl">
             Scheduled expenses
           </h2>
-          <p className="mt-1 max-w-lg text-sm leading-relaxed text-zinc-400">
+          <p className="mt-1 max-w-lg text-xs leading-relaxed text-zinc-400 lg:text-sm">
             Due entries post when you open the dashboard or choose Post due
             entries. Each schedule catches up on its latest three dates.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 flex-wrap gap-2 max-lg:[&>button]:px-3">
           <button
             className={button}
             disabled={busy || loading || !!editing}
@@ -224,12 +224,12 @@ export default function SchedulesTab({
         <form
           key={record?.version ?? "new"}
           onSubmit={save}
-          className="grid gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 lg:grid-cols-4 lg:gap-4 lg:p-5"
         >
-          <h3 className="font-semibold text-zinc-100 sm:col-span-2 lg:col-span-4">
+          <h3 className="font-semibold text-zinc-100 col-span-2 lg:col-span-4">
             {record ? "Edit schedule" : "New schedule"}
           </h3>
-          <label className="space-y-1 text-sm sm:col-span-2">
+          <label className="min-w-0 space-y-1 text-sm col-span-2">
             Description
             <input
               autoFocus
@@ -241,7 +241,7 @@ export default function SchedulesTab({
               defaultValue={record?.description}
             />
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm max-sm:col-span-2">
             Merchant
             <input
               className={field}
@@ -251,19 +251,20 @@ export default function SchedulesTab({
               defaultValue={record?.merchant ?? ""}
             />
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             Amount
             <input
               className={field}
               name="amount"
               type="number"
+              inputMode="decimal"
               min="0"
               step="any"
               required
               defaultValue={record?.amount}
             />
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             Currency
             <select
               className={field}
@@ -280,7 +281,7 @@ export default function SchedulesTab({
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             Category
             <select
               className={field}
@@ -294,7 +295,7 @@ export default function SchedulesTab({
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             Subcategory
             <select
               className={field}
@@ -308,7 +309,7 @@ export default function SchedulesTab({
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             Account
             <select
               className={field}
@@ -320,7 +321,7 @@ export default function SchedulesTab({
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             Frequency
             <select
               className={`${field} capitalize`}
@@ -334,7 +335,7 @@ export default function SchedulesTab({
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm max-sm:col-span-2">
             {record ? "Next date" : "First date"}
             <input
               className={field}
@@ -346,7 +347,7 @@ export default function SchedulesTab({
               }
             />
           </label>
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
+          <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 max-lg:border-t max-lg:border-zinc-800 max-lg:pt-3 max-sm:[&>button]:px-2 lg:col-span-4 lg:gap-3">
             <label className="mr-auto flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -412,7 +413,7 @@ export default function SchedulesTab({
                   {schedule.account}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 lg:gap-3">
                 <span className="tabular-nums text-zinc-200">
                   {new Intl.NumberFormat(undefined, {
                     style: "currency",

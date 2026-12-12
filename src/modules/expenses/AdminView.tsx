@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CalendarClock,
   BarChart3,
+  Check,
   Settings as SettingsIcon,
   LayoutDashboard,
   RefreshCw,
   BookText,
+  Ellipsis,
 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import {
   ExpenseSettings,
@@ -30,6 +34,8 @@ import {
 // Dynamic imports for tabs with explicit types
 import dynamic from "next/dynamic";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
+import ExpenseSheet from "./components/ExpenseSheet";
+import { updateExpenseQuery } from "./lib/navigation";
 
 const DashboardTab = dynamic<DashboardTabProps>(
   () => import("./tabs/DashboardTab"),
@@ -56,10 +62,39 @@ const SettingsTab = dynamic<SettingsTabProps>(
   },
 );
 
+const tabs = [
+  { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+  { id: "ledger", label: "Ledger", icon: BookText },
+  { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "schedules", label: "Schedules", icon: CalendarClock },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
+] as const;
+const primaryTabs = tabs.slice(0, 3);
+const secondaryTabs = tabs.slice(3);
+const mobileTabClass =
+  "flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-xs font-medium transition-colors active:bg-zinc-800";
+
 export default function ExpensesAdminView() {
-  const [activeTab, setActiveTab] = useState<
-    "dashboard" | "ledger" | "analytics" | "schedules" | "settings"
-  >("dashboard");
+  const searchParams = useSearchParams();
+  const selectedTab =
+    tabs.find(({ id }) => id === searchParams?.get("tab")) ?? tabs[0];
+  const activeTab = selectedTab.id;
+  const settingsSection = searchParams?.get("expenseSection");
+  const reduceMotion = useReducedMotion();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const inMore = secondaryTabs.some(({ id }) => id === activeTab);
+
+  const selectTab = (id: (typeof tabs)[number]["id"]) => {
+    setMoreOpen(false);
+    if (id === activeTab) return;
+    updateExpenseQuery({ tab: id, expenseSection: null, entry: null });
+  };
+
+  useEffect(() => {
+    if (window.matchMedia("(width < 64rem)")?.matches) {
+      document.querySelector("main")?.scrollTo(0, 0);
+    }
+  }, [activeTab, settingsSection]);
 
   const {
     settings: rawSettings,
@@ -115,26 +150,18 @@ export default function ExpensesAdminView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsLoaded]);
 
-  const tabs = [
-    { id: "dashboard", label: "Overview", icon: LayoutDashboard },
-    { id: "ledger", label: "Ledger", icon: BookText },
-    { id: "analytics", label: "Analytics", icon: BarChart3 },
-    { id: "schedules", label: "Schedules", icon: CalendarClock },
-    { id: "settings", label: "Settings", icon: SettingsIcon },
-  ] as const;
-
   if (!settingsLoaded) return <AdminModuleSkeleton />;
 
   return (
-    <div className="space-y-4 pb-16 sm:space-y-7 sm:pb-24">
-      <header className="border-b border-zinc-800">
-        <h1 className="mb-1 font-serif text-3xl sm:mb-4 tracking-tight text-zinc-50 sm:text-5xl">
+    <div className="min-w-0 space-y-3 max-sm:-mx-2 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:space-y-7 lg:pb-24">
+      <header className="lg:border-b lg:border-zinc-800">
+        <h1 className="font-serif text-3xl tracking-tight text-zinc-50 lg:mb-4 lg:text-5xl">
           Expenses
         </h1>
         <div
           role="tablist"
           aria-label="Expense views"
-          className="grid grid-cols-[repeat(5,minmax(max-content,1fr))] items-center sm:flex sm:gap-1"
+          className="hidden items-center gap-1 lg:flex"
         >
           {tabs.map((tab, index) => {
             const Icon = tab.icon;
@@ -147,7 +174,7 @@ export default function ExpensesAdminView() {
                 aria-selected={isActive}
                 aria-controls={`${tab.id}-panel`}
                 tabIndex={isActive ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => selectTab(tab.id)}
                 onKeyDown={(event) => {
                   const destinations: Record<string, number> = {
                     ArrowLeft: (index + tabs.length - 1) % tabs.length,
@@ -158,7 +185,7 @@ export default function ExpensesAdminView() {
                   const next = destinations[event.key];
                   if (next === undefined) return;
                   event.preventDefault();
-                  setActiveTab(tabs[next].id);
+                  selectTab(tabs[next].id);
                   document.getElementById(`${tabs[next].id}-tab`)?.focus();
                 }}
                 className={cn(
@@ -188,6 +215,84 @@ export default function ExpensesAdminView() {
           })}
         </div>
       </header>
+
+      {typeof document !== "undefined" &&
+        createPortal(
+          <nav
+            aria-label="Expenses navigation"
+            className="fixed inset-x-0 bottom-0 z-[55] border-t border-zinc-800 bg-zinc-950/95 shadow-lg backdrop-blur-lg [padding-bottom:env(safe-area-inset-bottom)] [padding-left:env(safe-area-inset-left)] [padding-right:env(safe-area-inset-right)] lg:hidden"
+          >
+            <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 py-1.5">
+              {primaryTabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={activeTab === id ? "page" : undefined}
+                  onClick={() => selectTab(id)}
+                  className={cn(
+                    mobileTabClass,
+                    activeTab === id
+                      ? "bg-accent/12 text-zinc-50"
+                      : "text-zinc-400",
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "size-[19px]",
+                      activeTab === id && "text-accent",
+                    )}
+                    aria-hidden="true"
+                  />
+                  {label}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={moreOpen}
+                aria-current={inMore ? "page" : undefined}
+                onClick={() => setMoreOpen(true)}
+                className={cn(
+                  mobileTabClass,
+                  inMore ? "bg-accent/12 text-zinc-50" : "text-zinc-400",
+                )}
+              >
+                <Ellipsis
+                  className={cn("size-[19px]", inMore && "text-accent")}
+                  aria-hidden="true"
+                />
+                More
+              </button>
+            </div>
+          </nav>,
+          document.body,
+        )}
+      <ExpenseSheet
+        open={moreOpen}
+        title="More in Expenses"
+        onClose={() => setMoreOpen(false)}
+      >
+        <div className="space-y-2">
+          {secondaryTabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={activeTab === id ? "page" : undefined}
+              onClick={() => selectTab(id)}
+              className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-left text-sm font-medium text-zinc-100 hover:border-accent/50"
+            >
+              <Icon className="size-5 text-accent" aria-hidden="true" />
+              {label}
+              {activeTab === id && (
+                <Check
+                  className="ml-auto size-4 text-accent"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          ))}
+        </div>
+      </ExpenseSheet>
 
       {/* Content Area */}
       {data.error ? (
@@ -226,10 +331,13 @@ export default function ExpensesAdminView() {
               id={`${activeTab}-panel`}
               role="tabpanel"
               aria-labelledby={`${activeTab}-tab`}
-              initial={{ opacity: 0, y: 10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.98 }}
-              transition={{ duration: 0.3, ease: "easeOut" }}
+              initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { opacity: 0 }}
+              transition={{
+                duration: reduceMotion ? 0 : 0.16,
+                ease: "easeOut",
+              }}
               className="w-full"
             >
               {activeTab === "dashboard" && (
