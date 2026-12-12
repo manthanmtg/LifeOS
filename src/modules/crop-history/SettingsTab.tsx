@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2, Edit3, Save, X, RefreshCw } from "lucide-react";
+import {
+  ChevronDown,
+  Plus,
+  Trash2,
+  Edit3,
+  Save,
+  X,
+  RefreshCw,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Toast, { ToastType } from "@/components/ui/Toast";
@@ -31,6 +39,8 @@ export function SettingsTab({
   updateSettings: (s: Partial<Settings>) => Promise<boolean>;
   saving: boolean;
 }) {
+  const [areasExpanded, setAreasExpanded] = useState(false);
+  const [expandedCrops, setExpandedCrops] = useState<string[]>([]);
   const [isEditingArea, setIsEditingArea] = useState(false);
   const [areaName, setAreaName] = useState("");
   const [areaId, setAreaId] = useState("");
@@ -238,31 +248,37 @@ export function SettingsTab({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-3 max-lg:[&_input]:min-h-11 max-lg:[&_input]:text-base max-lg:[&_select]:min-h-11 max-lg:[&_select]:text-base lg:space-y-6">
       {/* AREAS SECTION */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-sm">
-        <div className="flex justify-between items-center mb-2">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm lg:p-6">
+        <div className="mb-2 flex items-start justify-between gap-3 lg:items-center">
           <div>
             <h2 className="text-lg font-medium text-zinc-200">Areas</h2>
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="mt-0.5 hidden text-xs text-zinc-500 lg:block">
               Locations or plots where your crops grow. Data is tracked
               separately per area.
             </p>
           </div>
           <button
             onClick={() => setIsEditingArea(true)}
-            className="text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded-lg flex items-center gap-2 transition-colors"
+            className="text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded-lg flex items-center gap-2 transition-colors max-lg:min-h-11 max-lg:shrink-0"
           >
             <Plus className="w-3.5 h-3.5" /> Add Area
           </button>
         </div>
 
         {isEditingArea && (
-          <div className="my-4 bg-zinc-950 p-4 rounded-xl border border-zinc-800 flex items-end gap-3">
-            <div className="flex-1 space-y-1.5">
-              <label className="text-xs text-zinc-500">Area Name</label>
+          <div className="my-4 bg-zinc-950 p-4 rounded-xl border border-zinc-800 grid grid-cols-[1fr_auto] items-end gap-2 lg:flex lg:gap-3">
+            <div className="col-span-2 min-w-0 flex-1 space-y-1.5">
+              <label
+                htmlFor="crop-history-area-name"
+                className="text-xs text-zinc-500"
+              >
+                Area Name
+              </label>
               <input
                 autoFocus
+                id="crop-history-area-name"
                 value={areaName}
                 onChange={(e) => {
                   const newName = e.target.value;
@@ -275,11 +291,15 @@ export function SettingsTab({
                 className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100"
               />
             </div>
-            <div className="flex-1 space-y-1.5">
-              <label className="text-xs text-zinc-500">
+            <div className="col-span-2 min-w-0 flex-1 space-y-1.5">
+              <label
+                htmlFor="crop-history-area-id"
+                className="text-xs text-zinc-500"
+              >
                 Unique ID (auto-generated)
               </label>
               <input
+                id="crop-history-area-id"
                 value={areaId}
                 onChange={(e) =>
                   setAreaId(
@@ -292,7 +312,7 @@ export function SettingsTab({
             </div>
             <button
               onClick={handleAddArea}
-              className="bg-success-muted hover:bg-success text-zinc-50 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+              className="bg-success-muted hover:bg-success text-zinc-50 px-4 py-2 rounded-lg text-sm font-medium transition-colors max-lg:min-h-11"
             >
               Save
             </button>
@@ -302,28 +322,52 @@ export function SettingsTab({
                 setAreaName("");
                 setAreaId("");
               }}
-              className="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 p-2 rounded-lg"
+              aria-label="Cancel adding area"
+              className="rounded-lg bg-zinc-800 p-2 text-zinc-300 hover:bg-zinc-700 max-lg:min-h-11 max-lg:min-w-11"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         )}
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-4">
+        {settings.sources?.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={areasExpanded}
+            aria-controls="crop-history-areas"
+            className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800 text-left text-sm font-medium text-zinc-300 lg:hidden"
+            onClick={() => setAreasExpanded(!areasExpanded)}
+          >
+            {settings.sources.length}{" "}
+            {settings.sources.length === 1 ? "area" : "areas"}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn("size-4", areasExpanded && "rotate-180")}
+            />
+          </button>
+        )}
+        <div
+          id="crop-history-areas"
+          className={cn(
+            "mt-2 grid-cols-1 gap-2 sm:grid-cols-2 lg:mt-4 lg:grid lg:grid-cols-4 lg:gap-3",
+            areasExpanded || !settings.sources?.length ? "grid" : "hidden",
+          )}
+        >
           {(settings.sources || []).map((src: AreaDef) => (
             <div
               key={src.id}
-              className="bg-zinc-800/50 border border-zinc-700 rounded-lg p-3 flex justify-between items-center group"
+              className="bg-zinc-800/50 border border-zinc-700 rounded-lg px-3 py-1.5 flex justify-between items-center gap-2 group lg:p-3"
             >
-              <div>
+              <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                 <div className="text-sm text-zinc-200 font-medium">
                   {src.name}
                 </div>
                 <div className="text-xs text-zinc-500 font-mono">{src.id}</div>
               </div>
               <button
+                aria-label={`Delete ${src.name}`}
                 onClick={() => handleDeleteArea(src.id)}
-                className="text-zinc-500 hover:text-danger p-1.5 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+                className="text-zinc-500 hover:text-danger grid shrink-0 place-items-center p-1.5 rounded-md lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity max-lg:min-h-11 max-lg:min-w-11"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -338,8 +382,8 @@ export function SettingsTab({
       </div>
 
       {/* CROPS SECTION */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-sm">
-        <div className="flex justify-between items-center mb-6">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm lg:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
           <div>
             <h2 className="text-lg font-medium text-zinc-200">
               Crop Configurations
@@ -364,33 +408,39 @@ export function SettingsTab({
               resetNewFields();
               setIsEditingCrop(true);
             }}
-            className="text-xs bg-success-muted hover:bg-success text-zinc-50 px-3 py-1.5 rounded-lg flex items-center gap-2 transition-colors"
+            className="text-xs bg-success-muted hover:bg-success text-zinc-50 px-3 py-1.5 rounded-lg flex items-center gap-2 transition-colors max-lg:min-h-11 max-lg:shrink-0"
           >
             <Plus className="w-3.5 h-3.5" /> Create New Crop Type
           </button>
         </div>
 
         {isEditingCrop && (
-          <div className="mb-6 bg-zinc-950 border border-zinc-800 rounded-xl p-5 animate-fade-in-down">
+          <div className="mb-6 bg-zinc-950 border border-zinc-800 min-w-0 rounded-xl p-3 lg:p-5 lg:animate-fade-in-down">
             <div className="flex justify-between items-center mb-5">
               <h3 className="text-zinc-100 font-semibold text-lg">
                 {cropForm.id ? "Edit Crop Type" : "New Crop Type"}
               </h3>
               <button
                 onClick={() => setIsEditingCrop(false)}
-                className="text-zinc-500 hover:text-zinc-300"
+                aria-label="Close crop editor"
+                className="grid place-items-center rounded-lg text-zinc-500 hover:text-zinc-300 max-lg:min-h-11 max-lg:min-w-11"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Basic Info */}
-            <div className="grid grid-cols-2 gap-4 mb-6">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 mb-6">
               <div>
-                <label className="text-xs text-zinc-500 block mb-1">
+                <label
+                  htmlFor="crop-history-crop-name"
+                  className="text-xs text-zinc-500 block mb-1"
+                >
                   Crop Name
                 </label>
                 <input
+                  id="crop-history-crop-name"
+                  autoFocus
                   value={cropForm.name}
                   onChange={(e) => {
                     const nextName = e.target.value;
@@ -416,10 +466,14 @@ export function SettingsTab({
                 />
               </div>
               <div>
-                <label className="text-xs text-zinc-500 block mb-1">
+                <label
+                  htmlFor="crop-history-schedule"
+                  className="text-xs text-zinc-500 block mb-1"
+                >
                   Schedule Type
                 </label>
                 <select
+                  id="crop-history-schedule"
                   value={cropForm.scheduleType}
                   onChange={(e) =>
                     setCropForm({
@@ -441,7 +495,7 @@ export function SettingsTab({
                   <option value="custom">Custom</option>
                 </select>
               </div>
-              <div className="col-span-2">
+              <div className="lg:col-span-2">
                 <label className="text-xs text-zinc-500 block mb-1">
                   Crop ID{" "}
                   <span className="text-zinc-600">
@@ -468,7 +522,7 @@ export function SettingsTab({
             <div className="space-y-6 border-t border-zinc-800 pt-5">
               {/* Step 1: Per-Area Fields */}
               <div>
-                <div className="flex items-baseline gap-2 mb-1">
+                <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <label className="text-sm text-zinc-300 font-medium">
                     Step 1: Per-Area Fields
                   </label>
@@ -556,7 +610,7 @@ export function SettingsTab({
 
               {/* Step 2: Period-Level Fields */}
               <div>
-                <div className="flex items-baseline gap-2 mb-1">
+                <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <label className="text-sm text-zinc-300 font-medium">
                     Step 2: Period-Level Fields
                   </label>
@@ -614,7 +668,7 @@ export function SettingsTab({
 
               {/* Step 3: Constants */}
               <div>
-                <div className="flex items-baseline gap-2 mb-1">
+                <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <label className="text-sm text-zinc-300 font-medium">
                     Step 3: Constants
                   </label>
@@ -650,7 +704,7 @@ export function SettingsTab({
                     ),
                   )}
                 </div>
-                <div className="flex gap-2 items-end">
+                <div className="grid grid-cols-2 gap-2 items-end lg:flex">
                   <div className="flex-1">
                     <input
                       value={newConstName}
@@ -687,7 +741,7 @@ export function SettingsTab({
                       placeholder="CONSTANT_NAME (e.g. BAG_SIZE)"
                     />
                   </div>
-                  <div className="w-28">
+                  <div className="min-w-0 lg:w-28">
                     <input
                       type="number"
                       value={newConstValue}
@@ -736,7 +790,7 @@ export function SettingsTab({
                         setNewConstValue("");
                       }
                     }}
-                    className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-4 py-2 rounded-lg text-sm transition-colors shrink-0"
+                    className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-4 py-2 rounded-lg text-sm transition-colors shrink-0 max-lg:min-h-11"
                   >
                     Add
                   </button>
@@ -745,7 +799,7 @@ export function SettingsTab({
 
               {/* Step 4: Calculated Fields */}
               <div>
-                <div className="flex items-baseline gap-2 mb-1">
+                <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <label className="text-sm text-zinc-300 font-medium">
                     Step 4: Calculated Fields
                   </label>
@@ -784,7 +838,7 @@ export function SettingsTab({
                               </span>
                             )}
                             <span className="text-zinc-600">=</span>
-                            <code className="text-xs text-zinc-400 font-mono bg-zinc-950/20 px-2 py-0.5 rounded">
+                            <code className="text-xs text-zinc-400 font-mono [overflow-wrap:anywhere] bg-zinc-950/20 px-2 py-0.5 rounded">
                               {f.formula}
                             </code>
                             <span
@@ -801,6 +855,7 @@ export function SettingsTab({
                             </span>
                           </div>
                           <button
+                            aria-label={`Remove ${f.name}`}
                             onClick={() =>
                               setCropForm({
                                 ...cropForm,
@@ -810,7 +865,7 @@ export function SettingsTab({
                                   ),
                               })
                             }
-                            className="text-zinc-600 hover:text-danger transition-colors opacity-0 group-hover:opacity-100"
+                            className="grid shrink-0 place-items-center rounded-lg text-zinc-500 hover:text-danger transition-colors lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-lg:min-h-11 max-lg:min-w-11"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -821,9 +876,9 @@ export function SettingsTab({
                 )}
 
                 {/* New calculated field form */}
-                <div className="bg-zinc-900 border border-zinc-700 border-dashed rounded-xl p-4 space-y-3">
-                  <div className="grid grid-cols-[1fr_auto_auto] gap-3">
-                    <div>
+                <div className="space-y-3 rounded-xl border border-dashed border-zinc-700 bg-zinc-900 p-3 lg:p-4">
+                  <div className="grid grid-cols-2 gap-2 lg:grid-cols-[1fr_auto_auto] lg:gap-3">
+                    <div className="col-span-2 min-w-0 lg:col-span-1">
                       <label className="text-xs text-zinc-500 mb-1 block">
                         Field Name
                       </label>
@@ -848,7 +903,7 @@ export function SettingsTab({
                               | "percentage",
                           )
                         }
-                        className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 h-[38px]"
+                        className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 h-[38px] max-lg:w-full"
                       >
                         <option value="number">Number</option>
                         <option value="currency">Currency (₹)</option>
@@ -862,7 +917,7 @@ export function SettingsTab({
                       <input
                         value={newCalcUnit}
                         onChange={(e) => setNewCalcUnit(e.target.value)}
-                        className="w-20 bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100 placeholder-zinc-600"
+                        className="w-full bg-zinc-950 lg:w-20 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100 placeholder-zinc-600"
                         placeholder="kg, %"
                       />
                     </div>
@@ -893,7 +948,7 @@ export function SettingsTab({
               {(cropForm.sourceFields.length > 0 ||
                 cropForm.calculatedFields.length > 0) && (
                 <div>
-                  <div className="flex items-baseline gap-2 mb-1">
+                  <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <label className="text-sm text-zinc-300 font-medium">
                       Step 5: Analytics Tags
                     </label>
@@ -905,7 +960,7 @@ export function SettingsTab({
                     Select the primary yield field and revenue field so KPIs and
                     charts display correctly.
                   </p>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
                     <div>
                       <label className="text-xs text-zinc-500 mb-1 block">
                         Primary Yield (per-area field)
@@ -964,17 +1019,17 @@ export function SettingsTab({
               )}
             </div>
 
-            <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-zinc-800">
+            <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-zinc-800 bg-zinc-950 py-3 lg:gap-3 lg:pb-0 lg:pt-4">
               <button
                 onClick={() => setIsEditingCrop(false)}
-                className="px-5 py-2.5 rounded-lg text-sm text-zinc-400 hover:bg-zinc-800 transition-colors"
+                className="min-h-11 lg:min-h-0 px-4 lg:px-5 py-2.5 rounded-lg text-sm text-zinc-400 hover:bg-zinc-800 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveCrop}
                 disabled={!cropForm.name.trim()}
-                className="bg-success-muted hover:bg-success disabled:opacity-40 text-zinc-50 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                className="max-lg:min-h-11 bg-success-muted hover:bg-success disabled:opacity-40 text-zinc-50 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
               >
                 <Save className="w-4 h-4" /> Save Crop Type
               </button>
@@ -987,10 +1042,10 @@ export function SettingsTab({
           {(settings.crops || []).map((crop: CropConfig) => (
             <div
               key={crop.id}
-              className="bg-zinc-950 border border-zinc-800 rounded-xl p-5"
+              className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 p-3 lg:p-5"
             >
-              <div className="flex justify-between items-start mb-4">
-                <div>
+              <div className="flex items-start justify-between gap-2 lg:mb-4">
+                <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                   <h3 className="text-zinc-100 font-semibold text-lg">
                     {crop.name}
                   </h3>
@@ -1003,24 +1058,51 @@ export function SettingsTab({
                     </span>
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex shrink-0 gap-1 lg:gap-2">
                   <button
                     onClick={() => handleEditCrop(crop)}
                     aria-label={`Edit ${crop.name}`}
-                    className="p-2 text-zinc-400 hover:bg-zinc-800 rounded-lg hover:text-zinc-200"
+                    className="grid place-items-center rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 max-lg:min-h-11 max-lg:min-w-11"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
                   <button
+                    aria-label={`Delete ${crop.name}`}
                     onClick={() => handleDeleteCrop(crop.id)}
-                    className="p-2 text-zinc-400 hover:bg-zinc-800 rounded-lg hover:text-danger"
+                    className="grid place-items-center rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-danger max-lg:min-h-11 max-lg:min-w-11"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pt-4 border-t border-zinc-800">
+              <button
+                type="button"
+                aria-expanded={expandedCrops.includes(crop.id)}
+                onClick={() =>
+                  setExpandedCrops((current) =>
+                    current.includes(crop.id)
+                      ? current.filter((id) => id !== crop.id)
+                      : [...current, crop.id],
+                  )
+                }
+                className="mt-2 flex min-h-11 w-full items-center justify-between gap-2 border-t border-zinc-800 text-left text-sm font-medium text-zinc-300 lg:hidden"
+              >
+                Fields and formulas
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4",
+                    expandedCrops.includes(crop.id) && "rotate-180",
+                  )}
+                />
+              </button>
+              <div
+                className={cn(
+                  "grid-cols-1 gap-4 border-t border-zinc-800 pt-4 sm:grid-cols-2 lg:grid lg:grid-cols-4 lg:gap-6",
+                  expandedCrops.includes(crop.id) ? "grid" : "hidden",
+                )}
+              >
                 <div>
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-2">
                     Per-Area Fields
@@ -1126,7 +1208,7 @@ export function SettingsTab({
                             {f.format}
                           </span>
                         </div>
-                        <code className="text-xs text-accent/40 mt-1.5 block font-mono bg-zinc-950/20 p-1.5 rounded">
+                        <code className="text-xs text-accent/40 mt-1.5 block font-mono [overflow-wrap:anywhere] bg-zinc-950/20 p-1.5 rounded">
                           {f.formula}
                         </code>
                       </div>

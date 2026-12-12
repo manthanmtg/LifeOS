@@ -20,6 +20,7 @@ import {
   Lock,
   LockOpen,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { Reorder } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { evaluateAllCalculatedFields } from "./FormulaEngine";
@@ -28,6 +29,14 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Toast, { ToastType } from "@/components/ui/Toast";
 import { CropDownloadMenu } from "./components/CropDownloadMenu";
 import { CropDownloadDialog } from "./components/CropDownloadDialog";
+import { MobileSpreadsheet } from "./components/MobileSpreadsheet";
+import {
+  emptyPeriod,
+  formatCalcValue,
+  formatNum,
+  withSourceValue,
+  type PeriodData,
+} from "./lib/period-data";
 import type { CropExportFormat } from "./lib/export-data";
 
 import type {
@@ -49,13 +58,6 @@ interface CropRecord {
   };
 }
 
-interface PeriodData {
-  _id?: string;
-  source_data: Record<string, Record<string, number | string>>;
-  summary_data: Record<string, number | string>;
-  notes?: string;
-}
-
 type LocalData = Record<string, PeriodData>;
 
 interface SpreadsheetTabProps {
@@ -68,19 +70,15 @@ interface SpreadsheetTabProps {
   onReorderPeriods: (newOrder: string[]) => void;
   onRefresh: () => Promise<CropRecord[]>;
   exportBlockedReason?: string | null;
+  openSettings?: () => void;
+  recordsError?: string | null;
+  orderSaving?: boolean;
+  mobile?: {
+    period: string | null;
+    openPeriod: (period: string) => void;
+    closePeriod: () => void;
+  };
 }
-
-const formatINR = (val: number) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(val);
-
-const formatNum = (val: number, decimals = 1) =>
-  new Intl.NumberFormat("en-IN", { maximumFractionDigits: decimals }).format(
-    val,
-  );
 
 function YoYBadge({
   current,
@@ -111,16 +109,6 @@ function YoYBadge({
   );
 }
 
-function formatCalcValue(val: number, format?: string, unit?: string): string {
-  let str = "";
-  if (format === "currency") str = formatINR(val);
-  else if (format === "percentage") str = `${formatNum(val, 1)}%`;
-  else str = formatNum(val, 1);
-  if (unit && format !== "currency" && format !== "percentage")
-    str += ` ${unit}`;
-  return str;
-}
-
 export function SpreadsheetTab({
   activeCrop,
   crops,
@@ -131,6 +119,10 @@ export function SpreadsheetTab({
   onReorderPeriods,
   onRefresh,
   exportBlockedReason = null,
+  openSettings,
+  recordsError,
+  orderSaving,
+  mobile,
 }: SpreadsheetTabProps) {
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [localData, setLocalData] = useState<LocalData>({});
@@ -233,13 +225,15 @@ export function SpreadsheetTab({
     setLocalData(newData);
   }, [records]);
 
+  const mobileLayout = Boolean(mobile);
+
   // Scroll to right by default when periods or active crop changes
   useEffect(() => {
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollLeft =
         scrollContainerRef.current.scrollWidth;
     }
-  }, [schedulePeriods, activeCrop]);
+  }, [schedulePeriods, activeCrop, mobileLayout]);
 
   const areaIds = useMemo(
     () => (areas || []).map((a: AreaDef) => a.id),
@@ -248,7 +242,7 @@ export function SpreadsheetTab({
 
   if (!crops?.length) {
     return (
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center py-12 shadow-sm">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center py-8 shadow-sm lg:py-12">
         <AlertTriangle className="w-10 h-10 text-warning mx-auto mb-3 opacity-80" />
         <h3 className="text-lg font-medium text-zinc-200">
           No Crop Types Found
@@ -256,6 +250,15 @@ export function SpreadsheetTab({
         <p className="text-zinc-500 mt-1">
           Please configure your crops and areas in the Crop Settings tab first.
         </p>
+        {openSettings && (
+          <button
+            type="button"
+            onClick={openSettings}
+            className="mt-4 min-h-11 rounded-xl bg-success/15 px-4 text-sm font-semibold text-success lg:hidden"
+          >
+            Open Settings
+          </button>
+        )}
       </div>
     );
   }
@@ -331,29 +334,15 @@ export function SpreadsheetTab({
     value: string,
   ) => {
     setHasUnsavedChanges(true);
-    setLocalData((prev: LocalData) => {
-      const periodData = prev[period] || {
-        source_data: {},
-        summary_data: {},
-        notes: "",
-      };
-      const areaData = { ...periodData.source_data[areaId] };
-      if (value === "" && usesAverage(field)) {
-        delete areaData[field.id];
-      } else {
-        areaData[field.id] = value === "" ? "" : Number(value);
-      }
-      return {
-        ...prev,
-        [period]: {
-          ...periodData,
-          source_data: {
-            ...periodData.source_data,
-            [areaId]: areaData,
-          },
-        },
-      };
-    });
+    setLocalData((prev) => ({
+      ...prev,
+      [period]: withSourceValue(
+        prev[period] ?? emptyPeriod(),
+        areaId,
+        field,
+        value,
+      ),
+    }));
   };
 
   const handleSummaryChange = (
@@ -393,16 +382,12 @@ export function SpreadsheetTab({
     });
   };
 
-  const handleSavePeriod = async (period: string) => {
-    if (lockedPeriods.has(period)) return;
+  const handleSavePeriod = async (period: string, draft?: PeriodData) => {
+    if (lockedPeriods.has(period)) return false;
     setSavingPeriod(period);
     setIsSaving(true);
     try {
-      const periodData = localData[period] || {
-        source_data: {},
-        summary_data: {},
-        notes: "",
-      };
+      const periodData = draft ?? localData[period] ?? emptyPeriod();
       const payload = {
         crop_id: activeCrop.id,
         schedule_period: period,
@@ -426,12 +411,14 @@ export function SpreadsheetTab({
       await onRefresh();
       setHasUnsavedChanges(false);
       showToast(`Saved ${period} successfully`);
+      return true;
     } catch (e) {
       console.error("Save failed", e);
       showToast(
         e instanceof Error ? e.message : "Failed to save records.",
         "error",
       );
+      return false;
     } finally {
       setIsSaving(false);
       setSavingPeriod(null);
@@ -464,7 +451,7 @@ export function SpreadsheetTab({
     setShowAddPeriod(false);
   };
 
-  const handleDeletePeriod = (period: string) => {
+  const handleDeletePeriod = (period: string, onDeleted?: () => void) => {
     if (lockedPeriods.has(period)) return;
     setConfirmState({
       isOpen: true,
@@ -473,6 +460,7 @@ export function SpreadsheetTab({
       onConfirm: async () => {
         const periodData = localData[period];
         if (periodData?._id) {
+          setIsSaving(true);
           try {
             const res = await fetch(`/api/content/${periodData._id}`, {
               method: "DELETE",
@@ -488,6 +476,8 @@ export function SpreadsheetTab({
               "error",
             );
             return;
+          } finally {
+            setIsSaving(false);
           }
         }
         setLocalPeriods((prev) => prev.filter((p) => p !== period));
@@ -496,14 +486,14 @@ export function SpreadsheetTab({
           delete next[period];
           return next;
         });
+        onDeleted?.();
       },
       variant: "danger",
     });
   };
 
   // Build formula context for a period
-  const getFormulaContext = (period: string): FormulaContext => {
-    const periodData = localData[period];
+  const getFormulaContext = (periodData?: PeriodData): FormulaContext => {
     if (!periodData)
       return {
         areaValues: {},
@@ -545,10 +535,12 @@ export function SpreadsheetTab({
   };
 
   // Evaluate all calculated fields for a period
-  const getCalcResults = (period: string): Record<string, number> => {
-    const ctx = getFormulaContext(period);
-    return evaluateAllCalculatedFields(activeCrop.calculatedFields, ctx);
-  };
+  const calculate = (data?: PeriodData) =>
+    evaluateAllCalculatedFields(
+      activeCrop.calculatedFields,
+      getFormulaContext(data),
+    );
+  const getCalcResults = (period: string) => calculate(localData[period]);
 
   const getSourceFieldAggregate = (period: string, field: SourceFieldDef) => {
     const result = aggregateSourceValues(
@@ -559,10 +551,49 @@ export function SpreadsheetTab({
     return usesAverage(field) ? result.value : (result.value ?? 0);
   };
 
-  return (
-    <div className="space-y-6">
+  const downloadMenu = (hasDrafts = false) => {
+    const disabledReason =
+      exportBlockedReason ||
+      (hasDrafts || hasUnsavedChanges
+        ? "Save your changes before downloading."
+        : isSaving
+          ? "Wait for saving to finish before downloading."
+          : !externalPeriods.length
+            ? "There are no saved periods to download."
+            : null);
+    return (
+      <CropDownloadMenu
+        disabled={Boolean(disabledReason)}
+        disabledReason={disabledReason}
+        onChoose={setExportFormat}
+      />
+    );
+  };
+
+  const confirmation = (
+    <ConfirmDialog
+      isOpen={confirmState.isOpen}
+      title={confirmState.title}
+      description={confirmState.description}
+      confirmLabel={confirmState.confirmLabel}
+      onConfirm={confirmState.onConfirm}
+      onClose={() => setConfirmState({ ...confirmState, isOpen: false })}
+      variant={confirmState.variant}
+    />
+  );
+  const toast = (
+    <Toast
+      message={toastState.message}
+      type={toastState.type}
+      isVisible={toastState.isVisible}
+      onClose={() => setToastState({ ...toastState, isVisible: false })}
+    />
+  );
+
+  const desktopSpreadsheet = !mobile && (
+    <>
       {/* Crop Selector */}
-      <div className="flex gap-2 mb-4 bg-zinc-900 p-2 rounded-2xl border border-zinc-800 shadow-sm overflow-x-auto hide-scrollbar">
+      <div className="hidden lg:flex gap-2 mb-4 bg-zinc-900 p-2 rounded-2xl border border-zinc-800 shadow-sm overflow-x-auto hide-scrollbar">
         {crops.map((c: CropConfig) => (
           <button
             key={c.id}
@@ -580,7 +611,7 @@ export function SpreadsheetTab({
       </div>
 
       {/* Spreadsheet */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-sm overflow-hidden flex flex-col relative w-full">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-sm overflow-hidden hidden lg:flex flex-col relative w-full">
         {/* Header */}
         <div className="p-3 md:p-5 flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-zinc-950/50 border-b border-zinc-800">
           <div className="flex items-center gap-3 min-w-0">
@@ -633,25 +664,7 @@ export function SpreadsheetTab({
                 Retry loading period locks
               </button>
             )}
-            <CropDownloadMenu
-              disabled={Boolean(
-                exportBlockedReason ||
-                hasUnsavedChanges ||
-                isSaving ||
-                !externalPeriods.length,
-              )}
-              disabledReason={
-                exportBlockedReason ||
-                (hasUnsavedChanges
-                  ? "Save your changes before downloading."
-                  : isSaving
-                    ? "Wait for saving to finish before downloading."
-                    : !externalPeriods.length
-                      ? "There are no saved periods to download."
-                      : null)
-              }
-              onChoose={setExportFormat}
-            />
+            {downloadMenu()}
 
             {mode === "edit" && (
               <>
@@ -788,6 +801,7 @@ export function SpreadsheetTab({
                             )}
                           </button>
                           <button
+                            disabled={isSaving}
                             onClick={() => handleDeletePeriod(period)}
                             className="text-zinc-600 hover:text-danger p-1"
                             title="Delete period"
@@ -1155,23 +1169,55 @@ export function SpreadsheetTab({
           </table>
         </div>
       </div>
+    </>
+  );
 
-      <ConfirmDialog
-        isOpen={confirmState.isOpen}
-        title={confirmState.title}
-        description={confirmState.description}
-        confirmLabel={confirmState.confirmLabel}
-        onConfirm={confirmState.onConfirm}
-        onClose={() => setConfirmState({ ...confirmState, isOpen: false })}
-        variant={confirmState.variant}
-      />
-
-      <Toast
-        message={toastState.message}
-        type={toastState.type}
-        isVisible={toastState.isVisible}
-        onClose={() => setToastState({ ...toastState, isVisible: false })}
-      />
+  return (
+    <div className="min-w-0 space-y-4 lg:space-y-6">
+      {mobile && (
+        <MobileSpreadsheet
+          key={activeCrop.id}
+          crop={activeCrop}
+          crops={crops}
+          areas={areas}
+          periods={schedulePeriods}
+          data={localData}
+          lockedPeriods={lockedPeriods}
+          lockStatus={
+            lockStatusReady ? "ready" : lockStatusFailed ? "error" : "loading"
+          }
+          changingLock={changingLock}
+          saving={isSaving}
+          recordsError={recordsError}
+          orderSaving={orderSaving}
+          selectCrop={setActiveCropId}
+          navigation={mobile}
+          calculate={calculate}
+          onSave={handleSavePeriod}
+          onDelete={handleDeletePeriod}
+          onLock={handlePeriodLock}
+          onRetryLocks={() => setLockRefresh((value) => value + 1)}
+          onReorder={onReorderPeriods}
+          renderDownload={downloadMenu}
+        />
+      )}
+      {desktopSpreadsheet}
+      {mobile ? (
+        createPortal(
+          <>
+            {confirmation}
+            <div className="relative z-[95] [&>div]:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
+              {toast}
+            </div>
+          </>,
+          document.body,
+        )
+      ) : (
+        <>
+          {confirmation}
+          {toast}
+        </>
+      )}
       <CropDownloadDialog
         open={exportFormat !== null}
         format={exportFormat}

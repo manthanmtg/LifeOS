@@ -1,6 +1,7 @@
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import CropHistoryAdminView from "../AdminView";
+import { navigationState } from "@/test/mocks/navigation";
 import { _resetSystemCache } from "@/hooks/useModuleSettings";
 
 vi.mock("../SpreadsheetTab", () => ({
@@ -47,6 +48,7 @@ describe("CropHistoryAdminView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     _resetSystemCache();
+    window.history.replaceState(null, "", "/admin/crop-history?source=preview");
     global.fetch = vi.fn().mockImplementation((url) => {
       if (url === "/api/system") {
         return Promise.resolve({
@@ -117,13 +119,25 @@ describe("CropHistoryAdminView", () => {
         } as Response;
       return { ok: true, json: async () => ({ data: [] }) } as Response;
     });
-    render(<CropHistoryAdminView />);
+    const { rerender } = render(<CropHistoryAdminView />);
+    const syncUrl = () => {
+      navigationState.searchParams = new URLSearchParams(
+        window.location.search,
+      );
+      rerender(<CropHistoryAdminView />);
+    };
     fireEvent.click(await screen.findByRole("button", { name: "Coffee" }));
+    syncUrl();
     fireEvent.click(screen.getByRole("tab", { name: "Analytics" }));
+    syncUrl();
+    expect(navigationState.searchParams.get("source")).toBe("preview");
+    expect(navigationState.searchParams.get("tab")).toBe("analytics");
     const selector = await screen.findByRole("combobox", { name: "Crop" });
     expect((selector as HTMLSelectElement).value).toBe("b");
     fireEvent.change(selector, { target: { value: "a" } });
+    syncUrl();
     fireEvent.click(screen.getByRole("tab", { name: "Spreadsheet" }));
+    syncUrl();
     expect(await screen.findByText(/Areca Records/)).toBeDefined();
   });
 });

@@ -52,7 +52,7 @@ type Props = {
 const panel =
   "min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 shadow-sm md:p-6";
 const control =
-  "min-h-11 max-w-full cursor-pointer rounded-xl border border-zinc-700 bg-zinc-950/70 px-3.5 text-sm font-semibold text-zinc-100 shadow-sm transition-colors hover:border-accent/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "min-h-11 min-w-0 max-w-full cursor-pointer rounded-xl border border-zinc-700 bg-zinc-950/70 px-2.5 text-base max-lg:w-full lg:px-3.5 lg:text-sm font-semibold text-zinc-100 shadow-sm transition-colors hover:border-accent/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const button =
   "min-h-11 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-950/40 px-3.5 text-sm font-semibold text-zinc-200 transition-colors hover:border-accent/50 hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -273,8 +273,11 @@ function Workspace({
   const topValue = top[0]?.current?.value;
   const ties = top.filter((a) => a.current?.value === topValue);
   return (
-    <div className="space-y-5" style={{ containerType: "inline-size" }}>
-      <div className="relative overflow-hidden rounded-2xl border border-accent/20 bg-gradient-to-r from-accent/15 via-zinc-900 to-zinc-900 px-5 py-5 sm:px-6">
+    <div
+      className="space-y-3 lg:space-y-5"
+      style={{ containerType: "inline-size" }}
+    >
+      <div className="relative overflow-hidden rounded-2xl border border-accent/20 bg-gradient-to-r from-accent/15 via-zinc-900 to-zinc-900 px-4 py-3 lg:px-6 lg:py-5">
         <div className="pointer-events-none absolute -right-8 -top-14 size-44 rounded-full bg-accent/10 blur-3xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -282,22 +285,22 @@ function Workspace({
               <Sprout className="size-4 text-accent" aria-hidden="true" /> Crop
               insights
             </p>
-            <h2 className="mt-1.5 break-words text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
+            <h2 className="mt-1.5 break-words text-xl font-semibold tracking-tight text-zinc-50 [overflow-wrap:anywhere] lg:text-3xl">
               {crop.name} <span className="font-normal text-zinc-400">/</span>{" "}
               {selected?.label}
             </h2>
-            <p className="mt-1 text-sm text-zinc-300">
+            <p className="mt-1 hidden text-sm text-zinc-300 lg:block">
               A closer look at your recorded season.
             </p>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-accent/25 bg-zinc-950/50 px-3 py-2 text-xs font-semibold text-zinc-200">
+          <div className="hidden items-center gap-2 rounded-full border border-accent/25 lg:flex bg-zinc-950/50 px-3 py-2 text-xs font-semibold text-zinc-200">
             <CalendarDays className="size-4 text-accent" aria-hidden="true" />{" "}
             {model.periods.length} saved{" "}
             {model.periods.length === 1 ? "period" : "periods"}
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 sm:p-4">
+      <div className="grid grid-cols-2 items-end gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 lg:flex lg:flex-wrap lg:gap-3 lg:p-4">
         <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-zinc-300">
           Crop
           <select
@@ -408,7 +411,7 @@ function Workspace({
       )}
       <section
         aria-label="Period summary"
-        className="grid gap-4 md:grid-cols-3"
+        className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-4"
       >
         {primary && (
           <Summary
@@ -431,7 +434,7 @@ function Workspace({
           />
         )}
         {primary && (
-          <div className="relative min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-success/10 via-zinc-900 to-zinc-900 p-5 shadow-sm sm:p-6">
+          <div className="relative min-w-0 overflow-hidden rounded-2xl border border-zinc-800 max-lg:col-span-2 bg-gradient-to-br from-success/10 via-zinc-900 to-zinc-900 p-3.5 shadow-sm lg:p-6">
             <span
               className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-success-muted via-success/60 to-transparent"
               aria-hidden="true"
@@ -449,7 +452,7 @@ function Workspace({
                 <MapPin className="size-5" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-5 break-words text-xl font-semibold tracking-tight text-zinc-50 [overflow-wrap:anywhere] sm:text-2xl">
+            <p className="mt-2 break-words text-xl font-semibold lg:mt-5 tracking-tight text-zinc-50 [overflow-wrap:anywhere] sm:text-2xl">
               {top.length
                 ? ties.length > 1
                   ? `${ties.length} areas tied`
@@ -470,7 +473,7 @@ function Workspace({
         <section className="min-w-0 rounded-2xl border border-accent/20 bg-gradient-to-br from-accent/10 via-zinc-900 to-zinc-900 p-4 shadow-sm md:p-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-accent/25 bg-accent/15 text-accent">
+              <span className="hidden size-10 shrink-0 place-items-center rounded-xl border border-accent/25 bg-accent/15 text-accent sm:grid">
                 <TrendingUp className="size-5" aria-hidden="true" />
               </span>
               <div>
@@ -656,16 +659,19 @@ function Workspace({
           </div>
         </div>
         <div
-          className="mt-4 overflow-x-auto"
+          className="mt-4 lg:overflow-x-auto"
           role="region"
           aria-label="Period comparison table"
           tabIndex={0}
         >
-          <table className="w-full min-w-[32rem] text-left text-sm">
+          <table
+            role="table"
+            className="w-full text-left text-sm max-lg:block lg:min-w-[32rem]"
+          >
             <caption className="sr-only">
               Metrics for selected and comparison periods
             </caption>
-            <thead className="border-b border-zinc-800 text-xs uppercase tracking-wide text-zinc-400">
+            <thead className="border-b border-zinc-800 text-xs uppercase tracking-wide text-zinc-400 max-lg:sr-only">
               <tr className="[&>th]:px-3 [&>th]:py-3">
                 <th scope="col">Metric</th>
                 <th scope="col">{selected?.label}</th>
@@ -677,7 +683,7 @@ function Workspace({
                 )}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className="max-lg:block">
               {(["source", "summary", "calculated"] as const).map((group) => (
                 <FragmentRows
                   key={group}
@@ -692,7 +698,9 @@ function Workspace({
         </div>
         {(selected?.notes || baseline?.notes) && (
           <details className="mt-4">
-            <summary className="cursor-pointer">Period notes</summary>
+            <summary className="min-h-11 cursor-pointer py-2">
+              Period notes
+            </summary>
             {[selected, baseline]
               .filter((p) => p?.notes)
               .map((p) => (
@@ -747,8 +755,8 @@ function Summary({
     <div
       className={
         variant === "yield"
-          ? "relative min-w-0 overflow-hidden rounded-2xl border border-accent/25 bg-gradient-to-br from-accent/20 via-accent/5 to-zinc-900 p-5 shadow-sm sm:p-6"
-          : "relative min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900 via-zinc-900 to-accent/10 p-5 shadow-sm sm:p-6"
+          ? "relative min-w-0 overflow-hidden rounded-2xl border border-accent/25 bg-gradient-to-br from-accent/20 via-accent/5 to-zinc-900 p-3.5 shadow-sm lg:p-6"
+          : "relative min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900 via-zinc-900 to-accent/10 p-3.5 shadow-sm lg:p-6"
       }
     >
       <span
@@ -766,11 +774,11 @@ function Summary({
           </p>
           <h2 className="mt-1 text-sm font-medium text-zinc-200">{title}</h2>
         </div>
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-accent/25 bg-accent/15 text-accent">
+        <span className="hidden size-10 shrink-0 place-items-center rounded-xl border border-accent/25 bg-accent/15 text-accent sm:grid">
           <Icon className="size-5" aria-hidden="true" />
         </span>
       </div>
-      <p className="mt-5 break-words text-3xl font-semibold tracking-tight tabular-nums text-zinc-50 [overflow-wrap:anywhere]">
+      <p className="mt-2 break-words text-xl lg:mt-5 lg:text-3xl font-semibold tracking-tight tabular-nums text-zinc-50 [overflow-wrap:anywhere]">
         {current?.value == null
           ? "Unavailable"
           : formatMetric(current.value, metric)}
@@ -785,7 +793,7 @@ function Summary({
         </p>
       )}
       {comparison && (
-        <p className="mt-2 text-sm leading-relaxed text-zinc-300">
+        <p className="mt-2 text-xs leading-relaxed text-zinc-300 [overflow-wrap:anywhere] lg:text-sm">
           {comparison}
         </p>
       )}
@@ -807,10 +815,11 @@ function FragmentRows({
   if (!metrics.length) return null;
   return (
     <>
-      <tr>
+      <tr role="row" className="max-lg:block">
         <th
+          role="columnheader"
           colSpan={baseline ? 4 : 2}
-          className="px-3 pb-2 pt-5 text-xs font-bold uppercase tracking-[0.12em] text-zinc-300"
+          className="px-3 pb-2 pt-5 max-lg:px-0 text-xs font-bold uppercase tracking-[0.12em] text-zinc-300"
         >
           {group === "source"
             ? "Per-area rollups"
@@ -822,21 +831,53 @@ function FragmentRows({
       {metrics.map((m) => (
         <tr
           key={m.key}
-          className="border-t border-zinc-800/70 transition-colors hover:bg-accent/5"
+          role="row"
+          className="border-t border-zinc-800/70 transition-colors hover:bg-accent/5 max-lg:mb-2 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 max-lg:rounded-xl max-lg:border max-lg:bg-zinc-950/50 max-lg:p-3"
         >
-          <th scope="row" className="px-3 py-3 font-medium text-zinc-100">
+          <th
+            scope="row"
+            role="rowheader"
+            className="px-3 py-3 font-medium text-zinc-100 [overflow-wrap:anywhere] max-lg:col-span-2 max-lg:p-0"
+          >
             {m.aggregation ? `${m.aggregation} ` : ""}
             {m.name}
           </th>
-          <td className="px-3 py-3 tabular-nums text-zinc-200">
+          <td
+            role="cell"
+            className="px-3 py-3 tabular-nums text-zinc-200 [overflow-wrap:anywhere] max-lg:p-0"
+          >
+            <span
+              aria-hidden="true"
+              className="block text-xs text-zinc-400 lg:hidden"
+            >
+              {selected?.label}
+            </span>
             {cellText(selected?.cells.get(m.key), m)}
           </td>
           {baseline && (
             <>
-              <td className="px-3 py-3 tabular-nums text-zinc-200">
+              <td
+                role="cell"
+                className="px-3 py-3 tabular-nums text-zinc-200 [overflow-wrap:anywhere] max-lg:p-0"
+              >
+                <span
+                  aria-hidden="true"
+                  className="block text-xs text-zinc-400 lg:hidden"
+                >
+                  {baseline.label}
+                </span>
                 {cellText(baseline.cells.get(m.key), m)}
               </td>
-              <td className="px-3 py-3 tabular-nums text-zinc-200">
+              <td
+                role="cell"
+                className="px-3 py-3 tabular-nums text-zinc-200 [overflow-wrap:anywhere] max-lg:p-0"
+              >
+                <span
+                  aria-hidden="true"
+                  className="block text-xs text-zinc-400 lg:hidden"
+                >
+                  Change
+                </span>
                 {deltaText(
                   selected?.cells.get(m.key),
                   baseline.cells.get(m.key),

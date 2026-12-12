@@ -91,7 +91,7 @@ export function CropDownloadDialog({
       aria-labelledby="crop-download-title"
       initialFocusRef={initialFocusRef}
     >
-      <div className="flex max-h-[calc(100dvh-2rem)] flex-col p-6">
+      <div className="flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col p-4 lg:p-6">
         <h2 id="crop-download-title" className="text-xl font-bold text-zinc-50">
           Download {crop.name} as {labels[format]}
         </h2>
@@ -99,90 +99,98 @@ export function CropDownloadDialog({
           Exports saved records, calculated values, and the current period
           order.
         </p>
-        {blockedReason ? (
-          <p
-            role="alert"
-            className="mt-4 rounded-lg bg-warning-muted/20 p-3 text-sm text-warning"
-          >
-            {blockedReason}
-          </p>
-        ) : (
-          <>
-            <fieldset disabled={preparing} className="mt-5">
-              <legend className="text-sm font-semibold text-zinc-200">
-                Periods
-              </legend>
-              <label className="mt-2 flex items-center gap-2 text-sm text-zinc-300">
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          {blockedReason ? (
+            <p
+              role="alert"
+              className="mt-4 rounded-lg bg-warning-muted/20 p-3 text-sm text-warning"
+            >
+              {blockedReason}
+            </p>
+          ) : (
+            <>
+              <fieldset disabled={preparing} className="mt-5">
+                <legend className="text-sm font-semibold text-zinc-200">
+                  Periods
+                </legend>
+                <label className="mt-2 flex min-h-11 items-center gap-2 text-sm text-zinc-300 lg:min-h-0">
+                  <input
+                    ref={initialFocusRef}
+                    type="radio"
+                    checked={!selecting}
+                    onChange={() => setSelecting(false)}
+                  />{" "}
+                  All periods ({periods.length})
+                </label>
+                <label className="mt-2 flex min-h-11 items-center gap-2 text-sm text-zinc-300 lg:min-h-0">
+                  <input
+                    type="radio"
+                    checked={selecting}
+                    onChange={() => setSelecting(true)}
+                  />{" "}
+                  Select periods
+                </label>
+                {selecting && (
+                  <div className="mt-3 space-y-1 lg:max-h-40 lg:overflow-y-auto rounded-lg border border-zinc-800 p-3">
+                    {periods.map((period) => (
+                      <label
+                        key={period}
+                        className="flex min-h-11 items-center gap-2 text-sm text-zinc-300 lg:min-h-0"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(period)}
+                          onChange={() =>
+                            setSelected((current) =>
+                              current.includes(period)
+                                ? current.filter((value) => value !== period)
+                                : [...current, period],
+                            )
+                          }
+                        />{" "}
+                        {period}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+              <label className="mt-4 flex min-h-11 items-center gap-2 text-sm text-zinc-300 lg:min-h-0">
                 <input
-                  ref={initialFocusRef}
-                  type="radio"
-                  checked={!selecting}
-                  onChange={() => setSelecting(false)}
+                  type="checkbox"
+                  checked={includeNotes}
+                  disabled={preparing}
+                  onChange={(event) => setIncludeNotes(event.target.checked)}
                 />{" "}
-                All periods ({periods.length})
+                Include notes
               </label>
-              <label className="mt-2 flex items-center gap-2 text-sm text-zinc-300">
-                <input
-                  type="radio"
-                  checked={selecting}
-                  onChange={() => setSelecting(true)}
-                />{" "}
-                Select periods
-              </label>
-              {selecting && (
-                <div className="mt-3 max-h-40 space-y-2 overflow-y-auto rounded-lg border border-zinc-800 p-3">
-                  {periods.map((period) => (
-                    <label
-                      key={period}
-                      className="flex items-center gap-2 text-sm text-zinc-300"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(period)}
-                        onChange={() =>
-                          setSelected((current) =>
-                            current.includes(period)
-                              ? current.filter((value) => value !== period)
-                              : [...current, period],
-                          )
-                        }
-                      />{" "}
-                      {period}
-                    </label>
-                  ))}
-                </div>
+              {selecting && !selected.length && (
+                <p className="mt-2 text-sm text-warning">
+                  Select at least one period.
+                </p>
               )}
-            </fieldset>
-            <label className="mt-4 flex items-center gap-2 text-sm text-zinc-300">
-              <input
-                type="checkbox"
-                checked={includeNotes}
-                disabled={preparing}
-                onChange={(event) => setIncludeNotes(event.target.checked)}
-              />{" "}
-              Include notes
-            </label>
-            {selecting && !selected.length && (
-              <p className="mt-2 text-sm text-warning">
-                Select at least one period.
-              </p>
-            )}
-            {error && (
-              <p role="alert" className="mt-3 text-sm text-danger">
-                {error}
-              </p>
-            )}
-          </>
-        )}
+              {error && (
+                <p role="alert" className="mt-3 text-sm text-danger">
+                  {error}
+                </p>
+              )}
+            </>
+          )}
+        </div>
         <div aria-live="polite" className="sr-only">
           {preparing ? "Preparing download" : ""}
         </div>
-        <div className="mt-6 flex justify-end gap-3">
-          <Button type="button" variant="ghost" onClick={onClose}>
+        <div className="mt-3 flex shrink-0 flex-wrap justify-end gap-2 border-t border-zinc-800 pt-3 lg:mt-6 lg:gap-3 lg:border-0 lg:pt-0">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onClose}
+            className="max-lg:min-h-11"
+          >
             Cancel
           </Button>
           <Button
             type="button"
+            className="max-lg:min-h-11"
             onClick={() => void startDownload()}
             disabled={
               Boolean(blockedReason) || preparing || !selectedPeriods.length

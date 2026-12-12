@@ -174,7 +174,7 @@ export function FormulaBuilder({
           <input
             value={formula}
             onChange={(e) => onFormulaChange(e.target.value)}
-            className="flex-1 bg-transparent text-sm text-zinc-100 font-mono outline-none placeholder-zinc-600"
+            className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 font-mono outline-none placeholder-zinc-600"
             placeholder="Pick a function below, or type your formula..."
           />
           {formula && (
@@ -289,7 +289,7 @@ export function FormulaBuilder({
       {/* Operators + variable chips — shown when formula has content (user is building) */}
       {formula && (
         <>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-zinc-600 uppercase tracking-wider font-medium mr-1">
               Operators
             </span>
@@ -299,7 +299,7 @@ export function FormulaBuilder({
                 type="button"
                 onClick={() => insertAtCursor(op.value)}
                 title={op.title}
-                className="w-8 h-8 flex items-center justify-center rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100 transition-colors text-sm font-mono font-medium"
+                className="size-11 lg:size-8 flex items-center justify-center rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-300 hover:bg-zinc-700 hover:text-zinc-100 transition-colors text-sm font-mono font-medium"
               >
                 {op.label}
               </button>
@@ -408,8 +408,8 @@ export function FieldAddForm({
   };
 
   return (
-    <div className="flex gap-2 items-end">
-      <div className="flex-1">
+    <div className="grid grid-cols-2 items-end gap-2 lg:flex">
+      <div className="col-span-2 min-w-0 flex-1">
         <input
           value={fieldNameValue}
           onChange={(e) => onFieldNameChange(e.target.value)}
@@ -423,7 +423,7 @@ export function FieldAddForm({
           placeholder={placeholder}
         />
       </div>
-      <div className="w-24">
+      <div className="min-w-0 lg:w-24">
         <select
           value={fieldType}
           onChange={(e) => setFieldType(e.target.value as "number" | "text")}
@@ -434,7 +434,7 @@ export function FieldAddForm({
           <option value="text">Text</option>
         </select>
       </div>
-      <div className="w-28">
+      <div className="min-w-0 lg:w-28">
         <input
           value={unit}
           onChange={(e) => setUnit(e.target.value)}
@@ -450,7 +450,7 @@ export function FieldAddForm({
       </div>
       <button
         onClick={handleAdd}
-        className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-4 py-2 rounded-lg text-sm transition-colors shrink-0"
+        className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-4 py-2 rounded-lg text-sm transition-colors shrink-0 max-lg:min-h-11 max-lg:col-span-2"
       >
         Add
       </button>

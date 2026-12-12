@@ -13,7 +13,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-sm">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm lg:p-6">
       <h2 className="text-lg font-semibold text-zinc-100 flex items-center gap-2.5 mb-4">
         <Icon className="w-5 h-5 text-success" />
         {title}
@@ -27,7 +27,7 @@ function Section({
 
 function Code({ children }: { children: React.ReactNode }) {
   return (
-    <code className="text-xs bg-zinc-800 border border-zinc-700 text-success px-1.5 py-0.5 rounded font-mono">
+    <code className="text-xs bg-zinc-800 border border-zinc-700 text-success px-1.5 py-0.5 rounded font-mono [overflow-wrap:anywhere]">
       {children}
     </code>
   );
@@ -43,21 +43,30 @@ function FormulaRow({
   description: string;
 }) {
   return (
-    <tr className="border-b border-zinc-800/50 last:border-0">
-      <td className="py-2.5 pr-3 font-medium text-zinc-200 whitespace-nowrap">
+    <tr
+      role="row"
+      className="border-b border-zinc-800/50 last:border-0 max-lg:grid max-lg:gap-1.5 max-lg:py-3"
+    >
+      <th
+        scope="row"
+        role="rowheader"
+        className="py-2.5 pr-3 text-left font-medium text-zinc-200 max-lg:p-0 lg:whitespace-nowrap"
+      >
         {name}
-      </td>
-      <td className="py-2.5 pr-3">
+      </th>
+      <td role="cell" className="py-2.5 pr-3 max-lg:p-0">
         <Code>{syntax}</Code>
       </td>
-      <td className="py-2.5 text-zinc-400">{description}</td>
+      <td role="cell" className="py-2.5 text-zinc-400 max-lg:p-0">
+        {description}
+      </td>
     </tr>
   );
 }
 
 export function DocsTab() {
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="max-w-4xl space-y-3 lg:space-y-6">
       {/* Overview */}
       <Section title="How Crop History Works" icon={BookOpen}>
         <p className="text-zinc-300">
@@ -186,9 +195,9 @@ export function DocsTab() {
           <strong>math operators</strong>.
         </p>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
+        <div className="lg:overflow-x-auto">
+          <table role="table" className="w-full text-sm max-lg:block">
+            <thead className="max-lg:sr-only">
               <tr className="border-b border-zinc-700">
                 <th className="text-left py-2 pr-3 text-zinc-300 font-medium">
                   Function
@@ -201,7 +210,7 @@ export function DocsTab() {
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className="max-lg:block">
               <FormulaRow
                 name="SUM"
                 syntax="SUM(field)"
@@ -290,7 +299,7 @@ export function DocsTab() {
 
         <div className="mt-4 bg-zinc-950 border border-zinc-800 rounded-xl p-4">
           <p className="text-zinc-300 font-medium mb-2">Math Operators</p>
-          <div className="flex gap-3 text-zinc-400">
+          <div className="flex flex-wrap gap-x-3 gap-y-2 text-zinc-400">
             <span>
               <Code>+</Code> Add
             </span>
