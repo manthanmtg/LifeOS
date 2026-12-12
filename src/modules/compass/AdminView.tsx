@@ -273,7 +273,7 @@ export default function CompassAdminView() {
           onClick={() => setShowFilters(!showFilters)}
           aria-label="Toggle priority filters"
           className={cn(
-            "flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-colors border",
+            "flex items-center gap-2 px-4 py-3.5 rounded-2xl text-sm font-medium transition-colors border",
             showFilters || filterPriority
               ? "bg-accent/20 border-accent/40 text-accent"
               : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300",
@@ -287,7 +287,7 @@ export default function CompassAdminView() {
           onClick={() => setFocusMode(!focusMode)}
           aria-label={focusMode ? "Exit Focus Mode" : "Enter Focus Mode"}
           className={cn(
-            "flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-colors border",
+            "flex items-center gap-2 px-4 py-3.5 rounded-2xl text-sm font-medium transition-colors border",
             focusMode
               ? "bg-accent/20 border-accent/40 text-accent"
               : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300",
