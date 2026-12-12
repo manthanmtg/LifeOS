@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useEffect, useRef, useMemo, useState } from "react";
+import { memo, useEffect, useId, useRef, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Search,
@@ -119,6 +119,7 @@ export default function GlobalModuleSearch({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [config, setConfig] = useState<SystemConfig | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsId = useId();
 
   const [prevPathname, setPrevPathname] = useState(pathname);
 
@@ -146,7 +147,7 @@ export default function GlobalModuleSearch({
     results.length === 0 ? 0 : Math.min(selectedIndex, results.length - 1);
   const selectedResult = results[activeIndex];
   const selectedResultId = selectedResult
-    ? `module-search-result-${selectedResult.item.key}`
+    ? `${resultsId}-${selectedResult.item.key}`
     : undefined;
 
   const isSidebar = variant !== "default";
@@ -223,8 +224,8 @@ export default function GlobalModuleSearch({
                 "min-w-0 flex-1 bg-transparent text-zinc-100 placeholder:text-zinc-600 outline-none transition-all",
                 isSidebar ? "text-[13px]" : "text-sm sm:text-[15px]",
               )}
-              aria-activedescendant={selectedResultId}
-              aria-controls="module-search-results"
+              aria-activedescendant={showResults ? selectedResultId : undefined}
+              aria-controls={showResults ? resultsId : undefined}
               role="combobox"
             />
             {query.length > 0 && (
@@ -265,7 +266,7 @@ export default function GlobalModuleSearch({
 
         {showResults && (
           <div
-            id="module-search-results"
+            id={resultsId}
             role="listbox"
             aria-label="Module search results"
             className={cn(
@@ -287,7 +288,7 @@ export default function GlobalModuleSearch({
                     <Link
                       key={result.item.key}
                       href={result.item.href}
-                      id={`module-search-result-${result.item.key}`}
+                      id={`${resultsId}-${result.item.key}`}
                       role="option"
                       aria-selected={index === activeIndex}
                       onMouseEnter={() => setSelectedIndex(index)}
