@@ -1,4 +1,5 @@
 import {
+  isPublicBlog,
   isBlogSlugConflict,
   normalizeBlogPublication,
 } from "@/lib/blog-publication";
@@ -59,8 +60,7 @@ export async function GET(
     // Security check for private documents
     if (
       !result.is_public ||
-      (result.module_type === "blog_post" &&
-        (result.payload as { status?: string })?.status !== "published") ||
+      (result.module_type === "blog_post" && !isPublicBlog(result)) ||
       result.module_type === LENDING_TYPE ||
       isFitnessContent(result.module_type) ||
       WARRANTY_DOMAIN_MANAGED_TYPES.has(result.module_type)

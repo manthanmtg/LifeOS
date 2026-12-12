@@ -78,6 +78,7 @@ export default function BlogAdminView() {
   >("muted");
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [formError, setFormError] = useState("");
+  const [hasConflict, setHasConflict] = useState(false);
   const [hasLocalDraft, setHasLocalDraft] = useState(false);
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [isTogglingStatusId, setIsTogglingStatusId] = useState<string | null>(
@@ -146,6 +147,7 @@ export default function BlogAdminView() {
     (nextDraft: EditorDraft, nextId: string | null, manualSlug: boolean) => {
       sessionRef.current += 1;
       conflictRef.current = false;
+      setHasConflict(false);
       ambiguousCreateRef.current = false;
       versionRef.current = posts.find((post) => post._id === nextId)?.version;
       setDraft(nextDraft);
@@ -236,13 +238,16 @@ export default function BlogAdminView() {
           cover_image_url: draft.coverImageUrl.trim() || undefined,
         };
 
-        if (payload.status === "published") {
-          payload.published_at = draft.publishedAt || savedAt;
+        if (draft.publishedAt) {
+          payload.published_at = draft.publishedAt;
+        } else if (payload.status === "published") {
+          payload.published_at = savedAt;
         }
 
         if (editingId) {
           if (!versionRef.current) {
             conflictRef.current = true;
+            setHasConflict(true);
             throw new Error(
               "This post has no version. Copy your local text and reload before saving.",
             );
@@ -255,7 +260,10 @@ export default function BlogAdminView() {
             },
             body: JSON.stringify({ payload }),
           });
-          if (response.status === 409) conflictRef.current = true;
+          if (response.status === 409) {
+            conflictRef.current = true;
+            setHasConflict(true);
+          }
           if (!response.ok)
             throw new Error(
               response.status === 409
@@ -633,9 +641,9 @@ export default function BlogAdminView() {
   const restoreLocalDraft = useCallback(() => {
     if (typeof window === "undefined") return;
     try {
-      const raw =
-        window.localStorage.getItem(`${LOCAL_DRAFT_KEY}:new`) ||
-        window.localStorage.getItem(LOCAL_DRAFT_KEY);
+      const newKey = `${LOCAL_DRAFT_KEY}:new`;
+      const current = window.localStorage.getItem(newKey);
+      const raw = current || window.localStorage.getItem(LOCAL_DRAFT_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw) as {
         draft?: EditorDraft;
@@ -643,6 +651,10 @@ export default function BlogAdminView() {
         ambiguousCreate?: boolean;
       };
       if (!parsed?.draft) return;
+      if (!current) {
+        window.localStorage.setItem(newKey, raw);
+        window.localStorage.removeItem(LOCAL_DRAFT_KEY);
+      }
       openEditorWithDraft(parsed.draft, null, Boolean(parsed.slugManual));
       ambiguousCreateRef.current = Boolean(parsed.ambiguousCreate);
       setAutoSaveMessage("Restored local draft");
@@ -698,6 +710,66 @@ export default function BlogAdminView() {
     [openEditorWithDraft],
   );
 
+  const copyLocalMarkdown = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(draftRef.current.content);
+      setAutoSaveMessage("Local Markdown copied");
+    } catch {
+      setFormError(
+        "Could not copy automatically. Select and copy the Markdown from the editor.",
+      );
+    }
+  }, []);
+
+  const reloadLatest = useCallback(async () => {
+    if (
+      !editingId ||
+      !window.confirm(
+        "Reload the latest server copy? Copy any local edits you want to keep first.",
+      )
+    )
+      return;
+    const session = sessionRef.current;
+    try {
+      const response = await fetch(`/api/content/${editingId}`);
+      if (!response.ok) throw new Error("Could not load the latest post.");
+      const result = await response.json();
+      if (session !== sessionRef.current) return;
+      const latest = result.data as BlogPost;
+      if (!latest?.version) throw new Error("The latest post has no version.");
+      clearLocalDraft();
+      setPosts((previous) =>
+        sortPostsByNewest(
+          previous.map((post) => (post._id === latest._id ? latest : post)),
+        ),
+      );
+      openEditorWithDraft(
+        {
+          title: latest.payload.title,
+          slug: latest.payload.slug,
+          content: latest.payload.content,
+          status: latest.payload.status,
+          tagsInput: (latest.payload.tags || []).join(", "),
+          seoDesc: latest.payload.seo_description || "",
+          excerpt: latest.payload.excerpt || "",
+          coverImageAlt: latest.payload.cover_image_alt || "",
+          coverImageUrl: latest.payload.cover_image_url || "",
+          publishedAt: latest.payload.published_at,
+        },
+        latest._id,
+        true,
+      );
+      versionRef.current = latest.version;
+    } catch (error) {
+      if (session !== sessionRef.current) return;
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : "Could not load the latest post.",
+      );
+    }
+  }, [clearLocalDraft, editingId, openEditorWithDraft]);
+
   const handleDelete = useCallback(
     async (id: string) => {
       if (!window.confirm("Delete this post? This action cannot be undone.")) {
@@ -705,11 +777,14 @@ export default function BlogAdminView() {
       }
       setIsDeletingId(id);
       try {
+        const observed = posts.find((post) => post._id === id)?.version;
+        if (!observed)
+          throw new Error(
+            "This post has no version. Reload the queue before deleting it.",
+          );
         const response = await fetch(`/api/content/${id}`, {
           method: "DELETE",
-          headers: posts.find((post) => post._id === id)?.version
-            ? { "If-Match": posts.find((post) => post._id === id)!.version! }
-            : {},
+          headers: { "If-Match": observed },
         });
         const payload = await response.json();
         if (!response.ok) {
@@ -732,6 +807,10 @@ export default function BlogAdminView() {
     async (post: BlogPost) => {
       setIsTogglingStatusId(post._id);
       try {
+        if (!post.version)
+          throw new Error(
+            "This post has no version. Reload the queue before changing its status.",
+          );
         const nextStatus: PostStatus =
           post.payload.status === "draft"
             ? "published"
@@ -780,6 +859,10 @@ export default function BlogAdminView() {
   const handleMakePublic = useCallback(
     async (post: BlogPost) => {
       try {
+        if (!post.version)
+          throw new Error(
+            "This post has no version. Reload the queue before changing visibility.",
+          );
         const response = await fetch(`/api/content/${post._id}`, {
           method: "PATCH",
           headers: {
@@ -945,6 +1028,8 @@ export default function BlogAdminView() {
         filteredCount={filteredPosts.length}
         search={search}
         showEditor={showEditor}
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
         onCreatePost={openNewPost}
         onRestoreLocalDraft={restoreLocalDraft}
         onSearchChange={setSearch}
@@ -955,6 +1040,13 @@ export default function BlogAdminView() {
         autoSaveTone={autoSaveTone}
         draft={draft}
         editingId={editingId}
+        savedStatus={
+          posts.find((post) => post._id === editingId)?.payload.status ||
+          "draft"
+        }
+        conflict={hasConflict}
+        onCopyLocal={copyLocalMarkdown}
+        onReloadLatest={reloadLatest}
         formError={formError}
         lastSavedAt={lastSavedAt}
         manualSaving={manualSaving}
@@ -973,33 +1065,6 @@ export default function BlogAdminView() {
 
       {loadError && posts.length === 0 ? null : (
         <>
-          <div
-            className="flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-900/30 p-2"
-            role="group"
-            aria-label="Filter blog posts by status"
-          >
-            {(["all", "draft", "published", "archived"] as StatusFilter[]).map(
-              (item) => (
-                <button
-                  key={item}
-                  type="button"
-                  aria-pressed={statusFilter === item}
-                  onClick={() => setStatusFilter(item)}
-                  className={cn(
-                    "rounded-xl border px-4 py-2.5 sm:px-3 sm:py-1.5 text-xs font-medium capitalize transition-[color,background,border,transform]",
-                    statusFilter === item
-                      ? "border-accent/40 bg-accent/15 text-accent"
-                      : "border-zinc-800 bg-zinc-900 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950",
-                    "active:translate-y-px",
-                  )}
-                >
-                  {item}
-                </button>
-              ),
-            )}
-          </div>
-
           <BlogPostGrid
             posts={filteredPosts}
             loading={loading}

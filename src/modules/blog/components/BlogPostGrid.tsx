@@ -75,7 +75,7 @@ function BlogPostGrid({
   return (
     <motion.div
       layout
-      className="grid grid-cols-1 gap-3 md:grid-cols-2"
+      className="space-y-2"
       transition={{ staggerChildren: 0.03 }}
     >
       {posts.map((post) => (
@@ -84,7 +84,7 @@ function BlogPostGrid({
           layout
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="group rounded-2xl border border-zinc-800 bg-zinc-900 p-4 transition-colors hover:border-zinc-700"
+          className="group rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 transition-colors hover:border-zinc-700"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -124,7 +124,7 @@ function BlogPostGrid({
                   min
                 </span>
                 <span>
-                  {formatPostDate(post.payload.published_at || post.created_at)}
+                  Changed {formatPostDate(post.updated_at || post.created_at)}
                 </span>
               </div>
 

@@ -1,4 +1,5 @@
 import {
+  PUBLIC_BLOG_STATUS,
   isBlogSlugConflict,
   normalizeBlogPublication,
 } from "@/lib/blog-publication";
@@ -64,7 +65,7 @@ export async function GET(request: Request) {
       query.is_public = true;
       query.$or = [
         { module_type: { $ne: "blog_post" } },
-        { "payload.status": "published" },
+        { "payload.status": PUBLIC_BLOG_STATUS },
       ];
       if (!module_type)
         query.module_type = {

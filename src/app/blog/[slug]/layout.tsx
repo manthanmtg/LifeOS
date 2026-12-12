@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getPublishedBlogPost, getPublicSiteData } from "@/lib/public-data";
+import { getPublishedBlogPost, getBlogSiteTitle } from "@/lib/public-data";
 
 export async function generateMetadata({
   params,
@@ -7,17 +7,17 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const [{ post }, site] = await Promise.all([
+  const [{ post }, siteTitle] = await Promise.all([
     getPublishedBlogPost(slug),
-    getPublicSiteData(),
+    getBlogSiteTitle(),
   ]);
   if (!post) return { robots: { index: false, follow: false } };
-  const title = `${post.payload.title} | Blog | ${site.userName}`;
+  const title = `${post.payload.title} | Blog | ${siteTitle}`;
   const description =
     post.payload.seo_description || post.payload.excerpt || undefined;
   const cover = post.payload.cover_image_url;
   return {
-    title,
+    title: { absolute: title },
     description,
     openGraph: {
       title,

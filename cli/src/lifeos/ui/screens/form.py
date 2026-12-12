@@ -85,6 +85,7 @@ DeleteModal {
 class FormScreen(Screen):
     BINDINGS = [
         ("ctrl+s", "submit", "Submit"),
+        ("ctrl+r", "review_latest", "Review latest"),
         ("escape", "cancel", "Cancel"),
     ]
 
@@ -107,6 +108,7 @@ class FormScreen(Screen):
             RESOURCE_FLAG_MAP.get(resource) if self.mode in ("create", "update") else None
         )
         self.version = record.get("version") if record else None
+        self._has_conflict = False
         self._original: dict[str, Any] = dict(record.get("payload", {})) if record else {}
 
     def compose(self) -> ComposeResult:
@@ -268,6 +270,16 @@ class FormScreen(Screen):
     def action_cancel(self) -> None:
         self.app.pop_screen()
 
+    def action_review_latest(self) -> None:
+        """Inspect the latest record without discarding this form's local edits."""
+        if self.resource != "blog" or not self._has_conflict or not self.record:
+            return
+        from .detail import DetailScreen
+
+        screen = DetailScreen(self.resource, self.entry, self.record)
+        self.app.push_screen(screen)
+        screen.call_after_refresh(screen.reload)
+
     def action_submit(self) -> None:
         error_label = self.query_one("#form-error", Label)
         try:
@@ -310,6 +322,13 @@ class FormScreen(Screen):
                     widget = self.query_one(f"#field-{field}", Input)
                     text = widget.value.strip()
                 if not text:
+                    if (
+                        self.resource == "blog"
+                        and self.mode == "update"
+                        and field in ("excerpt", "cover_image_alt")
+                        and self._original.get(field)
+                    ):
+                        values[field] = ""
                     continue
                 if self.mode == "update" and self._unchanged(field, kind, text):
                     # Optimistic editing: only send what the user changed.
@@ -373,6 +392,9 @@ class FormScreen(Screen):
         message = str(error)
         if isinstance(error, ServerError):
             message = humanize_server_error(error)
+            if self.resource == "blog" and error.code == "CONFLICT" and self.record:
+                self._has_conflict = True
+                message += " Press Ctrl+R to review the latest record; your edits remain here."
         self.query_one("#form-error", Label).update(message)
 
     def _succeeded(self, envelope: dict[str, Any]) -> None:

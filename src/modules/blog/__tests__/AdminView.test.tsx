@@ -66,6 +66,7 @@ describe("BlogAdminView", () => {
   const mockPosts = [
     {
       _id: "post1",
+      version: "v1-test-post1",
       payload: {
         title: "First Post",
         slug: "first-post",
@@ -78,6 +79,7 @@ describe("BlogAdminView", () => {
     },
     {
       _id: "post2",
+      version: "v1-test-post2",
       payload: {
         title: "Draft Post",
         slug: "draft-post",
@@ -448,7 +450,9 @@ describe("BlogAdminView", () => {
       if (input.toString().includes("?module_type="))
         return {
           ok: true,
-          json: async () => ({ data: [mockPosts[0]] }),
+          json: async () => ({
+            data: [{ ...mockPosts[0], version: undefined }],
+          }),
         } as Response;
       throw new Error("Unexpected write");
     });
@@ -671,5 +675,152 @@ describe("BlogAdminView", () => {
     expect(
       request.mock.calls.filter(([, init]) => init?.method === "POST"),
     ).toHaveLength(1);
+  });
+  it("offers local copy and an acknowledged reload after a conflict", async () => {
+    const post = { ...mockPosts[1], version: "v1-old" };
+    const latest = {
+      ...post,
+      version: "v1-latest",
+      payload: { ...post.payload, content: "Server revision" },
+    };
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    global.fetch = vi.fn(
+      (input: RequestInfo | URL | string, init?: RequestInit) => {
+        if (input.toString().includes("?module_type="))
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ data: [post] }),
+          } as Response);
+        if (init?.method === "PUT")
+          return Promise.resolve({ ok: false, status: 409 } as Response);
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ data: latest }),
+        } as Response);
+      },
+    );
+    render(<BlogAdminView />);
+    await screen.findByText("Draft Post");
+    fireEvent.click(screen.getByRole("button", { name: "Edit post" }));
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "Local revision" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1300);
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy local Markdown" }),
+    );
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith("Local revision"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reload latest" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Post content")).toHaveValue(
+        "Server revision",
+      ),
+    );
+    expect(window.confirm).toHaveBeenCalledWith(
+      expect.stringContaining("Copy any local edits"),
+    );
+    expect(
+      window.localStorage.getItem("lifeos-blog-editor-draft-v1:post2"),
+    ).toBeNull();
+  });
+  it("offers only the next publication transition", async () => {
+    global.fetch = vi.fn(
+      async () =>
+        ({
+          ok: true,
+          json: async () => ({ data: [mockPosts[0]] }),
+        }) as Response,
+    );
+    render(<BlogAdminView />);
+    await screen.findByText("First Post");
+    fireEvent.click(screen.getByRole("button", { name: "Edit post" }));
+    const status = screen.getByRole("combobox", { name: "Status" });
+    expect(status).toHaveValue("published");
+    expect(
+      screen.getByRole("option", { name: "Archived" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: "Draft" }),
+    ).not.toBeInTheDocument();
+  });
+  it("preserves the original publication date when restoring an archived post", async () => {
+    const publishedAt = "2026-01-03T00:00:00.000Z";
+    const post = {
+      ...mockPosts[0],
+      payload: {
+        ...mockPosts[0].payload,
+        status: "archived",
+        published_at: publishedAt,
+      },
+    };
+    const request = vi.fn(
+      (input: RequestInfo | URL | string, init?: RequestInit) => {
+        if (input.toString().includes("?module_type="))
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ data: [post] }),
+          } as Response);
+        if (init?.method === "PUT")
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ data: { version: "v1-next" } }),
+          } as Response);
+        return Promise.reject(new Error("unexpected write"));
+      },
+    );
+    global.fetch = request;
+    render(<BlogAdminView />);
+    await screen.findByText("First Post");
+    fireEvent.click(screen.getByRole("button", { name: "Edit post" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Status" }), {
+      target: { value: "draft" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save post changes" }));
+    await waitFor(() =>
+      expect(
+        request.mock.calls.some(([, init]) => init?.method === "PUT"),
+      ).toBe(true),
+    );
+    const write = request.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(write?.[1]?.body)).payload).toMatchObject({
+      status: "draft",
+      published_at: publishedAt,
+    });
+  });
+  it("converts legacy recovery only after the new entry is stored", async () => {
+    const legacy = JSON.stringify({
+      draft: {
+        title: "Recovered note",
+        slug: "recovered-note",
+        content: "Saved text",
+        status: "draft",
+        tagsInput: "",
+        seoDesc: "",
+        coverImageUrl: "",
+      },
+      slugManual: true,
+    });
+    window.localStorage.setItem("lifeos-blog-editor-draft-v1", legacy);
+    render(<BlogAdminView />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Restore previous local draft",
+      }),
+    );
+    expect(screen.getByLabelText("Post content")).toHaveValue("Saved text");
+    expect(window.localStorage.getItem("lifeos-blog-editor-draft-v1:new")).toBe(
+      legacy,
+    );
+    expect(
+      window.localStorage.getItem("lifeos-blog-editor-draft-v1"),
+    ).toBeNull();
   });
 });

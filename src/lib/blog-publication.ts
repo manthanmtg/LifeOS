@@ -1,3 +1,23 @@
+export const PUBLIC_BLOG_STATUS = "published";
+export const publicBlogFilter = {
+  module_type: "blog_post",
+  is_public: true,
+  "payload.status": PUBLIC_BLOG_STATUS,
+} as const;
+
+export function isPublicBlog(record: {
+  module_type: string;
+  is_public: boolean;
+  payload: unknown;
+}): boolean {
+  const payload = record.payload as { status?: unknown } | null;
+  return (
+    record.module_type === "blog_post" &&
+    record.is_public === true &&
+    payload?.status === PUBLIC_BLOG_STATUS
+  );
+}
+
 /** Preserve the original publication date, stamping only the first publication. */
 export function normalizeBlogPublication(
   payload: Record<string, unknown>,

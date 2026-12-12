@@ -19,6 +19,10 @@ interface BlogEditorProps {
   autoSaveTone: "muted" | "success" | "danger";
   draft: EditorDraft;
   editingId: string | null;
+  savedStatus: PostStatus;
+  conflict: boolean;
+  onCopyLocal: () => void;
+  onReloadLatest: () => void;
   formError: string;
   lastSavedAt: string | null;
   manualSaving: boolean;
@@ -42,6 +46,10 @@ export default function BlogEditor({
   autoSaveTone,
   draft,
   editingId,
+  savedStatus,
+  conflict,
+  onCopyLocal,
+  onReloadLatest,
   formError,
   lastSavedAt,
   manualSaving,
@@ -266,10 +274,14 @@ export default function BlogEditor({
                 </p>
 
                 <div>
-                  <label className="mb-1.5 block text-xs text-zinc-500">
+                  <label
+                    htmlFor="post-status"
+                    className="mb-1.5 block text-xs text-zinc-500"
+                  >
                     Status
                   </label>
                   <select
+                    id="post-status"
                     value={draft.status}
                     onChange={(event) =>
                       onSetDraft((previous) => ({
@@ -279,9 +291,18 @@ export default function BlogEditor({
                     }
                     className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
                   >
-                    <option value="draft">Draft</option>
-                    <option value="published">Published</option>
-                    <option value="archived">Archived</option>
+                    {(savedStatus === "draft" ||
+                      savedStatus === "archived") && (
+                      <option value="draft">Draft</option>
+                    )}
+                    {(savedStatus === "draft" ||
+                      savedStatus === "published") && (
+                      <option value="published">Published</option>
+                    )}
+                    {(savedStatus === "published" ||
+                      savedStatus === "archived") && (
+                      <option value="archived">Archived</option>
+                    )}
                   </select>
                 </div>
 
@@ -418,6 +439,27 @@ export default function BlogEditor({
             </aside>
           </div>
 
+          {conflict && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/30 bg-warning-muted/20 p-3 text-sm text-warning"
+            >
+              <span>
+                This post changed elsewhere. Copy your local Markdown before
+                reloading.
+              </span>
+              <button type="button" onClick={onCopyLocal} className="underline">
+                Copy local Markdown
+              </button>
+              <button
+                type="button"
+                onClick={onReloadLatest}
+                className="underline"
+              >
+                Reload latest
+              </button>
+            </div>
+          )}
           {formError && (
             <div className="rounded-xl border border-danger/25 bg-danger/10 px-3 py-2 text-sm text-danger">
               {formError}

@@ -1,12 +1,19 @@
 import PublicHeader from "@/components/shell/PublicHeader";
 import PublicFooter from "@/components/shell/PublicFooter";
 import BlogView from "@/modules/blog/View";
-import { getBlogArchive, getPublicSiteData } from "@/lib/public-data";
+import {
+  getBlogArchive,
+  getBlogSiteTitle,
+  getPublicSiteData,
+} from "@/lib/public-data";
 
-export const metadata = {
-  title: "Writing | Life OS",
-  description: "Writing and essays.",
-};
+export async function generateMetadata() {
+  const siteTitle = await getBlogSiteTitle();
+  return {
+    title: { absolute: `Writing | ${siteTitle}` },
+    description: "Writing and essays.",
+  };
+}
 
 export default async function BlogPage({
   searchParams,

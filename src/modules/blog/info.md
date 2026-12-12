@@ -1,21 +1,15 @@
 # Blog
 
-Write and publish blog posts with a built-in markdown editor.
+Write Markdown posts, preview them privately, and publish them to the public archive.
 
-## Features
+## Writing and publishing
 
-- Full markdown editor with live preview
-- Publish or save as draft
-- Tags and categories for organization
-- Public-facing blog page with clean typography
-- SEO-friendly URLs based on post titles
+Create a post and add a title, slug, and body. Valid drafts save automatically; local recovery retains unsaved text. Use Write, Preview, or Split on desktop while editing. Add tags, an optional excerpt, cover URL and description, and a search description in the publishing panel.
 
-## How to Use
+The publication queue moves posts from draft to published, published to archived, and archived back to draft. A post appears publicly only when it is both published and public. A published post marked Private can be made public from the queue. Changes to a live post stay local until you choose **Update live post**. Changing a slug breaks its old links.
 
-Create a new post, write your content in markdown, and add relevant tags. Save as a draft while working on it, then publish when ready. Published posts appear on your public blog page. You can edit or unpublish posts at any time from the admin view.
+## Recovery
 
-## Tips
+If another writer changes a post, background saves pause. Copy your local Markdown before choosing **Reload latest** to replace the editor with the server copy. If the response to a new draft is lost, check the queue for its slug before retrying; the editor checks again before an explicit retry.
 
-- Use drafts liberally — start posts when inspiration hits and finish them later
-- Add 2-3 relevant tags per post to help readers find related content
-- Write a compelling opening paragraph; most readers decide to stay or leave within seconds
+The public archive supports search, topics, and pagination. Related posts are selected by shared tags and recency.

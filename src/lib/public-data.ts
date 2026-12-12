@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { moduleRegistry } from "@/registry";
+import { publicBlogFilter, PUBLIC_BLOG_STATUS } from "@/lib/blog-publication";
 import { getDb } from "@/lib/mongodb";
 import type { SystemConfig } from "@/lib/types";
 import type { SocialLink } from "@/components/shell/footer-links";
@@ -167,7 +168,7 @@ async function loadPublicContent(contentType: string) {
         module_type: contentType,
         is_public: true,
         ...(contentType === "blog_post"
-          ? { "payload.status": "published" }
+          ? { "payload.status": PUBLIC_BLOG_STATUS }
           : {}),
       })
       .sort({ created_at: -1 })
@@ -177,40 +178,19 @@ async function loadPublicContent(contentType: string) {
     );
   } catch (error) {
     console.error(`Failed to load public ${contentType} content`, error);
+    if (contentType === "blog_post")
+      throw new Error("Blog content is temporarily unavailable.");
     return [];
   }
 }
 
 export const getPublicContent = cache(loadPublicContent);
 
-async function loadPublishedBlogPosts(): Promise<BlogPost[]> {
-  try {
-    const db = await getDb();
-    const documents = await db
-      .collection("content")
-      .find({
-        module_type: "blog_post",
-        is_public: true,
-        "payload.status": "published",
-      })
-      .sort({ "payload.published_at": -1, created_at: -1 })
-      .toArray();
-    return documents.map((document) => toBlogPost(document as RawBlogDoc));
-  } catch (error) {
-    console.error("Failed to load published blog posts", error);
-    return [];
-  }
-}
-
-export const getPublishedBlogPosts = cache(loadPublishedBlogPosts);
-
 async function loadPublishedBlogPost(slug: string) {
   const db = await getDb();
   const document = await db.collection("content").findOne({
-    module_type: "blog_post",
-    is_public: true,
+    ...publicBlogFilter,
     "payload.slug": slug,
-    "payload.status": "published",
   });
   if (!document) return { post: null, relatedPosts: [] as BlogPost[] };
   const post = toBlogPost(document as RawBlogDoc);
@@ -218,9 +198,7 @@ async function loadPublishedBlogPost(slug: string) {
     .collection("content")
     .find(
       {
-        module_type: "blog_post",
-        is_public: true,
-        "payload.status": "published",
+        ...publicBlogFilter,
         "payload.slug": { $ne: slug },
       },
       {
@@ -272,9 +250,7 @@ export async function getBlogArchive(
     .collection("content")
     .find(
       {
-        module_type: "blog_post",
-        is_public: true,
-        "payload.status": "published",
+        ...publicBlogFilter,
       },
       {
         projection: {
@@ -299,6 +275,10 @@ export async function getBlogArchive(
     documents.map((document) => toBlogPost(document as RawBlogDoc)),
   );
   const topics = getUniqueBlogTags(records);
+  const excerptFor = (payload: BlogPost["payload"]) =>
+    payload.excerpt ||
+    payload.seo_description ||
+    getExcerpt(payload.content.slice(0, 10000));
   const needle = query.toLowerCase();
   const filtered = records.filter(
     ({ payload }) =>
@@ -307,12 +287,9 @@ export async function getBlogArchive(
           (item) => item.toLowerCase() === tag.toLowerCase(),
         )) &&
       (!needle ||
-        [
-          payload.title,
-          payload.excerpt,
-          payload.seo_description,
-          ...payload.tags,
-        ].some((item) => item?.toLowerCase().includes(needle))),
+        [payload.title, excerptFor(payload), ...payload.tags].some((item) =>
+          item?.toLowerCase().includes(needle),
+        )),
   );
   const totalPages = Math.max(1, Math.ceil(filtered.length / 12));
   const page = Math.min(Math.max(1, requestedPage), totalPages);
@@ -320,10 +297,7 @@ export async function getBlogArchive(
     ...post,
     payload: {
       ...post.payload,
-      excerpt:
-        post.payload.excerpt ||
-        post.payload.seo_description ||
-        getExcerpt(post.payload.content.slice(0, 10000)),
+      excerpt: excerptFor(post.payload),
       estimated_reading_time:
         post.payload.estimated_reading_time ||
         estimateReadingTime(post.payload.content),
@@ -332,3 +306,12 @@ export async function getBlogArchive(
   }));
   return { posts, topics, page, totalPages };
 }
+
+/** Configured site title for Blog metadata. */
+export const getBlogSiteTitle = cache(async () => {
+  const db = await getDb();
+  const config = await db
+    .collection<SystemConfig>("system")
+    .findOne({ _id: "global" }, { projection: { site_title: 1 } });
+  return config?.site_title?.trim() || "Life OS";
+});

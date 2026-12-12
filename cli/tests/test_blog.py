@@ -112,7 +112,13 @@ async def test_tui_form_renders_typed_fields_for_blog() -> None:
         record = {
             "id": "6933a2f4c1b2e8f9a0b3c4d5",
             "version": "v1-" + "a" * 32,
-            "payload": {"title": "Release Notes", "slug": "release-notes", "status": "draft"},
+            "payload": {
+                "title": "Release Notes",
+                "slug": "release-notes",
+                "status": "draft",
+                "excerpt": "Existing summary",
+                "cover_image_alt": "Existing description",
+            },
         }
         screen = FormScreen("blog", entry, entry["actions"][0], record=record)
         await app.push_screen(screen)
@@ -123,6 +129,21 @@ async def test_tui_form_renders_typed_fields_for_blog() -> None:
         screen.query_one("#field-seo_description").value = "Release summary"
         body = screen._build_body()
         assert body["input"] == {"seo_description": "Release summary"}
+        screen.query_one("#field-excerpt").value = ""
+        screen.query_one("#field-cover_image_alt").value = ""
+        body = screen._build_body()
+        assert body["input"]["excerpt"] == ""
+        assert body["input"]["cover_image_alt"] == ""
+        from lifeos.errors import ServerError
+        from lifeos.ui.screens.detail import DetailScreen
+
+        screen._failed(ServerError(code="CONFLICT", message="Changed", status=409))
+        screen.action_review_latest()
+        await pilot.pause()
+        assert isinstance(app.screen, DetailScreen)
+        await app.pop_screen()
+        await pilot.pause()
+        assert screen.query_one("#field-seo_description").value == "Release summary"
 
 
 def test_blog_markdown_file_preserves_bytes_and_rejects_mixed_inputs(tmp_path):
