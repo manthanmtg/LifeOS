@@ -359,7 +359,7 @@ export default function PeopleAdminView() {
             </div>
 
             {filteredPeople.length === 0 && (
-              <div className="mt-4 flex flex-col items-center justify-center rounded-2xl border border-zinc-800/50 bg-zinc-900/40 py-20">
+              <div className="mt-4 flex flex-col items-center justify-center rounded-2xl border border-zinc-800/50 bg-zinc-900/40 px-4 py-20 text-center">
                 {people.length === 0 ? (
                   <Users className="mb-4 h-12 w-12 text-zinc-700" />
                 ) : (
