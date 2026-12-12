@@ -8,6 +8,7 @@ export interface MatchRange {
 interface ModuleSearchResult {
   item: AdminModuleItem;
   score: number;
+  exactNameOrAlias: boolean;
   nameMatches: MatchRange[];
   descriptionMatches: MatchRange[];
   matchedTags: Array<{ tag: string; matches: MatchRange[] }>;
@@ -16,6 +17,9 @@ interface ModuleSearchResult {
 function normalize(value: string) {
   return value.trim().toLowerCase();
 }
+
+// Dashboard titles that differ from the registry's navigation names.
+const moduleAliases: Record<string, string[]> = { todo: ["Tasks"] };
 
 function toTokens(query: string) {
   return normalize(query).split(/\s+/).filter(Boolean);
@@ -113,6 +117,7 @@ export function getModuleSearchResults(
   query: string,
 ) {
   const tokens = toTokens(query);
+  const normalizedQuery = tokens.join(" ");
 
   if (tokens.length === 0) {
     return modules.map((item, index) => ({
@@ -169,6 +174,9 @@ export function getModuleSearchResults(
       return {
         item,
         score: totalScore,
+        exactNameOrAlias: [item.name, ...(moduleAliases[item.key] ?? [])].some(
+          (name) => normalize(name) === normalizedQuery,
+        ),
         nameMatches: mergeRanges(nameMatches),
         descriptionMatches: mergeRanges(descriptionMatches),
         matchedTags: Array.from(tagMatchMap.entries()).map(
@@ -181,7 +189,10 @@ export function getModuleSearchResults(
     })
     .filter((result): result is ModuleSearchResult => result !== null)
     .sort(
-      (a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name),
+      (a, b) =>
+        Number(b.exactNameOrAlias) - Number(a.exactNameOrAlias) ||
+        b.score - a.score ||
+        a.item.name.localeCompare(b.item.name),
     );
 }
 

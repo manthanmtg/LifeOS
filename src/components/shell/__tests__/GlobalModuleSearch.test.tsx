@@ -49,6 +49,32 @@ describe("GlobalModuleSearch", () => {
     expect(routerMocks.push).toHaveBeenCalledWith("/admin/todo");
   });
 
+  it("selects the Tasks dashboard alias and navigates to Todo on Enter", async () => {
+    render(<GlobalModuleSearch />);
+
+    const input = screen.getByRole("combobox", { name: /search modules/i });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "Tasks" } });
+
+    const selected = screen.getByRole("option", { selected: true });
+    expect(selected).toHaveAttribute("href", "/admin/todo");
+    expect(input).toHaveAttribute("aria-activedescendant", selected.id);
+    await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
+    expect(routerMocks.push).toHaveBeenCalledWith("/admin/todo");
+  });
+
+  it("preserves the Precipitation search", async () => {
+    render(<GlobalModuleSearch />);
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    const input = screen.getByRole("combobox", { name: /search modules/i });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "Precipitation" } });
+    expect(screen.getByRole("option", { selected: true })).toHaveAttribute(
+      "href",
+      "/admin/rain-tracker",
+    );
+  });
+
   it("hides disabled modules from results", async () => {
     vi.mocked(global.fetch).mockResolvedValueOnce({
       json: async () => ({

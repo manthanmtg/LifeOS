@@ -51,6 +51,23 @@ describe("module-search", () => {
     expect(results[0]?.item.key).toBe("expenses");
   });
 
+  it("ranks the exact dashboard alias ahead of incidental task matches", () => {
+    const maintenance: AdminModuleItem = {
+      key: "maintenance",
+      href: "/admin/maintenance",
+      name: "Maintenance",
+      description: "Repair tasks and service reminders.",
+      tags: ["tasks"],
+      icon: "Wrench",
+    };
+
+    expect(
+      getModuleSearchResults([maintenance, ...modules], "  TASKS  ")
+        .map((result) => result.item.key)
+        .slice(0, 2),
+    ).toEqual(["todo", "maintenance"]);
+  });
+
   it("matches across tags and descriptions", () => {
     const financeResults = getModuleSearchResults(modules, "finance");
     const taskResults = getModuleSearchResults(modules, "prior");
