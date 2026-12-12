@@ -37,7 +37,7 @@ Interacts only with **finalized public views**, expecting a high-performance, po
 
 ## Deployment & Extension Workflow
 
-1. **Turnkey Deployment:** User clicks "Deploy to Netlify" → inputs `MONGODB_URI`, `ADMIN_PASSWORD`, `JWT_SECRET` → app goes live.
+1. **Turnkey Deployment:** User selects a Node.js host or Docker → inputs `MONGODB_URI`, `ADMIN_PASSWORD`, `JWT_SECRET` → app goes live.
 2. **Auto-Seeding:** On first run, `ensureSystemConfig()` initializes the `system` collection with default config and module registry.
 3. **Extend:** Create `src/modules/[new-module]/AdminView.tsx` → define its Zod schema → register it in `src/registry.ts` → the system automatically saves data into the `content` collection using the new `module_type`. **Zero database setup.**
 
@@ -51,9 +51,9 @@ Interacts only with **finalized public views**, expecting a high-performance, po
 | Database        | MongoDB Atlas (3 collections: `system`, `content`, `metrics`)                                            |
 | Validation      | Zod v4 (strict schema validation on API layer before insertion)                                          |
 | Auth            | `ADMIN_PASSWORD` env var → JWT via `jose` (edge-compatible), stored as HTTP-only cookie (`lifeos_token`) |
-| Media Storage   | Netlify Blob or AWS S3 (blog covers, portfolio assets — avoids MongoDB 16MB limit)                       |
+| Media Storage   | S3-compatible object storage (blog covers, portfolio assets — avoids MongoDB 16MB limit)                 |
 | Package Manager | pnpm                                                                                                     |
-| Deployment      | Netlify (one-click "Deploy to Netlify" button)                                                           |
+| Deployment      | Any compatible Node.js host or Docker                                                                    |
 
 ## Database Schema
 
@@ -275,7 +275,7 @@ Every module folder `src/modules/[name]/` MUST export:
 
 ### 4.4 — Media Storage Integration
 
-- [ ] Set up S3/Netlify Blob client utility (`src/lib/storage.ts`)
+- [ ] Set up S3-compatible storage client utility (`src/lib/storage.ts`)
 - [ ] Upload API route (`app/api/upload/route.ts`): Accept file, upload to storage, return URL
 - [ ] File size limits, type validation (images only: jpg, png, webp, gif)
 - [ ] Image optimization/resizing before upload (optional, via `sharp`)
@@ -348,9 +348,6 @@ Every module folder `src/modules/[name]/` MUST export:
 - [x] `.env.local.example` documents all 3 required vars
 
 ### 6.4 — Deployment Pipeline
-
-- [x] `netlify.toml` with build config (pnpm build, .next, Node 20, Next.js plugin)
-- [x] Deploy to Netlify button in README (pre-fills MONGODB_URI, ADMIN_PASSWORD, JWT_SECRET)
 
 ### 6.5 — Documentation & README
 

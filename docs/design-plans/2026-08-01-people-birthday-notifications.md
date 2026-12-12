@@ -38,8 +38,8 @@ not add a delivery provider, scheduled function, queue, or notification API.
 - `src/lib/notifications/dispatcher.ts` scans every registered source, resolves
   candidate channels, materializes idempotent delivery records, sends through
   adapters, and isolates a failing source from the others.
-- `netlify/functions/notifications-dispatch.mts` invokes the dispatcher through
-  the existing hourly schedule in `netlify.toml`. The manual dispatch route
+- `scripts/dispatch-notifications.py` invokes the dispatcher through
+  an hourly host schedule. The manual dispatch route
   uses the same dispatcher.
 - `src/lib/notifications/time.ts` already performs calendar-day arithmetic,
   resolves a local delivery hour in an IANA timezone, and applies the fixed
@@ -233,7 +233,7 @@ stored birth year separately or require an application base URL.
 - Source logs and error summaries must not include person names or birth dates.
 - The existing `{ module_type: 1 }` content index is sufficient for the current
   personal-scale collection; no new index is required.
-- Do not change the Netlify schedule, dispatcher batch size, delivery retry
+- Do not change the host schedule, dispatcher batch size, delivery retry
   policy, encryption, adapters, notification routes, or MongoDB collections.
 
 ## Assumptions
@@ -684,8 +684,7 @@ small, and consistent with the platform's module-owned event semantics.
 | `src/lib/README.md`                                                                 | Modify | List People as a registered source and explain shared preference/inheritance helpers.                                                                |
 
 No file is deleted. No change is expected in `dispatcher.ts`, notification
-repositories, adapters, API route files, `netlify.toml`, or the Netlify
-function.
+repositories, adapters, API route files, or the scheduler command.
 
 ## Implementation Phases
 

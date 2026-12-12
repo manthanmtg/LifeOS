@@ -15,7 +15,7 @@ describe("build-info browser helpers", () => {
       NEXT_PUBLIC_LIFEOS_COMMIT_SHA:
         " 1de80723d54938f3aef5a5e13ca989552f24325d ",
       NEXT_PUBLIC_LIFEOS_DEPLOYED_AT: " 2026-08-01T08:00:00.000Z ",
-      NEXT_PUBLIC_LIFEOS_DEPLOY_PROVIDER: " netlify ",
+      NEXT_PUBLIC_LIFEOS_DEPLOY_PROVIDER: " vercel ",
       NEXT_PUBLIC_LIFEOS_DEPLOY_CONTEXT: " deploy-preview ",
       NEXT_PUBLIC_LIFEOS_BRANCH: "   ",
       NEXT_PUBLIC_LIFEOS_DEPLOY_ID: " deploy-123 ",
@@ -26,7 +26,7 @@ describe("build-info browser helpers", () => {
       version: "0.1.0",
       commitSha: "1de80723d54938f3aef5a5e13ca989552f24325d",
       deployedAt: "2026-08-01T08:00:00.000Z",
-      provider: "netlify",
+      provider: "vercel",
       context: "deploy-preview",
       branch: null,
       deployId: "deploy-123",

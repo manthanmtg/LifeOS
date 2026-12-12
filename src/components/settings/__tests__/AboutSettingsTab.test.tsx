@@ -12,10 +12,10 @@ const buildInfo: AppBuildInfo = {
   version: "0.1.0",
   commitSha: fullSha,
   deployedAt: "2026-08-01T08:00:00.000Z",
-  provider: "netlify",
+  provider: "vercel",
   context: "production",
   branch: "main",
-  deployId: "netlify-deploy-id",
+  deployId: "vercel-deploy-id",
 };
 
 describe("AboutSettingsTab", () => {
@@ -42,11 +42,11 @@ describe("AboutSettingsTab", () => {
     expect(screen.getByText("Production")).toBeVisible();
 
     expect(screen.getByText("Provider")).toBeVisible();
-    expect(screen.getByText("Netlify")).toBeVisible();
+    expect(screen.getByText("Vercel")).toBeVisible();
     expect(screen.getByText("Branch")).toBeVisible();
     expect(screen.getByText("main")).toBeVisible();
     expect(screen.getByText("Deployment ID")).toBeVisible();
-    expect(screen.getByText("netlify-deploy-id")).toBeVisible();
+    expect(screen.getByText("vercel-deploy-id")).toBeVisible();
     expect(screen.getByText("Browser timezone")).toBeVisible();
     expect(screen.getByText("Asia/Kolkata")).toBeVisible();
     expect(screen.getByText("Source time (UTC)")).toBeVisible();

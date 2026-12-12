@@ -144,7 +144,7 @@ About tab. Do not import `build-info-config.ts` from client components.
 Metadata priority:
 
 1. Explicit `LIFEOS_*` build overrides.
-2. Netlify, Vercel, or GitHub Actions build metadata.
+2. Vercel or GitHub Actions build metadata.
 3. Local Git fallback for commit and branch when `.git` is available.
 4. `Unavailable` for optional fields that still cannot be resolved.
 
@@ -203,7 +203,7 @@ show version, build time, local context, and any Git revision that can be read.
 - `adapters/telegram.ts` validates Telegram bot connections and sends plain
   text messages.
 - `dispatcher.ts` is the shared scheduled/manual entry point used by the
-  Netlify function and `/api/notifications/dispatch`.
+  host-neutral scheduler command and `/api/notifications/dispatch`.
 
 ## Related docs
 

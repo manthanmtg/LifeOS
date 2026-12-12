@@ -43,7 +43,7 @@ export function sdistPath(version: string = CLI_CLIENT_VERSION): string {
 /**
  * Derive the public origin of this deployment from the request. Honors the
  * standard forwarding headers set by reverse proxies and platforms
- * (Netlify/Vercel/nginx) so redirects resolve to the URL the user actually
+ * (reverse proxies) so redirects resolve to the URL the user actually
  * typed.
  */
 export function requestOrigin(

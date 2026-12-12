@@ -14,8 +14,8 @@ These were deferred from PLAN.md and should be completed first.
 
 > Currently no way to upload images (blog covers, portfolio avatar, bookshelf covers).
 
-- [ ] Create `src/lib/storage.ts` — S3/Netlify Blob client utility
-  - Support both providers via `STORAGE_PROVIDER` env var (`s3 | netlify-blob`)
+- [ ] Create `src/lib/storage.ts` — S3-compatible storage client utility
+  - Support configurable S3-compatible providers
   - Factory pattern: `getStorageClient()` returns unified interface
 - [ ] `app/api/upload/route.ts`:
   - Accept multipart `FormData` (images only: jpg, png, webp, gif, svg)
@@ -33,7 +33,7 @@ These were deferred from PLAN.md and should be completed first.
   - **Bookshelf AdminView** — book cover URL or upload
 - [ ] Add `STORAGE_*` env vars to `.env.local.example`
 
-**Effort:** ~4 hours | **Deps:** AWS S3 credentials or Netlify Blob
+**Effort:** ~4 hours | **Deps:** S3-compatible storage credentials
 
 ---
 
@@ -153,7 +153,7 @@ These were deferred from PLAN.md and should be completed first.
   - Add `country` field to metrics schema
   - World map visualization (inline SVG or simple country list)
 - [ ] **Background aggregation cron** (`app/api/cron/aggregate/route.ts`):
-  - Netlify scheduled function (daily at midnight UTC)
+  - Host scheduler (daily at midnight UTC)
   - Rolls up raw metrics into `daily_metrics` collection:
     `{ date, path, view_count, unique_visitors, device_breakdown }`
   - Delete raw events older than 90 days after aggregation

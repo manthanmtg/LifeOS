@@ -1,7 +1,6 @@
 export const UNAVAILABLE = "Unavailable";
 
 export type BuildInfoProvider =
-  | "netlify"
   | "vercel"
   | "github-actions"
   | "local"
@@ -28,7 +27,6 @@ type TimeZoneFormatterFactory = () => {
 };
 
 const providerLabels: Record<BuildInfoProvider, string> = {
-  netlify: "Netlify",
   vercel: "Vercel",
   "github-actions": "GitHub Actions",
   local: "Local/self-hosted",
@@ -156,7 +154,6 @@ function normalizeProvider(value: string | undefined): BuildInfoProvider {
   const normalized = trimOrNull(value)?.toLowerCase();
 
   if (
-    normalized === "netlify" ||
     normalized === "vercel" ||
     normalized === "github-actions" ||
     normalized === "local" ||

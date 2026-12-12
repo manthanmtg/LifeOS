@@ -51,8 +51,6 @@ lint_output*.txt
 *.tsbuildinfo
 next-env.d.ts
 
-# Local Netlify folder
-.netlify
 .playwright-mcp/
 deno.lock
 # Added by code-review-graph

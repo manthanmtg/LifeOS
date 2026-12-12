@@ -25,8 +25,7 @@ The platform has two extension boundaries:
    Telegram, Slack, WhatsApp, or another provider.
 
 A central dispatcher discovers candidates, records idempotent delivery work,
-claims it safely, invokes adapters, and records outcomes. An hourly Netlify
-Scheduled Function invokes the dispatcher. System Settings owns global delivery
+claims it safely, invokes adapters, and records outcomes. An hourly host-scheduled command invokes the dispatcher. System Settings owns global delivery
 configuration and adapter connections; modules own their event semantics and
 per-item rules.
 
@@ -66,7 +65,7 @@ MongoDB delivery ledger**.
 
 ```mermaid
 flowchart LR
-  NF["Netlify hourly scheduled function"] --> D["Notification dispatcher"]
+  NF["Hourly host scheduler"] --> D["Notification dispatcher"]
   D --> SR["Source registry"]
   SR --> RE["Recurring Expenses source"]
   RE --> C["Notification candidates"]
@@ -83,7 +82,7 @@ flowchart LR
 - Candidate discovery recovers naturally after an outage without requiring an
   event queue.
 - The delivery ledger makes retries and duplicate prevention observable.
-- The design matches the current personal-scale MongoDB and Netlify
+- The design matches the current personal-scale MongoDB and host-scheduler
   architecture.
 
 ### Rejected alternatives
@@ -782,33 +781,10 @@ pending work.
 
 ## Scheduling
 
-Create a Netlify Scheduled Function that imports and calls
-`runNotificationDispatch`.
-
-Use:
-
-```toml
-[functions."notifications-dispatch"]
-  schedule = "@hourly"
-```
-
-The function is a thin transport entry point:
-
-- No domain logic.
-- No public HTTP cron endpoint.
-- No cookie or CSRF bypass.
-- Logs only the safe dispatch summary or a sanitized top-level error.
-
-Netlify schedules run in UTC and only on published deployments. The dispatcher
-therefore enforces the configured IANA timezone and local delivery hour.
-Netlify scheduled functions currently have a 30-second limit, which is why
-delivery processing is bounded.
-
-Local verification uses `netlify functions:invoke notifications-dispatch`.
-Netlify Dev does not execute scheduled functions automatically.
-
-Reference:
-[Netlify Scheduled Functions](https://docs.netlify.com/build/functions/scheduled-functions/)
+Run `python3 scripts/dispatch-notifications.py` hourly using the host scheduler.
+The command authenticates to the local instance and invokes the protected dispatch
+route. It exits nonzero on failure. The dispatcher enforces the configured IANA
+timezone and delivery hour, and bounds the batch size.
 
 ## API Surface
 
@@ -1105,7 +1081,7 @@ Logs must not include:
 - Channel metadata exposes last connection-test status.
 - Settings shows encryption readiness and last success/failure.
 - Dead-letter records remain visible until TTL expiry.
-- Netlify function logs remain the top-level scheduler health source.
+- Scheduler logs remain the top-level scheduler health source.
 
 ## Index Initialization
 
@@ -1244,16 +1220,16 @@ Then:
 
 1. Merge additive schemas, collections, APIs, UI, and worker with global
    notifications defaulted to disabled.
-2. Configure `NOTIFICATION_ENCRYPTION_KEY` in local and Netlify environments.
+2. Configure `NOTIFICATION_ENCRYPTION_KEY` in local and deployment environments.
 3. Deploy the published site.
-4. Confirm the scheduled function appears with a Scheduled badge in Netlify.
+4. Configure an hourly invocation of the dispatch script.
 5. Confirm notification indexes exist.
 6. Open the Notifications tab.
 7. Connect Telegram and receive the test message.
 8. Review the legacy Recurring Expenses activation count.
 9. Enable global notifications.
 10. Run due notifications manually.
-11. Confirm delivery activity and Netlify logs.
+11. Confirm delivery activity and scheduler logs.
 12. Let the next hourly invocation run and confirm deduplication.
 
 ## Rollback
@@ -1325,7 +1301,6 @@ Implementation must update:
 
 - [Telegram Bot API](https://core.telegram.org/bots/api)
 - [Telegram bots introduction](https://core.telegram.org/bots)
-- [Netlify Scheduled Functions](https://docs.netlify.com/build/functions/scheduled-functions/)
 
 ## Approved Decisions
 
@@ -1335,7 +1310,7 @@ Implementation must update:
 - The setup UI previews legacy activation before global enablement.
 - Telegram tokens are encrypted in a dedicated collection.
 - All enabled channels receive a notification by default.
-- The worker uses hourly Netlify scheduling plus application-level timezone and
+- The worker uses hourly host scheduling plus application-level timezone and
   delivery-hour checks.
 - Delivery history is retained for 90 days.
 - The platform exposes source and adapter registries from its first release.

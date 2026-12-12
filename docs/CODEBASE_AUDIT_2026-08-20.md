@@ -408,8 +408,6 @@ Create a provider HTTP client with timeout, bounded retries for idempotent calls
 
 ### NOTIFY-01 — Scheduled dispatch hides job failure and has low fixed throughput
 
-`netlify/functions/notifications-dispatch.mts:3-11` catches failures, logs them, and resolves successfully, preventing the scheduler from observing/retrying a failed invocation. It processes a fixed batch of ten hourly. The dispatcher also catches individual source collection failures and only logs them at `src/lib/notifications/dispatcher.ts:191-196`.
-
 Return/rethrow a failed scheduled invocation after logging, expose source failure counts in the summary, alert on failure/backlog age, and drain multiple bounded batches within a time budget. Test lease recovery, overlapping invocations, and a backlog larger than one hourly batch.
 
 ### ARCH-01 — Oversized components and central registries slow safe change
@@ -481,9 +479,7 @@ First make the suite deterministic, measure current coverage, then set realistic
 
 - `docker-compose.yml:18` and `:29` use `mongo:latest` and `caddy:latest`.
 - Compose has no health checks; `depends_on` controls start order, not readiness.
-- Caddy defines HSTS and a CSP, while `next.config.ts` defines a different header set and Netlify adds only `nosniff` plus cache headers.
 - Caddy's CSP includes `unsafe-inline` and `unsafe-eval` and permits only same-origin frames, which may conflict with intended deck embeds.
-- `netlify.toml:7` requests non-frozen dependency installation.
 
 Choose one application-owned security-header policy, add environment-specific extensions only when necessary, and test the effective headers for every supported deployment. Pin images, add app/Mongo health checks and readiness dependencies, define backup/restore for the volume, run the container filesystem read-only where possible, drop capabilities, and document rollback.
 

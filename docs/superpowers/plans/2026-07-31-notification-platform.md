@@ -4,9 +4,9 @@
 
 **Goal:** Build the shared LifeOS notification platform end to end with Telegram as the first adapter and Recurring Expenses as the first source.
 
-**Architecture:** Add browser-safe contracts plus server-only registries, repositories, encryption, Telegram delivery, source discovery, and a shared dispatcher. Expose protected admin APIs, invoke the dispatcher from an hourly Netlify scheduled function, and surface configuration through a new Settings tab plus recurring-expense item preferences.
+**Architecture:** Add browser-safe contracts plus server-only registries, repositories, encryption, Telegram delivery, source discovery, and a shared dispatcher. Expose protected admin APIs, invoke the dispatcher from an hourly host-scheduled command, and surface configuration through a new Settings tab plus recurring-expense item preferences.
 
-**Tech Stack:** Next.js 16 App Router, React 19, TypeScript 5, MongoDB Node driver 7, Zod 4, Vitest 4, Tailwind CSS 4, Lucide React, Netlify Scheduled Functions.
+**Tech Stack:** Next.js 16 App Router, React 19, TypeScript 5, MongoDB Node driver 7, Zod 4, Vitest 4, Tailwind CSS 4, Lucide React, a host scheduler.
 
 ## Global Constraints
 
@@ -44,7 +44,7 @@ Create:
 - `src/components/notifications/RelativeDateNotificationFields.tsx`: Reusable controlled offset editor.
 - `src/components/settings/NotificationSettingsTab.tsx`: Notifications settings UI.
 - `src/app/api/notifications/.../route.ts`: Protected notification API family.
-- `netlify/functions/notifications-dispatch.mts`: Hourly scheduled function entry point.
+- `scripts/dispatch-notifications.py`: Hourly scheduled function entry point.
 - Matching `__tests__` files for contracts, pure utilities, adapter, source, dispatcher, routes, and UI.
 
 Modify:
@@ -55,7 +55,7 @@ Modify:
 - `src/proxy.ts`: Protect `/api/notifications`.
 - `src/app/admin/settings/page.tsx`: Add Notifications tab and direct `?tab=notifications` support.
 - `src/modules/recurring-expenses/AdminView.tsx`: Add notification defaults and per-item preference UI.
-- `src/modules/recurring-expenses/README.md`, `src/lib/README.md`, `README.md`, `.env.local.example`, `AGENTS.md`, `netlify.toml`.
+- `src/modules/recurring-expenses/README.md`, `src/lib/README.md`, `README.md`, `.env.local.example`, `AGENTS.md`.
 
 ## Task 1: Contracts, Schemas, and Recurring Schema Compatibility
 
@@ -178,8 +178,7 @@ Modify:
 **Files:**
 
 - Create: `src/lib/notifications/dispatcher.ts`
-- Create: `netlify/functions/notifications-dispatch.mts`
-- Modify: `netlify.toml`
+- Create: `scripts/dispatch-notifications.py`
 - Test: `src/lib/notifications/__tests__/dispatcher.test.ts`
 
 **Interfaces:**
@@ -190,7 +189,7 @@ Modify:
 - [ ] Write failing dispatcher tests for disabled globals, no channels, candidate expansion, explicit routing, dedupe, retry, permanent failure, broken channel isolation, source failure isolation, and batch limits.
 - [ ] Run: `pnpm test src/lib/notifications/__tests__/dispatcher.test.ts`
 - [ ] Implement dispatcher.
-- [ ] Add the hourly Netlify scheduled function and `netlify.toml` schedule.
+- [ ] Schedule the dispatch command hourly on the host.
 - [ ] Run dispatcher tests until green.
 - [ ] Commit: `feat: add notification dispatcher`
 

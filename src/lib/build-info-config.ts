@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 
 export type BuildInfoProvider =
-  | "netlify"
   | "vercel"
   | "github-actions"
   | "local"
@@ -28,7 +27,6 @@ interface ResolveBuildInfoOptions {
 }
 
 const validProviders = new Set<BuildInfoProvider>([
-  "netlify",
   "vercel",
   "github-actions",
   "local",
@@ -58,10 +56,6 @@ function resolveProvider(env: BuildInfoEnv): BuildInfoProvider {
   const explicit = normalizeProvider(env.LIFEOS_DEPLOY_PROVIDER);
   if (explicit) return explicit;
 
-  if (env.NETLIFY || env.COMMIT_REF || env.DEPLOY_ID || env.BUILD_ID) {
-    return "netlify";
-  }
-
   if (env.VERCEL || env.VERCEL_GIT_COMMIT_SHA || env.VERCEL_DEPLOYMENT_ID) {
     return "vercel";
   }
@@ -79,13 +73,11 @@ function resolveCommitSha(
   readGit: GitReader,
 ): string | null {
   const platformCommit =
-    provider === "netlify"
-      ? env.COMMIT_REF
-      : provider === "vercel"
-        ? env.VERCEL_GIT_COMMIT_SHA
-        : provider === "github-actions"
-          ? env.GITHUB_SHA
-          : null;
+    provider === "vercel"
+      ? env.VERCEL_GIT_COMMIT_SHA
+      : provider === "github-actions"
+        ? env.GITHUB_SHA
+        : null;
 
   return (
     normalizeGitSha(env.LIFEOS_COMMIT_SHA) ||
@@ -111,13 +103,11 @@ function resolveContext(
   provider: BuildInfoProvider,
 ): string {
   const platformContext =
-    provider === "netlify"
-      ? env.CONTEXT
-      : provider === "vercel"
-        ? env.VERCEL_ENV
-        : provider === "github-actions"
-          ? firstNonEmpty(env.GITHUB_REF_TYPE, env.NODE_ENV)
-          : env.NODE_ENV;
+    provider === "vercel"
+      ? env.VERCEL_ENV
+      : provider === "github-actions"
+        ? firstNonEmpty(env.GITHUB_REF_TYPE, env.NODE_ENV)
+        : env.NODE_ENV;
 
   return firstNonEmpty(
     env.LIFEOS_DEPLOY_CONTEXT,
@@ -133,13 +123,11 @@ function resolveBranch(
   readGit: GitReader,
 ): string | null {
   const platformBranch =
-    provider === "netlify"
-      ? firstNonEmpty(env.BRANCH, env.HEAD)
-      : provider === "vercel"
-        ? env.VERCEL_GIT_COMMIT_REF
-        : provider === "github-actions"
-          ? env.GITHUB_REF_NAME
-          : null;
+    provider === "vercel"
+      ? env.VERCEL_GIT_COMMIT_REF
+      : provider === "github-actions"
+        ? env.GITHUB_REF_NAME
+        : null;
 
   return firstNonEmpty(
     env.LIFEOS_BRANCH,
@@ -153,13 +141,11 @@ function resolveDeployId(
   provider: BuildInfoProvider,
 ): string | null {
   const platformDeployId =
-    provider === "netlify"
-      ? firstNonEmpty(env.DEPLOY_ID, env.BUILD_ID)
-      : provider === "vercel"
-        ? env.VERCEL_DEPLOYMENT_ID
-        : provider === "github-actions"
-          ? env.GITHUB_RUN_ID
-          : null;
+    provider === "vercel"
+      ? env.VERCEL_DEPLOYMENT_ID
+      : provider === "github-actions"
+        ? env.GITHUB_RUN_ID
+        : null;
 
   return firstNonEmpty(env.LIFEOS_DEPLOY_ID, platformDeployId);
 }

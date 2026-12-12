@@ -126,41 +126,9 @@ sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin dock
 
 ---
 
-## 8. Alternative: Deploying on Netlify (Easiest)
+## 8. Alternative: Deploying on Vercel
 
-If you don't want to manage a VPS/Docker, you can deploy LifeOS for free (or cheap) on Netlify.
-
-### 1. Connect Repository
-
-1.  Push your code to **GitHub, GitLab, or Bitbucket**.
-2.  Log in to [Netlify](https://app.netlify.com/).
-3.  Click **Add new site** -> **Import an existing project**.
-4.  Select your repository.
-
-### 2. Configure Build Settings
-
-- **Build Command:** `pnpm run build`
-- **Publish Directory:** `.next`
-- **Environment Variables:** Add `MONGODB_URI`, `ADMIN_PASSWORD`, and `JWT_SECRET` in **Site Configuration** -> **Environment variables**.
-
-### 3. Link Namecheap Domain to Netlify
-
-1.  On Netlify: Go to **Site Configuration** -> **Domain management** -> **Add custom domain**.
-2.  Enter your Namecheap domain (e.g., `my-life-os.xyz`).
-3.  **Setup DNS (Choose one):**
-    - **Option A: ALIAS/A Records (Keep Namecheap DNS):**
-      - In Namecheap Advanced DNS: Add an **A Record** (Host: `@`) pointing to Netlify's Load Balancer IP (`75.101.163.119`).
-      - Add a **CNAME Record** (Host: `www`) pointing to your Netlify site URL (e.g., `your-site.netlify.app`).
-    - **Option B: Netlify DNS (Recommended for ease):**
-      - Netlify will give you 4 Nameservers (e.g., `dns1.p01.nsone.net`).
-      - In Namecheap: Go to **Domain List** -> **Manage** -> **Nameservers**. Change from "Namecheap BasicDNS" to **Custom DNS** and paste the 4 nameservers.
-4.  **SSL:** Netlify will automatically provision a Let's Encrypt SSL certificate once the DNS points to them.
-
----
-
-## 9. Alternative: Deploying on Vercel (Recommended for Next.js)
-
-Since LifeOS is a Next.js application, Vercel (the creators of Next.js) provides the most seamless deployment experience and best performance.
+Vercel is one option for hosting the Next.js application.
 
 ### 1. Connect Repository
 

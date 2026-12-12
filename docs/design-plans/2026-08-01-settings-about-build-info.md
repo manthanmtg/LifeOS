@@ -40,10 +40,6 @@ behavior.
   Next.js build/deployment ID.
 - There is no current helper for resolving a commit SHA, build timestamp,
   deployment provider, deployment context, branch, or deploy identifier.
-- Netlify is the repository's configured primary deployment target and exposes
-  build-time metadata such as `COMMIT_REF`, `BUILD_ID`, `DEPLOY_ID`, `BRANCH`,
-  and `CONTEXT`. The README also supports Vercel and generic Node/Docker
-  deployments, so the feature must not depend only on Netlify variables.
 - Next.js 16 can inline explicitly allowlisted values from the `env` section of
   `next.config.ts`. This is suitable here because every displayed field is
   intentionally public and must describe the artifact created by `next build`.
@@ -57,8 +53,6 @@ Relevant platform references:
   <https://nextjs.org/docs/app/api-reference/config/next-config-js/env>
 - Next.js build identifiers and self-hosting:
   <https://nextjs.org/docs/app/guides/self-hosting>
-- Netlify read-only build metadata:
-  <https://docs.netlify.com/build/configure-builds/environment-variables/>
 
 ## Requirements
 
@@ -78,7 +72,7 @@ Relevant platform references:
   - Environment/deploy context such as Production, Deploy preview, Branch
     deploy, Preview, or Development.
 - Show these secondary diagnostics when available:
-  - Deployment provider: Netlify, Vercel, GitHub Actions, or Local/self-hosted.
+  - Deployment provider: Vercel, GitHub Actions, or Local/self-hosted.
   - Git branch.
   - Provider deployment/build ID.
   - Browser IANA timezone, for example `Asia/Kolkata`.
@@ -96,11 +90,10 @@ Relevant platform references:
 - Treat `package.json` as the only application-version source of truth.
 - Resolve the commit SHA in this priority order:
   1. Explicit `LIFEOS_COMMIT_SHA` build override.
-  2. Netlify `COMMIT_REF`.
-  3. Vercel `VERCEL_GIT_COMMIT_SHA`.
-  4. GitHub Actions `GITHUB_SHA`.
-  5. `git rev-parse HEAD` when Git metadata is present locally.
-  6. Unavailable.
+  2. Vercel `VERCEL_GIT_COMMIT_SHA`.
+  3. GitHub Actions `GITHUB_SHA`.
+  4. `git rev-parse HEAD` when Git metadata is present locally.
+  5. Unavailable.
 - Accept only a hexadecimal Git SHA of 7-64 characters. Trim all candidate
   values and ignore invalid overrides instead of publishing arbitrary content.
 - Resolve the timestamp from an explicit, valid ISO `LIFEOS_DEPLOYED_AT`
@@ -206,7 +199,7 @@ interface ResolvedBuildInfo {
   version: string;
   commitSha: string | null;
   deployedAt: string;
-  provider: "netlify" | "vercel" | "github-actions" | "local" | "unknown";
+  provider: "vercel" | "github-actions" | "local" | "unknown";
   context: string;
   branch: string | null;
   deployId: string | null;
@@ -220,13 +213,13 @@ a valid ISO string by falling back to the injected current time.
 
 Provider-specific mapping:
 
-| Field   | Explicit override       | Netlify                      | Vercel                  | GitHub Actions               | Local fallback              |
-| ------- | ----------------------- | ---------------------------- | ----------------------- | ---------------------------- | --------------------------- |
-| Commit  | `LIFEOS_COMMIT_SHA`     | `COMMIT_REF`                 | `VERCEL_GIT_COMMIT_SHA` | `GITHUB_SHA`                 | `git rev-parse HEAD`        |
-| Time    | `LIFEOS_DEPLOYED_AT`    | Build/config time            | Build/config time       | Build/config time            | Config/dev-server time      |
-| Context | `LIFEOS_DEPLOY_CONTEXT` | `CONTEXT`                    | `VERCEL_ENV`            | `GITHUB_REF_TYPE`/`NODE_ENV` | `NODE_ENV`                  |
-| Branch  | `LIFEOS_BRANCH`         | `BRANCH` or `HEAD`           | `VERCEL_GIT_COMMIT_REF` | `GITHUB_REF_NAME`            | `git branch --show-current` |
-| ID      | `LIFEOS_DEPLOY_ID`      | `DEPLOY_ID`, then `BUILD_ID` | `VERCEL_DEPLOYMENT_ID`  | `GITHUB_RUN_ID`              | Unavailable                 |
+| Field   | Explicit override       | Vercel                  | GitHub Actions                 | Local fallback              |
+| ------- | ----------------------- | ----------------------- | ------------------------------ | --------------------------- |
+| Commit  | `LIFEOS_COMMIT_SHA`     | `VERCEL_GIT_COMMIT_SHA` | `GITHUB_SHA`                   | `git rev-parse HEAD`        |
+| Time    | `LIFEOS_DEPLOYED_AT`    | Build time              | Build time                     | Build time                  |
+| Context | `LIFEOS_DEPLOY_CONTEXT` | `VERCEL_ENV`            | `GITHUB_REF_TYPE` / `NODE_ENV` | `NODE_ENV`                  |
+| Branch  | `LIFEOS_BRANCH`         | `VERCEL_GIT_COMMIT_REF` | `GITHUB_REF_NAME`              | `git branch --show-current` |
+| ID      | `LIFEOS_DEPLOY_ID`      | `VERCEL_DEPLOYMENT_ID`  | `GITHUB_RUN_ID`                | Unavailable                 |
 
 Normalize context only for presentation in the browser helper; retain a simple
 trimmed source value in the resolved contract. A detached local HEAD is valid:
@@ -294,7 +287,7 @@ Build and deployment details for this running instance.
 +----------------------+  +----------------------+
 
 Build details
-Provider             Netlify
+Provider             Local/self-hosted
 Branch               main
 Deployment ID        ...
 Browser timezone     Asia/Kolkata
@@ -331,7 +324,7 @@ limits that fetch to `activeTab === "data"`.
 ### 6. Operational documentation
 
 Update `.env.local.example` with a clearly optional Build/About block for the
-five `LIFEOS_*` overrides. Explain that normal Netlify/Vercel/Git builds do not
+five `LIFEOS_*` overrides. Explain that normal Vercel/Git builds do not
 need them and that `LIFEOS_DEPLOYED_AT` must be an ISO 8601 timestamp.
 
 Update `src/lib/README.md` to document:
@@ -371,7 +364,7 @@ dependency is added.
 1. Add failing cases in `src/lib/__tests__/build-info-config.test.ts` for:
    - version passthrough from `package.json` input;
    - explicit override precedence;
-   - Netlify, Vercel, and GitHub field mapping;
+   - Vercel and GitHub field mapping;
    - Git fallback when platform variables are absent;
    - a detached HEAD/missing branch;
    - invalid SHA rejection;
@@ -452,7 +445,6 @@ implementer's machine timezone or punctuation from the host ICU database.
 
 ## Edge Cases
 
-- Netlify production, deploy preview, and branch deploy contexts.
 - Vercel production and preview builds.
 - GitHub Actions build without a provider deployment ID.
 - Generic local `pnpm dev` and `pnpm build` with `.git` present.
@@ -491,11 +483,10 @@ implementer's machine timezone or punctuation from the host ICU database.
 
 - No database migration, API version, data backfill, feature flag, or new secret
   is required.
-- Netlify and Vercel builds automatically supply the preferred Git/provider
+- Vercel builds automatically supply the preferred Git/provider
   fields. Generic builds gracefully use Git and current build time.
 - After `pnpm check`, deploy through the existing remote Git-based workflow.
-  Confirm About on the unique deploy URL before relying on the production URL,
-  consistent with the repository's Netlify cache postmortem guidance.
+  Confirm About on the unique deploy URL before relying on the production URL.
 - Compare the displayed short SHA with the commit deployed and confirm the
   localized time includes both an offset and the browser IANA timezone.
 - Rollback is a code revert of the About component, helper/config additions,
@@ -509,7 +500,7 @@ implementer's machine timezone or punctuation from the host ICU database.
 - Renaming the `tmp-app` package.
 - Automatically incrementing semantic versions or introducing release tooling.
 - Changing Next.js `generateBuildId`, `deploymentId`, caching, or skew protection.
-- Querying Netlify, Vercel, or GitHub APIs at runtime.
+- Querying Vercel or GitHub APIs at runtime.
 - Adding provider access tokens or authenticated deployment webhooks.
 - Writing build information to MongoDB, metrics, exports, or imports.
 - Exposing repository/account URLs, host paths, secrets, or arbitrary

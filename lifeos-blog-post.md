@@ -70,7 +70,7 @@ LifeOS leverages cutting-edge web technologies:
 
 LifeOS is designed for **3-minute deployment**:
 
-1. **Click the Deploy to Netlify button** in the README
+1. **Choose a Node.js host or Docker** following the README
 2. **Set three environment variables**: `MONGODB_URI`, `ADMIN_PASSWORD`, `JWT_SECRET`
 3. **Your site goes live** with automatic database seeding
 
@@ -154,7 +154,7 @@ Whether you're a developer looking to showcase your work, a knowledge worker org
 Ready to take control of your digital life?
 
 1. **Visit the GitHub repository** and explore the code
-2. **Deploy your own instance** with the one-click Netlify deployment
+2. **Deploy your own instance** on a Node.js host or with Docker
 3. **Customize it** to match your needs and preferences
 4. **Join the community** and help shape the future
 

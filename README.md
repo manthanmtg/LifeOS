@@ -79,7 +79,7 @@
 | **Database**   | MongoDB Atlas (polymorphic single collection) |
 | **Validation** | Zod v4                                        |
 | **Auth**       | jose (edge-compatible JWT)                    |
-| **Deployment** | Vercel, Netlify, or any Node.js host          |
+| **Deployment** | Any Node.js host                              |
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -162,7 +162,7 @@ pnpm dev
 
 ## ☁️ Deploy
 
-### Vercel (Recommended)
+### Vercel (optional)
 
 ```bash
 npm i -g vercel
@@ -171,16 +171,6 @@ vercel
 
 Set environment variables in Vercel dashboard.
 
-### Netlify
-
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/manthanmtg/LifeOS)
-
-Set `MONGODB_URI`, `ADMIN_PASSWORD`, and `JWT_SECRET` in Netlify dashboard.
-Netlify runs the `notifications-dispatch` scheduled function hourly on
-published deploys. Notification encryption can be initialized from the admin UI,
-or by setting `NOTIFICATION_ENCRYPTION_KEY` in Netlify for stricter secret
-separation.
-
 ### Self-Host (Docker/Railway/Render)
 
 ```bash
@@ -188,7 +178,7 @@ pnpm build
 pnpm start
 ```
 
-Any Node.js hosting works — just set the environment variables.
+Any Node.js hosting works — just set the environment variables. For scheduled notifications, run `python3 scripts/dispatch-notifications.py` hourly from a host scheduler with `ADMIN_PASSWORD` available in its environment. Set `LIFEOS_DISPATCH_ORIGIN` if the local server uses a different port; the default is `http://127.0.0.1:3091`. The command authenticates locally and reports a failure with a nonzero exit code.
 
 ---
 

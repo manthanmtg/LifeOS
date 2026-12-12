@@ -15,8 +15,8 @@ describe("resolveBuildInfo", () => {
         LIFEOS_DEPLOY_CONTEXT: "production",
         LIFEOS_BRANCH: "release/about",
         LIFEOS_DEPLOY_ID: "manual-deploy-42",
-        COMMIT_REF: fullSha,
-        CONTEXT: "deploy-preview",
+        VERCEL_GIT_COMMIT_SHA: fullSha,
+        VERCEL_ENV: "preview",
       },
       now: fixedNow,
       readGit: () => null,
@@ -32,30 +32,6 @@ describe("resolveBuildInfo", () => {
       branch: "release/about",
       deployId: "manual-deploy-42",
     });
-  });
-
-  it("maps Netlify build metadata into the public contract", () => {
-    const info = resolveBuildInfo({
-      env: {
-        NETLIFY: "true",
-        COMMIT_REF: fullSha,
-        CONTEXT: "deploy-preview",
-        BRANCH: "preview/about",
-        HEAD: "fallback-head",
-        DEPLOY_ID: "netlify-deploy-id",
-        BUILD_ID: "netlify-build-id",
-      },
-      now: fixedNow,
-      readGit: () => null,
-      version: "0.1.0",
-    });
-
-    expect(info.provider).toBe("netlify");
-    expect(info.commitSha).toBe(fullSha);
-    expect(info.context).toBe("deploy-preview");
-    expect(info.branch).toBe("preview/about");
-    expect(info.deployId).toBe("netlify-deploy-id");
-    expect(info.deployedAt).toBe("2026-08-01T08:00:00.000Z");
   });
 
   it("maps Vercel and GitHub metadata without needing local Git", () => {
@@ -133,7 +109,6 @@ describe("resolveBuildInfo", () => {
       env: {
         LIFEOS_COMMIT_SHA: "not-a-sha",
         LIFEOS_DEPLOYED_AT: "not-a-date",
-        COMMIT_REF: "also-not-a-sha",
       },
       now: fixedNow,
       readGit: () => {

@@ -256,7 +256,7 @@
   - [ ] Test a deployment-aware CSP in report-only mode.
   - [ ] Remove `unsafe-eval` and reduce inline allowances where compatible.
   - [ ] Enable HSTS only on confirmed HTTPS deployments.
-  - [ ] Add automated header assertions for direct Node, Caddy, Netlify, and Vercel paths that are officially supported.
+  - [ ] Add automated header assertions for direct Node, Caddy, and Vercel paths that are officially supported.
 
 ## Priority 2 — Improve Delivery Speed and Product Quality
 
@@ -349,7 +349,7 @@
   - Owner: Product + Backend + Security
   - Current risk: provider choice, cost, file validation, privacy, and deletion semantics are unresolved.
   - Fallback: continue supporting external URLs and existing attachment behavior.
-  - [ ] Compare S3-compatible storage, Netlify Blob, and current Mongo-backed attachments.
+  - [ ] Compare S3-compatible storage and current Mongo-backed attachments.
   - [ ] Define size, MIME, malware-scanning, EXIF-stripping, retention, and orphan-cleanup policies.
   - [ ] Require signed access for private media.
 
