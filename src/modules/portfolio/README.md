@@ -10,7 +10,7 @@ portfolio page.
 
 The admin view at `/admin/portfolio` lets the owner edit identity copy, skills,
 social links, hiring availability, and uploaded PDF resumes. The dashboard
-widget summarizes the profile with a skills count and hero-title highlight.
+widget summarizes profile readiness with a percentage and hero-title highlight.
 
 ## Portfolio Studio
 
@@ -68,9 +68,12 @@ Resume payloads are validated by `ResumeSchema`.
   show the resume link when an active public resume is available.
 - `/resume` viewer that embeds the active PDF resume served by
   `/api/portfolio/resume` with a profile-derived filename when available.
-- Dashboard widget that follows the widget contract with one hero metric
-  (`skills.length`) and one highlight row (`hero_title` and `sub_headline`).
-  It reads the compact payload from
+- Dashboard widget that shows profile readiness as the percentage of six
+  checks completed: a name, a hero title of at least 3 characters, a
+  sub-headline of at least 8 characters, a bio of 30–1000 characters, at
+  least 4 skills, and at least 2 social links with HTTP(S) URLs. Its highlight
+  shows the hero title, sub-headline, and hiring availability. It reads the
+  compact payload from
   `/api/widgets/summary?module_type=portfolio_profile` instead of fetching the
   full collection.
 
