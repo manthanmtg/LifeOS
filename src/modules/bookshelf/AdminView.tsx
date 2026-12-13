@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Plus, RefreshCw, Settings, Library } from "lucide-react";
-import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
+import { AdminModuleSkeleton, SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 
@@ -15,9 +15,37 @@ import type { SortField, SortDirection } from "./components/BookshelfFilters";
 import BookCard from "./components/BookCard";
 import dynamic from "next/dynamic";
 
-const BookForm = dynamic(() => import("./components/BookForm"));
+function BookshelfPanelSkeleton({
+  rows,
+  titleWidth,
+}: {
+  rows: number;
+  titleWidth: string;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="bookshelf-panel-skeleton"
+      className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-5 animate-pulse"
+    >
+      <SkeletonBlock className={cn("h-6", titleWidth)} />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {Array.from({ length: rows }).map((_, i) => (
+          <SkeletonBlock key={i} className="h-11 w-full rounded-lg" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const BookForm = dynamic(() => import("./components/BookForm"), {
+  loading: () => <BookshelfPanelSkeleton rows={4} titleWidth="w-32" />,
+});
 const BookshelfSettingsPanel = dynamic(
   () => import("./components/BookshelfSettings"),
+  {
+    loading: () => <BookshelfPanelSkeleton rows={2} titleWidth="w-40" />,
+  },
 );
 import BookSkeleton from "./components/BookSkeleton";
 
