@@ -32,7 +32,7 @@ describe("PUT /api/system", () => {
     vi.mocked(getDb).mockResolvedValue(mockDb as any);
   });
 
-  it("prunes links atomically and rejects duplicate crop IDs", async () => {
+  it("preserves module links and rejects duplicate crop IDs", async () => {
     const crops = [{ id: "a.b" }];
     expect(
       (await PUT(createRequest({ cropHistorySettings: { crops } }))).status,
@@ -41,7 +41,6 @@ describe("PUT /api/system", () => {
       { _id: "global" },
       {
         $set: { cropHistorySettings: { crops } },
-        $pull: { cropHistoryShares: { cropId: { $nin: ["a.b"] } } },
       },
     );
     expect(

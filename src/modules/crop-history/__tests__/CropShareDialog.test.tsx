@@ -22,16 +22,17 @@ it("creates links after notes confirmation, offers manual copy, and restores foc
   vi.stubGlobal("fetch", fetch);
   render(
     <CropShareButton
-      crop={{
-        id: "c",
-        name: "Coffee",
-        scheduleType: "yearly",
-        sourceFields: [],
-        summaryFields: [],
-        calculatedFields: [],
-      }}
-      count={1}
-      editing
+      crops={[
+        {
+          id: "c",
+          name: "Coffee",
+          scheduleType: "yearly",
+          sourceFields: [],
+          summaryFields: [],
+          calculatedFields: [],
+        },
+      ]}
+      hasRecords
       blocked={false}
     />,
   );
@@ -39,6 +40,7 @@ it("creates links after notes confirmation, offers manual copy, and restores foc
   fireEvent.click(trigger);
   const notes = await screen.findByLabelText("Include notes");
   expect(notes).not.toBeChecked();
+  expect(screen.getByText("all current and future crops")).toBeVisible();
   fireEvent.click(notes);
   fireEvent.click(screen.getByText("Create links"));
   expect(fetch).toHaveBeenCalledTimes(1);

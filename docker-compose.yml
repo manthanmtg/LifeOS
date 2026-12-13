@@ -7,7 +7,7 @@ services:
     environment:
       - MONGODB_URI=${MONGODB_URI}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
-      - CROP_HISTORY_SHARING_ENABLED=${CROP_HISTORY_SHARING_ENABLED:-false}
+      - CROP_HISTORY_SHARING_ENABLED=${CROP_HISTORY_SHARING_ENABLED:-true}
       - JWT_SECRET=${JWT_SECRET}
       - NODE_ENV=production
     networks:

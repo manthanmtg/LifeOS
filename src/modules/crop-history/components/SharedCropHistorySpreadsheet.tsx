@@ -1,3 +1,8 @@
+import {
+  SharedCropNavigation,
+  CropInput,
+  cropQuery,
+} from "./SharedCropNavigation";
 import { ArrowLeft, ArrowRight, BookOpen, Wheat } from "lucide-react";
 import type { Report, SharedPeriod, Figure } from "../lib/shared-view";
 
@@ -14,7 +19,7 @@ export function SharedCropHistorySpreadsheet({
   const end = labels.indexOf(last) + 1;
   const start = end - periods.length;
   const through = (index: number) =>
-    "?" + new URLSearchParams({ through: labels[index] });
+    cropQuery(report, { through: labels[index] });
   function row(
     label: string,
     cell: (p: SharedPeriod) => string | null | undefined,
@@ -70,11 +75,12 @@ export function SharedCropHistorySpreadsheet({
       <header>
         <Wheat aria-hidden="true" />
         <h1>{name} crop history</h1>
-        <a href={base + "/easy?" + new URLSearchParams({ season: last })}>
+        <a href={base + "/easy" + cropQuery(report, { season: last })}>
           <BookOpen aria-hidden="true" />
           Open Easy Read
         </a>
       </header>
+      <SharedCropNavigation report={report} />
       {missing && <p role="status">That season is no longer available.</p>}
       <nav aria-label="Spreadsheet periods">
         {start > 0 ? (
@@ -94,6 +100,7 @@ export function SharedCropHistorySpreadsheet({
           <span aria-disabled="true">Later periods</span>
         )}
         <form method="get">
+          <CropInput report={report} />
           <label htmlFor="through">Go to season</label>
           <select name="through" defaultValue={last} id="through">
             {labels.map((label) => (

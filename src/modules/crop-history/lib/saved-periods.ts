@@ -33,6 +33,7 @@ function parse(label: string, schedule: Schedule) {
 }
 
 export type ReaderQuery = {
+  crop?: string;
   season?: string;
   compare?: string;
   through?: string;

@@ -26,7 +26,6 @@ import { cn } from "@/lib/utils";
 import { calculatePeriod } from "./lib/period-values";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Toast, { ToastType } from "@/components/ui/Toast";
-import { CropShareButton } from "./components/CropShareDialog";
 import { CropDownloadMenu } from "./components/CropDownloadMenu";
 import { CropDownloadDialog } from "./components/CropDownloadDialog";
 import { MobileSpreadsheet } from "./components/MobileSpreadsheet";
@@ -61,8 +60,6 @@ interface CropRecord {
 type LocalData = Record<string, PeriodData>;
 
 interface SpreadsheetTabProps {
-  sharingEnabled?: boolean;
-  sharingBlocked?: boolean;
   activeCrop: CropConfig | undefined;
   crops: CropConfig[];
   areas: AreaDef[];
@@ -124,8 +121,6 @@ export function SpreadsheetTab({
   openSettings,
   recordsError,
   orderSaving,
-  sharingEnabled,
-  sharingBlocked,
   mobile,
 }: SpreadsheetTabProps) {
   const [mode, setMode] = useState<"view" | "edit">("view");
@@ -520,23 +515,11 @@ export function SpreadsheetTab({
             ? "There are no saved periods to download."
             : null);
     return (
-      <>
-        {" "}
-        <CropDownloadMenu
-          disabled={Boolean(disabledReason)}
-          disabledReason={disabledReason}
-          onChoose={setExportFormat}
-        />
-        {sharingEnabled && (
-          <CropShareButton
-            key={activeCrop.id}
-            crop={activeCrop}
-            blocked={!!sharingBlocked}
-            count={externalPeriods.length}
-            editing={mode === "edit" || hasDrafts}
-          />
-        )}
-      </>
+      <CropDownloadMenu
+        disabled={Boolean(disabledReason)}
+        disabledReason={disabledReason}
+        onChoose={setExportFormat}
+      />
     );
   };
 

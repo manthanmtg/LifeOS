@@ -68,7 +68,6 @@ export async function renameCrop(
   const system = db.collection<{
     _id: string;
     cropHistorySettings?: unknown;
-    cropHistoryShares?: { cropId: string }[];
   }>("system");
   const global = await system.findOne({ _id: "global" });
   const settings = (
@@ -147,9 +146,6 @@ export async function renameCrop(
     { _id: "global" },
     {
       $set: { cropHistorySettings: { ...settings, crops: nextCrops } },
-      ...(idChanged
-        ? { $pull: { cropHistoryShares: { cropId: { $in: [oldId, newId] } } } }
-        : {}),
     },
     { upsert: true },
   );

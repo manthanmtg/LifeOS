@@ -95,19 +95,8 @@ export async function PUT(request: Request) {
       const ids = parsedSettings.data.crops.map((c) => c.id);
       if (new Set(ids).size !== ids.length)
         return ApiError("Crop IDs must be unique.", 400);
-      await db
-        .collection<{
-          _id: string;
-          cropHistoryShares?: { cropId: string }[];
-        }>("system")
-        .updateOne(
-          { _id: "global" },
-          {
-            $set: updateData,
-            $pull: { cropHistoryShares: { cropId: { $nin: ids } } },
-          },
-        );
-    } else await systemColl.updateOne({ _id: "global" }, { $set: updateData });
+    }
+    await systemColl.updateOne({ _id: "global" }, { $set: updateData });
 
     return ApiSuccess({ success: true });
   } catch (err: unknown) {

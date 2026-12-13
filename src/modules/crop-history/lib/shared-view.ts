@@ -81,6 +81,8 @@ export function sharedPeriod(
 }
 export type SharedPeriod = ReturnType<typeof sharedPeriod>;
 export type Report = {
+  cropKey?: string;
+  choices: { key: string; name: string; count: number }[];
   name: string;
   labels: string[];
   periods: SharedPeriod[];

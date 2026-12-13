@@ -8,7 +8,7 @@ import type { Db } from "mongodb";
 vi.mock("@/lib/mongodb", () => ({ getDb: vi.fn() }));
 beforeEach(() => {
   vi.stubEnv("JWT_SECRET", "test-key");
-  vi.stubEnv("CROP_HISTORY_SHARING_ENABLED", "true");
+  vi.stubEnv("CROP_HISTORY_SHARING_ENABLED", undefined);
 });
 afterEach(() => vi.unstubAllEnvs());
 const cropId = "a.b";
@@ -29,7 +29,7 @@ function setup() {
     },
     moduleRegistry: { "crop-history": registry },
     cropHistoryShareEpoch: "abc",
-    cropHistoryShares: [] as Record<string, unknown>[],
+    cropHistoryShare: undefined as Record<string, unknown> | undefined,
   };
   const system = {
     findOne: vi.fn().mockResolvedValue(doc),
@@ -47,9 +47,9 @@ function setup() {
   } as unknown as Db;
   vi.mocked(getDb).mockResolvedValue(db);
   const create = async () => {
-    const share = await manage(db, "POST", { cropId, includeNotes: false });
-    const pair = system.updateOne.mock.calls.at(-1)![1].$push.cropHistoryShares;
-    doc.cropHistoryShares = [pair];
+    const share = await manage(db, "POST", { includeNotes: false });
+    const pair = system.updateOne.mock.calls.at(-1)![1].$set.cropHistoryShare;
+    doc.cropHistoryShare = pair;
     return {
       pair,
       share: share!,
@@ -64,7 +64,7 @@ it("binds a pair to its namespace, signing key, module and configured crop", asy
   expect(token).toMatch(/^[\w-]{43}$/);
   expect(token).toBe(
     createHmac("sha256", "test-key")
-      .update("crop-history-share:v1:" + pair.nonce)
+      .update("crop-history-share:all:v2:" + pair.nonce)
       .digest("base64url"),
   );
   expect(pair.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
@@ -72,26 +72,23 @@ it("binds a pair to its namespace, signing key, module and configured crop", asy
   expect(share.easyReadPath).toBe(share.spreadsheetPath + "/easy");
   expect(await authorize(db, token)).toMatchObject({ includeNotes: false });
   expect(system.findOne.mock.lastCall?.[0]).toMatchObject({
-    cropHistoryShares: {
-      $elemMatch: { tokenHash: pair.tokenHash, paused: false },
-    },
+    "cropHistoryShare.tokenHash": pair.tokenHash,
+    "cropHistoryShare.paused": false,
   });
   registry.enabled = false;
   expect(await authorize(db, token)).toBeNull();
-  expect(await manage(db, "GET", { cropId })).toEqual(share);
+  expect(await manage(db, "GET", {})).toEqual(share);
   registry.enabled = true;
   pair.paused = true;
   expect(await authorize(db, token)).toBeNull();
   pair.paused = false;
   doc.cropHistorySettings.crops[0].name = "Updated";
-  expect((await authorize(db, token))?.crop.name).toBe("Updated");
+  expect((await authorize(db, token))?.crops[0].name).toBe("Updated");
   vi.stubEnv("JWT_SECRET", "new-key");
   expect(await authorize(db, token)).toBeNull();
-  expect(await manage(db, "GET", { cropId })).not.toHaveProperty(
-    "easyReadPath",
-  );
+  expect(await manage(db, "GET", {})).not.toHaveProperty("easyReadPath");
   vi.stubEnv("CROP_HISTORY_SHARING_ENABLED", "false");
-  await expect(manage(db, "GET", { cropId })).rejects.toMatchObject({
+  await expect(manage(db, "GET", {})).rejects.toMatchObject({
     status: 503,
   });
 });
@@ -103,11 +100,10 @@ it("guards creation, update and replacement with atomic conditions", async () =>
   await expect(create()).rejects.toMatchObject({ status: 409 });
   const { share } = await create();
   expect(system.updateOne.mock.lastCall?.[0]).toMatchObject({
-    "cropHistorySettings.crops.id": cropId,
-    "cropHistoryShares.cropId": { $ne: cropId },
+    cropHistoryShare: { $exists: false },
     cropHistoryShareEpoch: "abc",
   });
-  const input = { cropId, revision: share.revision };
+  const input = { revision: share.revision };
   const paused = await manage(db, "PATCH", {
     ...input,
     paused: true,
@@ -117,13 +113,13 @@ it("guards creation, update and replacement with atomic conditions", async () =>
   expect(paused).not.toHaveProperty("easyReadPath");
   expect(paused!.revision).not.toBe(share.revision);
   expect(system.updateOne.mock.lastCall?.[0]).toMatchObject({
-    cropHistoryShares: { $elemMatch: input },
+    "cropHistoryShare.revision": share.revision,
   });
   await manage(db, "DELETE", input);
   expect(system.updateOne.mock.lastCall?.[1]).toEqual({
-    $pull: { cropHistoryShares: input },
+    $unset: { cropHistoryShare: "" },
   });
-  doc.cropHistoryShares = [];
+  doc.cropHistoryShare = undefined;
   expect((await create()).share.easyReadPath).not.toBe(share.easyReadPath);
   await expect(manage(db, "DELETE", input)).rejects.toMatchObject({
     status: 409,
@@ -134,7 +130,7 @@ it("cleans both sides of a failed restore and refuses overlapping restores", asy
   const replace = vi.fn().mockRejectedValue(new Error("failure"));
   await expect(withRestoreGuard(db, replace)).rejects.toThrow("failure");
   const epochs = system.updateOne.mock.calls.map(([, op]) => {
-    expect(op.$set.cropHistoryShares).toEqual([]);
+    expect(op.$unset).toEqual({ cropHistoryShare: "", cropHistoryShares: "" });
     return op.$set.cropHistoryShareEpoch;
   });
   expect(new Set(epochs).size).toBe(2);
@@ -146,7 +142,7 @@ it("cleans both sides of a failed restore and refuses overlapping restores", asy
   expect(replace).toHaveBeenCalledOnce();
 });
 it("bounds the report, omits notes at query time and checks again after reading", async () => {
-  const { content, create, control } = setup();
+  const { content, create, control, doc } = setup();
   const { token } = await create();
   const rows = ["2021", "2022", "2023", "2024", "2025"].map(
     (schedule_period) => ({
@@ -159,12 +155,24 @@ it("bounds the report, omits notes at query time and checks again after reading"
       },
     }),
   );
+  doc.cropHistorySettings.crops.push({
+    ...doc.cropHistorySettings.crops[0],
+    id: "second",
+    name: "Tea",
+  });
+  const tea = {
+    payload: {
+      ...rows[0].payload,
+      crop_id: "second",
+      source_data: { n: { q: 77 } },
+    },
+  };
   const limit = vi.fn().mockReturnThis();
-  function read(result: unknown[], easy = true) {
+  function read(result: unknown[], easy = true, crop?: string) {
     content.find
-      .mockReturnValueOnce({ toArray: async () => rows })
+      .mockReturnValueOnce({ toArray: async () => [...rows, tea] })
       .mockReturnValueOnce({ limit, toArray: async () => result });
-    return readReport(token, easy, {});
+    return readReport(token, easy, { crop });
   }
   expect(JSON.stringify(await read(rows.slice(-2)))).not.toContain("private");
   expect(content.find.mock.calls[1][0]).toEqual({
@@ -178,6 +186,14 @@ it("bounds the report, omits notes at query time and checks again after reading"
   expect(limit).toHaveBeenCalledWith(3);
   expect(await read(rows.slice(-4), false)).toMatchObject({ name: "Coffee" });
   expect(limit).toHaveBeenCalledWith(5);
+  const report = await read(rows.slice(-2));
+  if (!report || report === "error") throw new Error("Expected a report");
+  expect(report.choices.map((c) => c.name)).toEqual(["Coffee", "Tea"]);
+  expect(await read([tea], false, report.choices[1].key)).toMatchObject({
+    name: "Tea",
+    periods: [{ yield: { value: 77 } }],
+  });
+  expect(content.find.mock.lastCall?.[0]["payload.crop_id"]).toBe("second");
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   expect(await read([rows[4], rows[4]])).toBe("error");
   expect(log).toHaveBeenCalledWith("[crop-history] SHARE_READ_FAILED");

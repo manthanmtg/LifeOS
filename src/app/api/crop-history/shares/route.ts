@@ -9,17 +9,11 @@ import {
   sharingEnabled,
 } from "@/lib/crop-history-sharing/state";
 
-const crop = z.strictObject({
-  cropId: z
-    .string()
-    .min(1)
-    .max(100)
-    .refine((id) => id.trim() === id),
-});
-const existing = crop.extend({ revision: z.string().min(1).max(128) });
+const scope = z.strictObject({});
+const existing = scope.extend({ revision: z.string().min(1).max(128) });
 const schemas = {
-  GET: crop,
-  POST: crop.extend({ includeNotes: z.boolean() }),
+  GET: scope,
+  POST: scope.extend({ includeNotes: z.boolean() }),
   PATCH: existing
     .extend({
       includeNotes: z.boolean().optional(),
@@ -34,13 +28,9 @@ async function respond(request: NextRequest) {
     return ApiError("Unauthorized", 401);
   if (!sharingEnabled()) return ApiError("Sharing is unavailable.", 503);
   const method = request.method as keyof typeof schemas;
-  const params = request.nextUrl.searchParams;
-  const body =
-    method === "GET"
-      ? params.size === 1
-        ? Object.fromEntries(params)
-        : null
-      : await request.json().catch(() => null);
+  if (request.nextUrl.searchParams.size)
+    return ApiError("Invalid sharing request.", 400);
+  const body = method === "GET" ? {} : await request.json().catch(() => null);
   const parsed = schemas[method].safeParse(body);
   if (!parsed.success) return ApiError("Invalid sharing request.", 400);
   return ApiSuccess({

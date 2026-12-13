@@ -1,3 +1,4 @@
+import { SharedCropNavigation } from "@/modules/crop-history/components/SharedCropNavigation";
 import { Suspense } from "react";
 import Unavailable from "./not-found";
 import { notFound } from "next/navigation";
@@ -20,6 +21,7 @@ export default async function ReportPage(
   const first = (key: string) =>
     typeof query[key] === "string" ? query[key] : undefined;
   const report = await readReport(token, easy, {
+    crop: first("crop"),
     through: first("through"),
     season: first("season"),
     compare: first("compare"),
@@ -42,7 +44,8 @@ export default async function ReportPage(
   if (!report.periods.length)
     return (
       <article>
-        <h1>{report.name} crop history</h1>
+        <h1>{report.name ? report.name + " crop history" : "Crop history"}</h1>
+        <SharedCropNavigation report={report} />
         <p>No saved seasons yet.</p>
       </article>
     );

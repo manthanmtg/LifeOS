@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 
+import { CropShareButton } from "./components/CropShareDialog";
 import { spreadsheetOrder } from "./lib/saved-periods";
 import dynamic from "next/dynamic";
 
@@ -162,7 +163,7 @@ function updateCropHistoryUrl(
 }
 
 export default function CropHistoryAdminView({
-  sharingEnabled = false,
+  sharingEnabled = true,
 }: { sharingEnabled?: boolean } = {}) {
   const reducedMotion = useReducedMotion();
   const mobile = useSyncExternalStore(
@@ -297,7 +298,7 @@ export default function CropHistoryAdminView({
       <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 px-4 py-3 lg:rounded-3xl lg:p-6">
         <div className="absolute -top-16 right-0 h-44 w-44 rounded-full bg-success/10 blur-3xl opacity-50 pointer-events-none" />
         <div className="absolute -bottom-10 left-10 h-32 w-32 rounded-full bg-accent/5 blur-2xl opacity-60 pointer-events-none" />
-        <div className="relative flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="flex items-center gap-2.5 text-2xl lg:gap-3 lg:text-3xl font-bold tracking-tight text-zinc-50">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-success/10 text-success lg:contents">
@@ -312,6 +313,15 @@ export default function CropHistoryAdminView({
               Track yields, dynamic calculations, and year-over-year revenue.
             </p>
           </div>
+          {sharingEnabled && (
+            <CropShareButton
+              crops={settings.crops}
+              hasRecords={records.some((r) =>
+                settings.crops.some((c) => c.id === r.payload.crop_id),
+              )}
+              blocked={Boolean(settingsError || settingsSaving)}
+            />
+          )}
           {/* Quick Stats */}
           <div className="hidden flex-wrap items-center gap-3 lg:flex">
             <div className="flex items-center gap-1.5 text-xs bg-zinc-800/60 border border-zinc-700/50 rounded-lg px-2.5 py-1.5">
@@ -420,8 +430,6 @@ export default function CropHistoryAdminView({
               </div>
             )}
             <SpreadsheetTab
-              sharingEnabled={sharingEnabled}
-              sharingBlocked={Boolean(settingsError || settingsSaving)}
               activeCrop={activeCrop}
               crops={settings.crops}
               areas={areas}

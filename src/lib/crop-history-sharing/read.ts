@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { AsyncResource } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
 import { getDb } from "@/lib/mongodb";
@@ -19,7 +20,10 @@ type Row = {
 type Scope = NonNullable<Awaited<ReturnType<typeof authorize>>>;
 
 // Construct only the configured cells. Treat even dotted IDs as literal keys.
-function projection({ crop, areas, includeNotes }: Scope) {
+function projection(
+  { areas, includeNotes }: Scope,
+  crop: Scope["crops"][number],
+) {
   const pick = (input: unknown, id: string) => ({
     $getField: { field: { $literal: id }, input },
   });
@@ -71,23 +75,73 @@ async function loadReport(
     const db = await getDb();
     const scope = await authorize(db, token);
     if (!scope) return null;
-    const { crop, areas, includeNotes } = scope;
-    const filter = { module_type: "crop_history", "payload.crop_id": crop.id };
+    const { crops, areas, includeNotes } = scope;
     const content = db.collection<Row>("content");
+    // Read only indexed keys across crops. Fetch payloads for one visible window.
     const keys = await content
-      .find(filter, { projection: { _id: 0, "payload.schedule_period": 1 } })
+      .find(
+        {
+          module_type: "crop_history",
+          "payload.crop_id": { $in: crops.map((c) => c.id) },
+        },
+        {
+          projection: {
+            _id: 0,
+            "payload.crop_id": 1,
+            "payload.schedule_period": 1,
+          },
+        },
+      )
       .toArray();
-    const labels = keys.map((r) => r.payload.schedule_period);
+    const seasons = new Map<string, string[]>();
+    for (const { payload } of keys) {
+      const labels = seasons.get(payload.crop_id) ?? [];
+      labels.push(payload.schedule_period);
+      seasons.set(payload.crop_id, labels);
+    }
+    const choices = crops.map(({ id, name }) => ({
+      name,
+      key: createHash("sha256")
+        .update(token + "." + id)
+        .digest("base64url")
+        .slice(0, 16),
+      count: seasons.get(id)?.length ?? 0,
+    }));
+    const requested = choices.find((c) => c.key === query.crop);
+    const choice = requested ?? choices.find((c) => c.count > 0) ?? choices[0];
+    const crop = crops[choices.indexOf(choice)];
+    if (!crop) {
+      if (
+        !isDeepStrictEqual(scope, await authorize(db, token)) ||
+        (await restoring(db))
+      )
+        return null;
+      return {
+        name: "",
+        choices,
+        periods: [],
+        labels: [],
+        missing: false,
+        chronological: false,
+      };
+    }
+    const filter = { module_type: "crop_history", "payload.crop_id": crop.id };
+    const labels = seasons.get(crop.id) ?? [];
     if (
       labels.some((p) => typeof p !== "string" || !p.trim() || p.length > 100)
     )
       throw new Error("Invalid season");
-    const { selected, ...selection } = selectPeriods(crop, labels, easy, query);
+    const { selected, ...selection } = selectPeriods(
+      crop,
+      labels,
+      easy,
+      query.crop && !requested ? {} : query,
+    );
     const rows = selected.length
       ? await content
           .find(
             { ...filter, "payload.schedule_period": { $in: selected } },
-            { projection: projection(scope) },
+            { projection: projection(scope, crop) },
           )
           .limit(selected.length + 1)
           .toArray()
@@ -109,7 +163,13 @@ async function loadReport(
         throw new Error("Invalid period");
       return sharedPeriod(crop, areas, label, data, includeNotes);
     });
-    return { name: crop.name, periods, ...selection };
+    return {
+      name: crop.name,
+      periods,
+      ...selection,
+      choices,
+      cropKey: choice?.key,
+    };
   } catch {
     console.error("[crop-history] SHARE_READ_FAILED");
     return "error";

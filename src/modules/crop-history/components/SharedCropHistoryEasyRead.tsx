@@ -1,4 +1,9 @@
 import {
+  SharedCropNavigation,
+  CropInput,
+  cropQuery,
+} from "./SharedCropNavigation";
+import {
   ArrowDownRight,
   ArrowUpRight,
   ArrowLeftRight,
@@ -114,6 +119,7 @@ export function SharedCropHistoryEasyRead({
         <Wheat aria-hidden="true" />
         <h1>{name} crop history</h1>
       </header>
+      <SharedCropNavigation report={report} />
       {missing && <p role="status">That season is no longer available.</p>}
       <section data-hero="">
         <div>
@@ -163,10 +169,10 @@ export function SharedCropHistoryEasyRead({
             {other && (
               <a
                 data-action=""
-                href={
-                  "?" +
-                  new URLSearchParams({ season: other.label, compare: season })
-                }
+                href={cropQuery(report, {
+                  season: other.label,
+                  compare: season,
+                })}
               >
                 <ArrowLeftRight aria-hidden="true" />
                 View {other.label}
@@ -230,7 +236,7 @@ export function SharedCropHistoryEasyRead({
             <p className="whitespace-pre-wrap">{current.notes || "No notes"}</p>
           </>
         )}
-        <a href={base + "?" + new URLSearchParams({ through: season })}>
+        <a href={base + cropQuery(report, { through: season })}>
           <Table2 aria-hidden="true" />
           Open spreadsheet view
         </a>
@@ -238,6 +244,7 @@ export function SharedCropHistoryEasyRead({
       {labels.length > 1 && (
         <footer>
           <form method="get">
+            <CropInput report={report} />
             <label htmlFor="season">Season to view</label>
             <select id="season" name="season" defaultValue={season}>
               {labels.map((label) => (
@@ -248,6 +255,7 @@ export function SharedCropHistoryEasyRead({
           </form>
           {field && (
             <form method="get">
+              <CropInput report={report} />
               <input type="hidden" name="season" value={season} />
               <label htmlFor="compare">Compare with</label>
               <select

@@ -24,6 +24,7 @@ describe("Export API Route", () => {
           toArray: vi.fn().mockResolvedValue([
             {
               id: "sys1",
+              cropHistoryShare: { nonce: "private" },
               cropHistoryShares: [{ nonce: "private" }],
               cropHistoryShareEpoch: "private",
             },

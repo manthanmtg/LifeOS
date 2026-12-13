@@ -9,7 +9,7 @@ vi.mock("@/lib/mongodb", () => ({ getDb: vi.fn() }));
 afterEach(() => vi.unstubAllEnvs());
 it("requires admin auth, strict input and no-store on every outcome", async () => {
   vi.stubEnv("CROP_HISTORY_SHARING_ENABLED", "true");
-  const url = "http://localhost/api/crop-history/shares?cropId=coffee";
+  const url = "http://localhost/api/crop-history/shares";
   const headers = { cookie: "lifeos_token=test" };
   const request = (method: string, data: unknown) =>
     new NextRequest(url, { headers, method, body: JSON.stringify(data) });
@@ -22,9 +22,7 @@ it("requires admin auth, strict input and no-store on every outcome", async () =
   await check(await GET(new NextRequest(url, { headers })), 401);
   vi.mocked(verifyToken).mockResolvedValue({ sub: "admin" });
   await check(
-    await POST(
-      request("POST", { cropId: "coffee", includeNotes: false, nonce: "x" }),
-    ),
+    await POST(request("POST", { cropId: "coffee", includeNotes: false })),
     400,
   );
   await check(
@@ -38,10 +36,7 @@ it("requires admin auth, strict input and no-store on every outcome", async () =
     }),
   } as unknown as Awaited<ReturnType<typeof getDb>>);
   await check(await GET(new NextRequest(url, { headers })), 200);
-  await check(
-    await POST(request("POST", { cropId: "coffee", includeNotes: false })),
-    422,
-  );
+  await check(await POST(request("POST", { includeNotes: false })), 422);
   vi.stubEnv("CROP_HISTORY_SHARING_ENABLED", "false");
   await check(await GET(new NextRequest(url, { headers })), 503);
 });

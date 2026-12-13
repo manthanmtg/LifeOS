@@ -26,6 +26,7 @@ it("shows an empty state and retries transient errors on both routes", async () 
     vi.mocked(readReport).mockResolvedValueOnce({
       name: "Coffee",
       periods: [],
+      choices: [],
       labels: [],
       chronological: false,
       missing: false,

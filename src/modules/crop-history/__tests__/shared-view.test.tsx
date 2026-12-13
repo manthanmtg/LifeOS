@@ -74,6 +74,11 @@ it("counts recorded zero, preserves blanks and uses the spreadsheet formula cont
   ).toBeUndefined();
 });
 const report = {
+  choices: [
+    { key: "one", name: "Coffee", count: 2 },
+    { key: "two", name: "Tea", count: 1 },
+  ],
+  cropKey: "one",
   name: "Coffee",
   periods: [period("2026", 710, 530), period("2025", 580, 520)],
   labels: ["2026", "2025"],
@@ -88,7 +93,7 @@ it("shows the comparison on entry and reverses it in one link", () => {
   expect(screen.getByText("70 kg more than 2025")).toBeVisible();
   expect(screen.getByText("View 2025")).toHaveAttribute(
     "href",
-    "?season=2025&compare=2026",
+    "?crop=one&season=2025&compare=2026",
   );
   expect(
     screen.getByLabelText("Compare with").querySelectorAll("option"),
@@ -109,7 +114,7 @@ it("renders a labelled table with notes only by consent", () => {
   ).toHaveAttribute("tabindex", "0");
   expect(screen.getByText("Open Easy Read")).toHaveAttribute(
     "href",
-    "/example/easy?season=2025",
+    "/example/easy?crop=one&season=2025",
   );
   expect(screen.queryByText("Notes")).toBeNull();
 });

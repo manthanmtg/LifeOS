@@ -192,15 +192,9 @@ describe("crop-history adapter", () => {
       });
       expect(status.data).toMatchObject({ crop_id: "areca", locked: true });
 
-      expect(write).toHaveBeenCalledWith(
-        { _id: "global" },
-        expect.objectContaining({
-          $pull: {
-            cropHistoryShares: { cropId: { $in: ["pepper", "areca"] } },
-          },
-        }),
-        expect.anything(),
-      );
+      expect(write.mock.calls[0][1]).toEqual({
+        $set: { cropHistorySettings: expect.any(Object) },
+      });
       // Settings now point at the new id.
       const system = db.collection("system").docs[0];
       expect(system.cropHistorySettings.crops[0]).toMatchObject({

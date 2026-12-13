@@ -4,7 +4,6 @@ import type { Db } from "mongodb";
 import type { ModuleSettings } from "@/modules/crop-history/AdminView";
 
 type Pair = {
-  cropId: string;
   nonce: string;
   tokenHash: string;
   revision: string;
@@ -14,13 +13,13 @@ type Pair = {
 };
 type Global = {
   _id: string;
-  cropHistoryShares?: Pair[];
+  cropHistoryShare?: Pair;
   cropHistoryShareEpoch?: string;
   cropHistorySettings?: ModuleSettings;
   moduleRegistry?: Record<string, { enabled: boolean }>;
 };
 export const sharingEnabled = () =>
-  process.env.CROP_HISTORY_SHARING_ENABLED === "true";
+  (process.env.CROP_HISTORY_SHARING_ENABLED ?? "true") === "true";
 const system = (db: Db) => db.collection<Global>("system");
 const control = (db: Db) =>
   db.collection<{ _id: string }>("crop_history_share_control");
@@ -31,7 +30,7 @@ function derive(nonce: string) {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new ShareError(503, "Signing key unavailable.");
   return createHmac("sha256", secret)
-    .update("crop-history-share:v1:" + nonce)
+    .update("crop-history-share:all:v2:" + nonce)
     .digest("base64url");
 }
 export class ShareError extends Error {
@@ -44,6 +43,7 @@ export class ShareError extends Error {
 }
 export function stripSharing<T extends Record<string, unknown>>(doc: T) {
   const copy = { ...doc };
+  delete copy.cropHistoryShare;
   delete copy.cropHistoryShares;
   delete copy.cropHistoryShareEpoch;
   return copy;
@@ -63,7 +63,10 @@ export async function withRestoreGuard(db: Db, replace: () => Promise<void>) {
   const revoke = () =>
     system(db).updateOne(
       { _id: "global" },
-      { $set: { cropHistoryShares: [], cropHistoryShareEpoch: random() } },
+      {
+        $unset: { cropHistoryShare: "", cropHistoryShares: "" },
+        $set: { cropHistoryShareEpoch: random() },
+      },
     );
   try {
     await revoke();
@@ -90,7 +93,7 @@ function describe(pair: Pair) {
 }
 const projection = {
   cropHistorySettings: 1,
-  cropHistoryShares: 1,
+  cropHistoryShare: 1,
   cropHistoryShareEpoch: 1,
   "moduleRegistry.crop-history.enabled": 1,
 };
@@ -106,51 +109,46 @@ export async function authorize(db: Db, token: string) {
   const doc = await system(db).findOne(
     {
       _id: "global",
-      cropHistoryShares: { $elemMatch: { tokenHash, paused: false } },
+      "cropHistoryShare.tokenHash": tokenHash,
+      "cropHistoryShare.paused": false,
     },
     { projection },
   );
-  const pair = doc?.cropHistoryShares?.find(
-    (p) => p.tokenHash === tokenHash && p.paused === false,
-  );
+  const pair = doc?.cropHistoryShare;
   const settings = doc?.cropHistorySettings;
   if (
     !pair ||
+    pair.paused !== false ||
+    pair.tokenHash !== tokenHash ||
     !settings ||
     doc?.moduleRegistry?.["crop-history"]?.enabled !== true ||
     derive(pair.nonce) !== token
   )
     return null;
-  const crops = settings.crops.filter((c) => c.id === pair.cropId);
-  if (crops.length !== 1) return null;
+
   return {
-    crop: crops[0],
-    areas: settings.sources,
+    crops: settings.crops ?? [],
+    areas: settings.sources ?? [],
     revision: pair.revision,
     includeNotes: pair.includeNotes === true,
     epoch: doc.cropHistoryShareEpoch,
   };
 }
 type Change = {
-  cropId: string;
   revision?: string;
   paused?: boolean;
   includeNotes?: boolean;
 };
 export async function manage(db: Db, method: string, input: Change) {
-  const { cropId, revision } = input;
+  const { revision } = input;
   const coll = system(db);
   const doc = await coll.findOne({ _id: "global" }, { projection });
   if (!sharingEnabled() || (await restoring(db)))
     throw new ShareError(503, "Sharing is temporarily unavailable.");
-  if (
-    doc?.cropHistorySettings?.crops?.filter((c) => c.id === cropId).length !== 1
-  )
-    throw new ShareError(404, "Crop not found.");
-  const pair = doc.cropHistoryShares?.find((p) => p.cropId === cropId);
+  if (!doc) throw new ShareError(503, "Crop History is unavailable.");
+  const pair = doc.cropHistoryShare;
   const filter = {
     _id: "global",
-    "cropHistorySettings.crops.id": cropId,
     cropHistoryShareEpoch: doc.cropHistoryShareEpoch ?? { $exists: false },
   };
   const conflict = new ShareError(
@@ -160,10 +158,11 @@ export async function manage(db: Db, method: string, input: Change) {
   if (method === "GET") return pair ? describe(pair) : null;
   if (method === "POST") {
     if (pair) throw conflict;
+    const crops = doc.cropHistorySettings?.crops ?? [];
     const saved = await db.collection("content").findOne(
       {
         module_type: "crop_history",
-        "payload.crop_id": cropId,
+        "payload.crop_id": { $in: crops.map((c) => c.id) },
         "payload.schedule_period": { $type: "string", $ne: "" },
       },
       { projection: { _id: 1 } },
@@ -175,7 +174,6 @@ export async function manage(db: Db, method: string, input: Change) {
       );
     const nonce = random();
     const next: Pair = {
-      cropId,
       nonce,
       tokenHash: digest(derive(nonce)),
       createdAt: new Date().toISOString(),
@@ -184,15 +182,20 @@ export async function manage(db: Db, method: string, input: Change) {
       paused: false,
     };
     const result = await coll.updateOne(
-      { ...filter, "cropHistoryShares.cropId": { $ne: cropId } },
-      { $push: { cropHistoryShares: next } },
+      {
+        ...filter,
+        "cropHistorySettings.crops": crops,
+        cropHistoryShare: { $exists: false },
+      },
+      // Old crop-specific tokens can never authorize the whole module.
+      { $set: { cropHistoryShare: next }, $unset: { cropHistoryShares: "" } },
     );
     if (!result.matchedCount) throw conflict;
     return describe(next);
   }
   if (!pair) throw new ShareError(404, "Links not found.");
   if (!revision || pair.revision !== revision) throw conflict;
-  const expected = { cropId, revision };
+
   const next = {
     ...pair,
     paused: input.paused ?? pair.paused,
@@ -200,15 +203,10 @@ export async function manage(db: Db, method: string, input: Change) {
     revision: random(),
   };
   const result = await coll.updateOne(
-    { ...filter, cropHistoryShares: { $elemMatch: expected } },
+    { ...filter, "cropHistoryShare.revision": revision },
     method === "DELETE"
-      ? { $pull: { cropHistoryShares: expected } }
-      : { $set: { "cropHistoryShares.$[pair]": next } },
-    method === "DELETE"
-      ? {}
-      : {
-          arrayFilters: [{ "pair.cropId": cropId, "pair.revision": revision }],
-        },
+      ? { $unset: { cropHistoryShare: "" } }
+      : { $set: { cropHistoryShare: next } },
   );
   if (!result.matchedCount) throw conflict;
   return method === "DELETE" ? null : describe(next);

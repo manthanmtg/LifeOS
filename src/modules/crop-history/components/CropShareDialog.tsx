@@ -8,17 +8,15 @@ import Dialog from "@/components/ui/Dialog";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import Toast from "@/components/ui/Toast";
-import { usesAverage } from "../lib/source-aggregates";
 import { yieldField } from "../lib/shared-view";
 import type { CropConfig } from "../AdminView";
 import type { manage } from "@/lib/crop-history-sharing/state";
 
 type Share = Awaited<ReturnType<typeof manage>>;
 type Props = {
-  crop: CropConfig;
+  crops: CropConfig[];
   blocked: boolean;
-  editing: boolean;
-  count: number;
+  hasRecords: boolean;
 };
 const button = "min-h-11 h-auto normal-case tracking-normal text-sm gap-2";
 const endpoint = "/api/crop-history/shares";
@@ -49,10 +47,9 @@ export function CropShareButton(props: Props) {
   );
 }
 export function CropShareDialog({
-  crop,
+  crops,
   blocked,
-  editing,
-  count,
+  hasRecords,
   close,
 }: Props & { close: () => void }) {
   const [share, setShare] = useState<Share>();
@@ -63,63 +60,57 @@ export function CropShareDialog({
   const [fallback, setFallback] = useState("");
   const [confirm, setConfirm] = useState<"notes" | "remove" | null>(null);
   const request = useRef<AbortController | null>(null);
-  const load = useCallback(
-    async function send(method = "GET", changes: Record<string, unknown> = {}) {
-      request.current?.abort();
-      const controller = new AbortController();
-      request.current = controller;
-      const { signal } = controller;
-      setBusy(true);
-      setError("");
-      setFallback("");
-      setMessage("");
-      try {
-        const response = await fetch(
-          endpoint +
-            (method === "GET"
-              ? "?" + new URLSearchParams({ cropId: crop.id })
-              : ""),
-          {
-            method,
-            signal,
-            cache: "no-store",
-            ...(method === "GET"
-              ? {}
-              : {
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ cropId: crop.id, ...changes }),
-                }),
-          },
-        );
-        const result = await response.json();
-        if (signal.aborted) return;
-        if (response.status === 409 && method !== "GET") {
-          await send();
-          return;
-        }
-        if (!response.ok || result.data?.share === undefined) {
-          setError(result.error || "Could not load sharing settings.");
-          return;
-        }
-        const latest: Share = result.data.share;
-        setShare(latest);
-        setNotes(latest?.includeNotes ?? false);
-        if (method !== "GET")
-          setMessage(
-            method === "DELETE"
-              ? "Both links removed."
-              : method === "POST"
-                ? "Links created."
-                : "Sharing settings saved.",
-          );
-      } catch {
-        if (!signal.aborted) setError("Could not reach sharing settings.");
-      } finally {
-        if (!signal.aborted) setBusy(false);
+  const load = useCallback(async function send(
+    method = "GET",
+    changes: Record<string, unknown> = {},
+  ) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    setBusy(true);
+    setError("");
+    setFallback("");
+    setMessage("");
+    try {
+      const response = await fetch(endpoint, {
+        method,
+        signal,
+        cache: "no-store",
+        ...(method === "GET"
+          ? {}
+          : {
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(changes),
+            }),
+      });
+      const result = await response.json();
+      if (signal.aborted) return;
+      if (response.status === 409 && method !== "GET") {
+        await send();
+        return;
       }
-    },
-    [crop.id],
-  );
+      if (!response.ok || result.data?.share === undefined) {
+        setError(result.error || "Could not load sharing settings.");
+        return;
+      }
+      const latest: Share = result.data.share;
+      setShare(latest);
+      setNotes(latest?.includeNotes ?? false);
+      if (method !== "GET")
+        setMessage(
+          method === "DELETE"
+            ? "Both links removed."
+            : method === "POST"
+              ? "Links created."
+              : "Sharing settings saved.",
+        );
+    } catch {
+      if (!signal.aborted) setError("Could not reach sharing settings.");
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  }, []);
   useEffect(() => {
     void load();
     return () => request.current?.abort();
@@ -136,14 +127,14 @@ export function CropShareDialog({
       if (!signal?.aborted) setFallback(url);
     }
   }
-  const field = yieldField(crop);
+
   const paused = share?.status === "paused";
   const save = () =>
     void load(share ? "PATCH" : "POST", {
       revision: share?.revision,
       includeNotes: notes,
     });
-  const title = "Share " + crop.name + " crop history";
+  const title = "Share all crop history";
   return (
     <>
       <Dialog
@@ -163,17 +154,32 @@ export function CropShareDialog({
           </button>
         </div>
         <p>
-          Anyone with either link can see {crop.name}’s saved history and future
-          changes, including area names and any recorded prices or income. Both
-          links let people view the records.
+          Anyone with either link can view and forward the saved history of{" "}
+          <strong>all current and future crops</strong>, including area names,
+          prices and income. Only saved changes are visible.
         </p>
-        {editing && (
-          <p className="text-warning">Recipients see only saved changes.</p>
+        {crops.length > 0 && (
+          <details className="rounded-xl bg-zinc-900 p-3">
+            <summary className="cursor-pointer font-semibold">
+              Included crops ({crops.length})
+            </summary>
+            <ul className="divide-y divide-zinc-800">
+              {crops.map((crop) => (
+                <li
+                  key={crop.id}
+                  className="flex flex-wrap justify-between gap-2 py-2"
+                >
+                  <strong>{crop.name}</strong>
+                  <span>
+                    {yieldField(crop)?.name ?? "No yield field selected"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         <p>
-          {field
-            ? "Easy Read shows " + field.name + " as yield."
-            : "Easy Read will show figures without a yield headline."}{" "}
+          Choose the yield field for each crop in{" "}
           <Link
             onClick={close}
             href="/admin/crop-history?tab=settings"
@@ -217,13 +223,13 @@ export function CropShareDialog({
                   [
                     [
                       "Easy Read",
-                      "Large text and a simple year-to-year comparison.",
+                      "Switch crops, compare seasons and see yield by area.",
                       share.easyReadPath,
                       BookOpen,
                     ],
                     [
                       "Spreadsheet",
-                      "A table for comparing several periods.",
+                      "Choose any crop and compare up to four periods.",
                       share.spreadsheetPath,
                       Table2,
                     ],
@@ -282,29 +288,12 @@ export function CropShareDialog({
                 <h3 className="font-semibold">
                   Easy Read preview · Example figures
                 </h3>
-                <p className="mt-2">
-                  {field
-                    ? usesAverage(field)
-                      ? "Average yield per area"
-                      : "Yield"
-                    : "Figures"}{" "}
-                  for 2026–27
-                </p>
-                <p className="text-3xl font-semibold tabular-nums">
-                  1,240 {field?.unit}
-                </p>
-                {count === 1 ? (
-                  <p>Add another saved season to compare</p>
-                ) : (
-                  <div className="mt-2 flex flex-wrap justify-between gap-x-3">
-                    <span>2025–26 · 1,100 {field?.unit}</span>
-                    {field && (
-                      <strong className="text-success">
-                        140 {field.unit} more
-                      </strong>
-                    )}
-                  </div>
-                )}
+                <p className="mt-2">Coffee · Yield for 2026–27</p>
+                <p className="text-3xl font-semibold tabular-nums">1,240 kg</p>
+                <div className="mt-2 flex flex-wrap justify-between gap-x-3">
+                  <span>2025–26 · 1,100 kg</span>
+                  <strong className="text-success">140 kg more</strong>
+                </div>
                 <p className="mt-3 border-t border-zinc-700 pt-2">
                   Spreadsheet shows fields by area and up to four periods
                   together.
@@ -326,13 +315,13 @@ export function CropShareDialog({
                 Wait for crop settings to be saved and verified before sharing.
               </p>
             )}
-            {!share && !count && (
+            {!share && !hasRecords && (
               <p>Save at least one season before creating links.</p>
             )}
             {(!share || share.includeNotes !== notes) && (
               <Button
                 className={button}
-                disabled={busy || blocked || (!share && !count)}
+                disabled={busy || blocked || (!share && !hasRecords)}
                 onClick={() => (notes ? setConfirm("notes") : save())}
               >
                 {share ? "Save sharing settings" : "Create links"}
@@ -373,7 +362,7 @@ export function CropShareDialog({
         description={
           confirm === "remove"
             ? "Previously sent links will stop working. Creating links again will give you new URLs."
-            : "Current and future notes for this crop will become visible to anyone with either link."
+            : "Current and future notes for every crop will become visible to anyone with either link."
         }
         confirmLabel={confirm === "remove" ? "Remove links" : "Share notes"}
         onClose={() => setConfirm(null)}

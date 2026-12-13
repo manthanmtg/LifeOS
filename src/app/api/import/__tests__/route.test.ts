@@ -235,6 +235,7 @@ it("strips imported links and epochs and leaves metrics-only imports alone", asy
         system: [
           {
             _id: "global",
+            cropHistoryShare: { nonce: "private" },
             cropHistoryShares: [{}],
             cropHistoryShareEpoch: "old",
           },
