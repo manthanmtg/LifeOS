@@ -304,7 +304,8 @@ current UTC timestamp automatically.
 
 The `period-lock-status` GET action takes `crop_id` and `schedule_period`
 query parameters. The `lock-period` and `unlock-period` POST actions require a
-write token, those fields in `input`, and top-level `confirmed: true`. All
+write token, those fields in `input` (via `--input FILE|-` or typed flags
+`--crop-id` and `--schedule-period`), and top-level `confirmed: true`. All
 three return
 `{ crop_id, schedule_period, locked }`. The CLI prompts for confirmation
 when the catalog marks an action with `requiresConfirmation`.

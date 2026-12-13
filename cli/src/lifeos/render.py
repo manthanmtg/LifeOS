@@ -24,6 +24,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .ui.screens.human import (
+    detail_field_label,
     detail_rows,
     human_date,
     is_dateish_key,
@@ -173,7 +174,7 @@ def rich_record(data: dict[str, Any], stream: IO[str] | None = None) -> None:
             table.add_column("Value", ratio=3)
             for key, value in rows:
                 raw = _raw_field_value(data, key)
-                table.add_row(table_header_label(key), rich_cell(key, raw, value))
+                table.add_row(detail_field_label(key, table=True), rich_cell(key, raw, value))
             console.print(table)
         meta_parts: list[str] = []
         if data.get("id"):
@@ -267,12 +268,11 @@ def rich_describe(
             details.append("filters: " + ", ".join(filters))
         if action.get("inputSchema"):
             details.append("input: JSON object (--input FILE)")
-        if action.get("verb") in ("create", "update"):
-            from .commands import RESOURCE_FLAG_MAP
+        from .commands import flag_map_for
 
-            flag_map = RESOURCE_FLAG_MAP.get(str(entry.get("name") or ""))
-            if flag_map:
-                details.append("flags: " + ", ".join(flag_map.keys()))
+        flag_map = flag_map_for(str(entry.get("name") or ""), str(action.get("name") or ""))
+        if flag_map:
+            details.append("flags: " + ", ".join(flag_map.keys()))
         if action.get("reason"):
             details.append("reason: " + str(action["reason"]))
         if action.get("uiHint"):

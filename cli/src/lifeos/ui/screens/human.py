@@ -178,6 +178,21 @@ def table_header_label(column: str) -> str:
     return human_label(column)
 
 
+def detail_field_label(key: str, *, table: bool = False) -> str:
+    """Human label for a flattened detail row, preserving area/summary context
+    for nested crop-history maps (`source_data.<area>.<field>` / `summary_data.<field>`)."""
+    parts = key.split(".")
+    if "source_data" in parts:
+        rest = parts[parts.index("source_data") + 1 :]
+        if len(rest) >= 2:
+            return f"{human_label(rest[0])} · {human_label('.'.join(rest[1:]))}"
+    if "summary_data" in parts:
+        rest = parts[parts.index("summary_data") + 1 :]
+        if rest:
+            return f"Summary · {human_label('.'.join(rest))}"
+    return table_header_label(key) if table else human_label(key)
+
+
 def human_enum(value: str) -> str:
     """`in_progress` → `In progress`; `want_to_read` → `Want to read`; `p1` → `P1`."""
     raw = value.strip()
@@ -317,6 +332,7 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         )
 
     meta_parts: list[str] = [human_resource_label(resource)]
+    has_crop_id = isinstance(source.get("crop_id"), str) and bool(source["crop_id"].strip())
     for key in (
         "author",
         "category",
@@ -329,11 +345,32 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         "occasion",
         "store",
     ):
+        if key == "schedule_period" and has_crop_id:
+            continue
         val = source.get(key)
         if isinstance(val, str) and val.strip() and val.strip().lower() != "unknown":
             meta_parts.append(val.strip())
             if len(meta_parts) >= 3:
                 break
+    if has_crop_id:
+        source_data = source.get("source_data")
+        summary_data = source.get("summary_data")
+        areas = (
+            sum(1 for area in source_data.values() if isinstance(area, dict) and area)
+            if isinstance(source_data, dict)
+            else 0
+        )
+        summaries = (
+            sum(1 for val in summary_data.values() if val is not None)
+            if isinstance(summary_data, dict)
+            else 0
+        )
+        if areas:
+            meta_parts.append(f"{areas} {'area' if areas == 1 else 'areas'}")
+        elif summaries:
+            meta_parts.append(
+                f"{summaries} summary {'metric' if summaries == 1 else 'metrics'}"
+            )
     updated = record.get("updated_at") or record.get("created_at")
     if updated:
         meta_parts.append(f"Updated {human_date(updated)}")
@@ -395,6 +432,21 @@ def resource_summary(
         summary.append(f"{bool_open} Unread", style="yellow")
         summary.append("  ", style="dim")
         summary.append(f"{bool_done} Read", style="green")
+    elif resource == "crop-history":
+        crops = {
+            str(r["payload"]["crop_id"]).strip()
+            for r in records
+            if isinstance(r.get("payload"), dict)
+            and isinstance(r["payload"].get("crop_id"), str)
+            and r["payload"]["crop_id"].strip()
+        }
+        if crops:
+            n_crops = len(crops)
+            summary.append("   ·   ", style="dim")
+            summary.append(
+                f"{n_crops} {'crop' if n_crops == 1 else 'crops'}",
+                style="green",
+            )
 
     if filters:
         active = "  ·  ".join(

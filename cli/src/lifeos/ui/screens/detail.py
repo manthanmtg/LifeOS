@@ -14,8 +14,8 @@ from textual.widgets import DataTable, Footer, Header, Label, Markdown
 from ..widgets import StatusBar
 from .expense import expense_field_rows, expense_hero
 from .human import (
+    detail_field_label,
     detail_rows,
-    human_label,
     human_resource_label,
     record_hero,
     rich_cell,
@@ -126,7 +126,7 @@ class DetailScreen(Screen):
             rows = [(key, value) for key, value in rows if key != "payload.content"]
         for key, value in rows:
             raw = _raw_value(record, key)
-            label_text = Text(human_label(key), style="bold cyan")
+            label_text = Text(detail_field_label(key), style="bold cyan")
             if key == "is_public":
                 value_text = Text(
                     str(value),
