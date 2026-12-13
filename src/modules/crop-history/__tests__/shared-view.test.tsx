@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { it, expect, vi } from "vitest";
+import { routerMocks } from "@/test/mocks/navigation";
 import type { CropConfig } from "../AdminView";
 import {
   sharedPeriod,
@@ -9,8 +10,13 @@ import {
   yieldField,
 } from "../lib/shared-view";
 import { SharedCropHistoryEasyRead } from "../components/SharedCropHistoryEasyRead";
+import { SharedCropHistoryAnalytics } from "../components/SharedCropHistoryAnalytics";
 import { SharedCropHistorySpreadsheet } from "../components/SharedCropHistorySpreadsheet";
 import { SharedCropNavigation } from "../components/SharedCropNavigation";
+import {
+  ReportBodySkeleton,
+  SharedCropReportShell,
+} from "../components/SharedCropReportShell";
 
 const crop: CropConfig = {
   id: "secret",
@@ -132,9 +138,13 @@ it("renders a labelled table with notes only by consent", () => {
   expect(
     screen.getByRole("region", { name: "Crop history table" }),
   ).toHaveAttribute("tabindex", "0");
-  expect(screen.getByText("Open Easy Read")).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Easy Read" })).toHaveAttribute(
     "href",
     "/example/easy?crop=one&season=2025",
+  );
+  expect(screen.getByRole("link", { name: "Analytics" })).toHaveAttribute(
+    "href",
+    "/example/analytics?crop=one",
   );
   expect(screen.queryByText("Notes")).toBeNull();
 });
@@ -184,4 +194,111 @@ it("auto-submits crop and season selects when changed", () => {
   fireEvent.change(select, { target: { value: "c2" } });
   expect(submitSpy).toHaveBeenCalledTimes(1);
   submitSpy.mockRestore();
+});
+it("uses soft navigation for view switching, season changes, and skeleton loading states", async () => {
+  const { container, rerender } = render(
+    <SharedCropHistoryEasyRead base="/example" report={report} />,
+  );
+  const switcher = container.querySelector('[data-views=""]');
+  expect(switcher).toHaveAttribute("data-active-view", "easy");
+
+  fireEvent.click(screen.getByRole("link", { name: "Spreadsheet" }));
+  expect(routerMocks.push).toHaveBeenLastCalledWith(
+    "/example?crop=one&through=2026",
+  );
+
+  // When the Spreadsheet route mounts within the slide window, it starts from Easy Read and glides over.
+  const rafQueue: FrameRequestCallback[] = [];
+  const rafSpy = vi
+    .spyOn(window, "requestAnimationFrame")
+    .mockImplementation((cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+  rerender(<SharedCropHistorySpreadsheet base="/example" report={report} />);
+  expect(container.querySelector('[data-views=""]')).toHaveAttribute(
+    "data-active-view",
+    "easy",
+  );
+  act(() => {
+    for (const cb of rafQueue) cb(performance.now());
+  });
+  expect(container.querySelector('[data-views=""]')).toHaveAttribute(
+    "data-active-view",
+    "spreadsheet",
+  );
+  rafSpy.mockRestore();
+
+  fireEvent.click(screen.getByRole("link", { name: "Easy Read" }));
+  expect(routerMocks.push).toHaveBeenLastCalledWith(
+    "/example/easy?crop=one&season=2025",
+  );
+
+  rerender(<SharedCropHistoryEasyRead base="/example" report={report} />);
+  fireEvent.change(screen.getByLabelText("Season"), {
+    target: { value: "2025" },
+  });
+  expect(routerMocks.push).toHaveBeenLastCalledWith("/?crop=one&season=2025");
+
+  // Skeleton views render clear status labels for Easy Read, Analytics, and Spreadsheet transitions.
+  const { rerender: rerenderSkeleton } = render(
+    <ReportBodySkeleton mode="spreadsheet" hasCrops />,
+  );
+  expect(
+    screen.getByRole("status", { name: "Loading spreadsheet view" }),
+  ).toBeVisible();
+  rerenderSkeleton(<ReportBodySkeleton mode="analytics" hasCrops />);
+  expect(
+    screen.getByRole("status", { name: "Loading Analytics view" }),
+  ).toBeVisible();
+  rerenderSkeleton(<ReportBodySkeleton mode="easy" hasCrops />);
+  expect(
+    screen.getByRole("status", { name: "Loading Easy Read view" }),
+  ).toBeVisible();
+
+  render(
+    <SharedCropReportShell active="easy" hasCrops header={<div>Header</div>}>
+      <div>Loaded body</div>
+    </SharedCropReportShell>,
+  );
+  expect(screen.getByText("Loaded body")).toBeVisible();
+});
+it("renders shared analytics with season counter, metric switcher, and graphs", () => {
+  const analyticsReport = {
+    ...report,
+    labels: ["2026", "2025", "2024", "2023", "2022", "2021"],
+    periods: [
+      period("2022", 400, 420),
+      period("2023", 450, 450),
+      period("2024", 500, 480),
+      period("2025", 580, 520),
+      period("2026", 710, 530),
+    ],
+  };
+  const { container } = render(
+    <SharedCropHistoryAnalytics base="/example" report={analyticsReport} />,
+  );
+  expect(container.querySelector('[data-views=""]')).toHaveAttribute(
+    "data-active-view",
+    "analytics",
+  );
+  expect(screen.getByText("Seasons in view")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Show fewer seasons" }),
+  ).toHaveAttribute("href", "?crop=one&seasons=4");
+  expect(
+    screen.getByRole("link", { name: "Show more seasons" }),
+  ).toHaveAttribute("href", "?crop=one&seasons=6");
+  expect(screen.getByText("5-season average")).toBeVisible();
+  expect(screen.getByText("YIELD trend")).toBeVisible();
+  expect(screen.getByText("Season-to-season change")).toBeVisible();
+  expect(screen.getByText("Area comparison")).toBeVisible();
+
+  // Switching metric updates the trend chart title.
+  fireEvent.click(screen.getByRole("button", { name: "Income" }));
+  expect(screen.getByText("Income trend")).toBeVisible();
+
+  // Clicking decrease counter routes via soft navigation.
+  fireEvent.click(screen.getByRole("link", { name: "Show fewer seasons" }));
+  expect(routerMocks.push).toHaveBeenLastCalledWith("/?crop=one&seasons=4");
 });

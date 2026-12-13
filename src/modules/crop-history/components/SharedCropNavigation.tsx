@@ -1,6 +1,8 @@
-import { BookOpen, Table2, Wheat } from "lucide-react";
+import { Wheat } from "lucide-react";
 import type { Report } from "../lib/shared-view";
 import { AutoSubmitSelect } from "./AutoSubmitSelect";
+import { SharedCropLink, type ReportView } from "./SharedCropReportShell";
+import { SharedCropViewSwitcher } from "./SharedCropViewSwitcher";
 
 export function cropQuery(report: Report, params: Record<string, string>) {
   return (
@@ -22,11 +24,13 @@ export function SharedCropHeader({
   name,
   active,
   easyHref,
+  analyticsHref,
   spreadsheetHref,
 }: {
   name: string;
-  active: "easy" | "spreadsheet";
+  active: ReportView;
   easyHref?: string;
+  analyticsHref?: string;
   spreadsheetHref?: string;
 }) {
   return (
@@ -40,32 +44,12 @@ export function SharedCropHeader({
           <h1>{name ? name + " crop history" : "Crop history"}</h1>
         </div>
       </div>
-      {(easyHref || spreadsheetHref) && (
-        <nav aria-label="Report view" data-views="">
-          {active === "easy" ? (
-            <span aria-current="page" data-view-active="">
-              <BookOpen aria-hidden="true" />
-              Easy Read
-            </span>
-          ) : (
-            <a href={easyHref} data-view-link="">
-              <BookOpen aria-hidden="true" />
-              Open Easy Read
-            </a>
-          )}
-          {active === "spreadsheet" ? (
-            <span aria-current="page" data-view-active="">
-              <Table2 aria-hidden="true" />
-              Spreadsheet
-            </span>
-          ) : (
-            <a href={spreadsheetHref} data-view-link="">
-              <Table2 aria-hidden="true" />
-              Spreadsheet
-            </a>
-          )}
-        </nav>
-      )}
+      <SharedCropViewSwitcher
+        active={active}
+        easyHref={easyHref}
+        analyticsHref={analyticsHref}
+        spreadsheetHref={spreadsheetHref}
+      />
     </header>
   );
 }
@@ -98,7 +82,7 @@ export function SharedCropNavigation({ report }: { report: Report }) {
   return (
     <nav aria-label="Choose crop" data-crops="">
       {choices.map((c) => (
-        <a
+        <SharedCropLink
           key={c.key}
           href={"?crop=" + c.key}
           aria-current={c.key === cropKey ? "page" : undefined}
@@ -109,7 +93,7 @@ export function SharedCropNavigation({ report }: { report: Report }) {
           >
             {c.count}
           </span>
-        </a>
+        </SharedCropLink>
       ))}
     </nav>
   );

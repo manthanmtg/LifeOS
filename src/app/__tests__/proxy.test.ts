@@ -355,7 +355,7 @@ it("keeps the share boundary independent of dev auth and rejects foreign origins
       }),
     );
     expect(foreign.status).toBe(403);
-    for (const suffix of ["", "/easy"]) {
+    for (const suffix of ["", "/easy", "/analytics"]) {
       const path = "http://localhost/shared/crop-history/example" + suffix;
       const read = await proxy(new NextRequest(path));
       expect(read.headers.get("Referrer-Policy")).toBe("no-referrer");

@@ -33,6 +33,7 @@ function figure(
   return {
     name: field.name,
     unit: field.unit,
+    format,
     value,
     display:
       text ??

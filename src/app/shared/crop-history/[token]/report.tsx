@@ -7,7 +7,9 @@ import Unavailable from "./not-found";
 import { notFound } from "next/navigation";
 import { readReport } from "@/lib/crop-history-sharing/read";
 import { SharedCropHistoryEasyRead } from "@/modules/crop-history/components/SharedCropHistoryEasyRead";
+import { SharedCropHistoryAnalytics } from "@/modules/crop-history/components/SharedCropHistoryAnalytics";
 import { SharedCropHistorySpreadsheet } from "@/modules/crop-history/components/SharedCropHistorySpreadsheet";
+import type { ReportMode } from "@/modules/crop-history/lib/saved-periods";
 
 function MissingReport(): never {
   return notFound();
@@ -20,17 +22,18 @@ export type PageProps = {
 
 export default async function ReportPage(
   { params, searchParams }: PageProps,
-  easy: boolean,
+  mode: ReportMode,
 ) {
   const { token } = await params;
   const query = await searchParams;
   const first = (key: string) =>
     typeof query[key] === "string" ? query[key] : undefined;
-  const report = await readReport(token, easy, {
+  const report = await readReport(token, mode, {
     crop: first("crop"),
     through: first("through"),
     season: first("season"),
     compare: first("compare"),
+    seasons: first("seasons"),
   });
   // Next's error shell otherwise needs hydration to show the local 404.
   if (!report)
@@ -50,20 +53,21 @@ export default async function ReportPage(
       </article>
     );
   const base = "/shared/crop-history/" + token;
+  const activeView =
+    mode === "analytics" ? "analytics" : mode ? "easy" : "spreadsheet";
   if (!report.periods.length)
     return (
       <article>
-        <SharedCropHeader
-          name={report.name}
-          active={easy ? "easy" : "spreadsheet"}
-        />
+        <SharedCropHeader name={report.name} active={activeView} />
         <SharedCropNavigation report={report} />
         <section data-state-card="">
           <p data-muted="">No saved seasons yet.</p>
         </section>
       </article>
     );
-  return easy ? (
+  if (mode === "analytics")
+    return <SharedCropHistoryAnalytics report={report} base={base} />;
+  return mode ? (
     <SharedCropHistoryEasyRead report={report} base={base} />
   ) : (
     <SharedCropHistorySpreadsheet report={report} base={base} />

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { readReport } from "@/lib/crop-history-sharing/read";
 import { metadata } from "../layout";
 import Easy from "../easy/page";
+import Analytics from "../analytics/page";
 import Table from "../page";
 import Unavailable from "../not-found";
 vi.mock("@/lib/crop-history-sharing/read", () => ({ readReport: vi.fn() }));
@@ -12,6 +13,7 @@ const props = {
     season: "2024",
     compare: "",
     through: "2025",
+    seasons: "5",
   }),
 };
 it("keeps metadata and unavailable links generic", () => {
@@ -21,8 +23,12 @@ it("keeps metadata and unavailable links generic", () => {
     "Ask the person who sent it for a new link.",
   );
 });
-it("shows an empty state and retries transient errors on both routes", async () => {
-  for (const page of [Easy, Table]) {
+it("shows an empty state and retries transient errors on all routes", async () => {
+  for (const [page, mode] of [
+    [Easy, true],
+    [Analytics, "analytics"],
+    [Table, false],
+  ] as const) {
     vi.mocked(readReport).mockResolvedValueOnce({
       name: "Coffee",
       periods: [],
@@ -34,10 +40,11 @@ it("shows an empty state and retries transient errors on both routes", async () 
     expect(renderToStaticMarkup(await page(props))).toContain(
       "No saved seasons yet.",
     );
-    expect(readReport).toHaveBeenLastCalledWith("test-token", page === Easy, {
+    expect(readReport).toHaveBeenLastCalledWith("test-token", mode, {
       season: "2024",
       compare: "",
       through: "2025",
+      seasons: "5",
     });
     vi.mocked(readReport).mockResolvedValueOnce("error");
     const error = renderToStaticMarkup(await page(props));

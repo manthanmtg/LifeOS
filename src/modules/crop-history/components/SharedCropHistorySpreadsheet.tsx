@@ -5,6 +5,7 @@ import {
   cropQuery,
 } from "./SharedCropNavigation";
 import { AutoSubmitSelect } from "./AutoSubmitSelect";
+import { SharedCropLink, SharedCropReportShell } from "./SharedCropReportShell";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { Report, SharedPeriod, Figure } from "../lib/shared-view";
 
@@ -22,6 +23,8 @@ export function SharedCropHistorySpreadsheet({
   const start = end - periods.length;
   const through = (index: number) =>
     cropQuery(report, { through: labels[index] });
+  const easyHref = base + "/easy" + cropQuery(report, { season: last });
+  const analyticsHref = base + "/analytics" + cropQuery(report, {});
 
   function row(
     label: string,
@@ -76,21 +79,27 @@ export function SharedCropHistorySpreadsheet({
   }
 
   return (
-    <article data-sheet="">
-      <SharedCropHeader
-        name={name}
-        active="spreadsheet"
-        easyHref={base + "/easy" + cropQuery(report, { season: last })}
-      />
+    <SharedCropReportShell
+      active="spreadsheet"
+      hasCrops={report.choices.length > 1}
+      header={
+        <SharedCropHeader
+          name={name}
+          active="spreadsheet"
+          easyHref={easyHref}
+          analyticsHref={analyticsHref}
+        />
+      }
+    >
       <SharedCropNavigation report={report} />
       {missing && <p role="status">That season is no longer available.</p>}
       <nav aria-label="Spreadsheet periods" data-toolbar="">
         <div data-step-nav="">
           {start > 0 ? (
-            <a href={through(start - 1)} data-step="">
+            <SharedCropLink href={through(start - 1)} data-step="">
               <ArrowLeft aria-hidden="true" />
               <span>Earlier periods</span>
-            </a>
+            </SharedCropLink>
           ) : (
             <span aria-disabled="true" data-step="">
               <ArrowLeft aria-hidden="true" />
@@ -98,13 +107,13 @@ export function SharedCropHistorySpreadsheet({
             </span>
           )}
           {end < labels.length ? (
-            <a
+            <SharedCropLink
               href={through(Math.min(end + 3, labels.length - 1))}
               data-step=""
             >
               <span>Later periods</span>
               <ArrowRight aria-hidden="true" />
-            </a>
+            </SharedCropLink>
           ) : (
             <span aria-disabled="true" data-step="">
               <span>Later periods</span>
@@ -160,6 +169,6 @@ export function SharedCropHistorySpreadsheet({
           )}
         </table>
       </div>
-    </article>
+    </SharedCropReportShell>
   );
 }

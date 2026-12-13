@@ -5,6 +5,7 @@ import {
   cropQuery,
 } from "./SharedCropNavigation";
 import { AutoSubmitSelect } from "./AutoSubmitSelect";
+import { SharedCropLink, SharedCropReportShell } from "./SharedCropReportShell";
 import {
   ArrowDownRight,
   ArrowLeftRight,
@@ -138,14 +139,22 @@ export function SharedCropHistoryEasyRead({
     extraTotals.length > 0 ||
     current.notes !== undefined;
   const hasExtraAreaFigures = current.areas.some((a) => a.figures.length > 1);
+  const analyticsHref = base + "/analytics" + cropQuery(report, {});
+  const spreadsheetHref = base + cropQuery(report, { through: season });
 
   return (
-    <article>
-      <SharedCropHeader
-        name={name}
-        active="easy"
-        spreadsheetHref={base + cropQuery(report, { through: season })}
-      />
+    <SharedCropReportShell
+      active="easy"
+      hasCrops={report.choices.length > 1}
+      header={
+        <SharedCropHeader
+          name={name}
+          active="easy"
+          analyticsHref={analyticsHref}
+          spreadsheetHref={spreadsheetHref}
+        />
+      }
+    >
       <SharedCropNavigation report={report} />
       {missing && <p role="status">That season is no longer available.</p>}
 
@@ -170,14 +179,14 @@ export function SharedCropHistoryEasyRead({
           </form>
           <div data-step-nav="">
             {olderLabel ? (
-              <a
+              <SharedCropLink
                 href={cropQuery(report, { season: olderLabel })}
                 aria-label={"Older season: " + olderLabel}
                 data-step=""
               >
                 <ChevronLeft aria-hidden="true" />
                 <span>{olderLabel}</span>
-              </a>
+              </SharedCropLink>
             ) : (
               <span aria-disabled="true" data-step="">
                 <ChevronLeft aria-hidden="true" />
@@ -185,14 +194,14 @@ export function SharedCropHistoryEasyRead({
               </span>
             )}
             {newerLabel ? (
-              <a
+              <SharedCropLink
                 href={cropQuery(report, { season: newerLabel })}
                 aria-label={"Newer season: " + newerLabel}
                 data-step=""
               >
                 <span>{newerLabel}</span>
                 <ChevronRight aria-hidden="true" />
-              </a>
+              </SharedCropLink>
             ) : (
               <span aria-disabled="true" data-step="">
                 <span>Newer</span>
@@ -276,7 +285,7 @@ export function SharedCropHistoryEasyRead({
                 comparable={chronological}
               />
               <nav aria-label="Compare seasons">
-                <a
+                <SharedCropLink
                   data-action=""
                   href={cropQuery(report, {
                     season: other.label,
@@ -285,7 +294,7 @@ export function SharedCropHistoryEasyRead({
                 >
                   <ArrowLeftRight aria-hidden="true" />
                   View {other.label}
-                </a>
+                </SharedCropLink>
               </nav>
             </>
           ) : (
@@ -393,11 +402,11 @@ export function SharedCropHistoryEasyRead({
 
       <footer data-report-footer="">
         <span>Read-only · Saved seasons only</span>
-        <a href={base + cropQuery(report, { through: season })}>
+        <SharedCropLink href={spreadsheetHref} targetView="spreadsheet">
           <Table2 aria-hidden="true" />
           Open spreadsheet view
-        </a>
+        </SharedCropLink>
       </footer>
-    </article>
+    </SharedCropReportShell>
   );
 }

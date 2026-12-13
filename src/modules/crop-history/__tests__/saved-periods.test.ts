@@ -62,3 +62,26 @@ it("uses saved order and bounds a spreadsheet window", () => {
     ["B", "A", "D", "E"],
   );
 });
+it("selects chronological windows for analytics with default 5 and bounds", () => {
+  const years = ["2020", "2021", "2022", "2023", "2024", "2025", "2026"];
+  const crop = { scheduleType: "yearly" as const };
+  expect(selectPeriods(crop, years, "analytics", {}).selected).toEqual([
+    "2022",
+    "2023",
+    "2024",
+    "2025",
+    "2026",
+  ]);
+  expect(
+    selectPeriods(crop, years, "analytics", { seasons: "3" }).selected,
+  ).toEqual(["2024", "2025", "2026"]);
+  expect(
+    selectPeriods(crop, years, "analytics", { seasons: "99" }).selected,
+  ).toEqual(years);
+  expect(
+    selectPeriods(crop, years, "analytics", { seasons: "0" }).selected,
+  ).toEqual(["2022", "2023", "2024", "2025", "2026"]);
+  expect(
+    selectPeriods(crop, years, "analytics", { seasons: "1" }).selected,
+  ).toEqual(["2026"]);
+});

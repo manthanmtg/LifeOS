@@ -6,6 +6,7 @@ import { getDb } from "@/lib/mongodb";
 import {
   selectPeriods,
   type ReaderQuery,
+  type ReportMode,
 } from "@/modules/crop-history/lib/saved-periods";
 import {
   sharedPeriod,
@@ -54,11 +55,15 @@ function projection(
 
 // Development RSC traces can serialize intermediate awaited Mongo results.
 // Give React just the final, allowlisted report promise.
-export function readReport(token: string, easy: boolean, query: ReaderQuery) {
+export function readReport(
+  token: string,
+  mode: ReportMode,
+  query: ReaderQuery,
+) {
   if (process.env.NODE_ENV !== "development")
-    return loadReport(token, easy, query);
+    return loadReport(token, mode, query);
   return new Promise<Report | null | "error">((resolve, reject) => {
-    loadReport(token, easy, query).then(
+    loadReport(token, mode, query).then(
       AsyncResource.bind(resolve),
       AsyncResource.bind(reject),
     );
@@ -67,7 +72,7 @@ export function readReport(token: string, easy: boolean, query: ReaderQuery) {
 
 async function loadReport(
   token: string,
-  easy: boolean,
+  mode: ReportMode,
   query: ReaderQuery,
 ): Promise<Report | null | "error"> {
   if (!sharingEnabled() || !/^[\w-]{43}$/.test(token)) return null;
@@ -134,7 +139,7 @@ async function loadReport(
     const { selected, ...selection } = selectPeriods(
       crop,
       labels,
-      easy,
+      mode,
       query.crop && !requested ? {} : query,
     );
     const rows = selected.length

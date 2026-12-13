@@ -37,15 +37,17 @@ export type ReaderQuery = {
   season?: string;
   compare?: string;
   through?: string;
+  seasons?: string;
 };
+export type ReportMode = boolean | "analytics";
 export function selectPeriods(
   crop: Pick<CropConfig, "scheduleType" | "periodOrder">,
   labels: string[],
-  easy: boolean,
+  mode: ReportMode,
   query: ReaderQuery,
 ) {
   const ordered = spreadsheetOrder(labels, crop.periodOrder);
-  if (!easy) {
+  if (mode === false) {
     const index =
       query.through === undefined ? -1 : ordered.indexOf(query.through);
     const end =
@@ -74,6 +76,23 @@ export function selectPeriods(
       (a, b) => b.date!.year - a.date!.year || b.date!.slot - a.date!.slot,
     );
   else entries.reverse();
+  if (mode === "analytics") {
+    const parsed = Number(query.seasons);
+    const requestedCount = Number.isInteger(parsed) && parsed > 0 ? parsed : 5;
+    const count = Math.min(ordered.length, Math.max(1, requestedCount));
+    const selected = chronological
+      ? entries
+          .slice(0, count)
+          .reverse()
+          .map((e) => e.label)
+      : ordered.slice(-count);
+    return {
+      labels: entries.map((e) => e.label),
+      selected: ordered.length ? selected : [],
+      chronological,
+      missing: false,
+    };
+  }
   const requested = entries.find((e) => e.label === query.season);
   const current = requested ?? entries[0];
   const manual = entries.find(
