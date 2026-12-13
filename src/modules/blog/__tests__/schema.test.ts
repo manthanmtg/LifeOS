@@ -24,4 +24,13 @@ describe("blog editorial metadata", () => {
         .success,
     ).toBe(false);
   });
+
+  it("rejects blank content without changing meaningful whitespace", () => {
+    expect(
+      BlogPostSchema.safeParse({ ...post, content: " \n\t " }).success,
+    ).toBe(false);
+    expect(BlogPostSchema.parse({ ...post, content: "  Text\n" }).content).toBe(
+      "  Text\n",
+    );
+  });
 });

@@ -522,7 +522,10 @@ export const BlogPostSchema = z.object({
     .string()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be URL-friendly")
     .max(200),
-  content: z.string().min(1, "Post cannot be empty").max(1000000),
+  content: z
+    .string()
+    .max(1000000)
+    .refine((content) => content.trim().length > 0, "Post cannot be empty"),
   status: z.enum(["draft", "published", "archived"]).default("draft"),
   published_at: z.string().datetime().optional(),
   tags: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
