@@ -2,94 +2,165 @@
 
 Expense Spaces is a private LifeOS module for independent project and
 life-event ledgers. A renovation, pet, trip, or estate can keep its own
-currency, budget, category tree, entries, and analytics without changing the
-existing day-to-day Expenses module.
+currency, budget, category tree, entries, documents, reports, and analytics
+without changing the existing day-to-day Expenses module.
 
 ## Registration and storage
 
 - Admin route: `/admin/expense-spaces`
-- Registry slug: `expense-spaces`
-- Parent discriminator: `expense_space`
-- Entry discriminator: `expense_space_entry`
+- Registry slug: `expense-spaces` (`src/registry.ts`)
+- Parent discriminator: `expense_space` (`ExpenseSpaceSchema`)
+- Entry discriminator: `expense_space_entry` (`ExpenseSpaceEntrySchema`)
+- Document discriminator: `expense_space_document` (`ExpenseSpaceDocumentSchema`)
 - Visibility: always private (`is_public: false`)
-- Storage: the shared MongoDB `content` collection
+- Storage: the shared MongoDB `content` collection (Discriminator Pattern)
 
-Each parent receives an immutable UUID `payload.space_key`. Entries refer to
-that key rather than the parent's MongoDB `_id`, so an export/import may replace
-MongoDB IDs without breaking the relationship. Category and subcategory IDs
-are UUIDs for the same reason.
+Each parent receives an immutable UUID `payload.space_key`. Entries and
+documents refer to that key rather than the parent's MongoDB `_id`, so an
+export/import may replace MongoDB IDs without breaking the relationship.
+Category and subcategory IDs are UUIDs for the same reason.
 
-The content collection includes this child-ledger index:
+The `content` collection includes these child indexes (configured in `src/lib/seed.ts`):
 
 ```js
 { module_type: 1, "payload.space_key": 1, "payload.date": -1 }
+{ module_type: 1, "payload.space_key": 1, created_at: -1 }
 ```
 
-## Parent contract
+## Data schemas & contracts
 
-An expense space owns:
+All three discriminators are registered in `SchemaRegistry` (`src/lib/schemas.ts`).
 
-- a unique normalized name and optional description;
-- a three-letter currency and Western or Indian number format;
-- an optional total or monthly budget;
-- active or archived status;
-- stable categories with nested stable subcategories.
+### Parent contract (`expense_space`)
+
+Key fields in `ExpenseSpaceSchema`:
+
+| Field           | Type / Constraint                                          | Notes                                                                  |
+| --------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `space_key`     | `string` (UUID)                                            | Server-assigned immutable parent key                                   |
+| `name`          | `string` (1–100 chars)                                     | Trimmed; unique after normalization                                    |
+| `description`   | `string` (1–500 chars, optional)                           | Optional space description                                             |
+| `currency`      | `CurrencyCodeSchema` (default `"USD"`)                     | Immutable after the first entry                                        |
+| `number_format` | `"western"` \| `"indian"` (default `"western"`)            | Controls money formatting                                              |
+| `budget`        | `{ amount > 0, cadence: "total" \| "monthly" }` (optional) | Budget threshold                                                       |
+| `status`        | `"active"` \| `"archived"` (default `"active"`)            | Archived spaces are read-only                                          |
+| `categories`    | `ExpenseSpaceCategory[]` (1–100 items)                     | Each has UUID `id`, `name`, `is_active`, and `subcategories` (max 100) |
 
 New spaces start with an active `Other` category. Currency becomes immutable
 after the first entry because changing it would relabel historical amounts
 without an exchange rate. Space updates use `updated_at` as an optimistic
-concurrency token; stale writes return `409`.
+concurrency token (`expected_updated_at`); stale writes return `409`.
 
 Used taxonomy values may be renamed or archived, but not removed. Unused values
 may be removed. Historical entries and analytics continue to resolve archived
 values by ID.
 
-## Entry contract
+### Entry contract (`expense_space_entry`)
 
-Every entry requires a positive amount, strict `YYYY-MM-DD` calendar date,
-description, paid-to value, and active category. Subcategory is optional but,
-when supplied, must belong to the selected category. Payment method, reference,
-notes, tags, and receipts are optional. Each entry can include up to ten receipt
-files, with a 5 MB limit per file and a 10 MB combined limit. Historical receipt
-URLs and single-file receipts remain readable.
+Key fields in `ExpenseSpaceEntrySchema`:
+
+| Field            | Type / Constraint                                                                                                   | Notes                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `space_key`      | `string` (UUID)                                                                                                     | Derived by server from parent space                                   |
+| `currency`       | `CurrencyCodeSchema`                                                                                                | Immutable snapshot from parent space                                  |
+| `amount`         | `number` (`> 0`)                                                                                                    | Required positive expense amount                                      |
+| `date`           | `CalendarDateSchema` (`YYYY-MM-DD`)                                                                                 | Strict calendar date                                                  |
+| `description`    | `string` (2–200 chars)                                                                                              | Required summary                                                      |
+| `paid_to`        | `string` (1–120 chars)                                                                                              | Required payee                                                        |
+| `category_id`    | `string` (UUID)                                                                                                     | Must reference an active category on write                            |
+| `subcategory_id` | `string` (UUID, optional)                                                                                           | Must belong to the selected category                                  |
+| `payment_method` | `"Cash"` \| `"Debit Card"` \| `"Credit Card"` \| `"Bank Transfer"` \| `"UPI"` \| `"Cheque"` \| `"Other"` (optional) | Optional payment method                                               |
+| `reference`      | `string` (1–120 chars, optional)                                                                                    | Optional invoice/reference number                                     |
+| `notes`          | `string` (1–2000 chars, optional)                                                                                   | Optional notes                                                        |
+| `tags`           | `string[]` (max 20, 1–50 chars each)                                                                                | Deduplicated case-insensitively                                       |
+| `receipt_url`    | `string` (URL, max 2048 chars, optional)                                                                            | Optional external receipt link                                        |
+| `receipts`       | `ExpenseReceiptAttachment[]` (max 10, optional)                                                                     | Up to 5 MB/file, 10 MB combined (`receipt` retained for legacy reads) |
 
 The server derives `space_key` and the immutable currency snapshot from the
 parent. It verifies parent ownership on every entry read, update, and delete.
 Archived spaces remain readable but reject entry mutations until restored.
 
+### Document contract (`expense_space_document`)
+
+Key fields in `ExpenseSpaceDocumentSchema`:
+
+| Field          | Type / Constraint                      | Notes                                    |
+| -------------- | -------------------------------------- | ---------------------------------------- |
+| `space_key`    | `string` (UUID)                        | Derived by server from parent space      |
+| `filename`     | `string` (1–255 chars)                 | Display filename                         |
+| `content_type` | `MimeTypeSchema`                       | Defaults to `"application/octet-stream"` |
+| `data`         | `string` (base64, max 7,000,000 chars) | Stripped from list/rename responses      |
+| `size`         | `number` (int, `0`–`5 * 1024 * 1024`)  | Decoded byte size (5 MB cap)             |
+
+- Renaming (`PATCH`) validates against `ExpenseSpaceDocumentRenameSchema` (no
+  path separators or control characters) and preserves the existing file
+  extension.
+- Archived spaces reject document uploads, renames, and deletions with `409`
+  until restored.
+- Deleting a space (`DELETE /api/expense-spaces/[spaceId]`) cascades to its
+  entries, documents, and share record in `expense_space_shares`.
+
 ## API routes
 
-All routes require an authenticated administrator. Middleware protects the
+All admin routes require an authenticated administrator. Middleware protects the
 entire `/api/expense-spaces` family and route handlers repeat the authorization
 check for defense in depth.
 
-| Route                                             | Methods                | Purpose                                                       |
-| ------------------------------------------------- | ---------------------- | ------------------------------------------------------------- |
-| `/api/expense-spaces`                             | `GET`, `POST`          | Filtered compact list and space creation                      |
-| `/api/expense-spaces/[spaceId]`                   | `GET`, `PUT`, `DELETE` | Detail, concurrency-safe settings, confirmed cascade deletion |
-| `/api/expense-spaces/[spaceId]/entries`           | `GET`, `POST`          | Filtered/paginated ledger and entry creation                  |
-| `/api/expense-spaces/[spaceId]/entries/[entryId]` | `PUT`, `DELETE`        | Ownership-scoped entry mutation                               |
-| `/api/expense-spaces/analytics`                   | `GET`                  | Narrow, server-side analytics projection                      |
+| Route                                             | Methods                          | Purpose                                                           |
+| ------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------- |
+| `/api/expense-spaces`                             | `GET`, `POST`                    | Filtered compact list and space creation                          |
+| `/api/expense-spaces/[spaceId]`                   | `GET`, `PUT`, `DELETE`           | Detail, concurrency-safe settings, confirmed cascade deletion     |
+| `/api/expense-spaces/[spaceId]/entries`           | `GET`, `POST`                    | Filtered/paginated ledger and entry creation                      |
+| `/api/expense-spaces/[spaceId]/entries/[entryId]` | `PUT`, `DELETE`                  | Ownership-scoped entry mutation                                   |
+| `/api/expense-spaces/[spaceId]/docs`              | `GET`, `POST`                    | Paginated document metadata list (default 25, max 100) and upload |
+| `/api/expense-spaces/[spaceId]/docs/[documentId]` | `GET`, `PATCH`, `DELETE`         | Document download, extension-safe rename, and deletion            |
+| `/api/expense-spaces/[spaceId]/report`            | `GET`                            | Generates a downloadable PDF ledger & spending breakdown report   |
+| `/api/expense-spaces/analytics`                   | `GET`                            | Narrow, server-side analytics projection                          |
+| `/api/expense-spaces/shares`                      | `GET`, `POST`, `PATCH`, `DELETE` | Admin management of per-space public share links                  |
 
-Generic `/api/content` creation and mutation rejects both discriminators. This
-prevents callers from bypassing ownership, taxonomy, archive, currency,
-concurrency, and cascade rules.
+Generic `/api/content` creation and mutation rejects all three discriminators
+(`expense_space`, `expense_space_entry`, `expense_space_document`). This prevents
+callers from bypassing ownership, taxonomy, archive, currency, concurrency, and
+cascade rules.
 
 Ledger query parameters include search, inclusive date bounds, category,
 subcategory, paid to, payment method, sort, page, and page size. The default is
 50 rows and the server caps pages at 100 rows.
 
+### Example usage
+
+Create a space and download its PDF report via the API:
+
+```bash
+# Create an expense space
+curl -X POST http://localhost:3091/api/expense-spaces \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Kitchen Renovation","currency":"USD","number_format":"western"}'
+
+# Download the PDF report for a space
+curl -o report.pdf http://localhost:3091/api/expense-spaces/<spaceId>/report
+```
+
 ## UI behavior
 
 The overview supports active, archived, and all-space filters. Selecting a
-space opens URL-backed `expenses`, `analytics`, and `settings` tabs. The ledger
-uses a table on wide screens and cards on narrow screens. New categories can be
-created inline during entry capture; the parent taxonomy save completes before
-the entry is submitted, and a failed entry save retains the draft.
+space opens URL-backed `expenses`, `docs`, `analytics`, and `settings` tabs:
 
-Archived spaces show their historical ledger and analytics in read-only mode.
-Settings exposes restore, archive, and exact-name confirmed hard deletion.
-Initial module, ledger, analytics, chart, and widget loads use rich skeletons.
+- **Expenses**: Responsive ledger (table on wide screens, cards on narrow
+  screens), multi-receipt upload and inline preview, and inline category
+  creation during entry capture (the parent taxonomy save completes before the
+  entry is submitted, and a failed entry save retains the draft).
+- **Docs**: Searchable, paginated document vault with upload, inline preview,
+  extension-preserving rename, download, and delete.
+- **Analytics**: Interactive breakdowns and charts plus the **Create expense
+  report** dialog (`ExpenseSpaceReportDialog`) for generating, previewing,
+  downloading, and sharing PDF reports via the Web Share API.
+- **Settings**: Currency/number-format/budget/taxonomy management, archive &
+  restore controls, and exact-name confirmed hard deletion.
+
+Archived spaces show their historical ledger, documents, and analytics in
+read-only mode. Initial module, ledger, analytics, chart, tab, and widget loads
+use rich skeletons.
 
 ## Analytics rules
 
@@ -111,11 +182,47 @@ URL.
 
 ## Dashboard widget
 
-The widget reads only
+The widget (`Widget.tsx`) reads only
 `/api/widgets/summary?module_type=expense_space`. It shows active spaces,
 current-month entries in active spaces, configured budgets, and currencies in
-use. The whole card links to the module, contains no nested controls, and uses
-the repository's 280px-safe widget primitives.
+use. The whole card links to `/admin/expense-spaces`, contains no nested
+controls, and uses the repository's 280px-safe widget primitives.
+
+## Public sharing
+
+Sharing is opt-in per space. The admin-only `/api/expense-spaces/shares`
+endpoint manages one link per space; the Expense Spaces home page and each
+space provide controls (`ExpenseSpaceShareManager`). A random nonce and token
+hash are stored in the `expense_space_shares` collection. The bearer token is
+derived from the nonce and `JWT_SECRET` so the owner can copy it again without
+storing the token. New links use six-character codes, which offer substantially
+less protection from guessing; a unique index prevents collisions. Existing
+longer links still work. Changing `JWT_SECRET` prevents reconstruction of
+existing links: delete and recreate them to copy new links. Existing holders
+retain access until the link is paused or deleted.
+
+Public read-only routes:
+
+- Page: `/shared/expense-space/[token]` (`SharedExpenseSpace.tsx`)
+- Summary & paginated ledger/documents: `GET /api/shared/expense-space/[token]`
+  (exposes current budget, paginated entries and documents, and category/subcategory
+  spending breakdowns)
+- Attachment/document download:
+  `GET /api/shared/expense-space/[token]/attachment/[kind]/[id]` (`kind` is
+  `document` or `receipt`, with optional `index` for multi-receipt entries)
+
+Each read checks the active share and parent, and each attachment is scoped to
+the parent. Unsafe document types download rather than execute in the browser.
+Links are bearer credentials and may be forwarded. They are not included in the
+content export; importing content under different IDs does not transfer share
+settings.
+
+## CLI integration
+
+When the LifeOS CLI is enabled, `expense-spaces` and `expense-spaces.entries`
+are exposed via `src/lib/cli/adapters/expense-spaces.ts` (including `analytics`
+and `report-download` actions), enforcing the same validation, ownership,
+currency, and archive rules as the web routes.
 
 ## Verification
 
@@ -126,24 +233,3 @@ components. Run the full repository gate before merging:
 pnpm format
 pnpm check
 ```
-
-## Public sharing
-
-Sharing is opt-in per space. The admin-only `/api/expense-spaces/shares`
-endpoint manages one link per space; the Expense Spaces home page and each
-space provide controls. A random nonce and token hash are stored in the
-`expense_space_shares` collection. The bearer token is derived from the nonce
-and `JWT_SECRET` so the owner can copy it again without storing the token. New
-links use six-character codes, which offer substantially less protection from
-guessing; a unique index prevents collisions. Existing longer links still work.
-Changing `JWT_SECRET` prevents reconstruction of existing links: delete and
-recreate them to copy new links. Existing holders retain access until the link
-is paused or deleted.
-
-The `/shared/expense-space/[token]` page and corresponding `/api/shared`
-GET routes expose only that space's current budget, ledger, receipts and
-associated documents. Each read checks the active share and parent, and each
-attachment is scoped to the parent. Unsafe document types download rather than
-execute in the browser. Links are bearer credentials and may be forwarded.
-They are not included in the content export; importing content under different
-IDs does not transfer share settings.
