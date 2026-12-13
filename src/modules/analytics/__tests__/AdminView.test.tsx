@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import AnalyticsAdminView, {
   getAverageSessionFormatted,
@@ -84,5 +84,59 @@ describe("AnalyticsAdminView", () => {
     ]);
 
     expect(avgSession).toBe("1m 0s");
+  });
+
+  it("keeps all modules selectable in the module filter after selecting one", async () => {
+    const now = new Date().toISOString();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: [
+            {
+              _id: "1",
+              path: "/blog",
+              module: "blog",
+              action: "page_view",
+              device_type: "desktop",
+              session_id: "sess-1",
+              is_admin: false,
+              timestamp: now,
+            },
+            {
+              _id: "2",
+              path: "/admin/expenses",
+              module: "expenses",
+              action: "create_expense",
+              device_type: "mobile",
+              session_id: "sess-2",
+              is_admin: true,
+              timestamp: now,
+            },
+          ],
+        }),
+    });
+
+    render(<AnalyticsAdminView />);
+
+    const moduleSelect = await screen.findByLabelText("Filter by module");
+    expect(screen.getByRole("option", { name: "Blog" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Expenses" }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(moduleSelect, { target: { value: "blog" } });
+    expect(moduleSelect).toHaveValue("blog");
+    expect(
+      screen.getByRole("option", { name: "Expenses" }),
+    ).toBeInTheDocument();
+
+    const actionsBtn = screen.getByRole("button", { name: "Actions" });
+    fireEvent.click(actionsBtn);
+    expect(actionsBtn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("option", { name: "Blog" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Expenses" }),
+    ).toBeInTheDocument();
   });
 });
