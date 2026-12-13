@@ -22,6 +22,31 @@ describe("PortfolioAdminView", () => {
     });
   });
 
+  it("opens a saved profile with no optional sub-headline", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: [
+            {
+              _id: "1",
+              payload: {
+                full_name: "Riley",
+                hero_title: "Writing software",
+                bio: "An engineer",
+                skills: [],
+                social_links: [],
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    render(<PortfolioAdminView />);
+    expect(
+      await screen.findByDisplayValue("Writing software"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Themes" })).toBeInTheDocument();
+  });
   it("renders the Portfolio view", async () => {
     render(<PortfolioAdminView />);
     await waitFor(

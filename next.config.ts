@@ -35,6 +35,13 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/portfolio-preview",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
+      {
         source: "/api/portfolio/resume",
         headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
       },

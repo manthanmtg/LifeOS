@@ -6,7 +6,7 @@ import PublicHeader from "@/components/shell/PublicHeader";
 import PublicFooter from "@/components/shell/PublicFooter";
 import { moduleRegistry } from "@/registry";
 import { Briefcase } from "lucide-react";
-import { PortfolioSkeleton, SkeletonBlock } from "@/components/ui/Skeletons";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import type { PublicModuleLink } from "@/lib/public-data";
 import type { SocialLink } from "@/components/shell/footer-links";
 
@@ -41,9 +41,6 @@ function ViewLoadingFallback() {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const publicViews: Record<string, ComponentType<any>> = {
-  portfolio: dynamic(() => import("@/modules/portfolio/PublicView"), {
-    loading: () => <PortfolioSkeleton />,
-  }),
   bookshelf: dynamic(() => import("@/modules/bookshelf/PublicView"), {
     loading: () => <ViewLoadingFallback />,
   }),
@@ -100,7 +97,6 @@ interface Props {
   publicModules: PublicModuleLink[];
   socialLinks: SocialLink[];
   items: Record<string, unknown>[];
-  resumeAvailable?: boolean;
 }
 
 export default function PublicModuleClient({
@@ -109,41 +105,29 @@ export default function PublicModuleClient({
   publicModules,
   socialLinks,
   items,
-  resumeAvailable = false,
 }: Props) {
   const modConfig = moduleRegistry[slug];
   if (!modConfig) return null;
 
   const PublicView = publicViews[slug];
-  const isPortfolio = slug === "portfolio";
 
   return (
     <div className="min-h-dvh flex flex-col">
       <PublicHeader initialUserName={userName} publicModules={publicModules} />
-      <main className={isPortfolio ? "flex-1" : "flex-1 py-16 px-6"}>
-        <div className={isPortfolio ? undefined : "max-w-5xl mx-auto"}>
-          {!isPortfolio && (
-            <div className="mb-10">
-              <h1 className="text-3xl font-bold tracking-tight text-zinc-50">
-                {modConfig.name}
-              </h1>
-              {moduleDescriptions[slug] && (
-                <p className="text-zinc-500 mt-1">{moduleDescriptions[slug]}</p>
-              )}
-            </div>
-          )}
+      <main className="flex-1 py-16 px-6">
+        <div className="max-w-5xl mx-auto">
+          <div className="mb-10">
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-50">
+              {modConfig.name}
+            </h1>
+            {moduleDescriptions[slug] && (
+              <p className="text-zinc-500 mt-1">{moduleDescriptions[slug]}</p>
+            )}
+          </div>
 
-          <Suspense
-            key={slug}
-            fallback={
-              isPortfolio ? <PortfolioSkeleton /> : <ViewLoadingFallback />
-            }
-          >
+          <Suspense key={slug} fallback={<ViewLoadingFallback />}>
             {PublicView ? (
-              <PublicView
-                items={items}
-                resumeAvailable={isPortfolio && resumeAvailable}
-              />
+              <PublicView items={items} />
             ) : /* Fallback for modules without a dedicated public view */
             items.length === 0 ? (
               <div className="text-center text-zinc-500 py-20">

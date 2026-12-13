@@ -1,0 +1,197 @@
+.pf-architect-root {
+  --tone: #174fc8;
+  --paper: #f6f9ff;
+  --ink: #10213d;
+  display: grid;
+  grid-template-columns: 21% 1fr;
+  max-width: 1700px;
+  margin: auto;
+  background: var(--paper);
+  color: var(--ink);
+  & aside {
+    padding: 48px 2.5vw;
+    border-right: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  & aside strong {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 1.25rem;
+    letter-spacing: -0.035em;
+  }
+  & aside svg {
+    color: var(--tone);
+  }
+  & nav {
+    margin: 5vw 0;
+    display: grid;
+    font: 14px var(--mono);
+  }
+  & nav a {
+    gap: 18px;
+  }
+  & nav a:hover {
+    color: var(--tone);
+  }
+  & section,
+  & footer {
+    padding: 3vw 4vw;
+  }
+  & h2 {
+    font: 600 1.3rem var(--mono);
+    letter-spacing: -0.035em;
+    margin-bottom: 28px;
+  }
+  & h2 small {
+    margin-right: 10px;
+  }
+  & [data-stats] {
+    border: 1px solid var(--line);
+    gap: 0;
+    background: var(--soft);
+  }
+  & [data-stats] > div {
+    padding: 2vw;
+    border-right: 1px solid var(--line);
+  }
+  & [data-stats] strong {
+    font-family: var(--mono);
+    font-size: clamp(2rem, 4vw, 5rem);
+    color: var(--tone);
+  }
+  & article {
+    display: grid;
+    grid-template-columns: 22% 1fr;
+    border-top: 1px solid var(--line);
+    padding: 28px 0;
+    gap: 14px;
+  }
+  & article img {
+    grid-column: 2;
+  }
+  & [data-jobs] article {
+    border: 0;
+    border-left: 3px solid var(--tone);
+    padding: 20px;
+    background: var(--soft);
+    margin-bottom: 5px;
+  }
+  & [data-skills] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+    gap: 0;
+    border: 1px solid var(--line);
+  }
+  & [data-skills] li {
+    font: 14px var(--mono);
+    padding: 16px;
+    border: 1px solid var(--line);
+  }
+  & [data-skills] li::before {
+    content: "+";
+    color: var(--tone);
+    padding-right: 15px;
+  }
+  & [data-links],
+  & footer {
+    font: 1rem var(--mono);
+    color: var(--tone);
+  }
+}
+[data-mode="dark"] .pf-architect-root {
+  --tone: #8bc5ff;
+  --paper: #101d34;
+  --ink: #eef6ff;
+}
+.pf-architect-hero {
+  padding: 6vw 4vw;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1vw;
+  min-height: 540px;
+  & h1 {
+    font-size: clamp(2.75rem, 5.55vw, 6rem);
+    font-weight: 600;
+  }
+  & p {
+    margin-top: 22px;
+    font-size: 1.15rem;
+    max-width: 42ch;
+  }
+  & figure {
+    color: var(--tone);
+    width: 100%;
+  }
+  & [data-actions] a {
+    border-radius: 2px;
+  }
+  & [data-actions] a:first-child {
+    background: var(--tone);
+  }
+}
+.pf-architect-root[data-grid="fine"] .pf-architect-hero {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--tone) 7%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--tone) 7%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 34px 34px;
+}
+@media (max-width: 980px) {
+  .pf-architect-root {
+    display: block;
+  }
+  .pf-architect-root aside {
+    position: static;
+    padding: 22px 5vw;
+    border-right: none;
+  }
+  .pf-architect-root nav {
+    display: flex;
+    margin: 14px 0;
+  }
+  .pf-architect-root nav small {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .pf-architect-hero h1 {
+    font-size: clamp(2.25rem, 11.5vw, 3.2rem);
+  }
+  .pf-architect-hero,
+  .pf-architect-root article {
+    grid-template-columns: 1fr;
+  }
+  .pf-architect-root article img {
+    grid-column: 1;
+  }
+  .pf-architect-root section,
+  .pf-architect-hero {
+    padding: 36px 6vw;
+  }
+  .pf-architect-hero figure {
+    max-width: 330px;
+    margin: auto;
+  }
+  .pf-architect-root [data-stats] > div {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="subtle"] .pf-architect-hero g {
+    transition: translate 0.5s;
+  }
+  [data-motion="subtle"] .pf-architect-hero:hover g:last-child {
+    translate: 0 -16px;
+  }
+}

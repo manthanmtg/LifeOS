@@ -12,6 +12,10 @@ The admin view at `/admin/portfolio` lets the owner edit identity copy, skills,
 social links, hiring availability, and uploaded PDF resumes. The dashboard
 widget summarizes the profile with a skills count and hero-title highlight.
 
+## Portfolio Studio
+
+Use **Themes** to preview a design, change section order and visibility, save a draft and publish it. The profile editor also supports an optional photo, projects with Markdown case studies, work history and highlights. See the [theme architecture](docs/THEME_ARCHITECTURE.md) and [development guide](docs/CREATING_A_THEME.md).
+
 ## Registration
 
 | Item                 | Value               |
@@ -59,7 +63,7 @@ Resume payloads are validated by `ResumeSchema`.
 - Suggested skill and social-platform shortcuts for faster profile setup.
 - Resume manager for uploading PDFs up to 5MB, activating one resume, and
   deleting old files.
-- Public `PortfolioShowcase` with an illustrated hero, section navigation,
+- Public theme renderer with an illustrated hero, section navigation,
   biography, skills, social links, and hiring availability. Both public routes
   show the resume link when an active public resume is available.
 - `/resume` viewer that embeds the active PDF resume served by
@@ -122,9 +126,7 @@ curl -L /api/portfolio/resume --output resume.pdf
 - `AdminView.tsx` owns profile editing and resume management.
 - `View.tsx` renders the public profile and handles the empty state. The page
   passes resume availability from `getPublicSiteData`.
-- `PublicView.tsx` normalizes generic public module items before rendering
-  the shared portfolio view at `/portfolio`.
-- `PortfolioShowcase.tsx` is the shared public renderer.
+- `engine/render.tsx` composes the selected design for both routes and Studio previews.
 - `src/app/resume/page.tsx` hosts the resume viewer, while
   `src/app/api/portfolio/resume/route.ts` streams the active PDF.
 - `Widget.tsx` fetches the `portfolio_profile` widget summary and renders the

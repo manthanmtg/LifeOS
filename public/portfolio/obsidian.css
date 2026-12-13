@@ -1,0 +1,173 @@
+.pf-obsidian-root {
+  --paper: #060a11;
+  --ink: #f5f8ff;
+  --tone: #95d6ff;
+  background: var(--paper);
+  padding: 0 max(var(--pad), (100vw - 1380px) / 2);
+  &[data-glow="orchid"] {
+    --tone: #dcafff;
+  }
+  &[data-glow="orchid"] .pf-obsidian-hero img[alt=""] {
+    filter: hue-rotate(65deg);
+  }
+  & header strong {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.12rem;
+  }
+  & header svg,
+  & sup,
+  & [data-stats] strong {
+    color: var(--tone);
+  }
+  & nav {
+    border-radius: 36px;
+    padding: 5px 24px;
+    background: #ffffff09;
+    border: 1px solid var(--line);
+  }
+  & h1 {
+    font-weight: 650;
+    font-size: clamp(3.2rem, 7.8vw, 8rem);
+  }
+  & h2 {
+    font-weight: 550;
+    margin-bottom: 40px;
+  }
+  & sup {
+    font: 14px var(--mono);
+    letter-spacing: 0;
+  }
+  & [data-actions] a:first-child {
+    background: var(--tone);
+  }
+  & [data-prose] {
+    color: #c1ccd9;
+  }
+  & section[id="about"] {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 2rem;
+    font-size: 1.4rem;
+  }
+  & section[id="about"] > div {
+    max-width: min(100%, 46ch);
+  }
+  & [data-jobs] {
+    border-left: 1px solid var(--line);
+    margin-left: 8px;
+    padding-left: 30px;
+  }
+  & [data-jobs] article {
+    position: relative;
+    border-bottom: 0;
+  }
+  & [data-jobs] small::before {
+    content: "";
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 100%;
+    left: -35px;
+    margin-top: 4px;
+    background: var(--tone);
+    box-shadow: 0 0 15px var(--tone);
+  }
+  & [data-skills] li {
+    padding: 12px 20px;
+    border-radius: 8px;
+    background: #111925;
+    border: 1px solid var(--line);
+    font: 1rem var(--mono);
+  }
+  & section[id="contact"] {
+    text-align: center;
+    background: radial-gradient(
+      ellipse at 50% 100%,
+      color-mix(in srgb, var(--tone) 14%, transparent),
+      transparent 70%
+    );
+  }
+  & [data-links] {
+    justify-content: center;
+  }
+  & footer {
+    font-family: var(--mono);
+  }
+}
+.pf-obsidian-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(520px, 49vw, 780px);
+  display: grid;
+  align-items: center;
+  padding-block: 5vw;
+  & img {
+    position: absolute;
+    top: 0;
+    z-index: -1;
+    right: 0;
+    width: 61%;
+    height: 100%;
+    mask-image: radial-gradient(
+      ellipse at 63% center,
+      black 26%,
+      transparent 66%
+    );
+  }
+  & div {
+    max-width: min(54vw, 820px);
+  }
+  & p {
+    margin-top: 24px;
+    color: #c1ccd9;
+    font-size: 1.25rem;
+    max-width: 36ch;
+  }
+}
+.pf-obsidian-work {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr));
+  gap: 20px;
+  & article {
+    background: linear-gradient(145deg, #152131, #0b111b 80%);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: clamp(24px, 4vw, 65px);
+  }
+  & [data-project] {
+    padding-top: 3rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="subtle"] .pf-obsidian-work article {
+    transition:
+      border-color 0.5s,
+      box-shadow 0.5s;
+  }
+  [data-motion="subtle"] .pf-obsidian-work article:hover {
+    border-color: var(--tone);
+    box-shadow: 0 12px 50px -38px var(--tone);
+  }
+}
+@media (max-width: 850px) {
+  .pf-obsidian-hero {
+    padding-bottom: 56px;
+  }
+  .pf-obsidian-hero img {
+    position: static;
+    width: 100%;
+    height: auto;
+    max-height: 50vh;
+  }
+  .pf-obsidian-hero div {
+    max-width: 100%;
+  }
+  .pf-obsidian-root nav {
+    order: 3;
+    padding: 4px 14px;
+    border-radius: 15px;
+  }
+}

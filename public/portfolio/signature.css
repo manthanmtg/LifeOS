@@ -1,0 +1,112 @@
+.pf-signature-root {
+  max-width: 1500px;
+  margin: auto;
+  padding: 0 var(--pad);
+  & header {
+    border-bottom: 1px solid var(--line);
+  }
+  & header strong {
+    font: bold 1.55rem var(--serif);
+    letter-spacing: -0.06em;
+  }
+  & i {
+    color: var(--tone);
+  }
+  & section {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 32px;
+  }
+  & h2 {
+    font: italic 1.45rem var(--serif);
+    letter-spacing: -0.03em;
+  }
+  & h2 small {
+    margin-right: 0.6em;
+  }
+  & section[id="about"] > div {
+    font: clamp(1.45rem, 2.4vw, 2.5rem)/1.38 var(--serif);
+    letter-spacing: -0.026em;
+  }
+  & section[id="projects"] article {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4vw;
+  }
+  & section[id="projects"] img {
+    margin-bottom: 24px;
+  }
+  & section[id="projects"] article + article {
+    margin-top: 40px;
+    padding-top: 40px;
+    border-top: 1px solid var(--line);
+  }
+  & [data-jobs] article {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    gap: 20px;
+  }
+  & [data-skills] li {
+    font: 1.6rem var(--serif);
+  }
+  & [data-skills] li:not(:last-child)::after {
+    content: "  /";
+    color: var(--tone);
+  }
+  & [data-links] {
+    font-family: var(--serif);
+    font-style: italic;
+  }
+  & footer {
+    padding-block: 50px;
+  }
+}
+.pf-signature-hero {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.32fr 1fr;
+  gap: 5vw;
+  padding: clamp(50px, 6vw, 105px) 0;
+  & h1 {
+    font: normal clamp(3.4rem, 7.4vw, 7.9rem)/0.95 var(--serif);
+    letter-spacing: -0.07em;
+    margin: 26px 0;
+  }
+  & p {
+    font-size: clamp(1.1rem, 1.5vw, 1.4rem);
+    max-width: 38ch;
+  }
+  & figure {
+    color: #dc5930;
+    overflow: hidden;
+  }
+  & img {
+    aspect-ratio: 420/490;
+  }
+  & figure svg {
+    width: 100%;
+    display: block;
+  }
+}
+.pf-signature-root[data-print="sage"] figure {
+  color: #7d916b;
+}
+@media (max-width: 820px) {
+  .pf-signature-root section,
+  .pf-signature-hero,
+  .pf-signature-root [data-jobs] article {
+    grid-template-columns: 1fr;
+  }
+  .pf-signature-hero figure {
+    margin-top: 12px;
+    max-width: 450px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="subtle"] .pf-signature-hero figure svg {
+    transition: transform 0.8s;
+  }
+  [data-motion="subtle"] .pf-signature-hero figure:hover svg {
+    transform: scale(1.04);
+  }
+}

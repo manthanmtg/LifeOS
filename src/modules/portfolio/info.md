@@ -19,3 +19,7 @@ Edit your portfolio content from the admin view. Add your bio, list your key pro
 - Keep the bio concise and focused — 2-3 sentences that capture who you are and what you do
 - Highlight your best 3-5 projects rather than listing everything
 - Include links to live projects, GitHub repos, or relevant profiles
+
+## Themes
+
+Profile saves change your public content immediately. Open **Themes** to preview a design with your saved public profile or demo content. Choose a device size, customise the appearance and arrange sections. **Save as draft** keeps the live appearance unchanged. Compare the draft with **Published**, then choose **Publish theme** when ready. Publication history lets you restore a previous design as a draft. Demo content is never saved.

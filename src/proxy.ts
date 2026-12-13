@@ -101,6 +101,8 @@ export default async function proxy(request: NextRequest) {
   const isProtectedPath =
     path.startsWith("/admin") ||
     path.startsWith("/api/system") ||
+    path === "/portfolio-preview" ||
+    path.startsWith("/api/portfolio/themes") ||
     path.startsWith("/api/ai-usage") ||
     path.startsWith("/api/export") ||
     path.startsWith("/api/import") ||
@@ -185,6 +187,7 @@ export const config = {
     "/",
     "/admin/login",
     "/admin/:path*",
+    "/portfolio-preview",
     "/api/:path*",
     "/shared/expense-space/:path*",
   ],

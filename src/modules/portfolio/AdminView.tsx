@@ -18,7 +18,13 @@ import { cn } from "@/lib/utils";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import { ResumeManager } from "./ResumeManager";
 
-interface PortfolioData {
+import dynamic from "next/dynamic";
+import { link, type Extras } from "./engine/content";
+import ProfileSections from "./studio/ProfileSections";
+const Gallery = dynamic(() => import("./studio/Gallery"), {
+  loading: () => <AdminModuleSkeleton />,
+});
+interface PortfolioData extends Extras {
   full_name: string;
   hero_title: string;
   sub_headline: string;
@@ -85,6 +91,7 @@ function initials(value: string) {
 // ---------------------------------------------------------------------------
 
 export default function PortfolioAdminView() {
+  const [themes, setThemes] = useState(false);
   const [profile, setProfile] = useState<PortfolioData>(EMPTY_PROFILE);
   const [savedSnapshot, setSavedSnapshot] =
     useState<PortfolioData>(EMPTY_PROFILE);
@@ -105,7 +112,10 @@ export default function PortfolioAdminView() {
         if (!r.ok) throw new Error(d.error || "Failed to load profile");
         const docs = d.data || [];
         if (docs.length > 0) {
-          const payload = docs[0].payload as PortfolioData;
+          const payload: PortfolioData = {
+            ...EMPTY_PROFILE,
+            ...docs[0].payload,
+          };
           setProfile(payload);
           setSavedSnapshot(payload);
           setDocId(docs[0]._id as string);
@@ -232,12 +242,37 @@ export default function PortfolioAdminView() {
       return;
     }
 
+    if (
+      (profile.photo && !isValidUrl(profile.photo)) ||
+      profile.projects?.some(
+        (p) =>
+          (p.image && !isValidUrl(p.image)) || (p.url && !isValidUrl(p.url)),
+      ) ||
+      [
+        ...(profile.projects ?? []),
+        ...(profile.experience ?? []),
+        ...(profile.highlights ?? []),
+      ].some((p) => !p.title.trim())
+    ) {
+      setSaving(false);
+      setStatus({
+        kind: "error",
+        text: "Check Work & highlights. Each entry needs a title and links must use HTTP or HTTPS.",
+      });
+      return;
+    }
+    const payload = {
+      ...profile,
+      sub_headline: profile.sub_headline.trim() || undefined,
+    };
     try {
       const res = docId
         ? await fetch(`/api/content/${docId}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ payload: profile }),
+            body: JSON.stringify({
+              payload,
+            }),
           })
         : await fetch("/api/content", {
             method: "POST",
@@ -245,7 +280,7 @@ export default function PortfolioAdminView() {
             body: JSON.stringify({
               module_type: "portfolio_profile",
               is_public: true,
-              payload: profile,
+              payload,
             }),
           });
 
@@ -269,8 +304,33 @@ export default function PortfolioAdminView() {
 
   if (loading) return <AdminModuleSkeleton />;
 
+  const tabs = (
+    <div className="flex flex-wrap items-center gap-3">
+      <strong className="mr-auto text-xl tracking-tight">
+        Portfolio Studio
+      </strong>
+      {["Profile", "Themes"].map((label, i) => (
+        <button
+          key={label}
+          aria-pressed={themes === Boolean(i)}
+          className="rounded-xl border border-zinc-700 px-4 py-2 text-sm aria-pressed:bg-zinc-100 aria-pressed:text-zinc-950"
+          onClick={() => setThemes(Boolean(i))}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  if (themes)
+    return (
+      <div className="space-y-6">
+        {tabs}
+        <Gallery hasProfile={Boolean(docId)} />
+      </div>
+    );
   return (
     <div className="animate-fade-in-up space-y-6">
+      {tabs}
       <div className="relative overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-900/80 p-6 shadow-lg shadow-zinc-950/20 backdrop-blur-sm">
         <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
@@ -278,8 +338,8 @@ export default function PortfolioAdminView() {
               Portfolio Editor
             </h1>
             <p className="text-zinc-400 mt-1">
-              Craft your public story with richer structure and instant
-              feedback.
+              Saving this profile updates your public content immediately.
+              Publish appearance changes in Themes.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -586,6 +646,13 @@ export default function PortfolioAdminView() {
             </datalist>
           </div>
 
+          <ProfileSections
+            value={profile}
+            saving={saving}
+            update={(patch) =>
+              setProfile((current) => ({ ...current, ...patch }))
+            }
+          />
           <ResumeManager setStatus={setStatus} />
         </div>
 
@@ -641,7 +708,7 @@ export default function PortfolioAdminView() {
 
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 sticky top-6">
             <h3 className="text-xs font-medium text-zinc-500 uppercase tracking-wider">
-              Live Preview
+              Profile summary
             </h3>
             <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-4 space-y-4">
               <div className="flex items-start justify-between gap-3">
@@ -691,7 +758,7 @@ export default function PortfolioAdminView() {
                     .map((l, i) => (
                       <a
                         key={`${l.platform}-${i}`}
-                        href={l.url}
+                        href={link(l.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs text-accent hover:text-accent-hover transition-colors"

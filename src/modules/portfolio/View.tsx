@@ -1,29 +1,55 @@
-import { Briefcase } from "lucide-react";
-import PortfolioShowcase, {
-  PortfolioProfile,
-} from "@/modules/portfolio/PortfolioShowcase";
+import PublicHeader from "@/components/shell/PublicHeader";
+import PublicFooter from "@/components/shell/PublicFooter";
+import { getPublicSiteData, type PublicSiteData } from "@/lib/public-data";
+import { normalize, sections } from "./engine/content";
+import { renderTheme } from "./engine/render";
+import { published } from "./engine/store";
 
-export default function PortfolioView({
-  profile,
-  resumeAvailable = false,
+import Recovery from "./engine/Recovery";
+import { initial } from "./engine/state";
+
+async function recoverAction() {
+  "use server";
+  const [site, appearance] = await Promise.all([
+    getPublicSiteData(),
+    published(),
+  ]);
+  if (!site.profile) return <p role="alert">Portfolio unavailable.</p>;
+  return renderTheme(
+    normalize(site.profile, sections, site.resumeAvailable, site.publicModules),
+    { ...initial(), order: appearance.order },
+  );
+}
+
+export default async function PortfolioView({
+  site,
 }: {
-  profile: PortfolioProfile | null;
-  resumeAvailable?: boolean;
+  site: PublicSiteData;
 }) {
-  if (!profile) {
+  if (!site.profile)
     return (
-      <div className="flex-1 flex flex-col items-center justify-center py-24 text-center px-6">
-        <div className="w-16 h-16 rounded-full bg-zinc-800 flex items-center justify-center mb-4">
-          <Briefcase className="w-7 h-7 text-zinc-500" />
-        </div>
-        <h1 className="text-2xl font-semibold text-zinc-50">
-          Portfolio coming soon
-        </h1>
+      <div className="flex min-h-dvh flex-col">
+        <PublicHeader
+          initialUserName={site.userName}
+          publicModules={site.publicModules}
+        />
+        <main className="flex flex-1 items-center justify-center">
+          <h1 className="text-2xl font-semibold">Portfolio coming soon</h1>
+        </main>
+        <PublicFooter />
       </div>
     );
-  }
-
   return (
-    <PortfolioShowcase profile={profile} resumeAvailable={resumeAvailable} />
+    <Recovery recoverAction={recoverAction}>
+      {await renderTheme(
+        normalize(
+          site.profile,
+          sections,
+          site.resumeAvailable,
+          site.publicModules,
+        ),
+        await published(),
+      )}
+    </Recovery>
   );
 }

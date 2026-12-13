@@ -1,0 +1,243 @@
+@layer portfolio {
+  .page {
+    --ink: #20211d;
+    --paper: #faf9f5;
+    --tone: #934626;
+    --line: color-mix(in srgb, var(--ink) 20%, transparent);
+    --soft: color-mix(in srgb, var(--ink) 7%, var(--paper));
+    --pad: clamp(20px, 6vw, 105px);
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color-scheme: light;
+    color: var(--ink);
+    background: var(--paper);
+    font: 16px/1.5 var(--sans);
+    overflow-wrap: anywhere;
+    min-height: 100dvh;
+    & [data-availability] {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65em;
+      font: 12px var(--mono);
+    }
+    & [data-availability]::before {
+      content: "";
+      width: 0.65em;
+      height: 0.65em;
+      border-radius: 50%;
+      background: var(--tone);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 15%, transparent);
+    }
+    & :where(header, nav, footer, [data-actions], [data-links]) {
+      display: flex;
+      align-items: center;
+      gap: 12px 24px;
+      flex-wrap: wrap;
+    }
+    & :where(header, footer) {
+      justify-content: space-between;
+      padding-block: 26px;
+      font-size: 14px;
+    }
+    & footer {
+      border-top: 1px solid var(--line);
+    }
+    & footer strong {
+      margin-right: auto;
+    }
+    & :where(a, summary) {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: transparent;
+      text-underline-offset: 0.32em;
+      min-height: 36px;
+    }
+    & :where(a, summary):hover {
+      text-decoration-color: currentColor;
+    }
+    & :focus-visible {
+      outline: 3px solid currentColor;
+      outline-offset: 4px;
+    }
+    & [data-actions] {
+      margin-top: 2rem;
+      gap: 12px;
+    }
+    & [data-actions] a {
+      border: 1px solid var(--line);
+      padding: 13px 21px;
+      font: 600 14px var(--sans);
+      border-radius: 40px;
+    }
+    & [data-actions] a:first-child {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    & h1 {
+      font-size: clamp(3rem, 7vw, 8rem);
+      line-height: 0.99;
+      letter-spacing: -0.065em;
+      text-wrap: balance;
+    }
+    & h2 {
+      font-size: clamp(1.6rem, 4vw, 4.5rem);
+      line-height: 1.05;
+      letter-spacing: -0.05em;
+    }
+    & h3 {
+      font-size: clamp(1.4rem, 2.5vw, 2.7rem);
+      letter-spacing: -0.04em;
+      line-height: 1.15;
+      margin-bottom: 0.5em;
+    }
+    & :where(small) {
+      font: 12px/1.5 var(--mono);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--tone);
+    }
+    & section {
+      border-top: 1px solid var(--line);
+      padding-block: clamp(40px, 6vw, 98px);
+      scroll-margin-top: 20px;
+    }
+    & img {
+      width: 100%;
+      height: auto;
+      object-fit: cover;
+    }
+    & [data-prose] {
+      line-height: 1.7;
+      max-width: 68ch;
+    }
+    & [data-prose] > * + * {
+      margin-top: 1em;
+    }
+    & [data-prose] :is(ul, ol) {
+      list-style: revert;
+      padding-left: 1.4em;
+    }
+    & [data-prose] a {
+      display: inline;
+      text-decoration: underline;
+    }
+    & [data-prose] pre {
+      overflow: auto;
+      background: var(--soft);
+      padding: 1em;
+    }
+    & [data-prose] blockquote {
+      border-left: 3px solid var(--tone);
+      padding-left: 1em;
+    }
+    & [data-stats] {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+      gap: 24px;
+    }
+    & [data-stats] strong {
+      display: block;
+      font-size: clamp(2rem, 5vw, 5.5rem);
+      line-height: 1.2;
+      letter-spacing: -0.055em;
+    }
+    & [data-jobs] article {
+      padding-block: 26px;
+      border-bottom: 1px solid var(--line);
+    }
+    & [data-jobs] article:first-child {
+      padding-top: 0;
+    }
+    & [data-jobs] small {
+      display: block;
+      margin-bottom: 12px;
+    }
+    & [data-skills] {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    & [data-links] {
+      font-size: clamp(1.45rem, 3.5vw, 4rem);
+      letter-spacing: -0.04em;
+    }
+    & [data-project] :is(details, a) {
+      margin-top: 16px;
+    }
+    & summary,
+    [data-project] > a {
+      font-weight: 600;
+      color: var(--tone);
+    }
+    &
+      :where(
+        div,
+        article,
+        aside,
+        section,
+        figure,
+        li,
+        a,
+        header,
+        nav,
+        small,
+        strong
+      ) {
+      min-width: 0;
+      max-width: 100%;
+    }
+    & svg {
+      flex-shrink: 0;
+    }
+  }
+  .page[data-mode="dark"] {
+    color-scheme: dark;
+    --paper: #191a1b;
+    --ink: #faf7ed;
+    --tone: #ffad85;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .page[data-motion="subtle"] {
+      & a,
+      & summary,
+      & img {
+        transition:
+          transform 0.35s,
+          background 0.35s,
+          text-decoration-color 0.2s;
+      }
+      & [data-actions] a:hover,
+      & [data-links] a:hover {
+        transform: translateY(-3px);
+      }
+      & h1,
+      & details[open] > div {
+        animation: rise 0.65s ease-out;
+      }
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(14px);
+      opacity: 0.3;
+    }
+  }
+  @media (max-width: 700px) {
+    .page {
+      & nav {
+        gap: 2px 14px;
+        font-size: 14px;
+      }
+      & footer {
+        gap: 6px 16px;
+      }
+      & [data-actions] a {
+        padding: 12px 16px;
+      }
+    }
+  }
+}

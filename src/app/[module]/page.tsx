@@ -1,3 +1,4 @@
+import PortfolioView from "@/modules/portfolio/View";
 import PublicModuleClient from "./PublicModuleClient";
 import { notFound } from "next/navigation";
 import { moduleRegistry } from "@/registry";
@@ -15,6 +16,7 @@ export default async function PublicModulePage({
   const site = await getPublicSiteData();
   if (!site.publicModules.some((module) => module.slug === slug)) notFound();
 
+  if (slug === "portfolio") return <PortfolioView site={site} />;
   const items = await getPublicContent(moduleConfig.contentType);
 
   return (
@@ -24,7 +26,6 @@ export default async function PublicModulePage({
       publicModules={site.publicModules}
       socialLinks={site.socialLinks}
       items={items}
-      resumeAvailable={site.resumeAvailable}
     />
   );
 }

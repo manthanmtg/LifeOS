@@ -1,0 +1,189 @@
+.pf-horizon-root {
+  --paper: #090e20;
+  --ink: #fff9ec;
+  --tone: #ffbc96;
+  background: var(--paper);
+  font-family: var(--sans);
+  &[data-landscape="moonlight"] .pf-horizon-sky::before {
+    filter: hue-rotate(45deg) saturate(0.68);
+  }
+  & section {
+    margin: auto;
+    padding: 9vw var(--pad);
+    border: 0;
+    max-width: 1620px;
+  }
+  & h2 {
+    font: italic clamp(3rem, 8vw, 9rem)/1 var(--serif);
+    margin-bottom: 5vw;
+  }
+  & h2 small {
+    display: block;
+    margin-bottom: 18px;
+  }
+  & section[id="about"] {
+    text-align: center;
+    font-size: clamp(1.5rem, 3.2vw, 3.4rem);
+    letter-spacing: -0.04em;
+  }
+  & section[id="about"] > div {
+    margin: auto;
+    max-width: 36ch;
+    line-height: 1.35;
+  }
+  & section[id="highlights"] {
+    background: linear-gradient(145deg, #392942, transparent);
+  }
+  & [data-stats] strong {
+    font: italic clamp(3rem, 7vw, 8rem) var(--serif);
+    color: var(--tone);
+  }
+  & section[id="projects"] article {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6vw;
+    align-items: center;
+    margin: 5vw 0;
+  }
+  & article span {
+    font: bold 15vw/1.6 var(--sans);
+    text-align: center;
+    background: linear-gradient(135deg, #523c73, #291c33);
+    letter-spacing: -0.08em;
+  }
+  & article:nth-child(odd) :is(span, img):first-child {
+    order: 2;
+  }
+  & [data-project] h3 {
+    font-size: clamp(2rem, 5vw, 6rem);
+    font-weight: 600;
+  }
+  & [data-jobs] article {
+    padding: 40px 0;
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+  }
+  & [data-skills] {
+    font-size: clamp(1.8rem, 4vw, 4rem);
+    letter-spacing: -0.06em;
+    justify-content: center;
+  }
+  & [data-skills] li:not(:last-child)::after {
+    content: "✦";
+    color: var(--tone);
+    margin: 0 0.35em;
+    font-size: 0.65em;
+  }
+  & section[id="contact"] {
+    background: radial-gradient(ellipse at bottom, #724151, transparent 69%);
+    text-align: center;
+  }
+  & [data-links] {
+    justify-content: center;
+  }
+  & footer {
+    padding: 36px var(--pad);
+  }
+}
+.pf-horizon-sky {
+  min-height: max(740px, 100svh);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  isolation: isolate;
+  padding: 0 var(--pad);
+  gap: 58px;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(90deg, #090e20db, transparent 86%),
+      linear-gradient(transparent 65%, #090e20),
+      url("/portfolio/dusk.webp") center/cover;
+  }
+  & strong {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 1.3rem;
+    letter-spacing: -0.035em;
+  }
+  & img {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+  }
+  & h1 {
+    font-size: clamp(3.25rem, 9.6vw, 11.5rem);
+    font-weight: 600;
+    letter-spacing: -0.08em;
+    line-height: 0.92;
+    max-width: 10em;
+  }
+  & p {
+    max-width: 35ch;
+    font-size: clamp(1.25rem, 2vw, 2rem);
+    margin-top: 28px;
+    line-height: 1.25;
+  }
+  & nav {
+    border-top: 1px solid var(--line);
+    padding: 24px 0;
+    justify-content: space-between;
+  }
+  & nav small {
+    margin-right: 6px;
+  }
+  & [data-actions] a + a {
+    background: #090e2066;
+  }
+}
+@media (max-width: 800px) {
+  .pf-horizon-sky h1 {
+    font-size: clamp(2.5rem, 13vw, 5rem);
+  }
+  .pf-horizon-sky::before {
+    background-position: 70% center;
+    background-image:
+      linear-gradient(#090e2044, #090e20ac 40%, #090e20),
+      url("/portfolio/dusk.webp");
+  }
+  .pf-horizon-sky nav small {
+    display: none;
+  }
+  .pf-horizon-root section {
+    padding-block: 60px;
+  }
+  .pf-horizon-root section[id="projects"] article,
+  .pf-horizon-root [data-jobs] article {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    margin: 40px 0;
+  }
+  .pf-horizon-root section[id="projects"] article span,
+  .pf-horizon-root section[id="projects"] article img {
+    order: 0;
+  }
+  .pf-horizon-root article span {
+    font-size: 26vw;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    [data-motion="subtle"] .pf-horizon-root section {
+      animation: pf-horizon-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+@keyframes pf-horizon-reveal {
+  from {
+    opacity: 0.65;
+    transform: translateY(30px);
+  }
+}

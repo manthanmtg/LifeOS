@@ -6,7 +6,7 @@ import { publicBlogFilter, PUBLIC_BLOG_STATUS } from "@/lib/blog-publication";
 import { getDb } from "@/lib/mongodb";
 import type { SystemConfig } from "@/lib/types";
 import type { SocialLink } from "@/components/shell/footer-links";
-import type { PortfolioProfile } from "@/modules/portfolio/PortfolioShowcase";
+import type { PortfolioProfile } from "@/modules/portfolio/engine/content";
 import type { BlogPost } from "@/modules/blog/types";
 
 export interface PublicModuleLink {

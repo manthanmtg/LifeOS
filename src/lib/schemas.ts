@@ -1,3 +1,4 @@
+import { additions } from "@/modules/portfolio/engine/content";
 import {
   FITNESS_BCA,
   FITNESS_WEIGH_IN,
@@ -137,6 +138,7 @@ const SocialLinkSchema = z.object({
 });
 
 export const PortfolioProfileSchema = z.object({
+  ...additions,
   full_name: z
     .string()
     .trim()
