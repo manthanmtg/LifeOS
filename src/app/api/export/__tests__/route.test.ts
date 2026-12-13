@@ -133,6 +133,25 @@ describe("Export API Route", () => {
       consoleSpy.mockRestore();
     });
 
+    it("fetches system, content, and metrics collections concurrently", async () => {
+      let resolveSystem!: (value: unknown[]) => void;
+      mockCollections.system.find().toArray.mockReturnValue(
+        new Promise((resolve) => {
+          resolveSystem = resolve;
+        }),
+      );
+
+      const responsePromise = GET();
+      await vi.waitFor(() => {
+        expect(mockCollections.content.find).toHaveBeenCalled();
+        expect(mockCollections.metrics.find).toHaveBeenCalled();
+      });
+
+      resolveSystem([{ id: "sys1" }]);
+      const response = await responsePromise;
+      expect(response.status).toBe(200);
+    });
+
     it("returns 500 when fetching metrics collection fails", async () => {
       mockCollections.metrics.find().toArray.mockResolvedValue([]); // system ok
       mockCollections.metrics
