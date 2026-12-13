@@ -156,6 +156,20 @@ export default function AnalyticsAdminView() {
     fetchMetrics();
   }, [fetchMetrics]);
 
+  const availableModules = useMemo(() => {
+    const counts: Record<string, number> = {};
+    metrics.forEach((m) => {
+      if (m.module) counts[m.module] = (counts[m.module] || 0) + 1;
+    });
+    const names = Object.entries(counts)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([name]) => name);
+    if (selectedModule !== "all" && !names.includes(selectedModule)) {
+      names.push(selectedModule);
+    }
+    return names;
+  }, [metrics, selectedModule]);
+
   // Compute stats
   const stats = useMemo(() => {
     let filtered =
@@ -404,19 +418,24 @@ export default function AnalyticsAdminView() {
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <select
+            aria-label="Filter by module"
             value={selectedModule}
             onChange={(e) => setSelectedModule(e.target.value)}
             className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-300 focus:outline-none focus:ring-2 focus:ring-accent/40 min-w-40 transition-all cursor-pointer"
           >
             <option value="all">Global System</option>
-            {stats.moduleChartData.map((m) => (
-              <option key={m.name} value={m.name}>
-                {m.name.charAt(0).toUpperCase() + m.name.slice(1)}
+            {availableModules.map((moduleName) => (
+              <option key={moduleName} value={moduleName}>
+                {moduleName.charAt(0).toUpperCase() + moduleName.slice(1)}
               </option>
             ))}
           </select>
 
-          <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1">
+          <div
+            role="group"
+            aria-label="Traffic source filter"
+            className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1"
+          >
             {[
               { id: "all", label: "All Traffic" },
               { id: "admin", label: "Admin Only" },
@@ -424,6 +443,8 @@ export default function AnalyticsAdminView() {
             ].map((source) => (
               <button
                 key={source.id}
+                type="button"
+                aria-pressed={trafficSource === source.id}
                 onClick={() =>
                   setTrafficSource(source.id as "all" | "admin" | "public")
                 }
@@ -439,7 +460,11 @@ export default function AnalyticsAdminView() {
             ))}
           </div>
 
-          <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1">
+          <div
+            role="group"
+            aria-label="Metric type filter"
+            className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1"
+          >
             {[
               { id: "views", label: "Visitation" },
               { id: "actions", label: "Actions" },
@@ -447,6 +472,8 @@ export default function AnalyticsAdminView() {
             ].map((type) => (
               <button
                 key={type.id}
+                type="button"
+                aria-pressed={metricType === type.id}
                 onClick={() =>
                   setMetricType(type.id as "all" | "views" | "actions")
                 }
@@ -462,10 +489,16 @@ export default function AnalyticsAdminView() {
             ))}
           </div>
 
-          <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1">
+          <div
+            role="group"
+            aria-label="Date range filter"
+            className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1"
+          >
             {["7", "30", "90"].map((range) => (
               <button
                 key={range}
+                type="button"
+                aria-pressed={dateRange === range}
                 onClick={() => setDateRange(range)}
                 className={cn(
                   "px-4 py-1.5 rounded-lg text-xs font-bold transition-all",
