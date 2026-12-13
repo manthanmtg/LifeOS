@@ -574,6 +574,42 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos run binge summary",
         ("what to watch next", "watchlist summary", "binge stats"),
     ),
+    FuzzyCommand(
+        "lifeos list fitness",
+        ("workouts", "training", "exercise log", "gym sessions"),
+    ),
+    FuzzyCommand(
+        "lifeos list fitness --filter activity <ACTIVITY>",
+        ("filter workouts", "strength workouts", "running log", "cardio"),
+    ),
+    FuzzyCommand(
+        "lifeos list fitness --filter from <YYYY-MM-DD> --filter to <YYYY-MM-DD>",
+        ("workout date range", "workouts this week", "training history"),
+    ),
+    FuzzyCommand(
+        'lifeos create fitness --date <YYYY-MM-DD> --activity <ACTIVITY> --title "<TEXT>" --duration <MINUTES>',
+        ("log workout", "add workout", "record gym", "new workout"),
+    ),
+    FuzzyCommand(
+        "lifeos update fitness <ID> --version <VERSION> --duration <MINUTES>",
+        ("edit workout", "update workout duration"),
+    ),
+    FuzzyCommand(
+        "lifeos list fitness.bca",
+        ("body composition", "bca scans", "inbody", "body fat"),
+    ),
+    FuzzyCommand(
+        "lifeos create fitness.bca --date <YYYY-MM-DD> --weight-kg <KG> --body-fat-percent <PERCENT> --skeletal-muscle-mass-kg <KG>",
+        ("log bca scan", "add body composition", "record inbody"),
+    ),
+    FuzzyCommand(
+        "lifeos list fitness.weigh-ins",
+        ("weigh-ins", "weight log", "body weight", "scale"),
+    ),
+    FuzzyCommand(
+        "lifeos create fitness.weigh-ins --date <YYYY-MM-DD> --weight-kg <KG>",
+        ("log weight", "add weigh-in", "record weight"),
+    ),
     FuzzyCommand("lifeos update-self --check", ("upgrade", "new version", "update cli")),
     FuzzyCommand("lifeos tui", ("dashboard", "interactive", "browse app")),
 )

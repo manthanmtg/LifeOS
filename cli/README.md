@@ -150,7 +150,7 @@ Follow this order and nothing requires reading source code:
 - `lifeos describe RESOURCE [ACTION]`
 - `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
 - `lifeos get RESOURCE ID`
-- `lifeos create|update|delete RESOURCE [ID]` — typed flags for all editable LifeOS modules (`expenses`, `binge`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`), or `--input FILE|-` with a JSON object for any resource
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for all editable LifeOS modules (`expenses`, `binge`, `fitness`, `fitness.bca`, `fitness.weigh-ins`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`), or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
 - `lifeos tui` — interactive full-screen app (see below)
@@ -163,16 +163,21 @@ Updates and deletes use the observed `version` token. Interactive sessions fetch
 
 ### Fitness
 
-The private Fitness module exposes workouts (`fitness`), standalone weigh-ins (`fitness.weigh-ins`), and body composition scans (`fitness.bca`). Each resource supports list, get, create, update, and delete. Send structured values with `--input FILE` or `--input -` for stdin.
+The private Fitness module exposes workouts (`fitness`), standalone weigh-ins (`fitness.weigh-ins`), and body composition scans (`fitness.bca`). Each resource supports `list`, `get`, `create`, `update`, and `delete` with typed flags or `--input FILE|-` JSON:
+
+- `fitness` (`fitness_workout`) — `list` filters: `activity` (`strength`/`run`/`cycle`/`walk`/`swim`/`mobility`/`sport`/`other`), inclusive `from`/`to` dates (`YYYY-MM-DD`), and `search` (title, notes, exercise names). Typed flags: `--date`, `--activity`, `--title`, `--duration`, `--distance`, `--notes`. Supply `exercises` via `--input FILE|-`.
+- `fitness.bca` (`fitness_bca`) — `list` filters: `device` (case-insensitive exact match), inclusive `from`/`to` dates (`YYYY-MM-DD`), and `search` (device, notes, custom metric labels). Typed flags: `--date`, `--weight-kg`, `--device`, `--height-cm`, `--age-years`, `--gender`, `--body-fat-percent`, `--skeletal-muscle-mass-kg`, `--body-fat-mass-kg`, `--bmi`, `--visceral-fat-level`, `--bmr-kcal`, `--tdee-kcal`, `--notes`. Supply segmental data, impedance rows, custom metrics, or attachments via `--input FILE|-`.
+- `fitness.weigh-ins` (`fitness_weigh_in`) — `list` filters: inclusive `from`/`to` dates (`YYYY-MM-DD`), and `search` (notes). Typed flags: `--date`, `--weight-kg`, `--notes`.
 
 ```sh
 lifeos describe fitness.bca create --format json
-lifeos create fitness.bca --input scan.json --format json
-lifeos create fitness.weigh-ins --input weigh-in.json --format json
-lifeos list fitness.bca --format json
+lifeos create fitness --date 2026-12-05 --activity strength --title "Upper Body Push" --duration 50
+lifeos create fitness.bca --date 2026-12-05 --weight-kg 76.2 --body-fat-percent 18.4 --skeletal-muscle-mass-kg 34.2 --device "InBody 270"
+lifeos create fitness.weigh-ins --date 2026-12-05 --weight-kg 75.8 --notes "Morning"
+lifeos list fitness.bca --filter from 2026-12-01 --filter to 2026-12-31 --format json
 ```
 
-A scan needs a calendar `date` and `weight_kg`. The schema also accepts optional device readings, segments, impedance rows keyed by frequency, and custom metrics. Use the observed version for updates and deletes. The app includes scan weights in the shared Fitness and Health weight history.
+A scan needs a calendar `date` and `weight_kg`. Use the observed version for updates and deletes. The app includes scan weights in the shared Fitness and Health weight history.
 
 ## Interactive TUI
 
@@ -193,7 +198,7 @@ face, never a second permission path.
   pagination (`n` next, `p` previous).
 - **Detail** — every field of one record; `e` opens the edit form,
   `d` opens the delete confirmation.
-- **Forms** — typed fields for every editable LifeOS module (`expenses`, `binge`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`; the same flag map the classic grammar uses) and a JSON editor for generic resources;
+- **Forms** — typed fields for every editable LifeOS module (`expenses`, `binge`, `fitness`, `fitness.bca`, `fitness.weigh-ins`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`; the same flag map the classic grammar uses) and a JSON editor for generic resources;
   server validation errors render inline. Updates send only what you
   changed plus the observed `version`.
 - **Delete** — requires typing `delete` and always carries the

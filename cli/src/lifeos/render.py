@@ -24,9 +24,11 @@ from rich.table import Table
 from rich.text import Text
 
 from .ui.screens.human import (
+    _is_numeric_text,
     detail_field_label,
     detail_rows,
     human_date,
+    human_enum,
     is_dateish_key,
     record_hero,
     rich_cell,
@@ -79,6 +81,24 @@ def _rich_table_cell(column: str, value: str) -> Text:
 
     if tail == "priority":
         return Text(cleaned, style=PRIORITY_STYLE.get(cleaned.lower(), ""))
+
+    if tail == "activity":
+        return Text(human_enum(cleaned), style="cyan")
+
+    if tail == "duration_minutes" and _is_numeric_text(cleaned):
+        return Text(f"{cleaned} min", style="cyan")
+
+    if tail == "distance_km" and _is_numeric_text(cleaned):
+        return Text(f"{cleaned} km", style="cyan")
+
+    if tail == "weight_kg" and _is_numeric_text(cleaned):
+        return Text(f"{cleaned} kg", style="bold")
+
+    if tail == "skeletal_muscle_mass_kg" and _is_numeric_text(cleaned):
+        return Text(f"{cleaned} kg", style="cyan")
+
+    if tail == "body_fat_percent" and _is_numeric_text(cleaned):
+        return Text(f"{cleaned}%", style="cyan")
 
     if tail == "is_public" and cleaned in ("True", "False"):
         return Text("Public", style="green") if cleaned == "True" else Text("Private", style="dim")

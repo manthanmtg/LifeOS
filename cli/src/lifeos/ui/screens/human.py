@@ -111,6 +111,29 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "ownership_status": "Ownership",
     "brand": "Brand",
     "poster_url": "Poster URL",
+    "weight_kg": "Weight (kg)",
+    "duration_minutes": "Duration (min)",
+    "distance_km": "Distance (km)",
+    "body_fat_percent": "Body fat (%)",
+    "skeletal_muscle_mass_kg": "SMM (kg)",
+    "body_fat_mass_kg": "Body fat (kg)",
+    "bmi": "BMI",
+    "whr": "WHR",
+    "smi": "SMI",
+    "ffmi": "FFMI",
+    "asmi": "ASMI",
+    "bmr_kcal": "BMR (kcal)",
+    "tdee_kcal": "TDEE (kcal)",
+    "visceral_fat_level": "Visceral fat",
+    "ecw_ratio": "ECW ratio",
+    "ecw_ratio_recheck": "ECW recheck",
+    "lean_kg": "Lean (kg)",
+    "fat_kg": "Fat (kg)",
+}
+
+_RESOURCE_PART_LABELS: dict[str, str] = {
+    "bca": "BCA",
+    "weigh-ins": "Weigh-ins",
 }
 
 _STATUS_FIELDS = {"status", "effective_status", "type"}
@@ -190,6 +213,10 @@ def detail_field_label(key: str, *, table: bool = False) -> str:
         rest = parts[parts.index("summary_data") + 1 :]
         if rest:
             return f"Summary · {human_label('.'.join(rest))}"
+    if "segments" in parts:
+        rest = parts[parts.index("segments") + 1 :]
+        if len(rest) >= 2:
+            return f"{human_label(rest[0])} · {table_header_label(rest[-1])}"
     return table_header_label(key) if table else human_label(key)
 
 
@@ -207,8 +234,20 @@ def human_enum(value: str) -> str:
 
 def human_resource_label(resource: str) -> str:
     """`rain-tracker` → `Rain tracker`; `rain-tracker.entries` → `Rain tracker / Entries`."""
-    parts = [human_label(part) for part in resource.split(".") if part]
+    parts = [
+        _RESOURCE_PART_LABELS.get(part) or human_label(part)
+        for part in resource.split(".")
+        if part
+    ]
     return " / ".join(parts) if parts else resource
+
+
+def _is_numeric_text(text: str) -> bool:
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
 
 
 def human_value(key: str, value: Any) -> str:
@@ -259,6 +298,27 @@ def rich_cell(column: str, raw: Any, text: str) -> Text:
     if tail == "frequency_months" and cleaned.isdigit():
         return Text(f"{cleaned} mo", style="cyan")
 
+    if tail == "activity":
+        return Text(human_enum(cleaned), style="cyan")
+
+    if tail == "duration_minutes" and _is_numeric_text(cleaned):
+        return Text(f"{cleaned} min", style="cyan")
+
+    if tail == "distance_km" and _is_numeric_text(cleaned):
+        return Text(f"{cleaned} km", style="cyan")
+
+    if tail == "weight_kg" and _is_numeric_text(cleaned):
+        return Text(f"{cleaned} kg", style="bold")
+
+    if (
+        tail in {"skeletal_muscle_mass_kg", "body_fat_mass_kg", "lean_kg", "fat_kg"}
+        and _is_numeric_text(cleaned)
+    ):
+        return Text(f"{cleaned} kg", style="cyan")
+
+    if tail == "body_fat_percent" and _is_numeric_text(cleaned):
+        return Text(f"{cleaned}%", style="cyan")
+
     if tail == "rating" and isinstance(raw, int) and 1 <= raw <= 5:
         return Text("★" * raw + "☆" * (5 - raw), style="yellow")
 
@@ -300,6 +360,13 @@ def record_title(record: dict[str, Any]) -> str:
         return f"Reading · {human_date(source.get('date'))}"
     if isinstance(source.get("path"), str):
         return f"{source.get('module') or 'core'} · {source['path']}"
+    if isinstance(source.get("weight_kg"), (int, float)) and not isinstance(
+        source.get("weight_kg"), bool
+    ):
+        weight_str = f"{float(source['weight_kg']):g} kg"
+        if source.get("date"):
+            return f"{weight_str} · {human_date(source.get('date'))}"
+        return weight_str
     return "Record"
 
 
@@ -309,7 +376,7 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     source = payload if isinstance(payload, dict) else record
 
     hero = Text(record_title(record), style="bold")
-    status = source.get("status") or source.get("type")
+    status = source.get("status") or source.get("type") or source.get("activity")
     if isinstance(status, str) and status.strip():
         style = DOMAIN_STATUS_STYLE.get(status.strip().lower(), "cyan")
         hero.append("   ")
@@ -344,6 +411,7 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         "schedule_period",
         "occasion",
         "store",
+        "device",
     ):
         if key == "schedule_period" and has_crop_id:
             continue
@@ -371,6 +439,22 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
             meta_parts.append(
                 f"{summaries} summary {'metric' if summaries == 1 else 'metrics'}"
             )
+    if isinstance(source.get("duration_minutes"), (int, float)) and not isinstance(
+        source.get("duration_minutes"), bool
+    ):
+        meta_parts.append(f"{float(source['duration_minutes']):g} min")
+    if isinstance(source.get("distance_km"), (int, float)) and not isinstance(
+        source.get("distance_km"), bool
+    ):
+        meta_parts.append(f"{float(source['distance_km']):g} km")
+    if isinstance(source.get("body_fat_percent"), (int, float)) and not isinstance(
+        source.get("body_fat_percent"), bool
+    ):
+        meta_parts.append(f"{float(source['body_fat_percent']):g}% fat")
+    if isinstance(source.get("skeletal_muscle_mass_kg"), (int, float)) and not isinstance(
+        source.get("skeletal_muscle_mass_kg"), bool
+    ):
+        meta_parts.append(f"{float(source['skeletal_muscle_mass_kg']):g} kg SMM")
     updated = record.get("updated_at") or record.get("created_at")
     if updated:
         meta_parts.append(f"Updated {human_date(updated)}")
@@ -447,6 +531,29 @@ def resource_summary(
                 f"{n_crops} {'crop' if n_crops == 1 else 'crops'}",
                 style="green",
             )
+    elif resource == "fitness":
+        total_min = sum(
+            float(r["payload"]["duration_minutes"])
+            for r in records
+            if isinstance(r.get("payload"), dict)
+            and isinstance(r["payload"].get("duration_minutes"), (int, float))
+            and not isinstance(r["payload"].get("duration_minutes"), bool)
+        )
+        if total_min > 0:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{total_min:g} min total", style="cyan")
+    elif resource in ("fitness.bca", "fitness.weigh-ins"):
+        dated = [
+            (str(r["payload"].get("date") or ""), float(r["payload"]["weight_kg"]))
+            for r in records
+            if isinstance(r.get("payload"), dict)
+            and isinstance(r["payload"].get("weight_kg"), (int, float))
+            and not isinstance(r["payload"].get("weight_kg"), bool)
+        ]
+        if dated:
+            _latest_date, latest_weight = max(dated, key=lambda pair: pair[0])
+            summary.append("   ·   ", style="dim")
+            summary.append(f"Latest {latest_weight:g} kg", style="cyan")
 
     if filters:
         active = "  ·  ".join(
@@ -539,20 +646,42 @@ def _canvas_state_summary(tail: str, value: dict[str, Any]) -> str:
     return f"({len(value)} embedded files, {total_kb:,.1f} KB)"
 
 
+def _format_exercise_sets(sets: list[Any]) -> str:
+    formatted: list[str] = []
+    for entry in sets:
+        if not isinstance(entry, dict):
+            continue
+        reps = entry.get("reps")
+        weight = entry.get("weight_kg")
+        if reps is None:
+            continue
+        if isinstance(weight, (int, float)) and not isinstance(weight, bool) and weight > 0:
+            formatted.append(f"{reps}×{float(weight):g} kg")
+        else:
+            formatted.append(f"{reps} reps")
+    return ", ".join(formatted)
+
+
 def _entry_summary(item: dict[str, Any]) -> str:
     """One human line for a nested payload object (a vaccination, a visit,
     a lab result): name/title first, then the labeled scalar fields with
     humanized dates. Ids and blobs never appear."""
     parts: list[str] = []
-    for key in ("name", "title", "description", "summary", "type"):
+    for key in ("name", "title", "label", "description", "summary", "type"):
         value = item.get(key)
         if isinstance(value, str) and value.strip():
             parts.append(value.strip())
             break
+    if isinstance(item.get("sets"), list):
+        sets_summary = _format_exercise_sets(item["sets"])
+        if sets_summary:
+            parts.append(sets_summary)
     for key, value in item.items():
-        if key in ("name", "title", "description", "summary", "type", "id"):
+        if key in ("name", "title", "label", "description", "summary", "type", "id", "sets"):
             continue
-        if isinstance(value, bool):
+        if key == "frequency_khz" and isinstance(value, (int, float)) and not isinstance(value, bool):
+            parts.append(f"{float(value):g} kHz")
+        elif isinstance(value, bool):
             parts.append(f"{human_label(key)}: {'Yes' if value else 'No'}")
         elif isinstance(value, str) and (
             key.lower().startswith("date") or key.lower().endswith("_date")
@@ -579,6 +708,10 @@ def field_rows(key: str, value: Any) -> list[tuple[str, str]]:
     if isinstance(value, dict):
         data = value.get("data")
         if isinstance(data, str) and (embedded := _embedded_text(data)):
+            filename = value.get("filename")
+            if isinstance(filename, str) and filename.strip():
+                inner = embedded.strip("()")
+                return [(key, f"(embedded file: {filename.strip()}, {inner.removeprefix('embedded file, ')})")]
             return [(key, embedded)]
         rows: list[tuple[str, str]] = []
         for sub_key, sub_value in value.items():

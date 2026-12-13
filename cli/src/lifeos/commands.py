@@ -411,9 +411,44 @@ BINGE_FLAGS: dict[str, tuple[str, str]] = {
     "--notes": ("notes", "string"),
 }
 
+FITNESS_FLAGS: dict[str, tuple[str, str]] = {
+    "--date": ("date", "string"),
+    "--activity": ("activity", "string"),
+    "--title": ("title", "string"),
+    "--duration": ("duration_minutes", "number"),
+    "--distance": ("distance_km", "number"),
+    "--notes": ("notes", "string"),
+}
+
+FITNESS_BCA_FLAGS: dict[str, tuple[str, str]] = {
+    "--date": ("date", "string"),
+    "--weight-kg": ("weight_kg", "number"),
+    "--device": ("device", "string"),
+    "--height-cm": ("height_cm", "number"),
+    "--age-years": ("age_years", "nonneg-number"),
+    "--gender": ("gender", "string"),
+    "--body-fat-percent": ("body_fat_percent", "nonneg-number"),
+    "--skeletal-muscle-mass-kg": ("skeletal_muscle_mass_kg", "nonneg-number"),
+    "--body-fat-mass-kg": ("body_fat_mass_kg", "nonneg-number"),
+    "--bmi": ("bmi", "nonneg-number"),
+    "--visceral-fat-level": ("visceral_fat_level", "nonneg-number"),
+    "--bmr-kcal": ("bmr_kcal", "nonneg-number"),
+    "--tdee-kcal": ("tdee_kcal", "nonneg-number"),
+    "--notes": ("notes", "string"),
+}
+
+FITNESS_WEIGH_IN_FLAGS: dict[str, tuple[str, str]] = {
+    "--date": ("date", "string"),
+    "--weight-kg": ("weight_kg", "number"),
+    "--notes": ("notes", "string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
     "binge": BINGE_FLAGS,
+    "fitness": FITNESS_FLAGS,
+    "fitness.bca": FITNESS_BCA_FLAGS,
+    "fitness.weigh-ins": FITNESS_WEIGH_IN_FLAGS,
     "wishlist": WISHLIST_FLAGS,
     "wishlist.items": WISHLIST_ITEM_FLAGS,
     "rain-tracker": RAIN_AREA_FLAGS,
@@ -741,12 +776,19 @@ def missing_input_error(
 
     optional = [field for field in props if field not in required]
     if optional and flag_map:
-        lines.append(
-            "Optional: "
-            + ", ".join(
-                _schema_field_usage(resource, f, props, field_to_flag, repeatable) for f in optional
+        flagged_optional = [field for field in optional if field in field_to_flag]
+        if flagged_optional:
+            lines.append(
+                "Optional: "
+                + ", ".join(
+                    _schema_field_usage(resource, f, props, field_to_flag, repeatable)
+                    for f in flagged_optional
+                )
             )
-        )
+        if len(flagged_optional) < len(optional):
+            lines.append(
+                f"Additional nested/JSON fields supported via `lifeos {verb} {resource} --input FILE|-`."
+            )
 
     if not flag_map:
         lines.append(f"Send a JSON object: `lifeos {verb} {resource} --input FILE|-`")

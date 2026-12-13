@@ -8,6 +8,11 @@ import {
   createExpenseSpaceEntriesAdapter,
   createExpenseSpacesAdapter,
 } from "./adapters/expense-spaces";
+import {
+  createFitnessBcaAdapter,
+  createFitnessWeighInAdapter,
+  createFitnessWorkoutAdapter,
+} from "./adapters/fitness";
 import { createHabitsAdapter } from "./adapters/habits";
 import { createHealthAdapter } from "./adapters/health";
 import { createIdeasAdapter } from "./adapters/ideas";
@@ -68,7 +73,6 @@ import {
   listCliResourceNames,
 } from "./catalog";
 import { verifyCliBearer, type VerifiedCliToken } from "./token";
-import { createContentAdapter } from "./adapters/content";
 import { createRainAdapter, createRainEntryAdapter } from "./adapters/rain";
 import { createMaintenanceAdapter } from "./adapters/maintenance";
 import { createExpensesAdapter } from "./adapters/expenses";
@@ -117,12 +121,6 @@ type AdapterAction = (ctx: {
   parentId?: string;
 }) => Promise<{ data: unknown; nextCursor?: string | null; status?: number }>;
 
-const contentBackedResources = {
-  fitness: "fitness_workout",
-  "fitness.bca": "fitness_bca",
-  "fitness.weigh-ins": "fitness_weigh_in",
-};
-
 function buildHandlerIndex(): Map<string, AdapterAction> {
   const handlers = new Map<string, AdapterAction>();
   for (const [resource, adapter] of [
@@ -139,6 +137,9 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["emi-tracker", createEmiTrackerAdapter()],
     ["expense-spaces", createExpenseSpacesAdapter()],
     ["expense-spaces.entries", createExpenseSpaceEntriesAdapter()],
+    ["fitness", createFitnessWorkoutAdapter()],
+    ["fitness.bca", createFitnessBcaAdapter()],
+    ["fitness.weigh-ins", createFitnessWeighInAdapter()],
     ["habits", createHabitsAdapter()],
     ["health", createHealthAdapter()],
     ["ideas", createIdeasAdapter()],
@@ -169,20 +170,6 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
   const expenses = createExpensesAdapter();
   for (const [actionName, implementation] of Object.entries(expenses)) {
     handlers.set(`expenses:${actionName}`, implementation as AdapterAction);
-  }
-  for (const [resource, contentType] of Object.entries(
-    contentBackedResources,
-  )) {
-    const adapter = createContentAdapter({
-      resource,
-      contentType,
-    });
-    for (const [actionName, implementation] of Object.entries(adapter)) {
-      handlers.set(
-        `${resource}:${actionName}`,
-        implementation as AdapterAction,
-      );
-    }
   }
   return handlers;
 }
