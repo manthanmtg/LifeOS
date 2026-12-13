@@ -26,6 +26,7 @@ from rich.text import Text
 from .ui.screens.human import (
     detail_rows,
     human_date,
+    is_dateish_key,
     record_hero,
     rich_cell,
     table_header_label,
@@ -86,11 +87,7 @@ def _rich_table_cell(column: str, value: str) -> Text:
     ):
         return Text("Yes", style="green") if cleaned == "True" else Text("No", style="dim")
 
-    if (
-        tail.startswith("date")
-        or tail.endswith(("_date", "_at"))
-        or tail in {"last_completed", "next_due", "birthday", "last_contacted"}
-    ) and _ISO_TS_RE.match(cleaned):
+    if is_dateish_key(tail) and _ISO_TS_RE.match(cleaned):
         return Text(human_date(cleaned), style="dim")
 
     if tail in {"title", "name", "crop_id"}:

@@ -143,6 +143,25 @@ def human_date(value: Any) -> str:
     return f"{day}, {parsed.strftime('%H:%M')}"
 
 
+def is_dateish_key(key: str) -> bool:
+    """True when a field key should render as a human date.
+
+    Covers ISO timestamps and calendar dates across modules: `*_date`,
+    `*_at`, `*_expiry` (vehicle insurance / pollution certificates),
+    service-due keys, plus the named calendar tails below.
+    """
+    tail = key.split(".")[-1].lower()
+    if tail.startswith("date") or tail.endswith(("_date", "_at", "_expiry")):
+        return True
+    return tail in {
+        "last_completed",
+        "next_due",
+        "next_service_due",
+        "birthday",
+        "last_contacted",
+    }
+
+
 def human_label(column: str) -> str:
     """`payload.category` → `Category`; `monthlyBudget` → `Monthly budget`;
     `crop-history` → `Crop history`."""
@@ -182,12 +201,7 @@ def human_value(key: str, value: Any) -> str:
     as Yes/No, everything else stringified."""
     if isinstance(value, bool):
         return "Yes" if value else "No"
-    tail = key.split(".")[-1].lower()
-    if (
-        tail.startswith("date")
-        or tail.endswith(("_date", "_at"))
-        or tail in {"last_completed", "next_due", "birthday", "last_contacted"}
-    ):
+    if is_dateish_key(key):
         return human_date(value)
     return str(value)
 
@@ -233,11 +247,7 @@ def rich_cell(column: str, raw: Any, text: str) -> Text:
     if tail == "rating" and isinstance(raw, int) and 1 <= raw <= 5:
         return Text("★" * raw + "☆" * (5 - raw), style="yellow")
 
-    if (
-        tail.startswith("date")
-        or tail.endswith(("_date", "_at"))
-        or tail in {"last_completed", "next_due", "birthday", "last_contacted"}
-    ):
+    if is_dateish_key(column):
         return Text(cleaned, style="dim")
 
     if tail in {"title", "name", "crop_id"}:
