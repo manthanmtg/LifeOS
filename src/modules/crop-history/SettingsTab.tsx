@@ -500,7 +500,8 @@ export function SettingsTab({
                   Crop ID{" "}
                   <span className="text-zinc-600">
                     (used by records and the CLI; editing it on an existing crop
-                    migrates existing history)
+                    migrates existing history and revokes both read-only links.
+                    Create new links after saving.)
                   </span>
                 </label>
                 <input

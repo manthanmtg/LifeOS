@@ -1,3 +1,4 @@
+import { sharingEnabled } from "@/lib/crop-history-sharing/state";
 import { notFound } from "next/navigation";
 import { moduleRegistry } from "@/registry";
 import dynamic from "next/dynamic";
@@ -16,6 +17,17 @@ export default async function AdminModulePage({
     notFound();
   }
 
+  if (moduleName === "crop-history") {
+    const CropHistory = dynamic(
+      () => import("@/modules/crop-history/AdminView"),
+      { loading: () => <AdminModuleSkeleton /> },
+    );
+    return (
+      <Suspense fallback={<AdminModuleSkeleton />}>
+        <CropHistory sharingEnabled={sharingEnabled()} />
+      </Suspense>
+    );
+  }
   // Dynamically import the AdminView of the requested module.
   const DynamicModuleAdminView = dynamic(
     () =>

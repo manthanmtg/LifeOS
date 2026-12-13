@@ -1,0 +1,277 @@
+.report {
+  min-height: 100dvh;
+  padding: clamp(1rem, 3vw, 3rem) 1rem 4rem;
+  background: var(--zinc-900);
+  color: var(--zinc-100);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+  --rule: 1px solid var(--zinc-700);
+  --tint: color-mix(in srgb, var(--success-muted) 7%, var(--background));
+}
+.report article {
+  max-width: 45rem;
+  margin: auto;
+}
+.report article > * + * {
+  margin-top: 1.5rem;
+}
+.report :is(header, nav, form, [data-hero]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+}
+.report header {
+  gap: 0.5rem;
+}
+.report header > svg {
+  width: 2rem;
+  height: 2rem;
+  color: var(--success-muted);
+}
+.report h1 {
+  flex: 1 1 12rem;
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  letter-spacing: -0.035em;
+  font-weight: 750;
+  line-height: 1.16;
+}
+.report h2,
+.report h3 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.report h2 {
+  font-size: 1.5rem;
+}
+.report h2 svg {
+  display: inline;
+  margin-right: 0.45rem;
+  color: var(--success-muted);
+  vertical-align: -0.15em;
+}
+.report h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1.25rem;
+}
+.report :is(section, article > details, footer) {
+  padding: clamp(1rem, 3vw, 1.6rem);
+  background: var(--background);
+  border: var(--rule);
+  border-radius: 1rem;
+}
+.report [data-hero] {
+  justify-content: space-between;
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--success-muted) 30%, var(--background));
+}
+.report strong {
+  font-size: clamp(2.25rem, 6vw, 2.75rem);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  display: block;
+  margin-top: 0.25rem;
+}
+.report :is(a, button, summary, select) {
+  min-height: 3rem;
+  max-width: 100%;
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.report :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+.report svg {
+  flex-shrink: 0;
+}
+.report :is(a, summary) {
+  color: var(--zinc-200);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.report summary {
+  padding: 0.75rem 0;
+}
+.report summary::marker {
+  color: var(--success-muted);
+}
+.report :is([data-action], button) {
+  border-radius: 0.65rem;
+  padding: 0.65rem 1rem;
+  background: var(--success-muted);
+  color: var(--background);
+  text-decoration: none;
+}
+.report :is(a, button, summary):hover {
+  text-decoration-thickness: 2px;
+}
+.report :is([data-action], button):hover {
+  background: var(--zinc-200);
+}
+.report :focus-visible {
+  outline: 3px solid var(--zinc-100);
+  outline-offset: 3px;
+}
+.report dl {
+  margin: 0.45rem 0;
+}
+.report dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0;
+}
+.report dl > div + div {
+  border-top: var(--rule);
+}
+.report dd {
+  font-weight: 700;
+  text-align: right;
+  margin-left: auto;
+  white-space: pre-wrap;
+}
+.report dd p {
+  font-weight: 400;
+  color: var(--zinc-300);
+}
+.report [data-change] {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  background: var(--tint);
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.5rem;
+  font-weight: 650;
+}
+.report [data-change] svg {
+  color: var(--success-muted);
+}
+.report [data-warning],
+.report article > p[role="status"] {
+  border-left: 0.25rem solid var(--warning-muted);
+  padding-left: 0.75rem;
+}
+.report section nav {
+  margin-top: 0.8rem;
+}
+.report footer {
+  display: grid;
+  gap: 1.5rem;
+}
+.report footer label {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+.report select {
+  border: 1px solid var(--zinc-400);
+  background: var(--background);
+  border-radius: 0.5rem;
+  padding: 0.4rem;
+  min-width: 0;
+  flex: 1 1 9rem;
+  scroll-margin: 5rem;
+}
+.report [data-sheet] {
+  max-width: 75rem;
+}
+.report [data-sheet] nav {
+  justify-content: space-between;
+}
+.report [aria-disabled] {
+  color: var(--zinc-400);
+}
+.report [data-sheet] form {
+  margin-left: auto;
+}
+@media (min-width: 45rem) {
+  .report [data-sheet] form {
+    flex-wrap: nowrap;
+  }
+  .report [data-sheet] select {
+    flex: none;
+    width: 12rem;
+  }
+}
+.report [role="region"] {
+  overflow: auto;
+  background: var(--background);
+  border: var(--rule);
+  border-radius: 0.9rem;
+}
+.report table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: 1.0625rem;
+}
+.report caption {
+  text-align: left;
+  padding: 0.8rem 1rem;
+  font-weight: 600;
+}
+.report :is(td, th) {
+  padding: 0.8rem 1rem;
+  border-top: var(--rule);
+  text-align: right;
+  min-width: 10rem;
+  max-width: 20rem;
+}
+.report td {
+  white-space: pre-wrap;
+}
+.report th:first-child {
+  text-align: left;
+}
+.report th:not([scope="rowgroup"]):first-child {
+  position: sticky;
+  left: 0;
+  min-width: min(13rem, 40vw);
+  max-width: min(16rem, 40vw);
+  background: var(--background);
+  border-right: var(--rule);
+}
+.report thead th,
+.report thead th[scope="col"]:first-child {
+  background: var(--zinc-200);
+  color: var(--background);
+}
+.report th[scope="rowgroup"] {
+  background: var(--tint);
+}
+.report th[scope="rowgroup"] span {
+  position: sticky;
+  left: 1rem;
+  display: inline-block;
+  max-width: calc(100vw - 5rem);
+}
+.report tbody tr:hover td {
+  background: var(--zinc-800);
+}
+@media (min-width: 60rem) {
+  .report [data-hint] {
+    display: none;
+  }
+}
+@media (max-width: 36rem) {
+  .report form > * {
+    flex-basis: 100%;
+    width: 100%;
+  }
+  .report form {
+    width: 100%;
+  }
+  .report :is(th, td) {
+    padding: 0.65rem;
+  }
+}

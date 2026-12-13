@@ -1,3 +1,8 @@
+import {
+  stripSharing,
+  withRestoreGuard,
+  ShareError,
+} from "@/lib/crop-history-sharing/state";
 import { z } from "zod";
 import {
   EXPENSE_SCHEDULE_TYPE,
@@ -181,29 +186,31 @@ export async function POST(req: NextRequest) {
     const db = await getDb();
     const results: Record<string, number> = {};
 
-    // Restore system collection
-    if (body.data.system && Array.isArray(body.data.system)) {
-      await db.collection("system").deleteMany({});
-      if (body.data.system.length > 0) {
-        // Strip MongoDB _id to avoid conflicts
-        const docs = body.data.system.map((d: Record<string, unknown>) => {
-          const { _id, ...rest } = d;
-          return { _id: _id || "global", ...rest };
-        });
-        await db.collection("system").insertMany(docs);
-      }
-      results.system = body.data.system.length;
-    }
+    if (body.data.system || contentDocs)
+      await withRestoreGuard(db, async () => {
+        // Restore system collection
+        if (body.data.system && Array.isArray(body.data.system)) {
+          await db.collection("system").deleteMany({});
+          if (body.data.system.length > 0) {
+            // Strip MongoDB _id to avoid conflicts
+            const docs = body.data.system.map((d: Record<string, unknown>) => {
+              const { _id, ...rest } = stripSharing(d);
+              return { _id: _id || "global", ...rest };
+            });
+            await db.collection("system").insertMany(docs);
+          }
+          results.system = body.data.system.length;
+        }
 
-    // Restore content collection
-    if (contentDocs) {
-      await db.collection("content").deleteMany({});
-      if (contentDocs.length > 0) {
-        await db.collection("content").insertMany(contentDocs);
-      }
-      results.content = contentDocs.length;
-    }
-
+        // Restore content collection
+        if (contentDocs) {
+          await db.collection("content").deleteMany({});
+          if (contentDocs.length > 0) {
+            await db.collection("content").insertMany(contentDocs);
+          }
+          results.content = contentDocs.length;
+        }
+      });
     // Restore metrics collection
     if (body.data.metrics && Array.isArray(body.data.metrics)) {
       await db.collection("metrics").deleteMany({});
@@ -218,7 +225,8 @@ export async function POST(req: NextRequest) {
 
     return ApiSuccess({ success: true, restored: results });
   } catch (e: unknown) {
-    console.error("POST /api/import failed:", e);
+    if (e instanceof ShareError) return ApiError(e.message, e.status);
+    console.error("POST /api/import failed");
     return ApiError("Import failed", 500);
   }
 }

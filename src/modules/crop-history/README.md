@@ -207,3 +207,17 @@ curl -X PUT /api/system \
 - `src/modules/crop-history/info.md`
 - `src/lib/schemas.ts` (registration for `crop_history` schema)
 - `src/registry.ts` (module registration)
+
+## Read-only links
+
+Sharing is off by default. Set `CROP_HISTORY_SHARING_ENABLED=true` on the server and restart to enable the Share read-only links action beside Download. Test with disposable records first. Both the browser session and link signing use `JWT_SECRET`. Changing that secret invalidates existing URLs. Remove the old pair and create new links after rotation.
+
+- Easy Read opens the latest comparable season, its prior year or closest earlier matching slot, and the yield by area. Unknown or mixed schedules use manual comparisons. Select a numeric yield field in Settings or use a numeric field named Yield. The report respects recorded-area averages and omits differences for inconsistent coverage or unknown spans.
+- Spreadsheet shows four periods at a time in saved order. Readers can switch views or bookmark a season. Both URLs share access to all saved seasons of one crop, including newly saved periods, area names, prices, calculated income and any notes explicitly enabled.
+- Anyone receiving a URL can forward it. Pause and resume affect both URLs. Removing the pair, deleting the crop or changing its ID revokes both. Renaming just the display name keeps links working. Disabling the flag or module suspends access until re-enabled. Previously downloaded or viewed information cannot be recalled.
+
+### Deployment and restore
+
+Exclude `/shared/crop-history/*` paths, queries and referrers from hosting, tracing, proxy and error logs. Never log response bodies from the shares API. The bundled Caddy configuration leaves these paths out of its general referrer rule. Verify private no-store caching, no-referrer, noindex and nosniff on both HTML and RSC responses at the public edge. Test both links in a signed-out phone browser before rollout. Check the server diagnostic code `SHARE_READ_FAILED` for corrupt or duplicate periods and temporary read failures. The existing seed routine creates the compound crop and period index on the content collection.
+
+Export omits the private link state. Restoring system or content data, even a content-only restore, revokes all pairs before and after replacement. Metrics-only imports leave links alone. A concurrent restore is rejected. If a restore crashes, keep sharing disabled until an operator confirms that no restore process is running and validates the restored records. Clear `cropHistoryShares` to an empty array and set `cropHistoryShareEpoch` to a fresh random string on the global system document in one update. Verify the update before deleting the document with `_id` equal to `restore` in `crop_history_share_control`. Re-enable sharing and create fresh links only for crops intended for sharing.

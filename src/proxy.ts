@@ -5,8 +5,15 @@ import { verifyToken, signToken } from "@/lib/auth";
 export default async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
-  if (path.startsWith("/shared/expense-space/")) {
-    const response = NextResponse.next();
+  const cropReader = path.startsWith("/shared/crop-history/");
+  if (cropReader || path.startsWith("/shared/expense-space/")) {
+    const headers = new Headers(request.headers);
+    if (cropReader) headers.set("x-lifeos-crop-reader", "1");
+    const response =
+      cropReader && !["GET", "HEAD"].includes(request.method)
+        ? new NextResponse(null, { status: 405 })
+        : NextResponse.next({ request: { headers } });
+    response.headers.set("X-Content-Type-Options", "nosniff");
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -49,6 +56,17 @@ export default async function proxy(request: NextRequest) {
       );
     }
   }
+
+  const shares = path === "/api/crop-history/shares";
+  const denied = (status: number, error: string) =>
+    NextResponse.json(
+      { error, ...(shares ? { success: false } : {}) },
+      {
+        status,
+        headers: shares ? { "Cache-Control": "private, no-store" } : {},
+      },
+    );
+  if (shares && verified?.sub !== "admin") return denied(401, "Unauthorized");
 
   if (!verified && isDevBypass && process.env.JWT_SECRET) {
     try {
@@ -141,16 +159,16 @@ export default async function proxy(request: NextRequest) {
       request.headers.get("origin") || request.headers.get("referer");
 
     if (!host || !csrfSource) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return denied(403, "Forbidden");
     }
 
     try {
       const sourceHost = new URL(csrfSource).host;
       if (sourceHost !== host) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        return denied(403, "Forbidden");
       }
     } catch {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return denied(403, "Forbidden");
     }
   }
 
@@ -190,5 +208,6 @@ export const config = {
     "/portfolio-preview",
     "/api/:path*",
     "/shared/expense-space/:path*",
+    "/shared/crop-history/:path*",
   ],
 };

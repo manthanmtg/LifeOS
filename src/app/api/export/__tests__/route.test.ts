@@ -21,7 +21,13 @@ describe("Export API Route", () => {
     mockCollections = {
       system: {
         find: vi.fn().mockReturnValue({
-          toArray: vi.fn().mockResolvedValue([{ id: "sys1" }]),
+          toArray: vi.fn().mockResolvedValue([
+            {
+              id: "sys1",
+              cropHistoryShares: [{ nonce: "private" }],
+              cropHistoryShareEpoch: "private",
+            },
+          ]),
         }),
       },
       content: {

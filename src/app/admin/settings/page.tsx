@@ -1699,7 +1699,7 @@ export default function SettingsPage() {
                     </h3>
                     <p className="text-sm text-zinc-500 mt-1">
                       Download all system, content, and metrics as a single JSON
-                      file. Critical for safe keeping.
+                      file. Crop History sharing links are excluded.
                     </p>
                   </div>
                   <button
@@ -1721,7 +1721,8 @@ export default function SettingsPage() {
                     </div>
                     <p className="text-sm text-zinc-500">
                       Upload a JSON backup to overwrite the current database.
-                      This is an irreversible action.
+                      This is an irreversible action. Restoring system or
+                      content data also revokes all Crop History links.
                     </p>
                   </div>
                   <label className="mt-auto flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-danger font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors cursor-pointer w-fit shadow-sm relative z-10">

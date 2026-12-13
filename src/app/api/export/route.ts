@@ -1,3 +1,4 @@
+import { stripSharing } from "@/lib/crop-history-sharing/state";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { ApiError } from "@/lib/api-response";
@@ -15,7 +16,7 @@ export async function GET() {
     const backup = {
       version: "1.0",
       exported_at: exportedAt,
-      data: { system, content, metrics },
+      data: { system: system.map(stripSharing), content, metrics },
     };
 
     return new NextResponse(JSON.stringify(backup, null, 2), {

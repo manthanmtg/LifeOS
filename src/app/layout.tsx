@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type { Metadata } from "next";
 import "./globals.css";
 import { Suspense } from "react";
@@ -10,6 +11,13 @@ import { SystemConfig } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
+  if ((await headers()).get("x-lifeos-crop-reader") === "1")
+    return {
+      title: "Crop history",
+      description: "Read-only crop history",
+      robots: { index: false, follow: false },
+      icons: { icon: "/favicon.ico" },
+    };
   let title = "Life OS";
   let icon = "/favicon.ico";
 
@@ -55,6 +63,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  if ((await headers()).get("x-lifeos-crop-reader") === "1")
+    return (
+      <html lang="en" className="light" data-theme="minimal-light">
+        <body className="font-sans antialiased">{children}</body>
+      </html>
+    );
   await ensureSystemConfig();
 
   // Fetch the active theme and branding from the database

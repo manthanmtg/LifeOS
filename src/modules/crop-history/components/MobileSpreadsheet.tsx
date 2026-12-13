@@ -253,7 +253,7 @@ export function MobileSpreadsheet({
       )}
 
       <section aria-label="Periods">
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-baseline gap-2 px-1">
             <h2 className="text-lg font-semibold tracking-tight text-zinc-100">
               Periods

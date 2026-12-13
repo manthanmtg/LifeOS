@@ -42,7 +42,8 @@ export async function GET(request: Request) {
     if (
       !isAdmin &&
       module_type &&
-      (module_type === LENDING_TYPE ||
+      (module_type === "crop_history" ||
+        module_type === LENDING_TYPE ||
         isFitnessContent(module_type) ||
         WARRANTY_DOMAIN_MANAGED_TYPES.has(module_type))
     ) {
@@ -69,7 +70,12 @@ export async function GET(request: Request) {
       ];
       if (!module_type)
         query.module_type = {
-          $nin: [LENDING_TYPE, EXPENSE_SCHEDULE_TYPE, ...FITNESS_CONTENT_TYPES],
+          $nin: [
+            "crop_history",
+            LENDING_TYPE,
+            EXPENSE_SCHEDULE_TYPE,
+            ...FITNESS_CONTENT_TYPES,
+          ],
         };
     }
 

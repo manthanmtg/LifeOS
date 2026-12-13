@@ -63,6 +63,17 @@ describe("/api/content route", () => {
   });
 
   describe("GET", () => {
+    it("blocks explicit anonymous crop history", async () => {
+      expect(
+        (
+          await GET(
+            new Request(
+              "http://localhost/api/content?module_type=crop_history",
+            ),
+          )
+        ).status,
+      ).toBe(401);
+    });
     it("excludes Fitness records from direct and unfiltered public reads", async () => {
       const direct = await GET(
         new Request(
@@ -80,6 +91,7 @@ describe("/api/content route", () => {
         ],
         module_type: {
           $nin: expect.arrayContaining([
+            "crop_history",
             "fitness_workout",
             "fitness_weigh_in",
             "fitness_bca",

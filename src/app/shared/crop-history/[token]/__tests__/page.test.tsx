@@ -1,0 +1,46 @@
+import { it, expect, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readReport } from "@/lib/crop-history-sharing/read";
+import { metadata } from "../layout";
+import Easy from "../easy/page";
+import Table from "../page";
+import Unavailable from "../not-found";
+vi.mock("@/lib/crop-history-sharing/read", () => ({ readReport: vi.fn() }));
+const props = {
+  params: Promise.resolve({ token: "test-token" }),
+  searchParams: Promise.resolve({
+    season: "2024",
+    compare: "",
+    through: "2025",
+  }),
+};
+it("keeps metadata and unavailable links generic", () => {
+  expect(JSON.stringify(metadata)).not.toContain("test-token");
+  expect(metadata.robots).toEqual({ index: false, follow: false });
+  expect(renderToStaticMarkup(<Unavailable />)).toContain(
+    "Ask the person who sent it for a new link.",
+  );
+});
+it("shows an empty state and retries transient errors on both routes", async () => {
+  for (const page of [Easy, Table]) {
+    vi.mocked(readReport).mockResolvedValueOnce({
+      name: "Coffee",
+      periods: [],
+      labels: [],
+      chronological: false,
+      missing: false,
+    });
+    expect(renderToStaticMarkup(await page(props))).toContain(
+      "No saved seasons yet.",
+    );
+    expect(readReport).toHaveBeenLastCalledWith("test-token", page === Easy, {
+      season: "2024",
+      compare: "",
+      through: "2025",
+    });
+    vi.mocked(readReport).mockResolvedValueOnce("error");
+    const error = renderToStaticMarkup(await page(props));
+    expect(error).toContain("Try again");
+    expect(error).not.toMatch(/admin|test-token|Coffee/);
+  }
+});

@@ -1,3 +1,5 @@
+import { stripSharing } from "@/lib/crop-history-sharing/state";
+import { z } from "zod";
 import { getDb } from "@/lib/mongodb";
 import { SystemConfig } from "@/lib/types";
 import { ApiSuccess, ApiError, ApiValidationError } from "@/lib/api-response";
@@ -15,7 +17,7 @@ export async function GET() {
     // Inject the dynamically aggregated memory-cached visits
     result.tieredVisits = await getTieredVisits();
 
-    return ApiSuccess(result);
+    return ApiSuccess(stripSharing(result));
   } catch (err: unknown) {
     console.error("GET /api/system failed:", err);
     return ApiError("Internal engine error", 500);
@@ -50,7 +52,11 @@ export async function PUT(request: Request) {
     for (const [key, value] of Object.entries(parsed.data)) {
       if (baseFields.includes(key)) {
         updateData[key] = value;
-      } else if (key.endsWith("Settings")) {
+      } else if (
+        key.endsWith("Settings") &&
+        !key.includes(".") &&
+        !key.startsWith("$")
+      ) {
         // Enforce that module-specific settings must be objects
         if (
           typeof value === "object" &&
@@ -69,7 +75,39 @@ export async function PUT(request: Request) {
     const db = await getDb();
     const systemColl = db.collection<SystemConfig>("system");
 
-    await systemColl.updateOne({ _id: "global" }, { $set: updateData });
+    if ("cropHistorySettings" in updateData) {
+      const parsedSettings = z
+        .object({
+          crops: z
+            .array(
+              z.object({
+                id: z
+                  .string()
+                  .min(1)
+                  .max(100)
+                  .refine((id) => id.trim() === id),
+              }),
+            )
+            .default([]),
+        })
+        .safeParse(updateData.cropHistorySettings);
+      if (!parsedSettings.success) return ApiError("Invalid crop IDs.", 400);
+      const ids = parsedSettings.data.crops.map((c) => c.id);
+      if (new Set(ids).size !== ids.length)
+        return ApiError("Crop IDs must be unique.", 400);
+      await db
+        .collection<{
+          _id: string;
+          cropHistoryShares?: { cropId: string }[];
+        }>("system")
+        .updateOne(
+          { _id: "global" },
+          {
+            $set: updateData,
+            $pull: { cropHistoryShares: { cropId: { $nin: ids } } },
+          },
+        );
+    } else await systemColl.updateOne({ _id: "global" }, { $set: updateData });
 
     return ApiSuccess({ success: true });
   } catch (err: unknown) {

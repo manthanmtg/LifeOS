@@ -30,7 +30,13 @@ it("keeps lending records private and remaps borrower references on restore", as
   const borrower = "507f1f77bcf86cd799439011";
   const insertMany = vi.fn();
   vi.mocked(getDb).mockResolvedValue({
-    collection: () => ({ deleteMany: vi.fn(), insertMany }),
+    collection: () => ({
+      deleteMany: vi.fn(),
+      insertMany,
+      updateOne: vi.fn(),
+      insertOne: vi.fn(),
+      deleteOne: vi.fn(),
+    }),
   } as unknown as Awaited<ReturnType<typeof getDb>>);
 
   const response = await POST(
@@ -131,7 +137,13 @@ it("rejects an invalid payload for a registered module type before touching the 
   vi.mocked(getDb).mockClear();
   const insertMany = vi.fn();
   vi.mocked(getDb).mockResolvedValue({
-    collection: () => ({ deleteMany: vi.fn(), insertMany }),
+    collection: () => ({
+      deleteMany: vi.fn(),
+      insertMany,
+      updateOne: vi.fn(),
+      insertOne: vi.fn(),
+      deleteOne: vi.fn(),
+    }),
   } as unknown as Awaited<ReturnType<typeof getDb>>);
 
   const response = await POST(
@@ -162,7 +174,13 @@ it("restores valid payloads for registered module types", async () => {
   vi.mocked(getDb).mockClear();
   const insertMany = vi.fn();
   vi.mocked(getDb).mockResolvedValue({
-    collection: () => ({ deleteMany: vi.fn(), insertMany }),
+    collection: () => ({
+      deleteMany: vi.fn(),
+      insertMany,
+      updateOne: vi.fn(),
+      insertOne: vi.fn(),
+      deleteOne: vi.fn(),
+    }),
   } as unknown as Awaited<ReturnType<typeof getDb>>);
 
   const response = await POST(
@@ -188,4 +206,46 @@ it("restores valid payloads for registered module types", async () => {
     data: { success: true, restored: { content: 1 } },
   });
   expect(insertMany).toHaveBeenCalledTimes(1);
+});
+
+it("strips imported links and epochs and leaves metrics-only imports alone", async () => {
+  const insertMany = vi.fn(),
+    updateOne = vi.fn(),
+    insertOne = vi.fn(),
+    deleteOne = vi.fn();
+  vi.mocked(getDb).mockResolvedValue({
+    collection: () => ({
+      insertMany,
+      updateOne,
+      insertOne,
+      deleteOne,
+      deleteMany: vi.fn(),
+    }),
+  } as unknown as Awaited<ReturnType<typeof getDb>>);
+  const restore = (data: unknown) =>
+    POST(
+      new NextRequest("http://localhost/api/import", {
+        method: "POST",
+        body: JSON.stringify({ data }),
+      }),
+    );
+  expect(
+    (
+      await restore({
+        system: [
+          {
+            _id: "global",
+            cropHistoryShares: [{}],
+            cropHistoryShareEpoch: "old",
+          },
+        ],
+      })
+    ).status,
+  ).toBe(200);
+  expect(insertMany).toHaveBeenCalledWith([{ _id: "global" }]);
+  expect((await restore({ content: [] })).status).toBe(200);
+  expect((await restore({ metrics: [] })).status).toBe(200);
+  expect(insertOne).toHaveBeenCalledTimes(2);
+  expect(deleteOne).toHaveBeenCalledTimes(2);
+  expect(updateOne).toHaveBeenCalledTimes(4);
 });

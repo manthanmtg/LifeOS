@@ -65,9 +65,11 @@ export async function renameCrop(
   db: Db,
   input: CropRenameInput,
 ): Promise<RenameResult> {
-  const system = db.collection<{ _id: string; cropHistorySettings?: unknown }>(
-    "system",
-  );
+  const system = db.collection<{
+    _id: string;
+    cropHistorySettings?: unknown;
+    cropHistoryShares?: { cropId: string }[];
+  }>("system");
   const global = await system.findOne({ _id: "global" });
   const settings = (
     global && typeof global.cropHistorySettings === "object"
@@ -143,7 +145,12 @@ export async function renameCrop(
   nextCrops[index] = { ...nextCrops[index], id: newId, name: nextName };
   await system.updateOne(
     { _id: "global" },
-    { $set: { cropHistorySettings: { ...settings, crops: nextCrops } } },
+    {
+      $set: { cropHistorySettings: { ...settings, crops: nextCrops } },
+      ...(idChanged
+        ? { $pull: { cropHistoryShares: { cropId: { $in: [oldId, newId] } } } }
+        : {}),
+    },
     { upsert: true },
   );
 

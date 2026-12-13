@@ -32,6 +32,29 @@ describe("PUT /api/system", () => {
     vi.mocked(getDb).mockResolvedValue(mockDb as any);
   });
 
+  it("prunes links atomically and rejects duplicate crop IDs", async () => {
+    const crops = [{ id: "a.b" }];
+    expect(
+      (await PUT(createRequest({ cropHistorySettings: { crops } }))).status,
+    ).toBe(200);
+    expect(mockUpdateOne).toHaveBeenCalledWith(
+      { _id: "global" },
+      {
+        $set: { cropHistorySettings: { crops } },
+        $pull: { cropHistoryShares: { cropId: { $nin: ["a.b"] } } },
+      },
+    );
+    expect(
+      (
+        await PUT(
+          createRequest({
+            cropHistorySettings: { crops: [...crops, ...crops] },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(mockUpdateOne).toHaveBeenCalledTimes(1);
+  });
   it("updates allowed fields", async () => {
     const request = createRequest({
       site_title: "New Title",

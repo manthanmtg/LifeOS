@@ -60,6 +60,7 @@ export async function GET(
     // Security check for private documents
     if (
       !result.is_public ||
+      result.module_type === "crop_history" ||
       (result.module_type === "blog_post" && !isPublicBlog(result)) ||
       result.module_type === LENDING_TYPE ||
       isFitnessContent(result.module_type) ||

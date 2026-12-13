@@ -17,7 +17,8 @@ export default function MetricsTracker() {
   useEffect(() => {
     if (
       pathname === "/portfolio-preview" ||
-      pathname.startsWith("/shared/expense-space/")
+      pathname.startsWith("/shared/expense-space/") ||
+      pathname.startsWith("/shared/crop-history/")
     )
       return;
     const recordPageView = async () => {
@@ -55,7 +56,8 @@ export default function MetricsTracker() {
     const handleUnload = () => {
       if (
         window.location.pathname === "/portfolio-preview" ||
-        window.location.pathname.startsWith("/shared/expense-space/")
+        window.location.pathname.startsWith("/shared/expense-space/") ||
+        window.location.pathname.startsWith("/shared/crop-history/")
       )
         return;
       const duration = Date.now() - sessionStart.current;

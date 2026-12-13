@@ -19,3 +19,14 @@ At the start of each planting season, create an entry with the crop variety, are
 - Record observations during the growing season, not just at harvest time
 - Compare yields across seasons to identify which varieties perform best in your conditions
 - Track input costs alongside yields to understand true profitability per crop
+
+## Share read-only links
+
+Select a crop in Spreadsheet (Periods on mobile). When sharing is enabled, choose **Share read-only links** beside Download after saving at least one season.
+
+- **Easy Read** highlights yield, changes from earlier seasons and each area's figures. Use **View** to swap the seasons, or choose a different comparison. Set the yield field in Crop History Settings.
+- **Spreadsheet** shows up to four periods together. Use **Go to season** to find older figures.
+
+Anyone with either link can forward it and view this crop's saved history and future changes, including area names, prices and income. Notes start off. To include or hide them later, change **Include notes** and choose **Save sharing settings**.
+
+Preview or copy each link separately. Pause both for a temporary stop. Removing the links, changing the crop ID, deleting the crop or restoring a system or content backup permanently revokes the URLs. Create and send a new pair to share again.

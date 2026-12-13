@@ -23,10 +23,10 @@ import {
 import { createPortal } from "react-dom";
 import { Reorder } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { evaluateAllCalculatedFields } from "./FormulaEngine";
-import type { FormulaContext } from "./FormulaEngine";
+import { calculatePeriod } from "./lib/period-values";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Toast, { ToastType } from "@/components/ui/Toast";
+import { CropShareButton } from "./components/CropShareDialog";
 import { CropDownloadMenu } from "./components/CropDownloadMenu";
 import { CropDownloadDialog } from "./components/CropDownloadDialog";
 import { MobileSpreadsheet } from "./components/MobileSpreadsheet";
@@ -61,6 +61,8 @@ interface CropRecord {
 type LocalData = Record<string, PeriodData>;
 
 interface SpreadsheetTabProps {
+  sharingEnabled?: boolean;
+  sharingBlocked?: boolean;
   activeCrop: CropConfig | undefined;
   crops: CropConfig[];
   areas: AreaDef[];
@@ -122,6 +124,8 @@ export function SpreadsheetTab({
   openSettings,
   recordsError,
   orderSaving,
+  sharingEnabled,
+  sharingBlocked,
   mobile,
 }: SpreadsheetTabProps) {
   const [mode, setMode] = useState<"view" | "edit">("view");
@@ -492,54 +496,8 @@ export function SpreadsheetTab({
     });
   };
 
-  // Build formula context for a period
-  const getFormulaContext = (periodData?: PeriodData): FormulaContext => {
-    if (!periodData)
-      return {
-        areaValues: {},
-        summaryValues: {},
-        calculatedValues: {},
-        areaIds,
-      };
-
-    // Build areaValues with numeric coercion
-    const areaValues: Record<string, Record<string, number>> = {};
-    for (const aId of areaIds) {
-      areaValues[aId] = {};
-      for (const f of activeCrop.sourceFields) {
-        areaValues[aId][f.id] =
-          Number(periodData.source_data?.[aId]?.[f.id]) || 0;
-      }
-    }
-
-    const summaryValues: Record<string, number> = {};
-    for (const f of activeCrop.summaryFields) {
-      summaryValues[f.id] = Number(periodData.summary_data?.[f.id]) || 0;
-    }
-
-    // Build constants map from crop config
-    const constants: Record<string, number> = {};
-    if (activeCrop.constants) {
-      for (const c of activeCrop.constants) {
-        constants[c.id] = c.value;
-      }
-    }
-
-    return {
-      areaValues,
-      summaryValues,
-      calculatedValues: {},
-      areaIds,
-      constants,
-    };
-  };
-
-  // Evaluate all calculated fields for a period
   const calculate = (data?: PeriodData) =>
-    evaluateAllCalculatedFields(
-      activeCrop.calculatedFields,
-      getFormulaContext(data),
-    );
+    calculatePeriod(activeCrop, areaIds, data);
   const getCalcResults = (period: string) => calculate(localData[period]);
 
   const getSourceFieldAggregate = (period: string, field: SourceFieldDef) => {
@@ -562,11 +520,23 @@ export function SpreadsheetTab({
             ? "There are no saved periods to download."
             : null);
     return (
-      <CropDownloadMenu
-        disabled={Boolean(disabledReason)}
-        disabledReason={disabledReason}
-        onChoose={setExportFormat}
-      />
+      <>
+        {" "}
+        <CropDownloadMenu
+          disabled={Boolean(disabledReason)}
+          disabledReason={disabledReason}
+          onChoose={setExportFormat}
+        />
+        {sharingEnabled && (
+          <CropShareButton
+            key={activeCrop.id}
+            crop={activeCrop}
+            blocked={!!sharingBlocked}
+            count={externalPeriods.length}
+            editing={mode === "edit" || hasDrafts}
+          />
+        )}
+      </>
     );
   };
 
@@ -613,7 +583,7 @@ export function SpreadsheetTab({
       {/* Spreadsheet */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-sm overflow-hidden hidden lg:flex flex-col relative w-full">
         {/* Header */}
-        <div className="p-3 md:p-5 flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-zinc-950/50 border-b border-zinc-800">
+        <div className="p-3 md:p-5 flex flex-wrap flex-col sm:flex-row justify-between sm:items-center gap-3 bg-zinc-950/50 border-b border-zinc-800">
           <div className="flex items-center gap-3 min-w-0">
             <div>
               <h3 className="font-semibold text-zinc-100 text-base md:text-lg flex items-center gap-2">
@@ -629,7 +599,7 @@ export function SpreadsheetTab({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             {/* View / Edit toggle */}
             <div className="flex items-center bg-zinc-800 rounded-lg border border-zinc-700 p-0.5">
               <button

@@ -133,6 +133,7 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     tags: ["planning", "focus", "projects", "navigation"],
   },
   "crop-history": {
+    adminOnly: true,
     name: "Crop History",
     icon: "Wheat",
     defaultPublic: false,

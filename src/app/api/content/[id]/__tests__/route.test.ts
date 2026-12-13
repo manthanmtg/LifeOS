@@ -87,6 +87,19 @@ describe("/api/content/[id] route", () => {
     );
   });
 
+  it("blocks anonymous reads of legacy public crop records", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    mockFindOne.mockResolvedValue({
+      _id: id,
+      module_type: "crop_history",
+      is_public: true,
+    });
+    vi.mocked(cookies).mockResolvedValue({ get: () => undefined } as any);
+    expect(
+      (await GET(createJsonRequest({}), { params: Promise.resolve({ id }) }))
+        .status,
+    ).toBe(401);
+  });
   it("keeps a historically public Fitness record private and rejects stale writes", async () => {
     const record = {
       _id: "507f1f77bcf86cd799439011",

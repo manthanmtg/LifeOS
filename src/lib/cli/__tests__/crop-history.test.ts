@@ -154,6 +154,7 @@ describe("crop-history adapter", () => {
         body: { input: { crop_id: "pepper", schedule_period: "2025-26" } },
       });
 
+      const write = vi.spyOn(db.collection("system"), "updateOne");
       const result = await adapter["rename-crop"]({
         db,
         query: new URLSearchParams(),
@@ -191,6 +192,15 @@ describe("crop-history adapter", () => {
       });
       expect(status.data).toMatchObject({ crop_id: "areca", locked: true });
 
+      expect(write).toHaveBeenCalledWith(
+        { _id: "global" },
+        expect.objectContaining({
+          $pull: {
+            cropHistoryShares: { cropId: { $in: ["pepper", "areca"] } },
+          },
+        }),
+        expect.anything(),
+      );
       // Settings now point at the new id.
       const system = db.collection("system").docs[0];
       expect(system.cropHistorySettings.crops[0]).toMatchObject({
@@ -201,6 +211,7 @@ describe("crop-history adapter", () => {
     });
 
     it("changes only the display name when asked", async () => {
+      const write = vi.spyOn(db.collection("system"), "updateOne");
       await adapter.create({
         db,
         query: new URLSearchParams(),
@@ -219,6 +230,7 @@ describe("crop-history adapter", () => {
         name_changed: true,
         records_updated: 0,
       });
+      expect(write.mock.calls[0][1]).not.toHaveProperty("$pull");
       expect(
         db.collection("system").docs[0].cropHistorySettings.crops[0],
       ).toMatchObject({ id: "pepper", name: "Areca Plantation" });

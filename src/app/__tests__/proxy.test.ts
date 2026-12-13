@@ -335,3 +335,36 @@ describe("proxy middleware", () => {
     });
   });
 });
+
+it("keeps the share boundary independent of dev auth and rejects foreign origins", async () => {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("DEV_BYPASS_AUTH", "true");
+  try {
+    const url = "http://localhost/api/crop-history/shares";
+    const denied = await proxy(new NextRequest(url));
+    expect(denied.status).toBe(401);
+    expect(denied.headers.get("Cache-Control")).toBe("private, no-store");
+    vi.mocked(verifyToken).mockResolvedValue({ sub: "admin" });
+    const foreign = await proxy(
+      new NextRequest(url, {
+        method: "DELETE",
+        headers: {
+          cookie: "lifeos_token=test",
+          origin: "https://other.example",
+        },
+      }),
+    );
+    expect(foreign.status).toBe(403);
+    for (const suffix of ["", "/easy"]) {
+      const path = "http://localhost/shared/crop-history/example" + suffix;
+      const read = await proxy(new NextRequest(path));
+      expect(read.headers.get("Referrer-Policy")).toBe("no-referrer");
+      expect(read.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+      expect(
+        (await proxy(new NextRequest(path, { method: "POST" }))).status,
+      ).toBe(405);
+    }
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

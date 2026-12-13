@@ -93,6 +93,11 @@ export async function ensureSystemConfig() {
     await metricsColl.createIndex({ timestamp: -1 });
     await metricsColl.createIndex({ path: 1, timestamp: -1 });
 
+    await contentColl.createIndex({
+      module_type: 1,
+      "payload.crop_id": 1,
+      "payload.schedule_period": 1,
+    });
     await ensureNotificationIndexes(db);
     await contentColl.createIndex({ "payload.slug": 1 }, blogSlugIndexOptions);
   } catch (error) {

@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 
+import { spreadsheetOrder } from "./lib/saved-periods";
 import dynamic from "next/dynamic";
 
 const SpreadsheetTab = dynamic(
@@ -160,7 +161,9 @@ function updateCropHistoryUrl(
   else window.history.pushState(state, "", url);
 }
 
-export default function CropHistoryAdminView() {
+export default function CropHistoryAdminView({
+  sharingEnabled = false,
+}: { sharingEnabled?: boolean } = {}) {
   const reducedMotion = useReducedMotion();
   const mobile = useSyncExternalStore(
     subscribeToViewport,
@@ -247,25 +250,10 @@ export default function CropHistoryAdminView() {
   );
 
   const schedulePeriods = useMemo(() => {
-    if (!activeCropRecords.length) return [];
-    const periods = Array.from(
-      new Set(activeCropRecords.map((r) => r.payload.schedule_period)),
+    return spreadsheetOrder(
+      activeCropRecords.map((r) => r.payload.schedule_period),
+      activeCrop?.periodOrder,
     );
-
-    if (activeCrop?.periodOrder && activeCrop.periodOrder.length > 0) {
-      // Sort by the custom order. Any periods not in the order go to the end (sorted naturally)
-      return periods.sort((a, b) => {
-        const idxA = activeCrop.periodOrder!.indexOf(a);
-        const idxB = activeCrop.periodOrder!.indexOf(b);
-
-        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-        if (idxA !== -1) return -1;
-        if (idxB !== -1) return 1;
-        return a.localeCompare(b);
-      });
-    }
-
-    return periods.sort();
   }, [activeCropRecords, activeCrop]);
 
   const areas = useMemo(() => settings.sources || [], [settings.sources]);
@@ -432,6 +420,8 @@ export default function CropHistoryAdminView() {
               </div>
             )}
             <SpreadsheetTab
+              sharingEnabled={sharingEnabled}
+              sharingBlocked={Boolean(settingsError || settingsSaving)}
               activeCrop={activeCrop}
               crops={settings.crops}
               areas={areas}

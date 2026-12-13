@@ -1,9 +1,21 @@
 {
     # Replace lifeos.example.com with your domain
     email your-email@example.com
+
+    # Redact bearer paths even in reverse-proxy error logs.
+    log default {
+        format filter {
+            wrap json
+            fields {
+                request>uri regexp "^/shared/crop-history/.*" "/shared/crop-history/[redacted]"
+            }
+        }
+    }
 }
 
 {$DOMAIN} {
+    @general not path /shared/crop-history/* /shared/expense-space/*
+    header @general Referrer-Policy "strict-origin-when-cross-origin"
     reverse_proxy app:3000
 
     # Optional: Gzip compression
@@ -21,7 +33,5 @@
         X-Content-Type-Options "nosniff"
         # Content Security Policy
         Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
-        # Referrer policy
-        Referrer-Policy "strict-origin-when-cross-origin"
     }
 }
