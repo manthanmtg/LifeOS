@@ -2,8 +2,6 @@
 
 import type { Vaccination } from "./types";
 
-export const VACCINE_REPEAT_INTERVAL_MONTHS = [1, 3, 6, 12] as const;
-
 function daysInMonth(year: number, monthIndex: number) {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 }
