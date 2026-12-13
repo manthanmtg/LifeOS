@@ -12,6 +12,7 @@ from lifeos.http import CliHttpClient
 from lifeos.ui.app import LifeosApp
 from lifeos.ui.context import AppContext
 from lifeos.ui.screens.form import FormScreen
+from lifeos.ui.screens.human import detail_rows
 from lifeos.ui.screens.records import _generic_cells
 
 
@@ -44,6 +45,59 @@ def test_fuzzy_includes_whiteboard_commands() -> None:
     ranked = fuzzy.rank_commands("whiteboard")
     texts = [cmd.text for _score, cmd in ranked]
     assert any("whiteboard" in text for text in texts)
+
+
+def test_fuzzy_covers_whiteboard_get_update_delete() -> None:
+    texts = [cmd.text for cmd in fuzzy.COMMANDS]
+    assert any(text.startswith("lifeos get whiteboard ") for text in texts)
+    assert any(text.startswith("lifeos update whiteboard ") for text in texts)
+    assert any(text.startswith("lifeos delete whiteboard ") for text in texts)
+
+
+def test_detail_rows_summarize_whiteboard_canvas_blobs() -> None:
+    """A drawn board must not flood the detail table with one row per
+    element / app-state setting / embedded file."""
+    record = {
+        "id": "w1",
+        "payload": {
+            "name": "Architecture",
+            "elements": [
+                {"type": "rectangle", "x": 1, "width": 10},
+                {"type": "rectangle", "x": 2, "width": 20},
+                {"type": "text", "y": 3},
+            ],
+            "app_state": {"viewBackgroundColor": "#ffffff", "gridSize": None},
+            "files": {
+                "abc": {"dataURL": "data:image/png;base64," + "A" * 400},
+            },
+        },
+    }
+    rows = dict(detail_rows(record))
+    canvas_rows = [key for key in rows if key.startswith("payload.elements")]
+    state_rows = [key for key in rows if key.startswith("payload.app_state")]
+    file_rows = [key for key in rows if key.startswith("payload.files")]
+    assert canvas_rows == ["payload.elements"]
+    assert rows["payload.elements"] == "(canvas with 3 elements: 2 rectangle, 1 text)"
+    assert state_rows == ["payload.app_state"]
+    assert rows["payload.app_state"] == "(saved canvas state, 2 settings)"
+    assert file_rows == ["payload.files"]
+    assert "(1 embedded files," in rows["payload.files"]
+
+
+def test_detail_rows_skip_empty_whiteboard_canvas_collections() -> None:
+    record = {
+        "id": "w2",
+        "payload": {
+            "name": "Blank board",
+            "elements": [],
+            "app_state": {},
+            "files": {},
+        },
+    }
+    rows = dict(detail_rows(record))
+    assert "payload.elements" not in rows
+    assert "payload.app_state" not in rows
+    assert "payload.files" not in rows
 
 
 def test_whiteboard_generic_cells_render_boolean_and_dates() -> None:
