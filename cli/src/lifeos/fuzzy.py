@@ -286,6 +286,18 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("publish whiteboard", "share whiteboard", "make whiteboard public"),
     ),
     FuzzyCommand(
+        "lifeos get whiteboard <ID>",
+        ("inspect whiteboard", "show board", "board details"),
+    ),
+    FuzzyCommand(
+        'lifeos update whiteboard <ID> --version <VERSION> --name "<TEXT>"',
+        ("rename whiteboard", "edit whiteboard", "rename board"),
+    ),
+    FuzzyCommand(
+        "lifeos delete whiteboard <ID> --version <VERSION> --yes",
+        ("remove whiteboard", "delete board", "drop whiteboard"),
+    ),
+    FuzzyCommand(
         "lifeos list compass",
         ("kanban", "compass tasks", "board tasks", "roadmap"),
     ),

@@ -447,6 +447,46 @@ def _embedded_text(value: str) -> str | None:
     return f"(embedded file, {kb:,.1f} KB)"
 
 
+# Whiteboard canvas serialization tails (`whiteboard_note` payloads): a real
+# drawing carries hundreds of element objects and dozens of internal
+# app-state settings, which would flood the detail table with one junk row
+# per object. Summarize each collection as a single human line instead.
+_CANVAS_ELEMENT_TAILS = {"elements"}
+_CANVAS_STATE_TAILS = {"app_state", "files"}
+
+
+def _canvas_elements_summary(value: list[Any]) -> str:
+    """One human line for a serialized canvas: element count plus a
+    shape-type breakdown (presentation only — records keep full payloads)."""
+    counts: dict[str, int] = {}
+    for item in value:
+        if isinstance(item, dict) and isinstance(item.get("type"), str) and item["type"].strip():
+            shape = item["type"].strip()
+            counts[shape] = counts.get(shape, 0) + 1
+    total = len(value)
+    if counts:
+        ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
+        breakdown = ", ".join(f"{n} {shape}" for shape, n in ranked)
+        return f"(canvas with {total} elements: {breakdown})"
+    return f"(canvas with {total} elements)"
+
+
+def _canvas_state_summary(tail: str, value: dict[str, Any]) -> str:
+    """One human line for the canvas app-state settings or embedded files."""
+    if tail == "app_state":
+        return f"(saved canvas state, {len(value)} settings)"
+    total_kb = 0.0
+    for item in value.values():
+        if not isinstance(item, dict):
+            continue
+        data = item.get("dataURL")
+        if isinstance(data, str):
+            separator = data.find(",")
+            if separator != -1:
+                total_kb += (len(data) - separator - 1) * 3 / 4 / 1024
+    return f"({len(value)} embedded files, {total_kb:,.1f} KB)"
+
+
 def _entry_summary(item: dict[str, Any]) -> str:
     """One human line for a nested payload object (a vaccination, a visit,
     a lab result): name/title first, then the labeled scalar fields with
@@ -479,6 +519,11 @@ def field_rows(key: str, value: Any) -> list[tuple[str, str]]:
     objects expanded into numbered human lines, scalars humanized."""
     if value in (None, ""):
         return []
+    tail = key.split(".")[-1]
+    if value and isinstance(value, list) and tail in _CANVAS_ELEMENT_TAILS:
+        return [(key, _canvas_elements_summary(value))]
+    if value and isinstance(value, dict) and tail in _CANVAS_STATE_TAILS:
+        return [(key, _canvas_state_summary(tail, value))]
     if isinstance(value, dict):
         data = value.get("data")
         if isinstance(data, str) and (embedded := _embedded_text(data)):
