@@ -27,10 +27,20 @@ export default function IdeasWidget() {
     const ac = new AbortController();
 
     fetch("/api/widgets/summary?module_type=idea", { signal: ac.signal })
-      .then((r) => r.json())
-      .then((data) => setSummary(data.data || null))
-      .catch(() => setLoadError(true))
-      .finally(() => setLoading(false));
+      .then((r) => {
+        if (!r.ok) throw new Error("Failed to load ideas summary");
+        return r.json();
+      })
+      .then((data) => {
+        if (!data.data) throw new Error("Missing ideas summary");
+        if (!ac.signal.aborted) setSummary(data.data);
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setLoadError(true);
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
     return () => ac.abort();
   }, []);
 
@@ -86,7 +96,10 @@ export default function IdeasWidget() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: "easeOut" }}
       >
-        <WidgetStat value={totalIdeas} label="captured ideas" />
+        <WidgetStat
+          value={loadError ? "—" : totalIdeas}
+          label="captured ideas"
+        />
         <WidgetHighlight
           icon={detailIcon}
           text={
