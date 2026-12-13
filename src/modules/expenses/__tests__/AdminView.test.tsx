@@ -180,8 +180,10 @@ describe("ExpenseAdminView", () => {
     expect(
       await screen.findByRole("tabpanel", { name: "Settings" }),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("heading", { name: /Categories/i }),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: /Categories/i }),
+      ).toBeInTheDocument();
+    });
   });
 });
