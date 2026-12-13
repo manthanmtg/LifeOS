@@ -248,3 +248,124 @@ def test_body_only_rejects_missing_content():
         commands.cmd_get(
             SimpleNamespace(resource="blog", id="id", body_only=True, format=None), Client()
         )
+
+
+def test_blog_set_visibility_typed_flag_and_missing_input() -> None:
+    assert commands.build_input(
+        "blog", "set-visibility", {"--public": ["true"]}, None
+    ) == {"public": True}
+    assert commands.build_input(
+        "blog", "set-visibility", {"--public": ["false"]}, None
+    ) == {"public": False}
+
+    entry = {
+        "name": "set-visibility",
+        "verb": "run",
+        "requiresId": True,
+        "requiresVersion": True,
+        "inputSchema": {
+            "type": "object",
+            "required": ["public"],
+            "properties": {"public": {"type": "boolean"}},
+        },
+        "examples": [
+            {
+                "title": "Change post visibility",
+                "command": 'lifeos run blog set-visibility "$post_id" --version "$version" --public true',
+            }
+        ],
+    }
+    err = commands.missing_input_error("set-visibility", "blog", entry)
+    assert "--public" in str(err)
+
+
+def test_rich_blog_and_reading_time_table_cell() -> None:
+    from test_render import tty_stream
+
+    from lifeos import render
+    from lifeos.ui.screens.human import record_hero
+
+    table_stream = tty_stream()
+    render.rich_table(
+        [["Release Notes", "published", "4"]],
+        ["payload.title", "payload.status", "payload.estimated_reading_time"],
+        stream=table_stream,
+    )
+    table_text = table_stream.getvalue()
+    assert "4 min" in table_text
+    assert "published" in table_text
+
+    blog_stream = tty_stream()
+    record = {
+        "id": "b1",
+        "is_public": True,
+        "updated_at": "2026-12-05T10:15:00.000Z",
+        "payload": {
+            "title": "Release Notes",
+            "slug": "release-notes",
+            "status": "published",
+            "published_at": "2026-12-05T00:00:00.000Z",
+            "estimated_reading_time": 4,
+            "excerpt": "Summary of CLI updates.",
+            "tags": ["cli", "release"],
+            "content": "## Heading\x1b[31m\n\nBody text.",
+        },
+    }
+    render.rich_blog(record, stream=blog_stream)
+    blog_text = blog_stream.getvalue()
+    assert "Release Notes" in blog_text
+    assert "published" in blog_text
+    assert "Public" in blog_text
+    assert "5 Dec 2026" in blog_text
+    assert "4 min read" in blog_text
+    assert "Summary of CLI updates." in blog_text
+    assert "Body text." in blog_text
+
+    hero_text = record_hero("blog", record).plain
+    assert "4 min read" in hero_text
+
+
+@pytest.mark.asyncio
+async def test_tui_form_blog_set_visibility_renders_typed_public_field() -> None:
+    server = FakeServer()
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=server.transport())
+    app = LifeosApp(AppContext(client=client, profile="test", origin="https://life.test"))
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        entry = {"name": "blog", "owner": "blog", "actions": []}
+        action = {
+            "name": "set-visibility",
+            "verb": "run",
+            "method": "POST",
+            "requiresId": True,
+            "requiresVersion": True,
+            "inputSchema": {
+                "type": "object",
+                "required": ["public"],
+                "properties": {"public": {"type": "boolean"}},
+            },
+            "state": "available",
+        }
+        record = {
+            "id": "6933a2f4c1b2e8f9a0b3c4d5",
+            "version": "v1-" + "a" * 32,
+            "is_public": False,
+            "payload": {"title": "Release Notes", "slug": "release-notes", "status": "draft"},
+        }
+        screen = FormScreen("blog", entry, action, record=record)
+        await app.push_screen(screen)
+        await pilot.pause()
+
+        public_input = screen.query_one("#field-public")
+        assert public_input.value == "false"
+        public_input.value = "true"
+        body = screen._build_body()
+        assert body["input"] == {"public": True}
+        assert body["version"] == record["version"]
+
+
+def test_fuzzy_includes_extended_blog_commands() -> None:
+    texts = [cmd.text for _score, cmd in fuzzy.rank_commands("blog")]
+    assert any("run blog restore" in text for text in texts)
+    assert any("run blog set-visibility" in text for text in texts)
+    assert any("get blog" in text and "--body-only" in text for text in texts)

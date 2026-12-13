@@ -85,6 +85,9 @@ def _rich_table_cell(column: str, value: str) -> Text:
     if tail == "activity":
         return Text(human_enum(cleaned), style="cyan")
 
+    if tail == "estimated_reading_time" and cleaned.isdigit():
+        return Text(f"{cleaned} min", style="cyan")
+
     if tail == "duration_minutes" and _is_numeric_text(cleaned):
         return Text(f"{cleaned} min", style="cyan")
 
@@ -323,7 +326,7 @@ def spinner(message: str) -> Iterator[None]:
         yield
 
 
-def rich_blog(record: dict[str, Any]) -> None:
+def rich_blog(record: dict[str, Any], stream: IO[str] | None = None) -> None:
     """Show Blog metadata and Markdown without terminal control characters."""
     from rich.markdown import Markdown
 
@@ -332,22 +335,35 @@ def rich_blog(record: dict[str, Any]) -> None:
     def clean(value: Any) -> str:
         return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", "", str(value or ""))
 
-    console = _console()
+    console = _console(stream)
     console.print(Text(clean(payload.get("title")), style="bold"))
-    console.print(
-        Text(
-            " · ".join(
-                filter(
-                    None,
-                    [
-                        clean(payload.get("status")),
-                        "Public" if record.get("is_public") else "Private",
-                        clean(payload.get("slug")),
-                        ", ".join(clean(tag) for tag in payload.get("tags", [])),
-                    ],
-                )
-            ),
-            style="dim",
-        )
-    )
+
+    meta = Text()
+    parts: list[tuple[str, str]] = []
+    status = clean(payload.get("status"))
+    if status:
+        parts.append((status, DOMAIN_STATUS_STYLE.get(status.lower(), "dim")))
+    parts.append(("Public", "green") if record.get("is_public") else ("Private", "dim"))
+    slug = clean(payload.get("slug"))
+    if slug:
+        parts.append((slug, "dim"))
+    published_at = clean(payload.get("published_at"))
+    if published_at:
+        parts.append((f"Published {human_date(published_at)}", "dim"))
+    reading_time = payload.get("estimated_reading_time")
+    if isinstance(reading_time, int) and not isinstance(reading_time, bool):
+        parts.append((f"{reading_time} min read", "cyan"))
+    tags = ", ".join(clean(tag) for tag in payload.get("tags", []) if clean(tag))
+    if tags:
+        parts.append((tags, "dim"))
+    for idx, (label, style) in enumerate(parts):
+        if idx:
+            meta.append(" · ", style="dim")
+        meta.append(label, style=style)
+    if meta.plain:
+        console.print(meta)
+
+    excerpt = clean(payload.get("excerpt"))
+    if excerpt:
+        console.print(Text(excerpt, style="dim italic"))
     console.print(Markdown(clean(payload.get("content"))))

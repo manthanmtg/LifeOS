@@ -200,6 +200,10 @@ BLOG_FLAGS: dict[str, tuple[str, str]] = {
     "--tag": ("tags", "repeat-string"),
 }
 
+BLOG_VISIBILITY_FLAGS: dict[str, tuple[str, str]] = {
+    "--public": ("public", "boolean"),
+}
+
 SNIPPETS_FLAGS: dict[str, tuple[str, str]] = {
     "--title": ("title", "string"),
     "--code": ("code", "string"),
@@ -482,6 +486,7 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
+    ("blog", "set-visibility"): BLOG_VISIBILITY_FLAGS,
     ("crop-history", "lock-period"): CROP_HISTORY_PERIOD_FLAGS,
     ("crop-history", "unlock-period"): CROP_HISTORY_PERIOD_FLAGS,
     ("crop-history", "rename-crop"): CROP_HISTORY_RENAME_FLAGS,
@@ -1220,6 +1225,15 @@ def cmd_run(args, client) -> int:
     version = resolve_version_for_mutation(
         client, resource, entry, action, record_id, args, input_version
     )
+
+    if (
+        run_flag_map is not None
+        and action_entry
+        and isinstance(action_entry.get("inputSchema"), dict)
+        and action_entry["inputSchema"].get("required")
+        and input_obj is None
+    ):
+        raise missing_input_error(action, resource, action_entry)
 
     if action_entry and action_entry.get("requiresConfirmation"):
         if action_entry.get("inputSchema") and input_obj is None:
