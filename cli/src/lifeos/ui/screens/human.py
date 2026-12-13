@@ -443,6 +443,10 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         source.get("duration_minutes"), bool
     ):
         meta_parts.append(f"{float(source['duration_minutes']):g} min")
+    if isinstance(source.get("estimated_reading_time"), (int, float)) and not isinstance(
+        source.get("estimated_reading_time"), bool
+    ):
+        meta_parts.append(f"{int(source['estimated_reading_time'])} min read")
     if isinstance(source.get("distance_km"), (int, float)) and not isinstance(
         source.get("distance_km"), bool
     ):

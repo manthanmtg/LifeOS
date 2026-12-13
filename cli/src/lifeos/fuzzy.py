@@ -402,6 +402,18 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("unpublish post", "archive post", "take down post"),
     ),
     FuzzyCommand(
+        "lifeos run blog restore <ID> --version <VERSION>",
+        ("restore blog post", "unarchive post", "restore draft"),
+    ),
+    FuzzyCommand(
+        "lifeos run blog set-visibility <ID> --version <VERSION> --public <BOOLEAN>",
+        ("blog visibility", "make post public", "hide blog post"),
+    ),
+    FuzzyCommand(
+        "lifeos get blog <ID> --body-only",
+        ("export blog markdown", "blog body", "download post markdown"),
+    ),
+    FuzzyCommand(
         "lifeos list snippets",
         ("code snippets", "snippets", "saved code"),
     ),

@@ -196,6 +196,15 @@ class FormScreen(Screen):
                     widget.value = ", ".join(str(item) for item in value)
                 else:
                     widget.value = str(value)
+        elif (
+            self.flag_map
+            and self.resource == "blog"
+            and self.mode == "set-visibility"
+            and self.record
+        ):
+            is_public = self.record.get("is_public")
+            if isinstance(is_public, bool):
+                self.query_one("#field-public", Input).value = "true" if is_public else "false"
         elif not self.flag_map and self.mode == "update":
             # Generic resources edit as JSON: start from the current payload
             # so the user edits instead of retyping from memory.
@@ -347,6 +356,12 @@ class FormScreen(Screen):
                     values[field] = text
             if self.mode == "update" and not values:
                 raise LocalFormError("No changes — nothing to update.")
+            if not values and isinstance(self.action.get("inputSchema"), dict):
+                required = self.action["inputSchema"].get("required")
+                if isinstance(required, list) and required:
+                    raise LocalFormError(
+                        "Required: " + ", ".join(human_label(str(f)) for f in required)
+                    )
             return values or None
         raw = self.query_one("#form-json", TextArea).text.strip()
         if not raw:
