@@ -105,3 +105,15 @@ export function difference(a: Figure | null, b: Figure | null, season: string) {
     season
   );
 }
+export function compactDifference(a: Figure | null, b: Figure | null) {
+  if (a?.value == null || b?.value == null) return null;
+  const delta = a.value - b.value;
+  if (formatNum(Math.abs(delta)) === "0")
+    return { direction: "same" as const, text: "Same" };
+  return {
+    direction: delta > 0 ? ("up" as const) : ("down" as const),
+    text:
+      (delta > 0 ? "+" : "−") +
+      formatCalcValue(Math.abs(delta), "number", a.unit),
+  };
+}

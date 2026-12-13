@@ -19,6 +19,7 @@ Pick one small, user-facing surface:
 - a dashboard widget in `src/modules/*/Widget.tsx`
 - a module admin view
 - a shared layout or navigation component
+- a public or shared link site (`src/app/shared/**/*`, `src/modules/*/components/Shared*.tsx`)
 - a loading, empty, or error state visible on small screens
 
 Optimize one issue only.
@@ -32,6 +33,7 @@ Encourage these mobile layout and interaction patterns across all LifeOS modules
 - Below the desktop sidebar breakpoint (`lg`), avoid wide horizontal multi-tab rails that push tabs offscreen. Prefer a compact bottom navigation bar (up to 4 primary destinations, with a **More** sheet for secondary sections) plus bottom clearance and `env(safe-area-inset-bottom)` padding.
 - Verify that fixed bottom bars never cover bottom-most buttons, pagination, or form actions: ensure the page/scroll container reserves enough bottom clearance (`calc(5.5rem + env(safe-area-inset-bottom))`), and watch out for unlayered module CSS (`padding`, `padding-bottom`, `padding-block-end`) overriding Tailwind utility classes like `pb-24`.
 - Keep a single active content panel and one instance of data hooks; preserve the existing desktop navigation.
+- On shared read-only link sites without the admin sidebar (such as crop history Easy Read/Spreadsheet or shared expense spaces), keep view switchers, entity/crop pickers, and period selectors reachable near the top without anchor jumps to footer forms, and avoid pushing hero metrics below the fold on mobile.
 - Use URL query parameters (e.g., `?tab=`, `?section=`, `?id=`) as the source of truth for active sections and detail views so browser Back/Forward works and unrelated query params are preserved.
 - Programmatically indicate the current destination and label sheets/menus with the shared dialog primitives.
 
@@ -77,7 +79,7 @@ Encourage these mobile layout and interaction patterns across all LifeOS modules
 Pick one target to audit at mobile and desktop widths:
 
 ```bash
-{ find src/modules -name "Widget.tsx"; find src/modules -name "AdminView.tsx"; find src/components -name "*.tsx"; find src/app -name "loading.tsx"; } | sort -R | head -n 1
+{ find src/modules -name "Widget.tsx"; find src/modules -name "AdminView.tsx"; find src/modules -path "*/components/Shared*.tsx"; find src/components -name "*.tsx"; find src/app/shared -name "*.tsx"; find src/app/shared -name "*.css"; find src/app -name "loading.tsx"; } | sort -R | head -n 1
 ```
 
 Review the target through code inspection, existing responsive classes, and nearby layout patterns. Prefer fixes where the issue is visible from the markup or styles.

@@ -1,14 +1,16 @@
-import { render, screen } from "@testing-library/react";
-import { it, expect } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { it, expect, vi } from "vitest";
 import type { CropConfig } from "../AdminView";
 import {
   sharedPeriod,
   sameCoverage,
   difference,
+  compactDifference,
   yieldField,
 } from "../lib/shared-view";
 import { SharedCropHistoryEasyRead } from "../components/SharedCropHistoryEasyRead";
 import { SharedCropHistorySpreadsheet } from "../components/SharedCropHistorySpreadsheet";
+import { SharedCropNavigation } from "../components/SharedCropNavigation";
 
 const crop: CropConfig = {
   id: "secret",
@@ -67,6 +69,24 @@ it("counts recorded zero, preserves blanks and uses the spreadsheet formula cont
     "Same yield as b",
   );
   expect(
+    compactDifference(period("a", 150).yield, period("b", 100).yield),
+  ).toEqual({
+    direction: "up",
+    text: "+50 kg",
+  });
+  expect(
+    compactDifference(period("a", 80).yield, period("b", 100).yield),
+  ).toEqual({
+    direction: "down",
+    text: "−20 kg",
+  });
+  expect(
+    compactDifference(period("a", 10.03).yield, period("b", 10).yield),
+  ).toEqual({
+    direction: "same",
+    text: "Same",
+  });
+  expect(
     yieldField({
       ...crop,
       sourceFields: [{ id: "w", type: "number", name: "Price" }],
@@ -117,4 +137,51 @@ it("renders a labelled table with notes only by consent", () => {
     "/example/easy?crop=one&season=2025",
   );
   expect(screen.queryByText("Notes")).toBeNull();
+});
+it("provides header view switching, step navigation, inline area deltas, and visible summary", () => {
+  const { container } = render(
+    <SharedCropHistoryEasyRead
+      base="/example"
+      report={{
+        ...report,
+        periods: [
+          period("2026", 500, 500, true),
+          period("2025", 580, 520, true),
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByRole("link", { name: "Spreadsheet" })).toHaveAttribute(
+    "href",
+    "/example?crop=one&through=2026",
+  );
+  expect(
+    screen.getByRole("link", { name: "Older season: 2025" }),
+  ).toHaveAttribute("href", "?crop=one&season=2025");
+  expect(screen.getByText("50 kg less than 2025")).toBeVisible();
+  expect(container.querySelector('[data-change="down"]')).not.toBeNull();
+  expect(screen.getByText("−80 kg")).toBeVisible();
+  expect(screen.getByText("−20 kg")).toBeVisible();
+  expect(screen.getByText("Season summary")).toBeVisible();
+  expect(screen.getByText("Income")).toBeVisible();
+  expect(screen.getByText("secret note")).toBeVisible();
+});
+it("auto-submits crop and season selects when changed", () => {
+  const manyChoices = Array.from({ length: 7 }, (_, i) => ({
+    key: `c${i + 1}`,
+    name: `Crop ${i + 1}`,
+    count: i + 1,
+  }));
+  const submitSpy = vi
+    .spyOn(HTMLFormElement.prototype, "requestSubmit")
+    .mockImplementation(() => {});
+  render(
+    <SharedCropNavigation
+      report={{ ...report, choices: manyChoices, cropKey: "c1" }}
+    />,
+  );
+  const select = screen.getByLabelText("Crop");
+  fireEvent.change(select, { target: { value: "c2" } });
+  expect(submitSpy).toHaveBeenCalledTimes(1);
+  submitSpy.mockRestore();
 });

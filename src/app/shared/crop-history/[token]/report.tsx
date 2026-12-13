@@ -1,17 +1,23 @@
-import { SharedCropNavigation } from "@/modules/crop-history/components/SharedCropNavigation";
+import {
+  SharedCropHeader,
+  SharedCropNavigation,
+} from "@/modules/crop-history/components/SharedCropNavigation";
 import { Suspense } from "react";
 import Unavailable from "./not-found";
 import { notFound } from "next/navigation";
 import { readReport } from "@/lib/crop-history-sharing/read";
 import { SharedCropHistoryEasyRead } from "@/modules/crop-history/components/SharedCropHistoryEasyRead";
 import { SharedCropHistorySpreadsheet } from "@/modules/crop-history/components/SharedCropHistorySpreadsheet";
+
 function MissingReport(): never {
   return notFound();
 }
+
 export type PageProps = {
   params: Promise<{ token: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
 export default async function ReportPage(
   { params, searchParams }: PageProps,
   easy: boolean,
@@ -35,18 +41,26 @@ export default async function ReportPage(
     );
   if (report === "error")
     return (
-      <article role="alert">
+      <article role="alert" data-state-card="">
         <h1>Crop history could not be loaded</h1>
-        <a href="">Try again</a>
+        <p data-muted="">Please check your connection and try again.</p>
+        <a data-action="" href="">
+          Try again
+        </a>
       </article>
     );
   const base = "/shared/crop-history/" + token;
   if (!report.periods.length)
     return (
       <article>
-        <h1>{report.name ? report.name + " crop history" : "Crop history"}</h1>
+        <SharedCropHeader
+          name={report.name}
+          active={easy ? "easy" : "spreadsheet"}
+        />
         <SharedCropNavigation report={report} />
-        <p>No saved seasons yet.</p>
+        <section data-state-card="">
+          <p data-muted="">No saved seasons yet.</p>
+        </section>
       </article>
     );
   return easy ? (

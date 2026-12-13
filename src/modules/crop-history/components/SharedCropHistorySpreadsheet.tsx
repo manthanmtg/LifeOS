@@ -1,9 +1,11 @@
 import {
+  SharedCropHeader,
   SharedCropNavigation,
   CropInput,
   cropQuery,
 } from "./SharedCropNavigation";
-import { ArrowLeft, ArrowRight, BookOpen, Wheat } from "lucide-react";
+import { AutoSubmitSelect } from "./AutoSubmitSelect";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { Report, SharedPeriod, Figure } from "../lib/shared-view";
 
 export function SharedCropHistorySpreadsheet({
@@ -20,6 +22,7 @@ export function SharedCropHistorySpreadsheet({
   const start = end - periods.length;
   const through = (index: number) =>
     cropQuery(report, { through: labels[index] });
+
   function row(
     label: string,
     cell: (p: SharedPeriod) => string | null | undefined,
@@ -41,6 +44,7 @@ export function SharedCropHistorySpreadsheet({
       </tr>
     );
   }
+
   function group(
     title: string,
     fields: (p: SharedPeriod) => Figure[],
@@ -70,49 +74,65 @@ export function SharedCropHistorySpreadsheet({
       </tbody>
     );
   }
+
   return (
     <article data-sheet="">
-      <header>
-        <Wheat aria-hidden="true" />
-        <h1>{name} crop history</h1>
-        <a href={base + "/easy" + cropQuery(report, { season: last })}>
-          <BookOpen aria-hidden="true" />
-          Open Easy Read
-        </a>
-      </header>
+      <SharedCropHeader
+        name={name}
+        active="spreadsheet"
+        easyHref={base + "/easy" + cropQuery(report, { season: last })}
+      />
       <SharedCropNavigation report={report} />
       {missing && <p role="status">That season is no longer available.</p>}
-      <nav aria-label="Spreadsheet periods">
-        {start > 0 ? (
-          <a href={through(start - 1)}>
-            <ArrowLeft aria-hidden="true" />
-            Earlier periods
-          </a>
-        ) : (
-          <span aria-disabled="true">Earlier periods</span>
-        )}
-        {end < labels.length ? (
-          <a href={through(Math.min(end + 3, labels.length - 1))}>
-            Later periods
-            <ArrowRight aria-hidden="true" />
-          </a>
-        ) : (
-          <span aria-disabled="true">Later periods</span>
-        )}
-        <form method="get">
+      <nav aria-label="Spreadsheet periods" data-toolbar="">
+        <div data-step-nav="">
+          {start > 0 ? (
+            <a href={through(start - 1)} data-step="">
+              <ArrowLeft aria-hidden="true" />
+              <span>Earlier periods</span>
+            </a>
+          ) : (
+            <span aria-disabled="true" data-step="">
+              <ArrowLeft aria-hidden="true" />
+              <span>Earlier periods</span>
+            </span>
+          )}
+          {end < labels.length ? (
+            <a
+              href={through(Math.min(end + 3, labels.length - 1))}
+              data-step=""
+            >
+              <span>Later periods</span>
+              <ArrowRight aria-hidden="true" />
+            </a>
+          ) : (
+            <span aria-disabled="true" data-step="">
+              <span>Later periods</span>
+              <ArrowRight aria-hidden="true" />
+            </span>
+          )}
+        </div>
+        <form method="get" data-inline-form="">
           <CropInput report={report} />
           <label htmlFor="through">Go to season</label>
-          <select name="through" defaultValue={last} id="through">
+          <AutoSubmitSelect
+            name="through"
+            key={last}
+            defaultValue={last}
+            id="through"
+          >
             {labels.map((label) => (
               <option key={label}>{label}</option>
             ))}
-          </select>
-          <button>Show periods</button>
+          </AutoSubmitSelect>
+          <button type="submit" data-go="">
+            Go
+          </button>
         </form>
       </nav>
       <p data-hint="">
-        Scroll across for more periods, or use Easy Read to see one season
-        without scrolling.
+        Swipe sideways for more periods, or open Easy Read for one season at a
+        time.
       </p>
       <div role="region" aria-label="Crop history table" tabIndex={0}>
         <table>
