@@ -27,6 +27,15 @@ import {
   BookUpdateInputSchema,
   BookshelfSettingsInputSchema,
 } from "./adapters/bookshelf";
+import {
+  FitnessBcaCreateInputSchema,
+  FitnessBcaUpdateInputSchema,
+  FitnessWeighInCreateInputSchema,
+  FitnessWeighInUpdateInputSchema,
+  FitnessWorkoutCreateInputSchema,
+  FitnessWorkoutUpdateInputSchema,
+} from "./adapters/fitness";
+import { activities } from "@/modules/fitness/model";
 import { HabitCheckInSchema, HabitSettingsSchema } from "./adapters/habits";
 import {
   HealthCreateInputSchema,
@@ -1791,6 +1800,366 @@ const cropHistoryResource: CliResourceDescriptor = {
   ],
 };
 
+const FITNESS_ACTIVITY_KEYS = Object.keys(activities);
+
+const fitnessResource: CliResourceDescriptor = {
+  name: "fitness",
+  owner: "fitness",
+  summary: "Private workout sessions and exercise history.",
+  contentType: "fitness_workout",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.date",
+        "payload.activity",
+        "payload.title",
+        "payload.duration_minutes",
+        "payload.distance_km",
+      ],
+      filters: [
+        {
+          name: "activity",
+          description: "Workout activity type",
+          type: "enum",
+          values: FITNESS_ACTIVITY_KEYS,
+        },
+        {
+          name: "from",
+          description: "Inclusive workout date lower bound (YYYY-MM-DD)",
+          type: "date",
+        },
+        {
+          name: "to",
+          description: "Inclusive workout date upper bound (YYYY-MM-DD)",
+          type: "date",
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across title, notes, and exercise names",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List strength workouts in a date range",
+          command:
+            "lifeos list fitness --filter activity strength --filter from 2026-12-01 --filter to 2026-12-31 --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one workout session",
+          command: 'lifeos get fitness "$workout_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(FitnessWorkoutCreateInputSchema),
+      examples: [
+        {
+          title: "Log a workout session",
+          command:
+            'lifeos create fitness --date 2026-12-05 --activity strength --title "Upper Body Push" --duration 50',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(FitnessWorkoutUpdateInputSchema),
+      examples: [
+        {
+          title: "Update workout duration",
+          command:
+            'lifeos update fitness "$workout_id" --version "$version" --duration 60',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a workout session",
+          command:
+            'lifeos delete fitness "$workout_id" --version "$version" --yes',
+        },
+      ],
+    },
+  ],
+};
+
+const fitnessBcaResource: CliResourceDescriptor = {
+  name: "fitness.bca",
+  owner: "fitness",
+  summary:
+    "Private body composition scans with segmental data, device readings, and custom metrics.",
+  contentType: "fitness_bca",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.date",
+        "payload.weight_kg",
+        "payload.body_fat_percent",
+        "payload.skeletal_muscle_mass_kg",
+        "payload.device",
+      ],
+      filters: [
+        {
+          name: "device",
+          description: "Exact device name match (case-insensitive)",
+          type: "string",
+        },
+        {
+          name: "from",
+          description: "Inclusive scan date lower bound (YYYY-MM-DD)",
+          type: "date",
+        },
+        {
+          name: "to",
+          description: "Inclusive scan date upper bound (YYYY-MM-DD)",
+          type: "date",
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across device, notes, and custom metric labels",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List BCA scans from a specific device",
+          command:
+            'lifeos list fitness.bca --filter device "InBody 270" --format json',
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one BCA scan",
+          command: 'lifeos get fitness.bca "$scan_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(FitnessBcaCreateInputSchema),
+      examples: [
+        {
+          title: "Log a BCA scan",
+          command:
+            'lifeos create fitness.bca --date 2026-12-05 --weight-kg 76.2 --body-fat-percent 18.4 --skeletal-muscle-mass-kg 34.2 --device "InBody 270"',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(FitnessBcaUpdateInputSchema),
+      examples: [
+        {
+          title: "Update BCA scan notes",
+          command:
+            'lifeos update fitness.bca "$scan_id" --version "$version" --notes "Morning fasted scan"',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a BCA scan",
+          command:
+            'lifeos delete fitness.bca "$scan_id" --version "$version" --yes',
+        },
+      ],
+    },
+  ],
+};
+
+const fitnessWeighInsResource: CliResourceDescriptor = {
+  name: "fitness.weigh-ins",
+  owner: "fitness",
+  summary:
+    "Private standalone weigh-ins. Scan weights appear in the shared weight history.",
+  contentType: "fitness_weigh_in",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.date",
+        "payload.weight_kg",
+        "payload.notes",
+      ],
+      filters: [
+        {
+          name: "from",
+          description: "Inclusive weigh-in date lower bound (YYYY-MM-DD)",
+          type: "date",
+        },
+        {
+          name: "to",
+          description: "Inclusive weigh-in date upper bound (YYYY-MM-DD)",
+          type: "date",
+        },
+        {
+          name: "search",
+          description: "Case-insensitive search across notes",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List weigh-ins in December",
+          command:
+            "lifeos list fitness.weigh-ins --filter from 2026-12-01 --filter to 2026-12-31 --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one weigh-in",
+          command: 'lifeos get fitness.weigh-ins "$weigh_in_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(FitnessWeighInCreateInputSchema),
+      examples: [
+        {
+          title: "Log a weigh-in",
+          command:
+            'lifeos create fitness.weigh-ins --date 2026-12-05 --weight-kg 75.8 --notes "Morning"',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(FitnessWeighInUpdateInputSchema),
+      examples: [
+        {
+          title: "Correct a weigh-in",
+          command:
+            'lifeos update fitness.weigh-ins "$weigh_in_id" --version "$version" --weight-kg 75.6',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a weigh-in",
+          command:
+            'lifeos delete fitness.weigh-ins "$weigh_in_id" --version "$version" --yes',
+        },
+      ],
+    },
+  ],
+};
+
 /* ------------------------------------------------------------------ */
 /* Resource table (mirrors coverage.md rows)                          */
 /* ------------------------------------------------------------------ */
@@ -1798,25 +2167,9 @@ const cropHistoryResource: CliResourceDescriptor = {
 export const cliResources: CliResourceDescriptor[] = [
   expensesResource,
   healthResource,
-  contentResource({
-    resource: "fitness",
-    contentType: "fitness_workout",
-    summary: "Private workout sessions and exercise history.",
-  }),
-  contentResource({
-    resource: "fitness.bca",
-    owner: "fitness",
-    contentType: "fitness_bca",
-    summary:
-      "Private body composition scans with segmental data, device readings, and custom metrics.",
-  }),
-  contentResource({
-    resource: "fitness.weigh-ins",
-    owner: "fitness",
-    contentType: "fitness_weigh_in",
-    summary:
-      "Private standalone weigh-ins. Scan weights appear in the shared weight history.",
-  }),
+  fitnessResource,
+  fitnessBcaResource,
+  fitnessWeighInsResource,
   ideasResource,
   readingResource,
   snippetsResource,

@@ -202,7 +202,7 @@ Habits supports `list`, `get`, `create`, `update`, and `delete` for habit record
 
 ### Fitness
 
-`fitness` (`fitness_workout`), `fitness.weigh-ins` (`fitness_weigh_in`), and `fitness.bca` (`fitness_bca`) expose private CRUD under the Fitness module. Use `lifeos describe RESOURCE create --format json` to discover the input schema. Each record uses a `YYYY-MM-DD` calendar date. BCA scans preserve reported values including segmental measurements, impedance by frequency, and custom metrics. The optional attachment accepts a base64 PDF, JPEG, PNG, or WebP up to 5 MiB. Send `attachment: null` to remove it. Updates merge top-level fields and replace any supplied arrays or nested objects. A scan's weight appears in the app's shared weight history. The standalone weigh-in resource lists records entered as weigh-ins.
+`fitness` (`fitness_workout`, list filters: `activity`, inclusive `from`/`to` `YYYY-MM-DD`, `search`), `fitness.weigh-ins` (`fitness_weigh_in`, list filters: inclusive `from`/`to` `YYYY-MM-DD`, `search`), and `fitness.bca` (`fitness_bca`, list filters: `device`, inclusive `from`/`to` `YYYY-MM-DD`, `search`) expose private CRUD under the Fitness module. Use `lifeos describe RESOURCE create --format json` to discover the input schema. Each record uses a `YYYY-MM-DD` calendar date. BCA scans preserve reported values including segmental measurements, impedance by frequency, and custom metrics. The optional attachment accepts a base64 PDF, JPEG, PNG, or WebP up to 5 MiB. Send `attachment: null` to remove it. Updates merge top-level fields and replace any supplied arrays or nested objects. A scan's weight appears in the app's shared weight history. The standalone weigh-in resource lists records entered as weigh-ins.
 
 ### Maintenance
 
