@@ -3,6 +3,7 @@ import {
   EXPENSE_SCHEDULE_TYPE,
   ExpensePostingBatchSchema,
   ExpenseScheduleSchema,
+  SchemaRegistry,
 } from "@/lib/schemas";
 import { ObjectId } from "mongodb";
 import {
@@ -159,6 +160,22 @@ export async function POST(req: NextRequest) {
           409,
         );
       blogSlugs.add(slug);
+    }
+
+    // Revalidate payloads for registered module types so a backup cannot
+    // repopulate the database with invalid or stale document shapes.
+    // Unregistered module types are tolerated for backward compatibility.
+    for (const [index, document] of (contentDocs ?? []).entries()) {
+      const moduleType = document.module_type;
+      if (typeof moduleType !== "string") continue;
+      const schema = SchemaRegistry[moduleType];
+      if (!schema) continue;
+      if (!schema.safeParse(document.payload).success) {
+        return ApiError(
+          `Backup contains an invalid ${moduleType} payload (document ${index}).`,
+          400,
+        );
+      }
     }
 
     const db = await getDb();

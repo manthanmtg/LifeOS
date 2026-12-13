@@ -110,3 +110,19 @@ access instead of falling through to the generic import failure path.
 
 The broader backup content revalidation finding above remains open because it
 requires a separate compatibility and migration test plan.
+
+## Resolution (2026-12-13)
+
+Resolved by `prompts/issue_resolver.md`:
+
+- `POST /api/import` now revalidates every imported `content` document payload
+  against `SchemaRegistry` when its `module_type` is registered. Invalid
+  payloads are rejected with a 400 (`Backup contains an invalid <module_type>
+payload (document <index>).`) before any database access.
+- Unregistered `module_type` values are still tolerated for backward
+  compatibility with legacy backups.
+- Tests: `src/app/api/import/__tests__/route.test.ts` (rejection before DB
+  access + valid-payload restore), plus the full `pnpm check` suite.
+- The remaining CSP/HSTS policy finding was moved to
+  `issues_to_look/2026-04-23_csp-hsts-policy.md` because it still requires a
+  deployment-aware decision.

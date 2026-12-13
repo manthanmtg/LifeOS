@@ -126,3 +126,66 @@ it("rejects duplicate Blog slugs before touching the database", async () => {
   expect(response.status).toBe(409);
   expect(getDb).not.toHaveBeenCalled();
 });
+
+it("rejects an invalid payload for a registered module type before touching the database", async () => {
+  vi.mocked(getDb).mockClear();
+  const insertMany = vi.fn();
+  vi.mocked(getDb).mockResolvedValue({
+    collection: () => ({ deleteMany: vi.fn(), insertMany }),
+  } as unknown as Awaited<ReturnType<typeof getDb>>);
+
+  const response = await POST(
+    new NextRequest("http://localhost/api/import", {
+      method: "POST",
+      body: JSON.stringify({
+        data: {
+          content: [
+            {
+              module_type: "expense",
+              payload: { description: "Coffee", currency: "USD" },
+            },
+          ],
+        },
+      }),
+    }),
+  );
+
+  expect(response.status).toBe(400);
+  await expect(response.json()).resolves.toMatchObject({
+    error: "Backup contains an invalid expense payload (document 0).",
+  });
+  expect(getDb).not.toHaveBeenCalled();
+  expect(insertMany).not.toHaveBeenCalled();
+});
+
+it("restores valid payloads for registered module types", async () => {
+  vi.mocked(getDb).mockClear();
+  const insertMany = vi.fn();
+  vi.mocked(getDb).mockResolvedValue({
+    collection: () => ({ deleteMany: vi.fn(), insertMany }),
+  } as unknown as Awaited<ReturnType<typeof getDb>>);
+
+  const response = await POST(
+    new NextRequest("http://localhost/api/import", {
+      method: "POST",
+      body: JSON.stringify({
+        data: {
+          content: [
+            {
+              module_type: "todo",
+              payload: {
+                title: "Water the plants",
+              },
+            },
+          ],
+        },
+      }),
+    }),
+  );
+
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toMatchObject({
+    data: { success: true, restored: { content: 1 } },
+  });
+  expect(insertMany).toHaveBeenCalledTimes(1);
+});
