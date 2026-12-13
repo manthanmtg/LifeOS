@@ -50,15 +50,38 @@ export default function EMITrackerWidget() {
   const [nowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    const dec = settings.roundingDecimals || 2;
+    const ac = new AbortController();
+    const dec = settings.roundingDecimals ?? 2;
     const cur = settings.defaultCurrency || "INR";
     fetch(
       `/api/widgets/summary?module_type=emi_loan&decimals=${dec}&currency=${cur}`,
+      { signal: ac.signal },
     )
-      .then((r) => r.json())
-      .then((d) => setSummary(d.data || null))
-      .catch(() => setHasError(true))
-      .finally(() => setLoading(false));
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Summary request failed: ${response.status}`);
+        }
+        return response.json();
+      })
+      .then((d) => {
+        if (ac.signal.aborted) return;
+        setSummary(d.data ?? null);
+        setHasError(false);
+      })
+      .catch((error: unknown) => {
+        if (
+          ac.signal.aborted ||
+          (error instanceof Error && error.name === "AbortError")
+        ) {
+          return;
+        }
+        setHasError(true);
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
+
+    return () => ac.abort();
   }, [settings.roundingDecimals, settings.defaultCurrency]);
 
   const primary = summary?.outstandingByCurrency?.[0];
@@ -67,12 +90,16 @@ export default function EMITrackerWidget() {
     : CURR_SYM[settings.defaultCurrency] || settings.defaultCurrency;
   const amount = primary ? primary.amount : 0;
 
-  const nearestDays = summary?.nearest
+  const rawNearestDays = summary?.nearest
     ? Math.ceil(
         (new Date(summary.nearest.due).getTime() - nowMs) /
           (1000 * 60 * 60 * 24),
       )
     : null;
+  const nearestDays =
+    rawNearestDays !== null && Number.isFinite(rawNearestDays)
+      ? rawNearestDays
+      : null;
 
   const daysLabel = (() => {
     if (nearestDays === null) return "";
@@ -89,49 +116,60 @@ export default function EMITrackerWidget() {
       loading={loading}
       href="/admin/emi-tracker"
     >
-      {loading ? null : hasError || !summary ? (
-        <WidgetHighlight
-          icon={AlertTriangle}
-          text="Unable to load loans summary"
-          subtext="Please refresh to retry"
-          variant="warning"
-        />
-      ) : (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-          className="space-y-3"
-        >
-          <WidgetStat
-            value={`${sym}${formatNumber(amount, settings.numberFormat)}`}
-            label="balance left"
-          />
-          {summary.nearest ? (
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: "easeOut" }}
+        className="space-y-3"
+      >
+        {hasError || !summary ? (
+          <>
+            <WidgetStat value="—" label="loans summary unavailable" />
             <WidgetHighlight
-              icon={
-                nearestDays !== null && nearestDays < 0 ? AlertTriangle : Clock
-              }
-              text={summary.nearest.title}
-              subtext={daysLabel}
-              variant={
-                nearestDays !== null && nearestDays < 0
-                  ? "danger"
-                  : nearestDays !== null && nearestDays <= 3
-                    ? "warning"
-                    : "default"
+              icon={AlertTriangle}
+              text="Unable to load loans summary"
+              subtext="Open EMI Tracker to retry"
+              variant="warning"
+            />
+          </>
+        ) : (
+          <>
+            <WidgetStat
+              value={`${sym}${formatNumber(amount, settings.numberFormat)}`}
+              label={
+                summary.activeCount > 0
+                  ? `balance left · ${summary.activeCount} active`
+                  : "balance left"
               }
             />
-          ) : (
-            <WidgetHighlight
-              icon={Landmark}
-              text="No active loans"
-              subtext="Add a loan or EMI to track"
-              variant="accent"
-            />
-          )}
-        </motion.div>
-      )}
+            {summary.nearest ? (
+              <WidgetHighlight
+                icon={
+                  nearestDays !== null && nearestDays < 0
+                    ? AlertTriangle
+                    : Clock
+                }
+                text={summary.nearest.title}
+                subtext={daysLabel}
+                variant={
+                  nearestDays !== null && nearestDays < 0
+                    ? "danger"
+                    : nearestDays !== null && nearestDays <= 3
+                      ? "warning"
+                      : "default"
+                }
+              />
+            ) : (
+              <WidgetHighlight
+                icon={Landmark}
+                text="No active loans"
+                subtext="Add a loan or EMI to track"
+                variant="accent"
+              />
+            )}
+          </>
+        )}
+      </motion.div>
     </WidgetCard>
   );
 }
