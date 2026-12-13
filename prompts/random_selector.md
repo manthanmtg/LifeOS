@@ -23,7 +23,7 @@ You are an autonomous improvement agent for the LifeOS project. Your job is to *
 ### Prompt Observability
 
 - Treat `prompts/prompts_metadata.json` as the source of truth for prompt eligibility and run counters.
-- Select only prompts whose metadata has `enabled: true` and `autonomousSafe: true`. Keep the rare `prompts_optimizer.md` branch at about 1 in 25 runs.
+- Select only prompts whose metadata has `enabled: true`, `autonomousSafe: true`, and `totalNoop < totalCompleted`. Keep the rare `prompts_optimizer.md` branch at about 1 in 25 runs.
 - Immediately after selecting a prompt, update that prompt's metadata entry: increment `totalSelected`, set `lastSelectedAt` to the current ISO timestamp, set `lastOutcome` to `selected`, and refresh the top-level `updatedAt`.
 - At the end of the run, after verification succeeds and before the final commit, update the same entry with exactly one terminal outcome: increment `totalCompleted` and set `lastOutcome: "completed"` for a verified change, increment `totalNoop` and set `lastOutcome: "noop"` when the run safely stops without a code change, or increment `totalFailed` and set `lastOutcome: "failed"` when execution or verification fails. Set `lastCompletedAt` for every terminal outcome.
 - Refresh the top-level `updatedAt` again when recording the terminal outcome so run history and global metadata timestamps stay in sync.
@@ -34,7 +34,7 @@ You are an autonomous improvement agent for the LifeOS project. Your job is to *
 - Read `prompts/README.md` first. Its run contract applies to every selected prompt.
 - Pick one **autonomous-safe prompt** using **weighted, anti-starvation selection** with a 3-run recency cooldown:
   - `prompts_optimizer.md` still runs rarely (~1 in 25 runs) because it maintains the prompt suite itself.
-  - Eligible prompts use `weight` from `prompts/prompts_metadata.json` (default `1.0`; lower-frequency or high-no-op prompts use lower weights such as `0.4`–`0.6` instead of being permanently excluded).
+  - Eligible prompts use `weight` from `prompts/prompts_metadata.json` (default `1.0`; lower-frequency prompts can use lower weights such as `0.4`–`0.6`).
   - Exclude the 3 most recently selected prompts (`lastSelectedAt` descending) when more than 3 candidates exist so no prompt runs back-to-back.
   - Score each remaining candidate by `weight / (totalSelected / weight + 10)` so new or under-selected prompts catch up smoothly without starving or spamming any single prompt:
 
@@ -44,7 +44,7 @@ node -e '
   const isOptimizer = Math.floor(Math.random() * 25) === 0;
   const metadata = JSON.parse(fs.readFileSync("prompts/prompts_metadata.json", "utf8"));
   const excluded = new Set((process.env.EXCLUDE_PROMPTS || "").split(",").map((s) => s.trim()).filter(Boolean));
-  const isEligible = (p) => Boolean(p && p.enabled && p.autonomousSafe && !excluded.has(p.file) && p.file !== "module_generator_prompt.md" && p.category !== "selector" && fs.existsSync(`prompts/${p.file}`));
+  const isEligible = (p) => Boolean(p && p.enabled && p.autonomousSafe && (p.totalNoop || 0) < (p.totalCompleted || 0) && !excluded.has(p.file) && p.file !== "module_generator_prompt.md" && p.category !== "selector" && fs.existsSync(`prompts/${p.file}`));
   if (isOptimizer) {
     const optimizer = Object.values(metadata.prompts).find((p) => p.file === "prompts_optimizer.md");
     if (isEligible(optimizer)) { console.log(`prompts/${optimizer.file}`); process.exit(0); }
