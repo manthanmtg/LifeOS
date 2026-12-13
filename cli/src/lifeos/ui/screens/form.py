@@ -20,7 +20,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Footer, Header, Input, Label, Static, TextArea
 
 from ...commands import (
-    RESOURCE_FLAG_MAP,
+    flag_map_for,
     parse_bool_flag,
     parse_decimal_amount,
     parse_nonneg_int,
@@ -104,9 +104,7 @@ class FormScreen(Screen):
         self.action = action
         self.mode = str(action.get("name", "run"))
         self.record = record
-        self.flag_map = (
-            RESOURCE_FLAG_MAP.get(resource) if self.mode in ("create", "update") else None
-        )
+        self.flag_map = flag_map_for(resource, self.mode)
         self.version = record.get("version") if record else None
         self._has_conflict = False
         self._original: dict[str, Any] = dict(record.get("payload", {})) if record else {}
@@ -182,7 +180,7 @@ class FormScreen(Screen):
         yield Footer()
 
     def on_mount(self) -> None:
-        if self.flag_map and self.mode == "update":
+        if self.flag_map and (self.mode == "update" or self.action.get("requiresConfirmation")):
             payload = self._payload()
             for _flag, (field, _kind) in self.flag_map.items():
                 if _kind == "markdown-file":

@@ -229,10 +229,19 @@ MAINTENANCE_FLAGS: dict[str, tuple[str, str]] = {
 
 CROP_HISTORY_FLAGS: dict[str, tuple[str, str]] = {
     "--crop-id": ("crop_id", "string"),
-    "--new-crop-id": ("new_crop_id", "string"),
-    "--name": ("name", "string"),
     "--schedule-period": ("schedule_period", "string"),
     "--notes": ("notes", "string"),
+}
+
+CROP_HISTORY_PERIOD_FLAGS: dict[str, tuple[str, str]] = {
+    "--crop-id": ("crop_id", "string"),
+    "--schedule-period": ("schedule_period", "string"),
+}
+
+CROP_HISTORY_RENAME_FLAGS: dict[str, tuple[str, str]] = {
+    "--crop-id": ("crop_id", "string"),
+    "--new-crop-id": ("new_crop_id", "string"),
+    "--name": ("name", "string"),
 }
 
 PORTFOLIO_FLAGS: dict[str, tuple[str, str]] = {
@@ -437,6 +446,19 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "warranty": WARRANTY_FLAGS,
 }
 
+RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
+    ("crop-history", "lock-period"): CROP_HISTORY_PERIOD_FLAGS,
+    ("crop-history", "unlock-period"): CROP_HISTORY_PERIOD_FLAGS,
+    ("crop-history", "rename-crop"): CROP_HISTORY_RENAME_FLAGS,
+}
+
+
+def flag_map_for(resource: str, action: str) -> dict[str, tuple[str, str]] | None:
+    """Return typed flags for (resource, action), or None for JSON-only actions."""
+    if action in ("create", "update"):
+        return RESOURCE_FLAG_MAP.get(resource)
+    return RUN_FLAG_MAP.get((resource, action))
+
 # Destructive grammar verbs.
 DESTRUCTIVE_VERBS = {"delete"}
 
@@ -566,14 +588,17 @@ def build_input(
         and (input_spec is not None or "--content" in flags)
     ):
         raise LocalError(2, "--content-file cannot be combined with --content or --input.")
-    flag_map = RESOURCE_FLAG_MAP.get(resource)
+    flag_map = flag_map_for(resource, action)
     if flag_map:
         unmapped = [flag for flag in flags if flag not in flag_map]
         if unmapped:
+            describe_target = (
+                resource if action in ("create", "update") else f"{resource} {action}"
+            )
             raise LocalError(
                 2,
                 f"Unknown option(s): {', '.join(unmapped)}. "
-                "Run `lifeos describe " + resource + "` for the typed flags.",
+                f"Run `lifeos describe {describe_target}` for the typed flags.",
             )
         typed = {}
         for flag, values in flags.items():
@@ -695,7 +720,7 @@ def missing_input_error(
         if isinstance(schema.get("properties"), dict):
             props = schema["properties"]
 
-    flag_map = RESOURCE_FLAG_MAP.get(resource) or {}
+    flag_map = flag_map_for(resource, verb) or {}
     field_to_flag = {field: flag for flag, (field, _kind) in flag_map.items()}
     repeatable = {field for _flag, (field, kind) in flag_map.items() if kind == "repeat-string"}
 
@@ -951,8 +976,11 @@ def cmd_describe(args, client) -> int:
             sys.stdout.write("    filters: " + ", ".join(f.get("name", "") for f in filters) + "\n")
         if action.get("inputSchema"):
             sys.stdout.write("    input: JSON object (see --input FILE)\n")
-        if action.get("verb") in ("create", "update") and entry.get("name") in RESOURCE_FLAG_MAP:
-            flag_names = ", ".join(RESOURCE_FLAG_MAP[entry["name"]].keys())
+        describe_flag_map = flag_map_for(
+            str(entry.get("name") or ""), str(action.get("name") or "")
+        )
+        if describe_flag_map:
+            flag_names = ", ".join(describe_flag_map.keys())
             sys.stdout.write(f"    flags: {flag_names}\n")
         for example in action.get("examples") or []:
             sys.stdout.write(f"    example: {example.get('command')}\n")
@@ -1118,7 +1146,8 @@ def cmd_run(args, client) -> int:
         raise LocalError(2, f"`{action}` requires --parent-id.")
 
     extra_flags = dict(getattr(args, "flags", {}) or {})
-    if extra_flags:
+    run_flag_map = flag_map_for(resource, action)
+    if extra_flags and run_flag_map is None:
         raise LocalError(
             2,
             f"Unknown option(s) for `run`: {', '.join(extra_flags)}. "
@@ -1130,7 +1159,10 @@ def cmd_run(args, client) -> int:
     ]
     filters = filters_from_args(declared, list(getattr(args, "filter", []) or []))
 
-    input_obj = load_input_object(getattr(args, "input", None))
+    if extra_flags:
+        input_obj = build_input(resource, action, extra_flags, getattr(args, "input", None))
+    else:
+        input_obj = load_input_object(getattr(args, "input", None))
     if (
         action_entry
         and action_entry.get("inputSchema")

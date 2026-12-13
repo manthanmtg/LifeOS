@@ -369,12 +369,12 @@ Named actions:
 
 ### Crop History
 
-`crop-history` (`crop_history`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--crop-id`, `--new-crop-id`, `--name`, `--schedule-period`, `--notes`) or `--input FILE|-` (use `--input` to supply `source_data` and `summary_data` maps):
+`crop-history` (`crop_history`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--crop-id`, `--schedule-period`, `--notes`) or `--input FILE|-` (use `--input` to supply `source_data` and `summary_data` maps):
 
 - `list` filters: `crop_id` (exact match), `schedule_period` (exact match), and `search` (case-insensitive substring across `crop_id`, `schedule_period`, and `notes`).
 
 The CLI shares period locks with the spreadsheet. Use the crop ID and exact
-displayed period. A locked period stays readable and rejects record writes.
+displayed period. A locked period stays readable and rejects record writes. `lock-period` and `unlock-period` accept `--input FILE|-` or typed flags (`--crop-id`, `--schedule-period`):
 
 ```sh
 lifeos run crop-history period-lock-status --filter crop_id cotton --filter schedule_period 2025-26 --format json

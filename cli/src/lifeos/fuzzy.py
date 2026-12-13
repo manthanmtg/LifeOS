@@ -446,12 +446,32 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("filter crop history", "records for crop"),
     ),
     FuzzyCommand(
+        "lifeos get crop-history <ID>",
+        ("inspect crop record", "show crop period", "crop details"),
+    ),
+    FuzzyCommand(
         'lifeos create crop-history --crop-id <CROP_ID> --schedule-period "<TEXT>"',
         ("new crop record", "add harvest period", "log crop cycle"),
     ),
     FuzzyCommand(
         'lifeos update crop-history <ID> --version <VERSION> --notes "<TEXT>"',
         ("edit crop record", "update crop notes"),
+    ),
+    FuzzyCommand(
+        "lifeos delete crop-history <ID> --version <VERSION> --yes",
+        ("delete crop record", "remove crop period"),
+    ),
+    FuzzyCommand(
+        "lifeos run crop-history period-lock-status --filter crop_id <CROP_ID> --filter schedule_period <PERIOD>",
+        ("crop period lock status", "check period lock", "is crop period locked"),
+    ),
+    FuzzyCommand(
+        "lifeos run crop-history lock-period --crop-id <CROP_ID> --schedule-period <PERIOD> --yes",
+        ("lock crop period", "freeze harvest period"),
+    ),
+    FuzzyCommand(
+        "lifeos run crop-history unlock-period --crop-id <CROP_ID> --schedule-period <PERIOD> --yes",
+        ("unlock crop period", "unfreeze harvest period"),
     ),
     FuzzyCommand(
         'lifeos run crop-history rename-crop --crop-id <CROP_ID> --new-crop-id <NEW_CROP_ID> --name "<TEXT>" --yes',
