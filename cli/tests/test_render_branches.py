@@ -113,6 +113,28 @@ def test_wants_rich_tolerates_streams_without_isatty() -> None:
     assert render.wants_rich(Weird()) is False
 
 
+def test_rich_table_humanizes_vehicle_expiry_and_service_due_dates() -> None:
+    from lifeos.ui.screens.human import is_dateish_key
+
+    # Shared predicate covers vehicle expiry / service-due keys.
+    for key in ("insurance_expiry", "pollution_certificate_expiry", "next_service_due"):
+        assert is_dateish_key(key) is True
+        assert is_dateish_key(f"payload.{key}") is True
+    assert is_dateish_key("odometer_reading") is False
+    assert is_dateish_key("name") is False
+
+    stream = tty_stream()
+    render.rich_table(
+        [["2026-12-15T00:00:00.000Z", "2026-12-20T00:00:00.000Z", "45320"]],
+        ["payload.insurance_expiry", "payload.next_service_due", "payload.odometer_reading"],
+        stream=stream,
+    )
+    text = stream.getvalue()
+    assert "15 Dec 2026" in text
+    assert "20 Dec 2026" in text
+    assert "2026-12-15T00:00:00.000Z" not in text
+
+
 def test_spinner_on_tty_writes_something_to_stderr(monkeypatch) -> None:
     import sys
 

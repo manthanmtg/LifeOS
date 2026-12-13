@@ -511,6 +511,13 @@ def test_human_helpers_cover_labels_dates_and_payload_previews() -> None:
     assert human_value("is_public", False) == "No"
     assert human_value("created_at", "2026-12-05T19:35:15.463Z") == "5 Dec 2026, 19:35"
     assert human_value("notes", "plain text") == "plain text"
+    # Vehicle expiry / service-due fields humanize instead of dumping raw ISO.
+    assert human_value("payload.insurance_expiry", "2026-12-15T00:00:00.000Z") == "15 Dec 2026"
+    assert (
+        human_value("payload.pollution_certificate_expiry", "2027-01-10T00:00:00.000Z")
+        == "10 Jan 2027"
+    )
+    assert human_value("payload.next_service_due", "2026-12-20T00:00:00.000Z") == "20 Dec 2026"
     # Title-first preview; scalar pairs as fallback; never raw JSON.
     assert payload_preview({"title": "Ideas", "priority": 2}) == "Ideas"
     assert payload_preview({"status": "active", "priority": 2}) in (
