@@ -1,7 +1,16 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Plus, BookOpen, Settings, Sparkles, RefreshCw } from "lucide-react";
+import {
+  Plus,
+  BookOpen,
+  Settings,
+  Sparkles,
+  RefreshCw,
+  ChartColumn,
+  X,
+} from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import {
@@ -30,6 +39,7 @@ export default function ReadingAdminView() {
   } = useModuleSettings<ReadingSettings>("readingSettings", READING_DEFAULTS);
 
   const [showSettings, setShowSettings] = useState(false);
+  const [showInsights, setShowInsights] = useState(false);
   const [items, setItems] = useState<ReadingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -187,6 +197,16 @@ export default function ReadingAdminView() {
       });
   }, [items, statusFilter, typeFilter, searchQuery, tagFilter]);
 
+  const stats = useMemo(() => {
+    const total = items.length;
+    const unread = items.filter((item) => !item.payload.is_read).length;
+    const highPriorityUnread = items.filter(
+      (item) => !item.payload.is_read && item.payload.priority === "high",
+    ).length;
+    const read = items.filter((item) => item.payload.is_read).length;
+    return { total, unread, highPriorityUnread, read };
+  }, [items]);
+
   if (loading && items.length === 0) {
     return <AdminModuleSkeleton />;
   }
@@ -210,86 +230,97 @@ export default function ReadingAdminView() {
   };
 
   return (
-    <div className="animate-fade-in-up space-y-6">
-      <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900 p-6">
-        <div className="absolute -top-16 right-0 h-44 w-44 rounded-full bg-accent/20 blur-3xl" />
-        <div className="absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-accent/10 blur-3xl" />
+    <div className="animate-fade-in-up space-y-4 sm:space-y-5">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-zinc-800 bg-zinc-900 p-3.5 sm:p-5">
+        <div className="pointer-events-none absolute -top-16 right-0 h-44 w-44 rounded-full bg-accent/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-accent/10 blur-3xl" />
 
-        <div className="relative space-y-4">
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight text-zinc-50">
-                Reading Queue
-              </h1>
-              <p className="text-zinc-400 mt-1">
-                Capture links, prioritize what matters, and maintain a clean
-                learning backlog.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 md:pt-1">
-              <button
-                onClick={() => setShowSettings((prev) => !prev)}
-                className={cn(
-                  "px-3 py-2.5 rounded-xl text-sm transition-all",
-                  showSettings
-                    ? "bg-accent/15 text-accent ring-1 ring-accent/30"
-                    : "bg-zinc-800 text-zinc-400 hover:text-zinc-300 hover:bg-zinc-700",
-                )}
-                title="Settings"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-              <button
-                onClick={readNext}
-                className="flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium px-4 py-2.5 rounded-xl text-sm transition-colors border border-zinc-700"
-                title="Open a random unread item"
-              >
-                <Sparkles className="w-4 h-4 text-accent" /> Read Next
-              </button>
-              <button
-                onClick={() => {
-                  setEditingItem(null);
-                  setShowForm(true);
-                }}
-                className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2.5 rounded-xl text-sm transition-all shadow-lg shadow-accent/20"
-              >
-                <Plus className="w-4 h-4" /> Add Item
-              </button>
-            </div>
+        <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-50">
+              Reading Queue
+            </h1>
+            <p className="text-zinc-400 mt-0.5 text-xs sm:text-sm truncate">
+              {stats.total} {stats.total === 1 ? "item" : "items"} ·{" "}
+              {stats.unread} unread
+              {stats.highPriorityUnread > 0
+                ? ` · ${stats.highPriorityUnread} high priority`
+                : ""}{" "}
+              · {stats.read} read
+            </p>
           </div>
-
-          {loadError ? (
-            <div
-              role="alert"
-              aria-labelledby="reading-load-error-message"
-              className="flex flex-col gap-3 rounded-2xl border border-danger/30 bg-danger-muted/20 p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between"
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowInsights(true)}
+              aria-label="Insights"
+              title="Reading insights"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3 py-2 text-xs sm:text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 transition-colors shrink-0"
             >
-              <span id="reading-load-error-message">{loadError}</span>
-              <button
-                type="button"
-                onClick={() => void fetchItems(true)}
-                disabled={loading}
-                aria-label={
-                  loading
-                    ? "Retrying reading queue"
-                    : "Retry loading reading queue"
-                }
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger/30 px-3 py-2 text-xs font-semibold transition-colors hover:bg-danger/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <RefreshCw
-                  aria-hidden="true"
-                  className={cn("h-4 w-4", loading && "animate-spin")}
-                />
-                {loading ? "Retrying…" : "Retry"}
-              </button>
-            </div>
-          ) : null}
-
-          {loadError && items.length === 0 ? null : (
-            <ReadingMetrics items={items} loading={loading} />
-          )}
+              <ChartColumn className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Insights</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSettings((prev) => !prev)}
+              aria-label="Reading settings"
+              aria-expanded={showSettings}
+              title="Settings"
+              className={cn(
+                "inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl text-sm transition-all shrink-0",
+                showSettings
+                  ? "bg-accent/15 text-accent ring-1 ring-accent/30"
+                  : "bg-zinc-800 text-zinc-400 hover:text-zinc-300 hover:bg-zinc-700",
+              )}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={readNext}
+              className="flex items-center justify-center flex-1 min-w-[110px] sm:flex-none gap-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium px-3.5 py-2 min-h-[44px] rounded-xl text-sm transition-colors border border-zinc-700 whitespace-nowrap"
+              title="Open a random unread item"
+            >
+              <Sparkles className="w-4 h-4 text-accent shrink-0" /> Read Next
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingItem(null);
+                setShowForm(true);
+              }}
+              className="flex items-center justify-center flex-1 min-w-[110px] sm:flex-none gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2 min-h-[44px] rounded-xl text-sm transition-all shadow-lg shadow-accent/20 whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4 shrink-0" /> Add Item
+            </button>
+          </div>
         </div>
       </div>
+
+      {loadError ? (
+        <div
+          role="alert"
+          aria-labelledby="reading-load-error-message"
+          className="flex flex-col gap-3 rounded-2xl border border-danger/30 bg-danger-muted/20 p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span id="reading-load-error-message">{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void fetchItems(true)}
+            disabled={loading}
+            aria-label={
+              loading ? "Retrying reading queue" : "Retry loading reading queue"
+            }
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger/30 px-3 py-2 text-xs font-semibold transition-colors hover:bg-danger/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className={cn("h-4 w-4", loading && "animate-spin")}
+            />
+            {loading ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      ) : null}
 
       <AnimatePresence>
         {showSettings && (
@@ -347,6 +378,8 @@ export default function ReadingAdminView() {
           setTagFilter={setTagFilter}
           allTypes={allTypes}
           allUniqueTags={allUniqueTags}
+          totalVisible={filtered.length}
+          totalItems={items.length}
         />
       )}
 
@@ -355,7 +388,7 @@ export default function ReadingAdminView() {
           <div className="absolute inset-0 bg-zinc-950/20 backdrop-blur-[2px] z-10 flex items-center justify-center rounded-2xl">
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-2xl flex items-center gap-3">
               <Sparkles className="w-5 h-5 text-accent animate-spin" />
-              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest text-zinc-200">
+              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest">
                 Refining Queue
               </span>
             </div>
@@ -395,6 +428,45 @@ export default function ReadingAdminView() {
           </div>
         )}
       </div>
+
+      <Dialog
+        isOpen={showInsights}
+        onClose={() => setShowInsights(false)}
+        aria-labelledby="reading-insights-title"
+        containerClassName="items-end p-0 md:items-center md:justify-center md:p-4"
+        backdropClassName="bg-zinc-950/80 backdrop-blur-md"
+        className="w-full max-h-[85vh] overflow-y-auto rounded-b-none rounded-t-3xl border-zinc-800/60 bg-zinc-950/95 backdrop-blur-2xl md:max-w-3xl md:rounded-3xl"
+      >
+        <div className="flex items-center justify-between border-b border-zinc-800/60 px-5 py-4 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+              <ChartColumn className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="reading-insights-title"
+                className="text-lg font-bold tracking-tight text-zinc-100"
+              >
+                Reading Insights
+              </h2>
+              <p className="text-xs text-zinc-500 truncate">
+                Queue totals, unread backlog, high-priority items, and read rate
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowInsights(false)}
+            aria-label="Close insights"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100 transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="p-4 sm:p-6">
+          <ReadingMetrics items={items} loading={loading} />
+        </div>
+      </Dialog>
     </div>
   );
 }
