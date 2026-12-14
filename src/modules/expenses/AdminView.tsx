@@ -104,8 +104,11 @@ export default function ExpensesAdminView() {
     "expenseSettings",
     DEFAULT_EXPENSE_SETTINGS,
   );
-  // Normalize legacy settings shapes transparently on every render.
-  const settings = normalizeExpenseSettings(rawSettings);
+  // Normalize legacy settings shapes transparently when raw settings change.
+  const settings = useMemo(
+    () => normalizeExpenseSettings(rawSettings),
+    [rawSettings],
+  );
 
   const data = useExpenseData();
   const { refetch } = data;
@@ -123,6 +126,14 @@ export default function ExpensesAdminView() {
   const visibleData = useMemo(
     () => ({ ...data, expenses: visibleExpenses }),
     [data, visibleExpenses],
+  );
+  const analyticsExpenses = useMemo(
+    () =>
+      visibleExpenses.filter(
+        ({ payload }) =>
+          (payload.currency || "USD") === settings.defaultCurrency,
+      ),
+    [visibleExpenses, settings.defaultCurrency],
   );
 
   useEffect(() => {
@@ -352,10 +363,7 @@ export default function ExpensesAdminView() {
               )}
               {activeTab === "analytics" && (
                 <AnalyticsTab
-                  expenses={visibleExpenses.filter(
-                    ({ payload }) =>
-                      (payload.currency || "USD") === settings.defaultCurrency,
-                  )}
+                  expenses={analyticsExpenses}
                   loading={data.loading}
                   settings={settings}
                 />

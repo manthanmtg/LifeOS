@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Expense } from "../components/types";
 
 export interface CreateExpenseInput {
@@ -170,13 +170,24 @@ export function useExpenseData(): UseExpenseDataResult {
     [refetch],
   );
 
-  return {
-    expenses,
-    loading,
-    error,
-    refetch,
-    createExpense,
-    updateExpense,
-    deleteExpense,
-  };
+  return useMemo(
+    () => ({
+      expenses,
+      loading,
+      error,
+      refetch,
+      createExpense,
+      updateExpense,
+      deleteExpense,
+    }),
+    [
+      expenses,
+      loading,
+      error,
+      refetch,
+      createExpense,
+      updateExpense,
+      deleteExpense,
+    ],
+  );
 }
