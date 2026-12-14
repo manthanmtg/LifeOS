@@ -49,12 +49,12 @@ export default function BookshelfFilters({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.15, duration: 0.3 }}
-      className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-3"
+      transition={{ duration: 0.2 }}
+      className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 sm:p-4 space-y-2.5 sm:space-y-3"
     >
       <div className="flex flex-wrap items-center gap-2">
         {/* Search */}
-        <div className="relative flex-1 min-w-[220px]">
+        <div className="relative w-full sm:w-auto sm:flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
           <input
             type="text"
@@ -66,53 +66,57 @@ export default function BookshelfFilters({
           />
         </div>
 
-        {/* Sort controls */}
-        <div className="flex items-center gap-1.5">
-          <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-500" />
-          <select
-            value={sortField}
-            onChange={(e) => onSortFieldChange(e.target.value as SortField)}
-            aria-label="Sort field"
-            className="bg-zinc-950/70 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-zinc-300 focus:outline-none focus:ring-2 focus:ring-accent/35"
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <button
-            onClick={() =>
-              onSortDirectionChange(sortDirection === "asc" ? "desc" : "asc")
-            }
-            aria-label={`Sort ${sortDirection === "asc" ? "descending" : "ascending"}`}
-            className={cn(
-              "p-2 rounded-lg border border-zinc-800 bg-zinc-950/70 text-zinc-400 hover:text-zinc-200 transition-colors",
-              sortDirection === "desc" && "rotate-180",
-            )}
-          >
-            <ArrowUpDown className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        {/* Sort controls & count */}
+        <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+            <select
+              value={sortField}
+              onChange={(e) => onSortFieldChange(e.target.value as SortField)}
+              aria-label="Sort field"
+              className="min-w-0 bg-zinc-950/70 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-zinc-300 focus:outline-none focus:ring-2 focus:ring-accent/35"
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() =>
+                onSortDirectionChange(sortDirection === "asc" ? "desc" : "asc")
+              }
+              aria-label={`Sort ${sortDirection === "asc" ? "descending" : "ascending"}`}
+              className={cn(
+                "p-2 rounded-lg border border-zinc-800 bg-zinc-950/70 text-zinc-400 hover:text-zinc-200 transition-colors shrink-0",
+                sortDirection === "desc" && "rotate-180",
+              )}
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-        {/* Count */}
-        <p className="text-xs text-zinc-500 ml-auto tabular-nums">
-          {totalVisible}
-          {totalVisible !== totalBooks && ` / ${totalBooks}`}
-        </p>
+          {/* Count */}
+          <p className="text-xs text-zinc-500 tabular-nums shrink-0 sm:ml-2">
+            {totalVisible}
+            {totalVisible !== totalBooks && ` / ${totalBooks}`}
+          </p>
+        </div>
       </div>
 
       {/* Status filter chips */}
       <div
-        className="flex items-center gap-2 flex-wrap"
+        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap"
         role="group"
         aria-label="Filter books by status"
       >
         <button
+          type="button"
           onClick={() => onStatusFilterChange("all")}
           aria-pressed={statusFilter === "all"}
           className={cn(
-            "px-3 py-1.5 rounded-lg text-xs border transition-all duration-200",
+            "px-3 py-1.5 rounded-lg text-xs border transition-all duration-200 shrink-0 whitespace-nowrap",
             statusFilter === "all"
               ? "bg-accent/15 border-accent/35 text-accent"
               : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300 hover:border-zinc-700",
@@ -123,10 +127,11 @@ export default function BookshelfFilters({
         {STATUSES.map((item: BookStatus) => (
           <button
             key={item}
+            type="button"
             onClick={() => onStatusFilterChange(item)}
             aria-pressed={statusFilter === item}
             className={cn(
-              "px-3 py-1.5 rounded-lg text-xs border transition-all duration-200",
+              "px-3 py-1.5 rounded-lg text-xs border transition-all duration-200 shrink-0 whitespace-nowrap",
               statusFilter === item
                 ? STATUS_STYLES[item]
                 : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300 hover:border-zinc-700",

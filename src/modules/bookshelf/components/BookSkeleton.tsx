@@ -11,7 +11,7 @@ export default function BookSkeleton() {
           className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 animate-pulse space-y-4"
         >
           <div className="flex gap-4">
-            <SkeletonBlock className="h-24 w-16 rounded-lg shrink-0" />
+            <SkeletonBlock className="w-[22%] min-w-14 max-w-[5.5rem] aspect-[2/3] rounded-lg shrink-0" />
             <div className="flex-1 space-y-2">
               <SkeletonBlock className="h-4 w-3/4" />
               <SkeletonBlock className="h-3 w-1/2" />

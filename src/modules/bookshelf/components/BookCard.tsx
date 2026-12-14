@@ -137,7 +137,7 @@ function BookCard({
       animate="visible"
       exit="exit"
       layout
-      className="bg-zinc-900/50 backdrop-blur-md border border-zinc-800/50 rounded-2xl p-4 flex flex-col gap-3 hover:border-zinc-700/80 hover:shadow-xl hover:shadow-black/20 transition-all group relative overflow-hidden"
+      className="min-w-0 bg-zinc-900/50 backdrop-blur-md border border-zinc-800/50 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3 hover:border-zinc-700/80 hover:shadow-xl hover:shadow-black/20 transition-all group relative overflow-hidden"
     >
       {/* Background Decoration */}
       <div
@@ -163,9 +163,9 @@ function BookCard({
         )}
       />
 
-      <div className="flex items-start gap-3 relative z-10">
+      <div className="flex items-start gap-3 relative z-10 min-w-0">
         {/* Cover */}
-        <div className="w-14 h-20 rounded-lg bg-zinc-800 border border-zinc-700 overflow-hidden shrink-0 flex items-center justify-center shadow-md group-hover:shadow-lg transition-shadow">
+        <div className="w-[22%] min-w-14 max-w-[5.5rem] aspect-[2/3] rounded-lg bg-zinc-800 border border-zinc-700 overflow-hidden shrink-0 flex items-center justify-center shadow-md group-hover:shadow-lg transition-shadow">
           {payload.cover_url ? (
             <div className="relative w-full h-full">
               <Image
@@ -183,7 +183,7 @@ function BookCard({
 
         {/* Info */}
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-zinc-50 line-clamp-2 leading-snug">
+          <p className="text-sm font-semibold text-zinc-50 line-clamp-2 leading-snug break-words">
             {payload.title}
           </p>
           <p className="text-xs text-zinc-500 mt-0.5 truncate">
@@ -205,9 +205,10 @@ function BookCard({
 
         {/* Actions */}
         {(onEdit || onDelete) && (
-          <div className="flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+          <div className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1 shrink-0 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
             {onEdit && (
               <button
+                type="button"
                 onClick={() => onEdit(book)}
                 disabled={isDeleting}
                 aria-label="Edit book"
@@ -219,6 +220,7 @@ function BookCard({
             )}
             {onDelete && (
               <button
+                type="button"
                 onClick={() => onDelete(book._id)}
                 disabled={isDeleting}
                 aria-label="Delete book"
