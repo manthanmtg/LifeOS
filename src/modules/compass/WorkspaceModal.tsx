@@ -249,6 +249,10 @@ export default function WorkspaceModal({ task, onClose, onUpdate }: Props) {
       setLinkError("Enter a valid URL.");
       return;
     }
+    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+      setLinkError("URL must start with http:// or https://.");
+      return;
+    }
 
     updateField("links", [
       ...payload.links,

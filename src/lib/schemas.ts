@@ -42,6 +42,39 @@ const MimeTypeSchema = z
     "Must be a valid MIME type",
   );
 
+const IMAGE_MIME_TYPE_REGEX = /^image\/[a-z0-9.+-]+$/i;
+
+const ImageMimeTypeSchema = MimeTypeSchema.refine(
+  (value) => IMAGE_MIME_TYPE_REGEX.test(value),
+  "Only image files are allowed",
+);
+
+const ProfilePicSchema = z.object({
+  data: z
+    .string()
+    .trim()
+    .min(1, "Profile picture data is required")
+    .max(6_990_508, "Profile picture exceeds the 5 MB limit"),
+  content_type: ImageMimeTypeSchema,
+});
+
+const HttpUrlSchema = z
+  .string()
+  .trim()
+  .url("Must be a valid URL")
+  .max(500, "URL is too long")
+  .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS");
+
+const HttpOrMailtoUrlSchema = z
+  .string()
+  .trim()
+  .url("Must be a valid URL")
+  .max(500, "URL is too long")
+  .refine(
+    (url) => /^(https?:\/\/|mailto:)/i.test(url),
+    "Must use HTTP, HTTPS, or mailto",
+  );
+
 const AppThemeSchema = z.enum([
   "one-dark",
   "dracula",
@@ -134,7 +167,7 @@ const SocialLinkSchema = z.object({
     .trim()
     .min(1, "Platform name is required (e.g., GitHub, LinkedIn)")
     .max(50),
-  url: z.string().trim().url("Must be a valid URL").max(500, "URL is too long"),
+  url: HttpOrMailtoUrlSchema,
 });
 
 export const PortfolioProfileSchema = z.object({
@@ -157,7 +190,7 @@ export const PortfolioProfileSchema = z.object({
     .min(1)
     .max(1000, "Bio is getting too long! Keep it under 1000 characters."),
   skills: z.array(z.string().trim().min(1).max(50)).max(100),
-  social_links: z.array(SocialLinkSchema),
+  social_links: z.array(SocialLinkSchema).max(50),
   available_for_hire: z.boolean().default(false),
 });
 
@@ -701,13 +734,10 @@ export const CompassTaskSchema = z.object({
     .array(
       z.object({
         label: z.string().trim().min(1).max(100),
-        url: z
-          .string()
-          .trim()
-          .url("Must be a valid URL")
-          .max(500, "URL is too long"),
+        url: HttpUrlSchema,
       }),
     )
+    .max(50)
     .default([]),
 });
 
@@ -969,23 +999,11 @@ export const PersonSchema = z.object({
     .max(2048, "Avatar URL is too long")
     .optional()
     .or(z.literal("")),
-  profile_pic: z
-    .object({
-      data: z.string().trim().min(1, "Profile picture data is required"),
-      content_type: MimeTypeSchema,
-    })
-    .optional(),
+  profile_pic: ProfilePicSchema.optional(),
   interests: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
   tags: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
   notes: z.string().trim().max(5000).optional(),
-  social_links: z
-    .array(
-      z.object({
-        platform: z.string().trim().min(1).max(50),
-        url: z.string().trim().url().max(500, "URL is too long"),
-      }),
-    )
-    .default([]),
+  social_links: z.array(SocialLinkSchema).max(50).default([]),
   notifications: PersonNotificationPreferencesSchema.optional(),
   interactions: z
     .array(
@@ -1223,16 +1241,10 @@ export const WhiteboardNoteSchema = z.object({
 });
 
 // --- 20. HEALTH PROFILES ---
-const BillAttachmentContentTypeSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(100)
-  .refine(
-    (value) =>
-      value === "application/pdf" || /^image\/[a-z0-9.+-]+$/i.test(value),
-    "Only image files and PDFs are allowed",
-  );
+const BillAttachmentContentTypeSchema = MimeTypeSchema.refine(
+  (value) => value === "application/pdf" || IMAGE_MIME_TYPE_REGEX.test(value),
+  "Only image files and PDFs are allowed",
+);
 
 const GenericAttachmentSchema = z.object({
   id: z.string().trim().min(1).max(100),
@@ -1277,12 +1289,7 @@ export const HealthProfileSchema = z.object({
     .url("Must be a valid URL")
     .max(2048, "Avatar URL is too long")
     .optional(),
-  profile_pic: z
-    .object({
-      data: z.string().trim().min(1, "Profile picture data is required"),
-      content_type: MimeTypeSchema,
-    })
-    .optional(),
+  profile_pic: ProfilePicSchema.optional(),
   emergency_contact: z.string().trim().max(200).optional(),
   insurance_info: z.string().trim().max(500).optional(),
   allergies: z.array(z.string().trim().min(1).max(100)).max(50).default([]),

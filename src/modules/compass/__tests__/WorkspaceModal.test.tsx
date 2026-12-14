@@ -165,4 +165,21 @@ describe("WorkspaceModal", () => {
     expect(screen.getByText("Enter a valid URL.")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("https://...")).toHaveValue("not a url");
   });
+
+  it("rejects non-HTTP(S) link URLs before updating the task", () => {
+    const onUpdate = vi.fn();
+    render(
+      <WorkspaceModal task={task} onClose={vi.fn()} onUpdate={onUpdate} />,
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("https://..."), {
+      target: { value: "javascript:alert(1)" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add link" }));
+
+    expect(
+      screen.getByText("URL must start with http:// or https://."),
+    ).toBeInTheDocument();
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
 });
