@@ -53,7 +53,7 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "updated_at": "Updated",
     "created_at": "Created",
     "published_at": "Published",
-    "completed_at": "Completed",
+    "completed_at": "Completed at",
     "started_at": "Started",
     "finished_at": "Finished",
     "purchased_at": "Purchased",
@@ -407,6 +407,13 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         style = DOMAIN_STATUS_STYLE.get(status.strip().lower(), "cyan")
         hero.append("   ")
         hero.append(f" {human_enum(status)} ", style=style)
+    elif isinstance(source.get("completed"), bool):
+        done = source["completed"]
+        hero.append("   ")
+        hero.append(
+            " Completed " if done else " Open ",
+            style=DOMAIN_STATUS_STYLE["completed"] if done else "bold yellow",
+        )
 
     if source.get("archived") is True:
         hero.append("  ·  Archived", style="yellow")
@@ -514,6 +521,14 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         source.get("skeletal_muscle_mass_kg"), bool
     ):
         meta_parts.append(f"{float(source['skeletal_muscle_mass_kg']):g} kg SMM")
+    if isinstance(source.get("due_date"), str) and source["due_date"].strip():
+        meta_parts.append(f"Due {human_date(source['due_date'])}")
+    if (
+        source.get("completed") is True
+        and isinstance(source.get("completed_at"), str)
+        and source["completed_at"].strip()
+    ):
+        meta_parts.append(f"Completed {human_date(source['completed_at'])}")
     updated = record.get("updated_at") or record.get("created_at")
     if updated:
         meta_parts.append(f"Updated {human_date(updated)}")
