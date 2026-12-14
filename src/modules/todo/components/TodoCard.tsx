@@ -66,6 +66,35 @@ export default function TodoCard({
     [completed_at],
   );
 
+  const renderActionButtons = (containerClassName: string) => (
+    <div className={containerClassName}>
+      <motion.button
+        whileHover={{
+          scale: 1.1,
+          backgroundColor: "rgba(var(--accent-rgb), 0.1)",
+        }}
+        whileTap={{ scale: 0.9 }}
+        onClick={() => onEdit(todo)}
+        aria-label={`Edit ${title}`}
+        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl p-2 text-zinc-400 opacity-100 transition-all hover:text-accent focus:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/40 outline-none sm:min-h-0 sm:min-w-0 sm:text-zinc-500 sm:opacity-0 sm:group-hover:opacity-100"
+      >
+        <Edit3 className="w-4 h-4" />
+      </motion.button>
+      <motion.button
+        whileHover={{
+          scale: 1.1,
+          backgroundColor: "rgba(var(--danger-rgb), 0.1)",
+        }}
+        whileTap={{ scale: 0.9 }}
+        onClick={() => onDelete(todo._id)}
+        aria-label={`Delete ${title}`}
+        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl p-2 text-zinc-400 opacity-100 transition-all hover:text-danger focus:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-danger/40 outline-none sm:min-h-0 sm:min-w-0 sm:text-zinc-500 sm:opacity-0 sm:group-hover:opacity-100"
+      >
+        <Trash2 className="w-4 h-4" />
+      </motion.button>
+    </div>
+  );
+
   if (viewMode === "grid") {
     return (
       <motion.div
@@ -95,32 +124,7 @@ export default function TodoCard({
             {completed && <Check className="w-4 h-4 stroke-[3]" />}
           </motion.button>
 
-          <div className="flex items-center gap-1.5">
-            <motion.button
-              whileHover={{
-                scale: 1.1,
-                backgroundColor: "rgba(var(--accent-rgb), 0.1)",
-              }}
-              whileTap={{ scale: 0.9 }}
-              onClick={() => onEdit(todo)}
-              aria-label={`Edit ${title}`}
-              className="p-2 rounded-xl text-zinc-500 hover:text-accent opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/40 outline-none transition-all"
-            >
-              <Edit3 className="w-4 h-4" />
-            </motion.button>
-            <motion.button
-              whileHover={{
-                scale: 1.1,
-                backgroundColor: "rgba(var(--danger-rgb), 0.1)",
-              }}
-              whileTap={{ scale: 0.9 }}
-              onClick={() => onDelete(todo._id)}
-              aria-label={`Delete ${title}`}
-              className="p-2 rounded-xl text-zinc-500 hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:ring-2 focus-visible:ring-danger/40 outline-none transition-all"
-            >
-              <Trash2 className="w-4 h-4" />
-            </motion.button>
-          </div>
+          {renderActionButtons("flex items-center gap-1 sm:gap-1.5")}
         </div>
 
         <h3
@@ -221,32 +225,7 @@ export default function TodoCard({
         </div>
       </div>
 
-      <div className="flex items-center gap-1 shrink-0">
-        <motion.button
-          whileHover={{
-            scale: 1.1,
-            backgroundColor: "rgba(var(--accent-rgb), 0.1)",
-          }}
-          whileTap={{ scale: 0.9 }}
-          onClick={() => onEdit(todo)}
-          aria-label={`Edit ${title}`}
-          className="p-2 rounded-xl text-zinc-600 hover:text-accent opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/40 outline-none transition-all"
-        >
-          <Edit3 className="w-4 h-4" />
-        </motion.button>
-        <motion.button
-          whileHover={{
-            scale: 1.1,
-            backgroundColor: "rgba(var(--danger-rgb), 0.1)",
-          }}
-          whileTap={{ scale: 0.9 }}
-          onClick={() => onDelete(todo._id)}
-          aria-label={`Delete ${title}`}
-          className="p-2 rounded-xl text-zinc-600 hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:ring-2 focus-visible:ring-danger/40 outline-none transition-all"
-        >
-          <Trash2 className="w-4 h-4" />
-        </motion.button>
-      </div>
+      {renderActionButtons("flex items-center gap-1 shrink-0")}
     </motion.div>
   );
 }
