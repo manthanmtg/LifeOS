@@ -103,7 +103,7 @@ export function toPeriod(
   return { year: periodYear, month: periodMonth };
 }
 
-export function samePeriod(a: Period, b: Period): boolean {
+function samePeriod(a: Period, b: Period): boolean {
   return a.year === b.year && a.month === b.month;
 }
 
