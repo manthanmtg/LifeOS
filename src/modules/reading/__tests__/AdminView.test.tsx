@@ -149,4 +149,106 @@ describe("ReadingListAdminView", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(readingItem.payload.title)).toBeInTheDocument();
   });
+
+  it("leads with search, unread status, Read Next, and saved links while moving metrics into Insights", async () => {
+    global.fetch = vi.fn().mockImplementation((url) => {
+      if (url === "/api/system") {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: {} }),
+        });
+      }
+      if (url === "/api/content?module_type=reading_item") {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: [readingItem] }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    });
+
+    render(<ReadingListAdminView />);
+
+    const titleEl = await screen.findByText(readingItem.payload.title);
+    const searchInput = screen.getByRole("textbox", {
+      name: /search reading queue/i,
+    });
+    const unreadBtn = screen.getByRole("button", { name: "Unread" });
+    const readNextBtn = screen.getByRole("button", { name: /read next/i });
+
+    expect(readNextBtn).toBeInTheDocument();
+    expect(unreadBtn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Read Rate")).not.toBeInTheDocument();
+    expect(
+      searchInput.compareDocumentPosition(titleEl) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/1 item · 1 unread · 1 high priority · 0 read/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Insights" }));
+
+    expect(
+      await screen.findByRole("dialog", { name: /reading insights/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Read Rate")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close insights" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("keeps 30 tags inside the filter picker so saved links stay visible and filterable", async () => {
+    const manyTags = Array.from({ length: 30 }, (_, i) => `tag-${i + 1}`);
+    const taggedItem = {
+      ...readingItem,
+      _id: "reading-tagged",
+      payload: {
+        ...readingItem.payload,
+        title: "Deep Systems Paper",
+        tags: manyTags,
+      },
+    };
+    const otherItem = {
+      ...readingItem,
+      _id: "reading-other",
+      payload: {
+        ...readingItem.payload,
+        title: "Unrelated Note",
+        tags: ["misc"],
+      },
+    };
+
+    global.fetch = vi.fn().mockImplementation((url) => {
+      if (url === "/api/system") {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: {} }),
+        });
+      }
+      if (url === "/api/content?module_type=reading_item") {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: [taggedItem, otherItem] }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    });
+
+    render(<ReadingListAdminView />);
+
+    expect(await screen.findByText("Deep Systems Paper")).toBeInTheDocument();
+    expect(screen.getByText("Unrelated Note")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/tag/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /filters/i }));
+
+    const tagSelect = screen.getByLabelText(/tag \(31\)/i);
+    fireEvent.change(tagSelect, { target: { value: "tag-12" } });
+
+    expect(screen.getByText("Deep Systems Paper")).toBeInTheDocument();
+    expect(screen.queryByText("Unrelated Note")).not.toBeInTheDocument();
+  });
 });
