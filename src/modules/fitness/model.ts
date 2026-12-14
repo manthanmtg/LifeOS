@@ -214,4 +214,3 @@ export type BcaAttachment = z.infer<typeof attachment>;
 export type BcaSummary = Omit<Bca, "attachment"> & {
   attachment?: Omit<BcaAttachment, "data"> | null;
 };
-export type Region = keyof typeof regions;

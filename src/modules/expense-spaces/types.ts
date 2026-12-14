@@ -230,7 +230,6 @@ export interface ExpenseSpaceAnalyticsResponse extends ExpenseSpaceAnalytics {
   no_conversion: true;
 }
 
-export type ExpenseSpacesView = "overview" | "analytics";
 export type ExpenseSpaceTab = "expenses" | "docs" | "analytics" | "settings";
 
 export interface ExpenseSpacesWidgetSummary {

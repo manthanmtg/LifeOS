@@ -25,12 +25,6 @@ export interface BlogPost {
   version?: string;
 }
 
-export interface BlogHeading {
-  id: string;
-  text: string;
-  level: 2 | 3;
-}
-
 export interface EditorDraft {
   title: string;
   slug: string;
