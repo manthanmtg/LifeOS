@@ -1,4 +1,5 @@
 "use client";
+import { memo } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { labels, type Extras } from "../engine/content";
 const input =
@@ -19,7 +20,7 @@ const fields = {
   },
   highlights: { title: "Metric or achievement", summary: "Context" },
 };
-export default function ProfileSections({
+const ProfileSections = memo(function ProfileSections({
   value,
   update,
   saving,
@@ -129,4 +130,6 @@ export default function ProfileSections({
       })}
     </fieldset>
   );
-}
+});
+
+export default ProfileSections;
