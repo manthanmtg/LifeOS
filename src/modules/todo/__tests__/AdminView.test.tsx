@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import TodoAdminView from "../AdminView";
 
@@ -35,7 +41,7 @@ describe("TodoAdminView", () => {
     });
   });
 
-  it("renders the Todo Manager view", async () => {
+  it("leads with Quick Add and groups controls while moving metrics into Insights", async () => {
     render(<TodoAdminView />);
     await waitFor(
       () => {
@@ -44,12 +50,34 @@ describe("TodoAdminView", () => {
       { timeout: 2000 },
     );
 
-    // Check for "Enlightened" Todo UI elements
+    // Quick Add and empty/active task region render immediately without metrics stacked above
     expect(
       screen.getByPlaceholderText(/What objective will you conquer/i),
     ).toBeDefined();
-    expect(screen.getByText(/Focus Score/i)).toBeDefined();
+    expect(screen.queryByText(/Focus Score/i)).toBeNull();
+    expect(
+      screen.getByRole("region", { name: /search, sort, and filter tasks/i }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Clean Slate/i)).toBeDefined();
+
+    // Performance metrics are accessible on demand via Insights
+    fireEvent.click(screen.getByRole("button", { name: /insights/i }));
+    const insightsDialog = await screen.findByRole("dialog", {
+      name: /insights/i,
+    });
+    expect(insightsDialog).toBeInTheDocument();
+    expect(
+      within(insightsDialog).getByText(/Focus Score/i),
+    ).toBeInTheDocument();
+    expect(within(insightsDialog).getByText(/Velocity/i)).toBeInTheDocument();
+    expect(within(insightsDialog).getByText(/Pressure/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /close insights/i }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: /insights/i }),
+      ).not.toBeInTheDocument();
+    });
   });
 
   it("keeps a failed load distinct from an empty task list and retries it", async () => {

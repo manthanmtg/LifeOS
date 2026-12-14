@@ -10,6 +10,7 @@ describe("TodoHeader", () => {
     render(
       React.createElement(TodoHeader, {
         onAddTodo: vi.fn(),
+        onOpenInsights: vi.fn(),
         viewMode: "list",
         onViewModeChange: vi.fn(),
         ...props,
@@ -30,15 +31,18 @@ describe("TodoHeader", () => {
     expect(portalLink).toHaveAttribute("href", "/admin");
   });
 
-  it("keeps the view mode controls and new task action available", () => {
+  it("keeps the view mode, insights, and new task actions available", () => {
     const onAddTodo = vi.fn();
+    const onOpenInsights = vi.fn();
     const onViewModeChange = vi.fn();
 
-    renderHeader({ onAddTodo, onViewModeChange });
+    renderHeader({ onAddTodo, onOpenInsights, onViewModeChange });
 
+    fireEvent.click(screen.getByRole("button", { name: /insights/i }));
     fireEvent.click(screen.getByRole("button", { name: /grid view/i }));
     fireEvent.click(screen.getByRole("button", { name: /new task/i }));
 
+    expect(onOpenInsights).toHaveBeenCalledTimes(1);
     expect(onViewModeChange).toHaveBeenCalledWith("grid");
     expect(onAddTodo).toHaveBeenCalledTimes(1);
   });
