@@ -32,7 +32,8 @@ export default function TodoWidget() {
       })
       .then((data) => {
         if (ac.signal.aborted) return;
-        setSummary(data.data ?? null);
+        if (!data.data) throw new Error("Missing task summary");
+        setSummary(data.data);
         setHasError(false);
       })
       .catch((error: unknown) => {
