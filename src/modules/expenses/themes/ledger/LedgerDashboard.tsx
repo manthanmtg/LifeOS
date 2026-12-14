@@ -1,8 +1,9 @@
 "use client";
 import CategoryMark from "../../components/CategoryMark";
 
-import { Plus, Trash2, Loader2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import type { ThemeDashboardProps } from "../registry";
 import {
   currencySymbol,
@@ -180,9 +181,14 @@ export default function LedgerDashboard({
         </div>
 
         {loading && entries.length === 0 ? (
-          <div className="py-10 flex items-center justify-center gap-2 text-zinc-600">
-            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-            <span className={label}>Posting entries…</span>
+          <div
+            role="status"
+            aria-label="Loading entries"
+            className="space-y-2 p-4 lg:p-5"
+          >
+            <SkeletonBlock className="h-10 w-full" />
+            <SkeletonBlock className="h-10 w-full" />
+            <SkeletonBlock className="h-10 w-full" />
           </div>
         ) : rows.length === 0 ? (
           <p className={cn("py-10 text-center", label)}>

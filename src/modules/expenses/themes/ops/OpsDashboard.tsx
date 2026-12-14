@@ -1,8 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Trash2, Zap, Loader2 } from "lucide-react";
+import { Trash2, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import type { ThemeDashboardProps } from "../registry";
 import {
   currencySymbol,
@@ -228,9 +229,14 @@ export default function OpsDashboard({
         <div className={cn(panel, "lg:col-span-2 p-4")}>
           <p className={cn(label, "mb-2")}>Transaction feed</p>
           {loading && entries.length === 0 ? (
-            <div className="py-8 flex items-center justify-center gap-2 text-zinc-600">
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              <span className={label}>Streaming…</span>
+            <div
+              role="status"
+              aria-label="Loading transactions"
+              className="space-y-2 py-2"
+            >
+              <SkeletonBlock className="h-9 w-full" />
+              <SkeletonBlock className="h-9 w-full" />
+              <SkeletonBlock className="h-9 w-full" />
             </div>
           ) : rows.length === 0 ? (
             <p className={cn(label, "py-8 text-center")}>
