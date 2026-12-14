@@ -358,12 +358,20 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("open todos", "pending tasks", "incomplete todos"),
     ),
     FuzzyCommand(
+        'lifeos list todo --filter search "<TEXT>"',
+        ("search todos", "find task", "find todo"),
+    ),
+    FuzzyCommand(
         'lifeos create todo --title "<TEXT>" --due-date <YYYY-MM-DD>',
         ("add todo", "new task", "remind me"),
     ),
     FuzzyCommand(
         "lifeos update todo <ID> --version <VERSION> --completed true",
         ("complete todo", "finish task", "check off todo"),
+    ),
+    FuzzyCommand(
+        "lifeos delete todo <ID> --version <VERSION> --yes",
+        ("delete todo", "remove task", "drop todo"),
     ),
     FuzzyCommand(
         "lifeos list people",
