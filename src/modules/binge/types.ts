@@ -23,6 +23,9 @@ export interface BingeItem {
   payload: BingeItemPayload;
 }
 
+export type BingeSortField = "recent" | "rating" | "title" | "year";
+export type BingeViewMode = "grid" | "list";
+
 export const STATUSES = [
   "to_watch",
   "watching",
@@ -43,6 +46,13 @@ export const STATUS_STYLES: Record<string, string> = {
   watching: "bg-warning/15 text-warning border-warning/25",
   completed: "bg-success/15 text-success border-success/25",
   dropped: "bg-zinc-500/15 text-zinc-400 border-zinc-500/25",
+};
+
+export const STATUS_ACCENT_BARS: Record<string, string> = {
+  watching: "bg-gradient-to-r from-warning/80 via-warning/30 to-transparent",
+  completed: "bg-gradient-to-r from-success/80 via-success/30 to-transparent",
+  to_watch: "bg-gradient-to-r from-accent/80 via-accent/30 to-transparent",
+  dropped: "bg-gradient-to-r from-zinc-500/60 via-zinc-500/20 to-transparent",
 };
 
 export const TYPE_LABELS: Record<string, string> = {

@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildBingeStats,
   formatRelativeDate,
+  getRatingDescriptor,
+  getTitleMonogram,
+  pickCurrentlyWatching,
   pickNextUp,
+  sortBingeItems,
 } from "../components/helpers";
 import type { BingeItem } from "../types";
 
@@ -93,5 +97,63 @@ describe("binge helpers", () => {
         makeItem("done", "2026-05-01T00:00:00.000Z", { status: "completed" }),
       ]).map((item) => item.payload.title),
     ).toEqual([]);
+  });
+
+  it("picks currently watching titles newest first", () => {
+    const watching = pickCurrentlyWatching(
+      [
+        makeItem("older", "2026-04-01T00:00:00.000Z", { status: "watching" }),
+        makeItem("queued", "2026-05-10T00:00:00.000Z", { status: "to_watch" }),
+        makeItem("newer", "2026-05-12T00:00:00.000Z", { status: "watching" }),
+      ],
+      6,
+    );
+    expect(watching.map((item) => item.payload.title)).toEqual([
+      "newer",
+      "older",
+    ]);
+  });
+
+  it("sorts items by rating, title, year, and recent", () => {
+    const items = [
+      makeItem("Zeta", "2026-05-01T00:00:00.000Z", {
+        rating: 7,
+        year: 2020,
+      }),
+      makeItem("Alpha", "2026-05-03T00:00:00.000Z", {
+        rating: 9,
+        year: 2018,
+      }),
+      makeItem("Beta", "2026-05-02T00:00:00.000Z", {
+        rating: 8,
+        year: 2024,
+      }),
+    ];
+
+    expect(
+      sortBingeItems(items, "recent").map((item) => item.payload.title),
+    ).toEqual(["Alpha", "Beta", "Zeta"]);
+    expect(
+      sortBingeItems(items, "rating").map((item) => item.payload.title),
+    ).toEqual(["Alpha", "Beta", "Zeta"]);
+    expect(
+      sortBingeItems(items, "title").map((item) => item.payload.title),
+    ).toEqual(["Alpha", "Beta", "Zeta"]);
+    expect(
+      sortBingeItems(items, "year").map((item) => item.payload.title),
+    ).toEqual(["Beta", "Zeta", "Alpha"]);
+  });
+
+  it("computes rating descriptors and title monograms", () => {
+    expect(getRatingDescriptor(10)).toBe("Masterpiece");
+    expect(getRatingDescriptor(8)).toBe("Great");
+    expect(getRatingDescriptor(7)).toBe("Good");
+    expect(getRatingDescriptor(6)).toBe("Solid");
+    expect(getRatingDescriptor(4)).toBe("Mixed");
+    expect(getRatingDescriptor(2)).toBe("Weak");
+
+    expect(getTitleMonogram("")).toBe("?");
+    expect(getTitleMonogram("Andor")).toBe("AN");
+    expect(getTitleMonogram("Breaking Bad")).toBe("BB");
   });
 });
