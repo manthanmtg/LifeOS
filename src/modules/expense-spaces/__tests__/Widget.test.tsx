@@ -54,7 +54,7 @@ describe("Expense Spaces widget", () => {
     expect(screen.queryByText("0")).toBeNull();
   });
 
-  it("uses the whole 280px-safe card as the only interactive target", async () => {
+  it("uses the whole 280px-safe card as the only interactive target and shows an empty state when no spaces are active", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: () =>
@@ -69,11 +69,37 @@ describe("Expense Spaces widget", () => {
     } as Response);
     render(<Widget />);
 
-    const link = await screen.findByRole("link", {
+    expect(
+      await screen.findByText(/no active spaces yet/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/create a space to track shared or trip expenses/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("this month")).toBeNull();
+
+    const link = screen.getByRole("link", {
       name: /open expense spaces module/i,
     });
     expect(link).toHaveAttribute("href", "/admin/expense-spaces");
     expect(link.querySelector("button, input, select, textarea")).toBeNull();
     expect(link.firstElementChild).toHaveStyle({ maxHeight: "280px" });
+  });
+
+  it("uses singular active space label when exactly one space is active", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: {
+            active_spaces: 1,
+            entries_this_month: 4,
+            spaces_with_budgets: 1,
+            currencies_in_use: 1,
+          },
+        }),
+    } as Response);
+    render(<Widget />);
+
+    expect(await screen.findByText("active space")).toBeInTheDocument();
   });
 });
