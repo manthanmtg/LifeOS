@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   BadgeDollarSign,
@@ -56,7 +57,12 @@ export default function ExpenseSpacesWidget() {
       href="/admin/expense-spaces"
     >
       {error || !summary ? (
-        <div className="space-y-3">
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          className="space-y-3"
+        >
           <WidgetStat value="—" label="active spaces" />
           <WidgetHighlight
             icon={AlertTriangle}
@@ -64,32 +70,51 @@ export default function ExpenseSpacesWidget() {
             subtext="Open the module to retry"
             variant="danger"
           />
-        </div>
+        </motion.div>
       ) : (
-        <div className="space-y-3">
-          <WidgetStat value={summary.active_spaces} label="active spaces" />
-          <WidgetMiniStats
-            stats={[
-              {
-                value: summary.entries_this_month,
-                label: "this month",
-                icon: CalendarDays,
-              },
-              {
-                value: summary.spaces_with_budgets,
-                label: "budgets",
-                icon: BadgeDollarSign,
-                color: "success",
-              },
-              {
-                value: summary.currencies_in_use,
-                label: "currencies",
-                icon: Coins,
-                color: "warning",
-              },
-            ]}
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          className="space-y-3"
+        >
+          <WidgetStat
+            value={summary.active_spaces}
+            label={
+              summary.active_spaces === 1 ? "active space" : "active spaces"
+            }
           />
-        </div>
+          {summary.active_spaces === 0 ? (
+            <WidgetHighlight
+              icon={WalletCards}
+              text="No active spaces yet"
+              subtext="Create a space to track shared or trip expenses"
+              variant="accent"
+            />
+          ) : (
+            <WidgetMiniStats
+              stats={[
+                {
+                  value: summary.entries_this_month,
+                  label: "this month",
+                  icon: CalendarDays,
+                },
+                {
+                  value: summary.spaces_with_budgets,
+                  label: "budgets",
+                  icon: BadgeDollarSign,
+                  color: "success",
+                },
+                {
+                  value: summary.currencies_in_use,
+                  label: "currencies",
+                  icon: Coins,
+                  color: "warning",
+                },
+              ]}
+            />
+          )}
+        </motion.div>
       )}
     </WidgetCard>
   );
