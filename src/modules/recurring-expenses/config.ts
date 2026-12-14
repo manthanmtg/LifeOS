@@ -4,7 +4,7 @@ import { BILLING_CYCLE_VALUES } from "./types";
 
 export const BILLING_CYCLES = BILLING_CYCLE_VALUES;
 
-export const DEFAULT_RECURRING_EXPENSE_CATEGORIES = [
+const DEFAULT_RECURRING_EXPENSE_CATEGORIES = [
   "Streaming",
   "Cloud/SaaS",
   "Music",
@@ -36,7 +36,7 @@ export const RECURRING_EXPENSE_CURRENCIES = [
   "BRL",
 ];
 
-export const RECURRING_CURRENCY_SYMBOLS: Record<string, string> = {
+const RECURRING_CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$",
   EUR: "€",
   GBP: "£",

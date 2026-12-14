@@ -9,7 +9,7 @@ import {
   type WishlistStatus,
 } from "./types";
 
-export function wishlistCurrencySymbol(currency: string): string {
+function wishlistCurrencySymbol(currency: string): string {
   return WISHLIST_CURRENCY_SYMBOLS[currency] ?? currency;
 }
 
@@ -89,7 +89,7 @@ export function filterAndSortWishlistItems(
   return filtered.sort((a, b) => compareWishlistItems(a, b, options.sortBy));
 }
 
-export function compareWishlistItems(
+function compareWishlistItems(
   a: WishlistItem,
   b: WishlistItem,
   sortBy: WishlistSortOption,
