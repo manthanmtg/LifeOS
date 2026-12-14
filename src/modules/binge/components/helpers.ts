@@ -1,12 +1,14 @@
-import type { BingeItem } from "../types";
+import type { BingeItem, BingeSortField } from "../types";
 
-interface BingeStats {
+export interface BingeStats {
   total: number;
   watching: number;
   completed: number;
   toWatch: number;
   dropped: number;
   avgRating: number;
+  ratedCount: number;
+  completionRate: number;
   movies: number;
   series: number;
   anime: number;
@@ -22,7 +24,7 @@ export function formatRelativeDate(dateStr: string, nowMs: number): string {
   const diffMs = nowMs - dateMs;
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-  if (diffDays === 0) return "Today";
+  if (diffDays <= 0) return "Today";
   if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return `${diffDays}d ago`;
   if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
@@ -39,6 +41,62 @@ export function pickNextUp(items: BingeItem[], limit = 3): BingeItem[] {
     .filter((item) => item.payload.status === "to_watch")
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
     .slice(0, limit);
+}
+
+/**
+ * Active watch spotlight: titles currently in progress, newest first.
+ */
+export function pickCurrentlyWatching(
+  items: BingeItem[],
+  limit = 6,
+): BingeItem[] {
+  return items
+    .filter((item) => item.payload.status === "watching")
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .slice(0, limit);
+}
+
+export function sortBingeItems(
+  items: BingeItem[],
+  sortField: BingeSortField,
+): BingeItem[] {
+  const copy = [...items];
+  copy.sort((a, b) => {
+    switch (sortField) {
+      case "rating": {
+        const diff = (b.payload.rating ?? 0) - (a.payload.rating ?? 0);
+        if (diff !== 0) return diff;
+        return Date.parse(b.created_at) - Date.parse(a.created_at);
+      }
+      case "title":
+        return a.payload.title.localeCompare(b.payload.title);
+      case "year": {
+        const diff = (b.payload.year ?? 0) - (a.payload.year ?? 0);
+        if (diff !== 0) return diff;
+        return Date.parse(b.created_at) - Date.parse(a.created_at);
+      }
+      case "recent":
+      default:
+        return Date.parse(b.created_at) - Date.parse(a.created_at);
+    }
+  });
+  return copy;
+}
+
+export function getRatingDescriptor(rating: number): string {
+  if (rating >= 9) return "Masterpiece";
+  if (rating === 8) return "Great";
+  if (rating === 7) return "Good";
+  if (rating === 6) return "Solid";
+  if (rating >= 4) return "Mixed";
+  return "Weak";
+}
+
+export function getTitleMonogram(title: string): string {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
 export function buildBingeStats(
@@ -78,6 +136,7 @@ export function buildBingeStats(
   }
 
   const avgRating = ratedCount > 0 ? ratingSum / ratedCount : 0;
+  const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
   const monthlyData: number[] = [];
   const completionData: number[] = [];
@@ -120,6 +179,8 @@ export function buildBingeStats(
     toWatch,
     dropped,
     avgRating,
+    ratedCount,
+    completionRate,
     movies,
     series,
     anime,
