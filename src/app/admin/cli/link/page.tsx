@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import CliLinkLoading from "./loading";
 
 /**
  * CLI device approval: `/admin/cli/link`.
@@ -279,13 +280,7 @@ function LinkApproval() {
 
 export default function CliLinkPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="min-h-screen flex items-center justify-center p-6">
-          <Loader2 className="w-6 h-6 animate-spin text-zinc-500" />
-        </main>
-      }
-    >
+    <Suspense fallback={<CliLinkLoading />}>
       <LinkApproval />
     </Suspense>
   );
