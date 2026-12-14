@@ -420,3 +420,11 @@ In the TUI Blog editor, a conflict retains the form. Press `Ctrl+R` to inspect t
 - `list` filters: `archived` (`false`/`true`/`all`), `category` (`appliance`/`electronics`/`computer`/`mobile`/`home`/`other`), `ownership` (`owned`/`sold`/`retired`), and `search` (case-insensitive substring across name, brand, model, serial number, location, seller, and notes).
 - Typed flags: `--name`, `--category`, `--brand`, `--model`, `--serial-number`, `--seller`, `--location`, `--purchase-date` (`YYYY-MM-DD`), `--purchase-price`, `--order-number`, `--currency`, `--ownership`, `--notes`. Supply nested `coverages`, `service_history`, `support`, or `linked_bill_ids` via `--input FILE|-`.
 - Named actions: `lifeos run warranty archive <ID> --version <VERSION>` and `lifeos run warranty unarchive <ID> --version <VERSION>` (archived items reject edits until unarchived). Document uploads remain in `/admin/warranty`.
+
+### Binge
+
+`binge` (`binge_item`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) and a read-mode `summary` action:
+
+- `list` filters: `status` (`to_watch`/`watching`/`completed`/`dropped`), `type` (`movie`/`series`/`documentary`/`anime`), `platform` (case-insensitive exact match), `rewatched` (`true`/`false`), and `search` (case-insensitive substring across title, genre, platform, recommended_by, and notes).
+- Typed flags: `--title`, `--type`, `--status`, `--rating` (`1`–`10`), `--genre`, `--platform`, `--year`, `--poster-url`, `--recommended-by`, `--rewatched`, `--rewatch-count`, `--current-season`, `--current-episode`, `--total-seasons`, `--notes`.
+- Named action: `lifeos run binge summary` returns status counts, per-type counts, average rating, and `next_up`.

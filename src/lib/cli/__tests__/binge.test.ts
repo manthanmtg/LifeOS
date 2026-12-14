@@ -159,4 +159,137 @@ describe("binge adapter", () => {
     expect(next.id).toBe(String(expected._id as ObjectId));
     expect(next.title).toBe(expected.payload.title);
   });
+
+  it("filters list by status, type, platform, rewatched, and search", async () => {
+    const seed = [
+      {
+        module_type: "binge_item",
+        payload: {
+          title: "Andor",
+          type: "series",
+          status: "watching",
+          platform: "Disney+",
+          genre: "Sci-Fi",
+          rewatched: false,
+          notes: "Season 2 weekly",
+        },
+        created_at: "2026-03-01T00:00:00.000Z",
+      },
+      {
+        module_type: "binge_item",
+        payload: {
+          title: "Dune",
+          type: "movie",
+          status: "completed",
+          platform: "Max",
+          genre: "Sci-Fi",
+          rewatched: true,
+          rewatch_count: 2,
+          recommended_by: "Sam",
+        },
+        created_at: "2026-03-02T00:00:00.000Z",
+      },
+      {
+        module_type: "binge_item",
+        payload: {
+          title: "Frieren",
+          type: "anime",
+          status: "to_watch",
+          platform: "Crunchyroll",
+          genre: "Fantasy",
+          rewatched: false,
+        },
+        created_at: "2026-03-03T00:00:00.000Z",
+      },
+    ];
+    for (const doc of seed) await content.insertOne(doc);
+
+    const byStatus = await adapter.list({
+      db,
+      query: new URLSearchParams("status=watching"),
+      body: null,
+    });
+    expect(
+      byStatus.data.map((d) => (d.payload as { title: string }).title),
+    ).toEqual(["Andor"]);
+
+    const byType = await adapter.list({
+      db,
+      query: new URLSearchParams("type=anime"),
+      body: null,
+    });
+    expect(
+      byType.data.map((d) => (d.payload as { title: string }).title),
+    ).toEqual(["Frieren"]);
+
+    const byRewatched = await adapter.list({
+      db,
+      query: new URLSearchParams("rewatched=true"),
+      body: null,
+    });
+    expect(
+      byRewatched.data.map((d) => (d.payload as { title: string }).title),
+    ).toEqual(["Dune"]);
+
+    const byPlatform = await adapter.list({
+      db,
+      query: new URLSearchParams("platform=disney%2B"),
+      body: null,
+    });
+    expect(
+      byPlatform.data.map((d) => (d.payload as { title: string }).title),
+    ).toEqual(["Andor"]);
+
+    const bySearch = await adapter.list({
+      db,
+      query: new URLSearchParams("search=sam"),
+      body: null,
+    });
+    expect(
+      bySearch.data.map((d) => (d.payload as { title: string }).title),
+    ).toEqual(["Dune"]);
+
+    const combined = await adapter.list({
+      db,
+      query: new URLSearchParams("status=completed&search=sci-fi"),
+      body: null,
+    });
+    expect(
+      combined.data.map((d) => (d.payload as { title: string }).title),
+    ).toEqual(["Dune"]);
+  });
+
+  it("rejects invalid filter values on list", async () => {
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams("status=bogus"),
+        body: null,
+      }),
+    ).rejects.toThrow(/status must be one of/);
+
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams("type=podcast"),
+        body: null,
+      }),
+    ).rejects.toThrow(/type must be one of/);
+
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams("rewatched=maybe"),
+        body: null,
+      }),
+    ).rejects.toThrow(/rewatched must be true or false/);
+
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams("unknown=1"),
+        body: null,
+      }),
+    ).rejects.toThrow(/Unknown filter parameter/);
+  });
 });

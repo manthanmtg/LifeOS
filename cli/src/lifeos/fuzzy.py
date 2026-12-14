@@ -603,8 +603,24 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("movies", "series", "anime", "watchlist", "shows"),
     ),
     FuzzyCommand(
+        "lifeos list binge --filter status <STATUS>",
+        ("currently watching", "to watch", "completed shows", "watchlist filter"),
+    ),
+    FuzzyCommand(
+        "lifeos list binge --filter type <TYPE>",
+        ("filter movies", "filter anime", "filter series", "documentaries"),
+    ),
+    FuzzyCommand(
+        'lifeos list binge --filter search "<TEXT>"',
+        ("search watchlist", "find movie", "find show"),
+    ),
+    FuzzyCommand(
         'lifeos create binge --title "<TEXT>" --type <TYPE> --status <STATUS>',
         ("add movie", "add show", "add anime", "track watch"),
+    ),
+    FuzzyCommand(
+        "lifeos update binge <ID> --version <VERSION> --status <STATUS> --rating <INT>",
+        ("update watch status", "rate movie", "rate show", "update episode"),
     ),
     FuzzyCommand(
         "lifeos run binge summary",

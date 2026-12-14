@@ -1789,7 +1789,7 @@ const CalculatorProfileSchema = z
   })
   .catchall(z.unknown());
 
-const BingeItemSchema = z.object({
+export const BingeItemSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(200),
   type: z.enum(["movie", "series", "documentary", "anime"]).default("movie"),
   status: z

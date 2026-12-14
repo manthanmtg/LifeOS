@@ -240,7 +240,7 @@ class RecordsScreen(Screen):
     def _row_cells(self, record: dict[str, Any]) -> list[Any]:
         if self.resource == "expenses":
             return expense_cells(record)
-        return rich_generic_cells(record, self.display_columns)
+        return rich_generic_cells(record, self.display_columns, resource=self.resource)
 
     def _search_text(self, record: dict[str, Any]) -> str:
         cells = [str(cell) for cell in self._row_cells(record)]
@@ -716,12 +716,14 @@ def _generic_cells(record: dict[str, Any], columns: list[str]) -> list[str]:
     return cells
 
 
-def rich_generic_cells(record: dict[str, Any], columns: list[str]) -> list[Text]:
+def rich_generic_cells(
+    record: dict[str, Any], columns: list[str], *, resource: str | None = None
+) -> list[Text]:
     """Rich-styled cells for TUI tables: colored statuses/priorities/booleans,
     bold titles, dim timestamps."""
     plain = _generic_cells(record, columns)
     return [
-        rich_cell(column, _raw_cell(record, column), text)
+        rich_cell(column, _raw_cell(record, column), text, resource=resource)
         for column, text in zip(columns, plain, strict=True)
     ]
 

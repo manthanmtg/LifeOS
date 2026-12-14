@@ -137,7 +137,12 @@ class FormScreen(Screen):
                     elif kind in ("number", "nonneg-number"):
                         hint = "(number)"
                     elif kind in ("pos-int", "nonneg-int"):
-                        hint = "(integer)"
+                        minimum = prop.get("minimum") if isinstance(prop, dict) else None
+                        maximum = prop.get("maximum") if isinstance(prop, dict) else None
+                        if minimum is not None and maximum is not None:
+                            hint = f"({minimum}–{maximum})"
+                        else:
+                            hint = "(integer)"
                     elif kind == "boolean":
                         hint = "(true/false)"
                     elif kind == "repeat-string":

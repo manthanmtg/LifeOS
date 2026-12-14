@@ -1,11 +1,47 @@
 import type { WithId, Document } from "mongodb";
-import { createContentAdapter } from "./content";
+import { BingeItemSchema } from "@/lib/schemas";
+import {
+  decodeCursor,
+  fetchContentPage,
+  filterFingerprint,
+  parseLimit,
+  projectRecord,
+  type ContentRecord,
+} from "../version";
+import {
+  createContentAdapter,
+  matchesSearchFields,
+  paginateFilteredRecords,
+  parseBooleanFilter,
+  parseDeclaredFilters,
+  parseEnumFilter,
+  withNormalizedId,
+  type ContentActionContext,
+} from "./content";
 
 /**
- * Binge adapter — generic wave-B CRUD plus a read-mode `summary` action that
- * mirrors the dashboard metrics: status counts, type counts, average rating,
- * and the most recently queued `to_watch` title as `next_up`.
+ * Binge adapter — CRUD with list filters (`status`, `type`, `platform`,
+ * `rewatched`, `search`) plus a read-mode `summary` action that mirrors the
+ * dashboard metrics: status counts, type counts, average rating, and the most
+ * recently queued `to_watch` title as `next_up`.
  */
+
+const BINGE_TYPES = ["movie", "series", "documentary", "anime"] as const;
+const BINGE_STATUSES = [
+  "to_watch",
+  "watching",
+  "completed",
+  "dropped",
+] as const;
+
+export const BingeCreateInputSchema = BingeItemSchema.strict();
+
+export const BingeUpdateInputSchema = BingeItemSchema.partial()
+  .strict()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "Provide at least one field to update.",
+  );
 
 interface BingeRecord extends WithId<Document> {
   payload: Record<string, unknown>;
@@ -19,7 +55,82 @@ export function createBingeAdapter() {
 
   return {
     ...crud,
-    async summary(ctx: Parameters<typeof crud.list>[0]) {
+    async list(ctx: ContentActionContext) {
+      const limit = parseLimit(ctx.query.get("limit"));
+      const filters = parseDeclaredFilters(ctx.query, [
+        "status",
+        "type",
+        "platform",
+        "rewatched",
+        "search",
+      ]);
+      const status = parseEnumFilter("status", filters.status, BINGE_STATUSES);
+      const type = parseEnumFilter("type", filters.type, BINGE_TYPES);
+      const rewatched = parseBooleanFilter("rewatched", filters.rewatched);
+
+      const fingerprint = filterFingerprint(filters);
+      const cursor = ctx.query.get("cursor")
+        ? decodeCursor(ctx.query.get("cursor") as string, "binge", fingerprint)
+        : undefined;
+
+      const extraFilter: Record<string, unknown> = {};
+      if (status) extraFilter["payload.status"] = status;
+      if (type) extraFilter["payload.type"] = type;
+      if (rewatched !== undefined) extraFilter["payload.rewatched"] = rewatched;
+
+      if (!filters.platform && !filters.search) {
+        const { records, nextCursor } = await fetchContentPage(ctx.db, {
+          resource: "binge",
+          moduleType: "binge_item",
+          limit,
+          cursor,
+          fingerprint,
+          extraFilter,
+        });
+        return {
+          data: records.map((record) =>
+            projectRecord(withNormalizedId(record)),
+          ),
+          nextCursor,
+        };
+      }
+
+      const platformNeedle = filters.platform
+        ?.trim()
+        .toLocaleLowerCase("en-US");
+      const all = (await ctx.db
+        .collection<ContentRecord>("content")
+        .find({ module_type: "binge_item", ...extraFilter })
+        .toArray()) as ContentRecord[];
+      const matched = all.filter((record) => {
+        const payload = (record.payload ?? {}) as Record<string, unknown>;
+        if (platformNeedle) {
+          const platform =
+            typeof payload.platform === "string"
+              ? payload.platform.trim().toLocaleLowerCase("en-US")
+              : "";
+          if (platform !== platformNeedle) return false;
+        }
+        return matchesSearchFields(
+          [
+            payload.title,
+            payload.genre,
+            payload.platform,
+            payload.recommended_by,
+            payload.notes,
+          ],
+          filters.search,
+        );
+      });
+      return paginateFilteredRecords(matched, {
+        resource: "binge",
+        limit,
+        cursor,
+        fingerprint,
+      });
+    },
+
+    async summary(ctx: ContentActionContext) {
       const records = (await ctx.db
         .collection<BingeRecord>("content")
         .find({ module_type: "binge_item" })
