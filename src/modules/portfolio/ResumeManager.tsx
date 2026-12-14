@@ -3,6 +3,7 @@
 import { memo, useEffect, useState } from "react";
 import { FileStack, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 
 interface ResumeData {
   _id: string;
@@ -24,6 +25,7 @@ export const ResumeManager = memo(function ResumeManager({
   setStatus: (s: { kind: "success" | "error"; text: string } | null) => void;
 }) {
   const [resumes, setResumes] = useState<ResumeData[]>([]);
+  const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
@@ -31,9 +33,12 @@ export const ResumeManager = memo(function ResumeManager({
     try {
       const r = await fetch("/api/content?module_type=portfolio_resume");
       const d = await r.json();
-      if (r.ok) setResumes(d.data || []);
+      if (!r.ok) throw new Error(d.error || "Failed to load resumes");
+      setResumes(d.data || []);
     } catch {
       console.error("fetchResumes failed");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -42,20 +47,31 @@ export const ResumeManager = memo(function ResumeManager({
   }, []);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
 
     if (file.type !== "application/pdf") {
       setStatus({ kind: "error", text: "Please upload a PDF file." });
+      input.value = "";
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
       setStatus({ kind: "error", text: "Resume file too large (max 5MB)." });
+      input.value = "";
       return;
     }
 
     setUploading(true);
     const reader = new FileReader();
+    reader.onerror = () => {
+      setStatus({
+        kind: "error",
+        text: "Failed to read the selected PDF file.",
+      });
+      setUploading(false);
+      input.value = "";
+    };
     reader.onload = async () => {
       const base64 = reader.result as string;
       try {
@@ -80,7 +96,7 @@ export const ResumeManager = memo(function ResumeManager({
         setStatus({ kind: "error", text: "Failed to upload resume." });
       } finally {
         setUploading(false);
-        if (e.target) e.target.value = "";
+        input.value = "";
       }
     };
     reader.readAsDataURL(file);
@@ -139,7 +155,12 @@ export const ResumeManager = memo(function ResumeManager({
             Resume Manager
           </h3>
         </div>
-        <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors text-xs cursor-pointer border border-zinc-700/50">
+        <label
+          className={cn(
+            "flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors text-xs cursor-pointer border border-zinc-700/50",
+            uploading && "opacity-60 pointer-events-none",
+          )}
+        >
           {uploading ? (
             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
           ) : (
@@ -156,7 +177,29 @@ export const ResumeManager = memo(function ResumeManager({
         </label>
       </div>
 
-      {resumes.length === 0 ? (
+      {loading ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading resumes"
+          className="space-y-2 animate-pulse"
+        >
+          {[0, 1].map((key) => (
+            <div
+              key={key}
+              className="flex items-center justify-between gap-2 p-3 rounded-xl border border-zinc-800 bg-zinc-800/40"
+            >
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <SkeletonBlock className="h-8 w-8 rounded-lg shrink-0" />
+                <div className="space-y-1.5 flex-1">
+                  <SkeletonBlock className="h-4 w-40 max-w-full" />
+                  <SkeletonBlock className="h-3 w-24" />
+                </div>
+              </div>
+              <SkeletonBlock className="h-6 w-20 rounded-md shrink-0" />
+            </div>
+          ))}
+        </div>
+      ) : resumes.length === 0 ? (
         <div className="py-8 text-center border-2 border-dashed border-zinc-800 rounded-xl">
           <FileStack className="w-8 h-8 text-zinc-700 mx-auto mb-2" />
           <p className="text-xs text-zinc-500">
@@ -169,7 +212,7 @@ export const ResumeManager = memo(function ResumeManager({
             <div
               key={res._id}
               className={cn(
-                "flex items-center justify-between p-3 rounded-xl border transition-all",
+                "flex items-center justify-between gap-2 p-3 rounded-xl border transition-all",
                 res.payload.is_active
                   ? "bg-accent/5 border-accent/30"
                   : "bg-zinc-800/40 border-zinc-800 hover:border-zinc-700",
@@ -198,8 +241,9 @@ export const ResumeManager = memo(function ResumeManager({
                   </time>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
+                  type="button"
                   onClick={() => toggleActive(res._id, res.payload.is_active)}
                   disabled={uploading || res.payload.is_active}
                   aria-pressed={res.payload.is_active}
@@ -209,7 +253,7 @@ export const ResumeManager = memo(function ResumeManager({
                       : `Set ${res.payload.filename} as the active resume`
                   }
                   className={cn(
-                    "px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider transition-all",
+                    "px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap",
                     res.payload.is_active
                       ? "bg-accent text-zinc-50"
                       : "bg-zinc-900 text-zinc-500 hover:text-zinc-300 border border-zinc-700/50",
@@ -220,13 +264,15 @@ export const ResumeManager = memo(function ResumeManager({
                 {pendingDeleteId === res._id ? (
                   <div className="flex items-center gap-1">
                     <button
+                      type="button"
                       onClick={() => confirmDelete(res._id)}
                       aria-label={`Confirm deletion of ${res.payload.filename}`}
-                      className="px-2 py-1 rounded-md text-xs font-bold bg-danger/15 text-danger border border-danger/25 hover:bg-danger/25 transition-colors"
+                      className="px-2 py-1 rounded-md text-xs font-bold bg-danger/15 text-danger border border-danger/25 hover:bg-danger/25 transition-colors whitespace-nowrap"
                     >
                       Confirm
                     </button>
                     <button
+                      type="button"
                       onClick={() => setPendingDeleteId(null)}
                       className="p-1.5 text-zinc-500 hover:text-zinc-300 transition-colors"
                       aria-label={`Cancel deletion of ${res.payload.filename}`}
@@ -236,6 +282,7 @@ export const ResumeManager = memo(function ResumeManager({
                   </div>
                 ) : (
                   <button
+                    type="button"
                     onClick={() => setPendingDeleteId(res._id)}
                     disabled={uploading}
                     className="p-1.5 text-zinc-500 hover:text-danger transition-colors disabled:opacity-50"
