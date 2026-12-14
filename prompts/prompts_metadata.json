@@ -316,6 +316,22 @@
       "lastCompletedAt": "2026-05-21T03:32:51.191Z",
       "lastOutcome": "completed"
     },
+    "ui_ux_optimizer.md": {
+      "id": "ui-ux-optimizer",
+      "file": "ui_ux_optimizer.md",
+      "title": "UI/UX Optimizer Prompt",
+      "category": "ui-quality",
+      "enabled": true,
+      "autonomousSafe": true,
+      "totalSelected": 0,
+      "totalCompleted": 0,
+      "totalNoop": 0,
+      "totalFailed": 0,
+      "lastSelectedAt": null,
+      "lastCompletedAt": null,
+      "lastOutcome": null,
+      "updatedAt": "2026-12-14T08:06:14.618Z"
+    },
     "visual_polish_artist_prompt.md": {
       "id": "visual-polish-artist-prompt",
       "file": "visual_polish_artist_prompt.md",
@@ -381,5 +397,5 @@
       "updatedAt": "2026-12-13T04:51:39.076Z"
     }
   },
-  "updatedAt": "2026-12-14T08:04:00.000Z"
+  "updatedAt": "2026-12-14T08:06:14.618Z"
 }
