@@ -44,14 +44,14 @@ The module payload is validated by `BookSchema` in `src/lib/schemas.ts`.
 
 ## File Map
 
-| File                               | Responsibility                                                                            |
-| ---------------------------------- | ----------------------------------------------------------------------------------------- |
-| `AdminView.tsx`                    | Admin list, filters, CRUD helpers, module settings (yearly goal), and metrics sparklines. |
-| `Widget.tsx`                       | Dashboard summary tile displaying total library count and current reading spotlight.      |
-| `PublicView.tsx`                   | Public board gallery grouped by status, with search and status filters.                   |
-| `components/types.ts`              | Book status types, styles, and bookshelf stats interfaces.                                |
-| `components/BookshelfMetrics.tsx`  | Stats display including yearly goal progress and completion rate.                         |
-| `components/BookshelfSettings.tsx` | Admin panel to configure `yearlyGoal` and `defaultStatus`.                                |
+| File                               | Responsibility                                                                                     |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `AdminView.tsx`                    | Admin library leading with search, status filters, book grid, module settings, and Insights modal. |
+| `Widget.tsx`                       | Dashboard summary tile displaying total library count and current reading spotlight.               |
+| `PublicView.tsx`                   | Public board gallery grouped by status, with search and status filters.                            |
+| `components/types.ts`              | Book status types, styles, and bookshelf stats interfaces.                                         |
+| `components/BookshelfMetrics.tsx`  | Stats display (yearly goal progress, top rated, completion rate) rendered inside Insights.         |
+| `components/BookshelfSettings.tsx` | Admin panel to configure `yearlyGoal` and `defaultStatus`.                                         |
 
 ## Example Usage
 

@@ -114,4 +114,67 @@ describe("BookshelfAdminView", () => {
     expect(screen.getAllByTestId("bookshelf-panel-skeleton")).toHaveLength(2);
     expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
   });
+
+  it("leads with filters and books while moving metrics into the Insights dialog", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [mockBook] }),
+    });
+
+    render(<BookshelfAdminView />);
+
+    const bookTitle = await screen.findByText(mockBook.payload.title);
+    const filters = screen.getByTestId("bookshelf-filters");
+
+    expect(screen.queryByTestId("bookshelf-metrics")).not.toBeInTheDocument();
+    expect(
+      filters.compareDocumentPosition(bookTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Insights" }));
+
+    expect(
+      await screen.findByRole("dialog", { name: /reading insights/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("bookshelf-metrics")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close insights" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows a compact summary line in the header", async () => {
+    const readingBook = {
+      ...mockBook,
+      _id: "book-2",
+      payload: {
+        ...mockBook.payload,
+        title: "Dune",
+        status: "reading",
+        current_page: 120,
+        total_pages: 412,
+      },
+    };
+    const completedBook = {
+      ...mockBook,
+      _id: "book-3",
+      payload: {
+        ...mockBook.payload,
+        title: "Earthsea",
+        status: "completed",
+      },
+    };
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [readingBook, completedBook] }),
+    });
+
+    render(<BookshelfAdminView />);
+
+    await screen.findByText("Dune");
+    expect(
+      screen.getByText(/2 books · 1 reading · 1 completed/i),
+    ).toBeInTheDocument();
+  });
 });
