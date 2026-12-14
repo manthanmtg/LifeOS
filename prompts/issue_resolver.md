@@ -25,7 +25,8 @@ Pick **one** open issue from `issues_to_look/` and resolve it **end to end** —
 1. List all `.md` files directly inside `issues_to_look/` (exclude `README.md` and `issues_to_look/resolved/`).
 2. If there are no open issue files, log `"no open issues to resolve"` and stop (`noop`).
 3. **Triage stale / no-op notes**: If you encounter entries that are pure `*-noop*.md` / `*-all-passing.md` logs or issues you verify are already resolved on `HEAD`, move them to `issues_to_look/resolved/` (creating `resolved/` if needed).
-4. Select **one** concrete, actionable issue to solve end to end (prefer high-severity/security/correctness items, or the oldest actionable issue if priorities are equal).
+4. **Skip already-blocked issues**: Skip open issues that already document an unresolved autonomous-run blocker (such as deployment-only decisions, missing external credentials, or destructive migrations). If no actionable issues remain, stop as `noop` without modifying those blocker notes.
+5. Select **one** concrete, actionable issue to solve end to end (prefer high-severity/security/correctness items, or the oldest actionable issue if priorities are equal).
 
 ### 2. Investigate & Plan
 
@@ -58,7 +59,7 @@ Pick **one** open issue from `issues_to_look/` and resolve it **end to end** —
 
 - `issues_to_look/` has no open `.md` files (excluding `README.md`).
 - **Already solved on `HEAD`**: If you verify the selected issue is already resolved in the current codebase, make no code edits, move the issue file to `issues_to_look/resolved/` (committing the archive move if needed), and stop with a `noop` outcome.
-- The only remaining open issues require destructive data migrations, external credentials/services unavailable locally, or ambiguous product decisions — document the blocker on the issue file and stop.
+- The only remaining open issues require destructive data migrations, external credentials/services unavailable locally, or deployment/product decisions — if the blocker is not yet documented on the issue file, document it there and stop; if it is already documented (for example in `2026-04-23_csp-hsts-policy.md`), leave the file unchanged and stop as `noop`.
 
 ## Issue Management
 
