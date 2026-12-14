@@ -133,7 +133,7 @@ class DetailScreen(Screen):
                     style="green" if str(value) == "Yes" else "dim",
                 )
             else:
-                value_text = rich_cell(key, raw, str(value))
+                value_text = rich_cell(key, raw, str(value), resource=self.resource)
             table.add_row(label_text, value_text)
 
     def reload(self) -> None:

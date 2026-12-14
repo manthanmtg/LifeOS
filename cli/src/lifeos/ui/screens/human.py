@@ -120,6 +120,10 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "coverages": "Coverages",
     "archived": "Archived",
     "poster_url": "Poster URL",
+    "current_season": "Season",
+    "current_episode": "Episode",
+    "total_seasons": "Seasons",
+    "rewatch_count": "Rewatches",
     "weight_kg": "Weight (kg)",
     "duration_minutes": "Duration (min)",
     "distance_km": "Distance (km)",
@@ -269,7 +273,9 @@ def human_value(key: str, value: Any) -> str:
     return str(value)
 
 
-def rich_cell(column: str, raw: Any, text: str) -> Text:
+def rich_cell(
+    column: str, raw: Any, text: str, *, resource: str | None = None
+) -> Text:
     """Style one table or detail cell with Rich colors while keeping readable text."""
     tail = column.split(".")[-1].lower()
     cleaned = text.strip()
@@ -331,8 +337,11 @@ def rich_cell(column: str, raw: Any, text: str) -> Text:
     if tail == "body_fat_percent" and _is_numeric_text(cleaned):
         return Text(f"{cleaned}%", style="cyan")
 
-    if tail == "rating" and isinstance(raw, int) and 1 <= raw <= 5:
-        return Text("★" * raw + "☆" * (5 - raw), style="yellow")
+    if tail == "rating" and isinstance(raw, int) and not isinstance(raw, bool):
+        if resource == "binge" or 6 <= raw <= 10:
+            return Text(f"★ {raw}/10", style="yellow")
+        if 1 <= raw <= 5:
+            return Text("★" * raw + "☆" * (5 - raw), style="yellow")
 
     if is_dateish_key(column):
         return Text(cleaned, style="dim")
@@ -419,11 +428,14 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         )
 
     meta_parts: list[str] = [human_resource_label(resource)]
+    is_binge = resource == "binge" or record.get("module_type") == "binge_item"
     has_crop_id = isinstance(source.get("crop_id"), str) and bool(source["crop_id"].strip())
     for key in (
         "author",
         "brand",
         "model",
+        "platform",
+        "genre",
         "category",
         "relationship",
         "language",
@@ -442,6 +454,27 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
             meta_parts.append(val.strip())
             if len(meta_parts) >= 3:
                 break
+    if is_binge:
+        if isinstance(source.get("status"), str) and isinstance(source.get("type"), str):
+            item_type = source["type"].strip()
+            if item_type:
+                meta_parts.append(human_enum(item_type))
+        year = source.get("year")
+        if isinstance(year, int) and not isinstance(year, bool):
+            meta_parts.append(str(year))
+        season = source.get("current_season")
+        episode = source.get("current_episode")
+        s_ok = isinstance(season, int) and not isinstance(season, bool)
+        e_ok = isinstance(episode, int) and not isinstance(episode, bool)
+        if s_ok and e_ok:
+            meta_parts.append(f"S{season}E{episode}")
+        elif s_ok:
+            meta_parts.append(f"Season {season}")
+        elif e_ok:
+            meta_parts.append(f"Ep {episode}")
+        rating = source.get("rating")
+        if isinstance(rating, int) and not isinstance(rating, bool):
+            meta_parts.append(f"★ {rating}/10")
     if has_crop_id:
         source_data = source.get("source_data")
         summary_data = source.get("summary_data")
@@ -600,6 +633,19 @@ def resource_summary(
         if archived_count:
             summary.append("   ·   ", style="dim")
             summary.append(f"{archived_count} Archived", style="yellow")
+
+    if resource == "binge":
+        ratings = [
+            float(r["payload"]["rating"])
+            for r in records
+            if isinstance(r.get("payload"), dict)
+            and isinstance(r["payload"].get("rating"), (int, float))
+            and not isinstance(r["payload"].get("rating"), bool)
+        ]
+        if ratings:
+            avg = sum(ratings) / len(ratings)
+            summary.append("   ·   ", style="dim")
+            summary.append(f"★ {avg:.1f}/10 avg", style="yellow")
 
     if filters:
         active = "  ·  ".join(

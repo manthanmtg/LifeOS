@@ -68,7 +68,9 @@ def style_for_status(value: str | None) -> str:
     return STATUS_STYLE.get((value or "").strip().lower(), "")
 
 
-def _rich_table_cell(column: str, value: str) -> Text:
+def _rich_table_cell(
+    column: str, value: str, *, resource: str | None = None
+) -> Text:
     """Format one terminal table cell with Rich styling and readable dates/booleans."""
     tail = column.split(".")[-1].lower()
     cleaned = value.strip()
@@ -107,6 +109,13 @@ def _rich_table_cell(column: str, value: str) -> Text:
     if tail == "body_fat_percent" and _is_numeric_text(cleaned):
         return Text(f"{cleaned}%", style="cyan")
 
+    if tail == "rating" and cleaned.isdigit():
+        score = int(cleaned)
+        if resource == "binge" or 6 <= score <= 10:
+            return Text(f"★ {score}/10", style="yellow")
+        if 1 <= score <= 5:
+            return Text("★" * score + "☆" * (5 - score), style="yellow")
+
     if tail == "is_public" and cleaned in ("True", "False"):
         return Text("Public", style="green") if cleaned == "True" else Text("Private", style="dim")
 
@@ -114,7 +123,7 @@ def _rich_table_cell(column: str, value: str) -> Text:
         return Text("Yes", style="yellow") if cleaned == "True" else Text("No", style="dim")
 
     if cleaned in ("True", "False") and (
-        tail.startswith("is_") or tail in {"completed", "promoted_to_portfolio"}
+        tail.startswith("is_") or tail in {"completed", "promoted_to_portfolio", "rewatched"}
     ):
         return Text("Yes", style="green") if cleaned == "True" else Text("No", style="dim")
 
@@ -133,6 +142,7 @@ def rich_table(
     footer: str | None = None,
     title: str | None = None,
     stream: IO[str] | None = None,
+    resource: str | None = None,
 ) -> None:
     """Render a computed cell grid as a themed Rich table.
 
@@ -158,7 +168,10 @@ def rich_table(
     for column in columns:
         table.add_column(table_header_label(column))
     for line in rows:
-        cells = [_rich_table_cell(columns[i], value) for i, value in enumerate(line)]
+        cells = [
+            _rich_table_cell(columns[i], value, resource=resource)
+            for i, value in enumerate(line)
+        ]
         table.add_row(*cells)
     console.print(table)
     if footer:
@@ -202,9 +215,13 @@ def rich_record(data: dict[str, Any], stream: IO[str] | None = None) -> None:
             )
             table.add_column("Field", style="bold cyan", ratio=1)
             table.add_column("Value", ratio=3)
+            resource = "binge" if data.get("module_type") == "binge_item" else None
             for key, value in rows:
                 raw = _raw_field_value(data, key)
-                table.add_row(detail_field_label(key, table=True), rich_cell(key, raw, value))
+                table.add_row(
+                    detail_field_label(key, table=True),
+                    rich_cell(key, raw, value, resource=resource),
+                )
             console.print(table)
         meta_parts: list[str] = []
         if data.get("id"):

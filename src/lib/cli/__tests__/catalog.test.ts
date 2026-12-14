@@ -455,6 +455,36 @@ describe("cli catalog", () => {
     expect(
       getCliAction("warranty", "unarchive")?.examples?.[0]?.command,
     ).toContain("lifeos run warranty unarchive");
+
+    const bingeList = getCliAction("binge", "list");
+    expect(bingeList?.tableColumns).toEqual([
+      "id",
+      "payload.title",
+      "payload.type",
+      "payload.status",
+      "payload.rating",
+      "payload.platform",
+      "updated_at",
+    ]);
+    expect(bingeList?.filters?.map((f) => f.name)).toEqual([
+      "status",
+      "type",
+      "platform",
+      "rewatched",
+      "search",
+    ]);
+    const bingeCreateSchema = getCliAction("binge", "create")?.inputSchema as
+      | { required?: string[]; properties?: Record<string, unknown> }
+      | undefined;
+    expect(bingeCreateSchema?.required).toContain("title");
+    expect(bingeCreateSchema?.properties?.rating).toBeTruthy();
+    const bingeUpdateSchema = getCliAction("binge", "update")?.inputSchema as
+      | { required?: string[] }
+      | undefined;
+    expect(bingeUpdateSchema?.required ?? []).toEqual([]);
+    expect(getCliAction("binge", "summary")?.examples?.[0]?.command).toContain(
+      "lifeos run binge summary",
+    );
   });
 
   it("publishes input schemas for typed create/update actions", () => {

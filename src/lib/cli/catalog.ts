@@ -17,6 +17,10 @@ import {
   warrantyResource,
 } from "./catalog-extended";
 import {
+  BingeCreateInputSchema,
+  BingeUpdateInputSchema,
+} from "./adapters/binge";
+import {
   BlogVisibilityInputSchema,
   BlogCreateInputSchema,
   BlogUpdateInputSchema,
@@ -776,35 +780,147 @@ const expensesResource: CliResourceDescriptor = {
 /* Wave B — schema-backed content records (available CRUD)            */
 /* ------------------------------------------------------------------ */
 
-const WAVE_B_RESOURCES: Array<{
-  resource: string;
-  contentType: string;
-  summary: string;
-  /** Bespoke actions appended after the generated CRUD. */
-  extraActions?: CliActionDescriptor[];
-}> = [
-  {
-    resource: "binge",
-    contentType: "binge_item",
-    summary: "Track shows, movies, watchlists, and viewing progress.",
-    extraActions: [
-      {
-        name: "summary",
-        verb: "run",
-        mode: "read",
-        method: "GET",
-        outputKind: "record",
-        state: "available",
-        examples: [
-          {
-            title: "Summarize the watchlist: status counts, ratings, next up",
-            command: "lifeos run binge summary --format json",
-          },
-        ],
-      },
-    ],
-  },
-];
+const bingeResource: CliResourceDescriptor = {
+  name: "binge",
+  owner: "binge",
+  summary: "Track shows, movies, watchlists, and viewing progress.",
+  contentType: "binge_item",
+  actions: [
+    {
+      name: "list",
+      verb: "list",
+      mode: "read",
+      method: "GET",
+      outputKind: "list",
+      state: "available",
+      tableColumns: [
+        "id",
+        "payload.title",
+        "payload.type",
+        "payload.status",
+        "payload.rating",
+        "payload.platform",
+        "updated_at",
+      ],
+      filters: [
+        {
+          name: "status",
+          description: "Watchlist status",
+          type: "enum",
+          values: ["to_watch", "watching", "completed", "dropped"],
+        },
+        {
+          name: "type",
+          description: "Media format",
+          type: "enum",
+          values: ["movie", "series", "documentary", "anime"],
+        },
+        {
+          name: "platform",
+          description: "Streaming platform or service (case-insensitive match)",
+          type: "string",
+        },
+        {
+          name: "rewatched",
+          description: "Filter by rewatch status",
+          type: "enum",
+          values: ["true", "false"],
+        },
+        {
+          name: "search",
+          description:
+            "Case-insensitive search across title, genre, platform, recommended_by, and notes",
+          type: "string",
+        },
+      ],
+      examples: [
+        {
+          title: "List titles currently being watched",
+          command: "lifeos list binge --filter status watching --format json",
+        },
+      ],
+    },
+    {
+      name: "get",
+      verb: "get",
+      mode: "read",
+      method: "GET",
+      requiresId: true,
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Fetch one binge record",
+          command: 'lifeos get binge "$binge_id"',
+        },
+      ],
+    },
+    {
+      name: "create",
+      verb: "create",
+      mode: "write",
+      method: "POST",
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(BingeCreateInputSchema),
+      examples: [
+        {
+          title: "Add a series to the watchlist",
+          command:
+            'lifeos create binge --title "Andor" --type series --status watching --platform "Disney+"',
+        },
+      ],
+    },
+    {
+      name: "update",
+      verb: "update",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "record",
+      state: "available",
+      inputSchema: toJsonSchemaSafe(BingeUpdateInputSchema),
+      examples: [
+        {
+          title: "Mark a title completed and rate it",
+          command:
+            'lifeos update binge "$binge_id" --version "$version" --status completed --rating 9',
+        },
+      ],
+    },
+    {
+      name: "delete",
+      verb: "delete",
+      mode: "write",
+      method: "POST",
+      requiresId: true,
+      requiresVersion: true,
+      outputKind: "value",
+      state: "available",
+      examples: [
+        {
+          title: "Delete a watchlist item",
+          command: 'lifeos delete binge "$binge_id" --version "$version" --yes',
+        },
+      ],
+    },
+    {
+      name: "summary",
+      verb: "run",
+      mode: "read",
+      method: "GET",
+      outputKind: "record",
+      state: "available",
+      examples: [
+        {
+          title: "Summarize the watchlist: status counts, ratings, next up",
+          command: "lifeos run binge summary --format json",
+        },
+      ],
+    },
+  ],
+};
 
 function contentResource(entry: {
   resource: string;
@@ -2175,7 +2291,7 @@ export const cliResources: CliResourceDescriptor[] = [
   snippetsResource,
   todoResource,
   cropHistoryResource,
-  ...WAVE_B_RESOURCES.map(contentResource),
+  bingeResource,
   {
     name: "bookshelf",
     owner: "bookshelf",

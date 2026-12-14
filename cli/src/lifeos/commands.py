@@ -1063,7 +1063,9 @@ def cmd_list(args, client) -> int:
     with output.spinner(f"Listing {resource}…"):
         envelope = client.request("GET", f"/resources/{resource}/list", query=query)
     columns = action_entry.get("tableColumns") or ["id"] if action_entry else ["id"]
-    output.print_list_result(envelope, columns, getattr(args, "format", None))
+    output.print_list_result(
+        envelope, columns, getattr(args, "format", None), resource=resource
+    )
     return 0
 
 

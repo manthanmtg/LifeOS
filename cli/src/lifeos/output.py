@@ -64,6 +64,7 @@ def render_table(
     columns: list[str],
     footer: str | None = None,
     stream=None,
+    resource: str | None = None,
 ) -> None:
     stream = stream or sys.stdout
     if _rich_enabled(stream):
@@ -76,6 +77,7 @@ def render_table(
             columns,
             footer,
             stream=stream,
+            resource=resource,
         )
         return
     _render_table_plain(rows, columns, footer, stream)
@@ -175,6 +177,7 @@ def print_list_result(
     envelope: dict[str, Any],
     columns: list[str],
     format_hint: str | None,
+    resource: str | None = None,
 ) -> None:
     require_envelope_success(envelope)
     if is_machine_output(format_hint):
@@ -186,7 +189,7 @@ def print_list_result(
     footer = None
     if next_cursor:
         footer = f"next page: --cursor {next_cursor}"
-    render_table(rows, columns, footer)
+    render_table(rows, columns, footer, resource=resource)
 
 
 def print_record_result(
