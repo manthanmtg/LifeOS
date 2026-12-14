@@ -30,7 +30,7 @@ const BOOK_STATUSES = [
 
 const CALENDAR_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export const DEFAULT_BOOKSHELF_SETTINGS = {
+const DEFAULT_BOOKSHELF_SETTINGS = {
   defaultStatus: "want_to_read" as (typeof BOOK_STATUSES)[number],
   yearlyGoal: 0,
 };
