@@ -163,7 +163,11 @@ export default function CalmDashboard({
             </button>
           </header>
           {loading && recent.length === 0 ? (
-            <div className="space-y-3 p-5">
+            <div
+              role="status"
+              aria-label="Loading recent activity"
+              className="space-y-3 p-5"
+            >
               <SkeletonBlock className="h-10 w-full" />
               <SkeletonBlock className="h-10 w-full" />
             </div>

@@ -80,6 +80,21 @@ describe("expense theme registry", () => {
     expect(screen.getByText(emptyPattern)).toBeInTheDocument();
   });
 
+  it.each([
+    ["calm", /Loading recent activity/i],
+    ["ledger", /Loading entries/i],
+    ["ops", /Loading transactions/i],
+  ] as const)(
+    "renders a loading skeleton instead of a bare spinner for %s",
+    (id, statusPattern) => {
+      const Dashboard = THEMES[id].Dashboard;
+      render(<Dashboard {...baseViewModel} loading entries={[]} />);
+      const status = screen.getByRole("status", { name: statusPattern });
+      expect(status).toBeInTheDocument();
+      expect(status.querySelector("svg")).toBeNull();
+    },
+  );
+
   it.each(["calm", "ledger", "ops"] as const)(
     "renders an entry and month picker refresh button in the %s dashboard",
     (id) => {
