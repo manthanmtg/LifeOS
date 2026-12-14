@@ -99,7 +99,12 @@ describe("CommandPalette", () => {
       target: { value: "zzzz" },
     });
 
+    const input = screen.getByRole("combobox", { name: "Search commands" });
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowUp" });
     expect(screen.getByText("No results found")).toBeInTheDocument();
+    expect(input).not.toHaveAttribute("aria-activedescendant");
   });
 
   it("does not rebuild module commands while navigating the current list", async () => {

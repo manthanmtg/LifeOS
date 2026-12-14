@@ -177,10 +177,11 @@ export default function CommandPalette() {
     (e: React.KeyboardEvent) => {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setSelectedIndex((i) => (i + 1) % filtered.length);
+        if (filtered.length) setSelectedIndex((i) => (i + 1) % filtered.length);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setSelectedIndex((i) => (i - 1 + filtered.length) % filtered.length);
+        if (filtered.length)
+          setSelectedIndex((i) => (i - 1 + filtered.length) % filtered.length);
       } else if (e.key === "Enter" && filtered[selectedIndex]) {
         e.preventDefault();
         filtered[selectedIndex].action();
@@ -230,6 +231,8 @@ export default function CommandPalette() {
                   onKeyDown={handleKeyDown}
                   className="flex-1 bg-transparent py-4 text-sm text-zinc-100 placeholder-zinc-500 outline-none"
                   aria-label="Search commands"
+                  role="combobox"
+                  aria-expanded="true"
                   aria-autocomplete="list"
                   aria-controls="command-results"
                   aria-activedescendant={filtered[selectedIndex]?.id}
