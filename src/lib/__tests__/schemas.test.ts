@@ -22,6 +22,7 @@ import {
   ExpenseSpaceEntrySchema,
   ExpenseSpaceEntryInputSchema,
   ExpenseSpaceDocumentSchema,
+  PortfolioProfileSchema,
   SchemaRegistry,
 } from "../schemas";
 
@@ -82,6 +83,23 @@ describe("schemas", () => {
       const result = CompassTaskSchema.safeParse(task);
 
       expect(result.success).toBe(false);
+    });
+
+    it("rejects non-HTTP(S) link URLs and more than 50 links", () => {
+      const unsafeLink = CompassTaskSchema.safeParse({
+        title: "Test Task",
+        links: [{ label: "Bad", url: "javascript:alert(1)" }],
+      });
+      const tooManyLinks = CompassTaskSchema.safeParse({
+        title: "Test Task",
+        links: Array.from({ length: 51 }, (_, index) => ({
+          label: `Link ${index}`,
+          url: `https://example.com/${index}`,
+        })),
+      });
+
+      expect(unsafeLink.success).toBe(false);
+      expect(tooManyLinks.success).toBe(false);
     });
   });
 
@@ -576,6 +594,42 @@ describe("schemas", () => {
 
       expect(result.success).toBe(false);
     });
+
+    it("rejects unsafe social link schemes, non-image profile pics, and oversized profile pics", () => {
+      expect(
+        PersonSchema.safeParse({
+          name: "Jane Doe",
+          social_links: [{ platform: "Bad", url: "javascript:alert(1)" }],
+        }).success,
+      ).toBe(false);
+
+      expect(
+        PersonSchema.safeParse({
+          name: "Jane Doe",
+          social_links: [{ platform: "Email", url: "mailto:jane@example.com" }],
+        }).success,
+      ).toBe(true);
+
+      expect(
+        PersonSchema.safeParse({
+          name: "Jane Doe",
+          profile_pic: {
+            data: "YQ==",
+            content_type: "text/html",
+          },
+        }).success,
+      ).toBe(false);
+
+      expect(
+        PersonSchema.safeParse({
+          name: "Jane Doe",
+          profile_pic: {
+            data: "a".repeat(6_990_509),
+            content_type: "image/png",
+          },
+        }).success,
+      ).toBe(false);
+    });
   });
 
   describe("DeckSchema", () => {
@@ -794,6 +848,28 @@ describe("schemas", () => {
       const result = HealthProfileSchema.safeParse(profile);
 
       expect(result.success).toBe(false);
+    });
+
+    it("rejects non-image or oversized health profile pictures", () => {
+      expect(
+        HealthProfileSchema.safeParse({
+          name: "Jane Doe",
+          profile_pic: {
+            data: "YQ==",
+            content_type: "application/pdf",
+          },
+        }).success,
+      ).toBe(false);
+
+      expect(
+        HealthProfileSchema.safeParse({
+          name: "Jane Doe",
+          profile_pic: {
+            data: "a".repeat(6_990_509),
+            content_type: "image/jpeg",
+          },
+        }).success,
+      ).toBe(false);
     });
   });
 
@@ -1081,6 +1157,43 @@ describe("schemas", () => {
       const result = BillSchema.safeParse(bill);
 
       expect(result.success).toBe(true);
+    });
+  });
+
+  describe("PortfolioProfileSchema", () => {
+    it("rejects unsafe social link URLs and over 50 social links", () => {
+      const baseProfile = {
+        hero_title: "Product Engineer",
+        bio: "Building personal tools.",
+        skills: ["TypeScript"],
+      };
+
+      expect(
+        PortfolioProfileSchema.safeParse({
+          ...baseProfile,
+          social_links: [{ platform: "Bad", url: "javascript:void(0)" }],
+        }).success,
+      ).toBe(false);
+
+      expect(
+        PortfolioProfileSchema.safeParse({
+          ...baseProfile,
+          social_links: Array.from({ length: 51 }, (_, index) => ({
+            platform: `Site ${index}`,
+            url: `https://example.com/${index}`,
+          })),
+        }).success,
+      ).toBe(false);
+
+      expect(
+        PortfolioProfileSchema.safeParse({
+          ...baseProfile,
+          social_links: [
+            { platform: "GitHub", url: "https://github.com/example" },
+            { platform: "Email", url: "mailto:hello@example.com" },
+          ],
+        }).success,
+      ).toBe(true);
     });
   });
 });
