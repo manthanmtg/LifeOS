@@ -1,8 +1,17 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { AnimatePresence } from "framer-motion";
-import { Plus, RefreshCw, Settings2, Tv, RotateCcw } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import BingeSheet from "./components/BingeSheet";
+import { EMPTY_FILTERS, STATUSES } from "./types";
+import {
+  Plus,
+  RefreshCw,
+  Settings,
+  ChartColumn,
+  Tv,
+  RotateCcw,
+} from "lucide-react";
 import type {
   BingeItem,
   BingeItemPayload,
@@ -20,7 +29,7 @@ import BingeForm from "./components/BingeForm";
 import BingeDetailModal from "./components/BingeDetailModal";
 import {
   pickCurrentlyWatching,
-  pickNextUp,
+  genresOf,
   sortBingeItems,
 } from "./components/helpers";
 
@@ -29,13 +38,53 @@ interface BingeSettings {
   tmdb_api_key?: string;
 }
 
+function navigate(key: "status" | "id", value: string) {
+  const url = new URL(window.location.href);
+  if (value) url.searchParams.set(key, value);
+  else url.searchParams.delete(key);
+  window.history.pushState(
+    key === "id" ? { bingeDetail: true } : null,
+    "",
+    url,
+  );
+}
+
+function closeDetail() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("id")) return;
+  if (window.history.state?.bingeDetail) {
+    window.history.back();
+  } else {
+    url.searchParams.delete("id");
+    window.history.replaceState(null, "", url);
+  }
+}
+
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* Storage is optional. */
+  }
+}
+
+const posterGrid =
+  "grid grid-cols-2 gap-x-4 gap-y-5 @[440px]:grid-cols-3 @[620px]:grid-cols-4 @[810px]:grid-cols-5 @[990px]:grid-cols-6 @[1160px]:grid-cols-7 @xl:gap-x-5 @xl:gap-y-6";
+
 export default function BingeAdminView() {
   const [items, setItems] = useState<BingeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState<BingeItem | null>(null);
-  const [detailItem, setDetailItem] = useState<BingeItem | null>(null);
+  const params = useSearchParams();
+  const detailId = params.get("id");
+  const detailItem = items.find((item) => item._id === detailId);
+  const [showInsights, setShowInsights] = useState(false);
+  function openDetail(item: BingeItem) {
+    setActionError(null);
+    navigate("id", item._id);
+  }
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -44,18 +93,41 @@ export default function BingeAdminView() {
     null,
   );
 
-  const { settings: bingeSettings, updateSettings } =
-    useModuleSettings<BingeSettings>("bingeSettings", { tmdb_api_key: "" });
+  const {
+    settings: bingeSettings,
+    updateSettings,
+    saving,
+    error: settingsError,
+    loaded,
+  } = useModuleSettings<BingeSettings>("bingeSettings", { tmdb_api_key: "" });
   const [showKeyPanel, setShowKeyPanel] = useState(false);
   const [keyInput, setKeyInput] = useState("");
   const [keySaved, setKeySaved] = useState(false);
 
   // Filters, sorting, and layout mode
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [typeFilter, setTypeFilter] = useState("all");
+  const statusFilter =
+    STATUSES.find((s) => s === params.get("status")) ?? "all";
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortField, setSortField] = useState<BingeSortField>("recent");
   const [viewMode, setViewMode] = useState<BingeViewMode>("grid");
+
+  useEffect(() => {
+    try {
+      const view = localStorage.getItem("binge.view");
+      const sort = localStorage.getItem("binge.sort");
+      if (view === "grid" || view === "list") setViewMode(view);
+      if (
+        sort === "recent" ||
+        sort === "rating" ||
+        sort === "title" ||
+        sort === "year"
+      )
+        setSortField(sort);
+    } catch {
+      /* Private browsing can disable storage. */
+    }
+  }, []);
 
   const fetchItems = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -67,11 +139,6 @@ export default function BingeAdminView() {
       if (!res.ok) throw new Error(data.error || "Failed to fetch");
       const nextItems: BingeItem[] = data.data || [];
       setItems(nextItems);
-      setDetailItem((current) =>
-        current
-          ? (nextItems.find((item) => item._id === current._id) ?? null)
-          : null,
-      );
     } catch (err: unknown) {
       console.error("fetchItems failed:", err);
       setLoadError("Couldn't load your watchlist. Please try again.");
@@ -98,7 +165,7 @@ export default function BingeAdminView() {
   }, []);
 
   const handleEdit = useCallback((item: BingeItem) => {
-    setDetailItem(null);
+    closeDetail();
     setEditingItem(item);
     setShowForm(true);
   }, []);
@@ -112,7 +179,8 @@ export default function BingeAdminView() {
         const res = await fetch(`/api/content/${id}`, { method: "DELETE" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Delete failed");
-        setDetailItem((current) => (current?._id === id ? null : current));
+        if (new URL(window.location.href).searchParams.get("id") === id)
+          closeDetail();
         await fetchItems();
       } catch (err: unknown) {
         setActionError(err instanceof Error ? err.message : "Delete failed");
@@ -189,17 +257,17 @@ export default function BingeAdminView() {
   const handleSaveKey = useCallback(async () => {
     const trimmed = keyInput.trim();
     if (!trimmed) return;
-    await updateSettings({ tmdb_api_key: trimmed });
+    setKeySaved(false);
+    if (!(await updateSettings({ tmdb_api_key: trimmed }))) return;
     setKeyInput("");
     setKeySaved(true);
-    window.setTimeout(() => setKeySaved(false), 2500);
   }, [keyInput, updateSettings]);
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery("");
-    setStatusFilter("all");
-    setTypeFilter("all");
-  }, []);
+    if (statusFilter !== "all") navigate("status", "");
+    setFilters(EMPTY_FILTERS);
+  }, [statusFilter]);
 
   const sortedItems = useMemo(
     () => sortBingeItems(items, sortField),
@@ -207,7 +275,6 @@ export default function BingeAdminView() {
   );
 
   const watchingItems = useMemo(() => pickCurrentlyWatching(items, 8), [items]);
-  const nextUpItems = useMemo(() => pickNextUp(items, 4), [items]);
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -229,155 +296,183 @@ export default function BingeAdminView() {
     return sortedItems.filter((item) => {
       if (statusFilter !== "all" && item.payload.status !== statusFilter)
         return false;
-      if (typeFilter !== "all" && item.payload.type !== typeFilter)
+      const { type, genre, platform, year, rating } = item.payload;
+      if (filters.type && type !== filters.type) return false;
+      if (filters.genre && !genresOf(genre).includes(filters.genre))
+        return false;
+      if (filters.platform && platform !== filters.platform) return false;
+      if (filters.year && String(year) !== filters.year) return false;
+      if (filters.rating && (rating ?? 0) < Number(filters.rating))
         return false;
       if (!query) return true;
       const haystack =
         `${item.payload.title} ${item.payload.genre || ""} ${item.payload.platform || ""} ${item.payload.recommended_by || ""}`.toLowerCase();
       return haystack.includes(query);
     });
-  }, [sortedItems, statusFilter, typeFilter, searchQuery]);
+  }, [sortedItems, statusFilter, filters, searchQuery]);
 
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
     statusFilter !== "all" ||
-    typeFilter !== "all";
+    Object.values(filters).some(Boolean);
 
   return (
-    <div className="animate-fade-in-up space-y-5 sm:space-y-6">
-      {/* Cinematic Header & KPI Bento */}
-      <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900 p-4 sm:p-6">
-        <div
-          aria-hidden="true"
-          className="absolute -top-20 right-0 h-52 w-52 rounded-full bg-accent/20 blur-3xl pointer-events-none"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute -bottom-20 left-1/4 h-48 w-48 rounded-full bg-accent/10 blur-3xl pointer-events-none"
-        />
-        <div className="relative space-y-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 border border-accent/25 text-accent shrink-0">
-                  <Tv className="w-4 h-4" />
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-50">
-                  Binge
-                </h1>
-              </div>
-              <p className="text-sm sm:text-base text-zinc-400">
-                Track movies, series, documentaries, and anime — all in one
-                place.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowKeyPanel((open) => !open);
-                  setKeySaved(false);
-                }}
-                aria-label="Binge settings"
-                aria-expanded={showKeyPanel}
-                className={cn(
-                  "inline-flex min-h-11 items-center justify-center gap-2 border px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors shrink-0 touch-manipulation",
-                  showKeyPanel
-                    ? "bg-accent/15 border-accent/35 text-accent"
-                    : "bg-zinc-800/90 border-zinc-700/80 hover:bg-zinc-700 text-zinc-300",
-                )}
-              >
-                <Settings2 className="w-4 h-4" />
-                <span>TMDB Key</span>
-                {bingeSettings.tmdb_api_key && (
-                  <span
-                    aria-label="TMDB configured"
-                    className="w-2 h-2 rounded-full bg-success"
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleOpenNewForm}
-                className="inline-flex min-h-11 flex-1 md:flex-none items-center justify-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-semibold px-4 py-2.5 rounded-xl text-sm transition-colors touch-manipulation"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Item</span>
-              </button>
-            </div>
+    <div className="@container -mx-2 sm:mx-0 space-y-4 sm:space-y-5">
+      <BingeFilters
+        items={items}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        statusFilter={statusFilter}
+        onStatusFilterChange={(status) => {
+          if (status !== statusFilter)
+            navigate("status", status === "all" ? "" : status);
+        }}
+        filters={filters}
+        onFiltersChange={setFilters}
+        sortField={sortField}
+        onSortFieldChange={(sort) => {
+          setSortField(sort);
+          remember("binge.sort", sort);
+        }}
+        viewMode={viewMode}
+        onViewModeChange={(mode) => {
+          setViewMode(mode);
+          remember("binge.view", mode);
+        }}
+        statusCounts={statusCounts}
+        totalVisible={filtered.length}
+        onResetFilters={handleResetFilters}
+        actions={
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              disabled={loading || !!loadError}
+              aria-label="Insights"
+              title="Insights"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg text-sm text-zinc-300 hover:bg-zinc-800 @[810px]:px-3"
+              onClick={() => setShowInsights(true)}
+            >
+              <ChartColumn className="size-[18px]" />
+              <span className="hidden @[810px]:inline">Insights</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Binge settings"
+              title="Binge settings"
+              onClick={() => {
+                setKeySaved(false);
+                setShowKeyPanel(true);
+              }}
+              className="grid size-11 place-items-center rounded-lg text-zinc-300 hover:bg-zinc-800"
+            >
+              <Settings className="size-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenNewForm}
+              aria-label="Add title"
+              className="ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-semibold text-zinc-950 hover:bg-accent-hover @lg:px-4"
+            >
+              <Plus className="size-4" />
+              <span>
+                Add<span className="hidden @lg:inline"> title</span>
+              </span>
+            </button>
           </div>
+        }
+      />
 
-          {/* Metrics */}
+      {showInsights && (
+        <BingeSheet title="Insights" onClose={() => setShowInsights(false)}>
           <BingeMetrics
             items={items}
             monthAnchor={currentMonthAnchor}
-            activeTypeFilter={typeFilter}
-            onSelectTypeFilter={setTypeFilter}
+            activeTypeFilter={filters.type}
+            onSelectTypeFilter={(type) => {
+              setFilters({ ...filters, type: type === "all" ? "" : type });
+              setShowInsights(false);
+            }}
           />
-        </div>
-      </div>
-
-      {/* TMDB key settings */}
-      <AnimatePresence>
-        {showKeyPanel && (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3">
-            <div>
-              <h3 className="text-sm font-semibold text-zinc-200">
-                TMDB metadata lookup
-              </h3>
-              <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                Paste a TMDB v3 API key (themoviedb.org → settings → API). Once
-                saved, the add-item form offers a &quot;Find on TMDB&quot;
-                lookup that fills title, type, year, and poster. The key is
-                stored server-side and never shown again.
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-              <input
-                type="password"
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                placeholder={
-                  bingeSettings.tmdb_api_key
-                    ? "Key configured — enter a new key to replace it"
-                    : "TMDB API key"
-                }
-                autoComplete="off"
-                className="flex-1 min-h-11 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-base sm:text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-              />
-              <button
-                type="button"
-                onClick={() => void handleSaveKey()}
-                disabled={!keyInput.trim()}
-                className="min-h-11 bg-success-muted hover:bg-success disabled:opacity-40 text-zinc-50 px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors touch-manipulation"
-              >
-                Save Key
-              </button>
-            </div>
-            {keySaved && (
-              <p className="text-xs text-success font-medium">
-                TMDB key saved.
-              </p>
-            )}
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Spotlight: Continue Watching + Next Up */}
-      {!loading && !loadError && (
-        <BingeSpotlight
-          watchingItems={watchingItems}
-          nextUpItems={nextUpItems}
-          updatingId={updatingId}
-          onSelect={setDetailItem}
-          onQuickIncrementEpisode={handleQuickIncrementEpisode}
-          onQuickStatusChange={handleQuickStatusChange}
-        />
+        </BingeSheet>
       )}
 
+      {showKeyPanel && (
+        <BingeSheet
+          title="Binge settings"
+          busy={saving}
+          onClose={() => {
+            setShowKeyPanel(false);
+            setKeyInput("");
+          }}
+        >
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleSaveKey();
+            }}
+          >
+            <label htmlFor="binge-key" className="text-sm font-semibold">
+              TMDB API key
+            </label>
+            <p className="text-sm text-zinc-400">
+              Use a TMDB v3 key to look up posters, titles, years and
+              descriptions when adding or editing titles.
+            </p>
+            <input
+              id="binge-key"
+              type="password"
+              value={keyInput}
+              onChange={(event) => {
+                setKeyInput(event.target.value);
+                setKeySaved(false);
+              }}
+              autoComplete="off"
+              placeholder={
+                bingeSettings.tmdb_api_key && !settingsError
+                  ? "Enter a new key to replace the saved key"
+                  : "Enter API key"
+              }
+              className="h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-base"
+              disabled={!loaded || saving}
+            />
+            {settingsError && (
+              <p role="alert" className="text-sm text-danger">
+                {settingsError}
+              </p>
+            )}
+            {keySaved && (
+              <p role="status" className="text-sm text-success">
+                Key saved.
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={!keyInput.trim() || saving}
+              className="min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-zinc-950 disabled:opacity-50"
+            >
+              Save key
+            </button>
+          </form>
+        </BingeSheet>
+      )}
+
+      {!loading &&
+        !loadError &&
+        !hasActiveFilters &&
+        viewMode === "grid" &&
+        sortField === "recent" && (
+          <BingeSpotlight
+            watchingItems={watchingItems}
+            updatingId={updatingId}
+            onSelect={openDetail}
+            onQuickIncrementEpisode={handleQuickIncrementEpisode}
+            onQuickStatusChange={handleQuickStatusChange}
+          />
+        )}
+
       {/* Action feedback alert */}
-      {actionError && (
+      {actionError && !detailItem && (
         <div
           role="alert"
           className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger-muted/20 p-3.5 text-xs sm:text-sm text-danger"
@@ -386,30 +481,12 @@ export default function BingeAdminView() {
           <button
             type="button"
             onClick={() => setActionError(null)}
-            className="text-xs font-semibold underline shrink-0"
+            className="min-h-11 px-2 text-xs font-semibold underline shrink-0"
           >
             Dismiss
           </button>
         </div>
       )}
-
-      {/* Filters */}
-      <BingeFilters
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
-        typeFilter={typeFilter}
-        onTypeFilterChange={setTypeFilter}
-        sortField={sortField}
-        onSortFieldChange={setSortField}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        statusCounts={statusCounts}
-        totalVisible={filtered.length}
-        totalItems={items.length}
-        onResetFilters={handleResetFilters}
-      />
 
       {loadError ? (
         <div
@@ -432,25 +509,29 @@ export default function BingeAdminView() {
 
       {/* Item Grid / List */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
+        <div
+          aria-label="Loading titles"
+          role="status"
+          className={viewMode === "grid" ? posterGrid : "space-y-3"}
+        >
+          {Array.from({ length: 12 }, (_, i) => (
             <div
               key={i}
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 animate-pulse space-y-3.5"
+              className={cn(
+                "animate-pulse",
+                viewMode === "list" && "flex items-center gap-3",
+              )}
             >
-              <div className="flex items-start gap-3.5">
-                <SkeletonBlock className="w-20 sm:w-[88px] aspect-[2/3] rounded-xl shrink-0" />
-                <div className="flex-1 space-y-2.5 pt-1">
-                  <SkeletonBlock className="h-4 w-4/5" />
-                  <SkeletonBlock className="h-3 w-1/2" />
-                  <div className="flex gap-1.5 pt-1">
-                    <SkeletonBlock className="h-5 w-14 rounded-full" />
-                    <SkeletonBlock className="h-5 w-16 rounded-full" />
-                  </div>
-                </div>
+              <SkeletonBlock
+                className={cn(
+                  "aspect-[2/3] rounded-xl",
+                  viewMode === "grid" ? "w-full" : "w-10",
+                )}
+              />
+              <div className="flex-1 space-y-2 pt-2">
+                <SkeletonBlock className="h-4 w-3/4" />
+                <SkeletonBlock className="h-3 w-1/2" />
               </div>
-              <SkeletonBlock className="h-3 w-full" />
-              <SkeletonBlock className="h-3 w-2/3" />
             </div>
           ))}
         </div>
@@ -482,7 +563,7 @@ export default function BingeAdminView() {
             <button
               type="button"
               onClick={handleOpenNewForm}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent hover:bg-accent-hover px-5 py-2.5 text-sm font-semibold text-zinc-50 transition-colors touch-manipulation"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent hover:bg-accent-hover px-5 py-2.5 text-sm font-semibold text-zinc-950 transition-colors touch-manipulation"
             >
               <Plus className="w-4 h-4" />
               Add Your First Title
@@ -491,60 +572,49 @@ export default function BingeAdminView() {
         </div>
       ) : (
         <div
-          className={cn(
-            viewMode === "grid"
-              ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4"
-              : "flex flex-col gap-3",
-          )}
+          className={
+            viewMode === "grid" ? posterGrid : "divide-y divide-zinc-800"
+          }
         >
-          <AnimatePresence>
-            {filtered.map((item, i) => (
-              <BingeCard
-                key={item._id}
-                item={item}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onSelect={setDetailItem}
-                onQuickIncrementEpisode={handleQuickIncrementEpisode}
-                isDeletingId={isDeletingId}
-                updatingId={updatingId}
-                viewMode={viewMode}
-                index={i}
-                currentTimeMs={currentTimeMs}
-              />
-            ))}
-          </AnimatePresence>
+          {filtered.map((item) => (
+            <BingeCard
+              key={item._id}
+              item={item}
+              viewMode={viewMode}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onSelect={openDetail}
+              onQuickIncrementEpisode={handleQuickIncrementEpisode}
+              onQuickStatusChange={handleQuickStatusChange}
+              busy={!!isDeletingId || !!updatingId}
+            />
+          ))}
         </div>
       )}
 
-      {/* Detail Modal */}
-      <AnimatePresence>
-        {detailItem && (
-          <BingeDetailModal
-            item={detailItem}
-            currentTimeMs={currentTimeMs}
-            updatingId={updatingId}
-            isDeletingId={isDeletingId}
-            onClose={() => setDetailItem(null)}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
-            onQuickStatusChange={handleQuickStatusChange}
-            onAdjustEpisode={handleAdjustEpisode}
-          />
-        )}
-      </AnimatePresence>
+      {detailItem && !showForm && (
+        <BingeDetailModal
+          item={detailItem}
+          currentTimeMs={currentTimeMs}
+          updatingId={updatingId}
+          isDeletingId={isDeletingId}
+          onClose={closeDetail}
+          error={actionError}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onQuickStatusChange={handleQuickStatusChange}
+          onAdjustEpisode={handleAdjustEpisode}
+        />
+      )}
 
-      {/* Form Modal / Sheet */}
-      <AnimatePresence>
-        {showForm && (
-          <BingeForm
-            editingItem={editingItem}
-            onSave={fetchItems}
-            onClose={handleFormClose}
-            tmdbEnabled={!!bingeSettings.tmdb_api_key}
-          />
-        )}
-      </AnimatePresence>
+      {showForm && (
+        <BingeForm
+          editingItem={editingItem}
+          onSave={fetchItems}
+          onClose={handleFormClose}
+          tmdbEnabled={!!bingeSettings.tmdb_api_key && !settingsError}
+        />
+      )}
     </div>
   );
 }

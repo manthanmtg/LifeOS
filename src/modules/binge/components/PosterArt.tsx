@@ -66,20 +66,23 @@ export default function PosterArt({
   return (
     <div
       className={cn(
-        "relative overflow-hidden border border-zinc-800 bg-gradient-to-br shrink-0 flex flex-col items-center justify-center gap-1 select-none",
+        "relative @container/art overflow-hidden border border-zinc-800 bg-gradient-to-br shrink-0 flex flex-col items-center justify-center gap-1 select-none",
         TYPE_PLACEHOLDER_BG[type] ?? TYPE_PLACEHOLDER_BG.series,
         className,
       )}
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top_right,var(--accent),transparent_65%)]"
+        className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top_right,var(--accent),transparent_65%)] @[100px]/art:inset-[7%] @[100px]/art:border @[100px]/art:border-current"
       />
       <TypeIcon
         aria-hidden="true"
-        className={cn("relative z-10 w-5 h-5 opacity-80", iconClassName)}
+        className={cn(
+          "relative z-10 w-5 h-5 opacity-80 @[100px]/art:absolute @[100px]/art:bottom-[14%] @[100px]/art:size-5",
+          iconClassName,
+        )}
       />
-      <span className="relative z-10 text-xs font-bold tracking-widest uppercase text-zinc-400">
+      <span className="relative z-10 text-xs font-bold tracking-widest uppercase text-zinc-400 @[100px]/art:font-serif @[100px]/art:text-[34cqw] @[100px]/art:font-normal @[100px]/art:tracking-tighter @[100px]/art:text-zinc-200">
         {getTitleMonogram(title)}
       </span>
     </div>

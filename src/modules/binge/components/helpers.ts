@@ -33,17 +33,6 @@ export function formatRelativeDate(dateStr: string, nowMs: number): string {
 }
 
 /**
- * "Next up" suggestions: the most recently queued `to_watch` titles, so the
- * newest additions to the watchlist surface first.
- */
-export function pickNextUp(items: BingeItem[], limit = 3): BingeItem[] {
-  return items
-    .filter((item) => item.payload.status === "to_watch")
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-    .slice(0, limit);
-}
-
-/**
  * Active watch spotlight: titles currently in progress, newest first.
  */
 export function pickCurrentlyWatching(
@@ -188,4 +177,13 @@ export function buildBingeStats(
     monthlyData,
     completionData,
   };
+}
+
+export function genresOf(genre?: string) {
+  return (
+    genre
+      ?.split(",")
+      .map((value) => value.trim())
+      .filter(Boolean) ?? []
+  );
 }

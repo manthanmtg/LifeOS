@@ -5,7 +5,6 @@ import {
   getRatingDescriptor,
   getTitleMonogram,
   pickCurrentlyWatching,
-  pickNextUp,
   sortBingeItems,
 } from "../components/helpers";
 import type { BingeItem } from "../types";
@@ -66,37 +65,6 @@ describe("binge helpers", () => {
     expect(stats.docs).toBe(1);
     expect(stats.monthlyData).toEqual([0, 1, 0, 0, 1, 1]);
     expect(stats.completionData).toEqual([0, 0, 0, 0, 0, 1]);
-  });
-
-  it("picks the newest queued titles as next-up suggestions", () => {
-    const suggestions = pickNextUp(
-      [
-        makeItem("old", "2026-01-01T00:00:00.000Z"),
-        makeItem("queued-1", "2026-05-01T00:00:00.000Z"),
-        makeItem("watching", "2026-05-02T00:00:00.000Z", {
-          status: "watching",
-        }),
-        makeItem("queued-2", "2026-05-03T00:00:00.000Z"),
-        makeItem("queued-3", "2026-04-15T00:00:00.000Z"),
-        makeItem("queued-4", "2026-04-20T00:00:00.000Z"),
-      ],
-      3,
-    );
-
-    expect(suggestions.map((item) => item.payload.title)).toEqual([
-      "queued-2",
-      "queued-1",
-      "queued-4",
-    ]);
-  });
-
-  it("returns nothing when the watchlist is empty or all queued", () => {
-    expect(pickNextUp([], 3)).toEqual([]);
-    expect(
-      pickNextUp([
-        makeItem("done", "2026-05-01T00:00:00.000Z", { status: "completed" }),
-      ]).map((item) => item.payload.title),
-    ).toEqual([]);
   });
 
   it("picks currently watching titles newest first", () => {

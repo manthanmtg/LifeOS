@@ -52,7 +52,7 @@ describe("BingeForm", () => {
       tmdbEnabled: true,
     });
 
-    fireEvent.change(screen.getByLabelText(/title/i), {
+    fireEvent.change(screen.getByRole("textbox", { name: /^title/i }), {
       target: { value: "severance" },
     });
     fireEvent.click(screen.getByText(/find on tmdb/i));
@@ -62,9 +62,10 @@ describe("BingeForm", () => {
     );
     fireEvent.click(screen.getByText("Severance"));
 
-    expect((screen.getByLabelText(/title/i) as HTMLInputElement).value).toBe(
-      "Severance",
-    );
+    expect(
+      (screen.getByRole("textbox", { name: /^title/i }) as HTMLInputElement)
+        .value,
+    ).toBe("Severance");
     expect((screen.getByLabelText(/type/i) as HTMLSelectElement).value).toBe(
       "series",
     );
@@ -96,7 +97,7 @@ describe("BingeForm", () => {
       tmdbEnabled: true,
     });
 
-    fireEvent.change(screen.getByLabelText(/title/i), {
+    fireEvent.change(screen.getByRole("textbox", { name: /^title/i }), {
       target: { value: "severance" },
     });
     fireEvent.click(screen.getByText(/find on tmdb/i));
@@ -115,13 +116,14 @@ describe("BingeForm", () => {
       onClose: vi.fn(),
     });
 
-    fireEvent.change(screen.getByLabelText(/title/i), {
+    fireEvent.change(screen.getByRole("textbox", { name: /^title/i }), {
       target: { value: "Dune" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /title details/i }));
     fireEvent.change(screen.getByLabelText(/year/i), {
       target: { value: "20" },
     });
-    const submitButton = screen.getByRole("button", { name: /add/i });
+    const submitButton = screen.getByRole("button", { name: /^add$/i });
     fireEvent.submit(submitButton.closest("form")!);
 
     expect(

@@ -12,7 +12,7 @@ const mockItems = [
       title: "Stranger Things",
       type: "series",
       status: "completed",
-      genre: "Sci-Fi",
+      genre: "Sci-Fi, Mystery",
       platform: "Netflix",
       rating: 9,
     },
@@ -24,7 +24,7 @@ const mockItems = [
     payload: {
       title: "Inception",
       type: "movie",
-      status: "backlog",
+      status: "to_watch",
       genre: "Sci-Fi",
       platform: "Amazon",
     },
@@ -93,6 +93,7 @@ describe("BingeAdminView", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   it("renders correctly and fetches items", async () => {
@@ -147,7 +148,7 @@ describe("BingeAdminView", () => {
     // Form should not be visible initially
     expect(screen.queryByTestId("binge-form")).toBeNull();
 
-    fireEvent.click(screen.getByText("Add Item"));
+    fireEvent.click(screen.getByRole("button", { name: "Add title" }));
 
     expect(await screen.findByTestId("binge-form")).toBeDefined();
 
@@ -191,11 +192,59 @@ describe("BingeAdminView", () => {
       expect(screen.getByText("Inception")).toBeDefined();
     });
 
-    const seriesButton = screen.getByText("Series");
-    fireEvent.click(seriesButton);
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.change(screen.getByLabelText(/^Type/), {
+      target: { value: "series" },
+    });
+    fireEvent.click(screen.getByText("Show 1 title"));
 
     expect(screen.getByText("Stranger Things")).toBeDefined();
     expect(screen.queryByText("Inception")).toBeNull();
+  });
+
+  it("combines search, genre, platform and rating and clears them together", async () => {
+    render(<BingeAdminView />);
+    await screen.findByText("Stranger Things");
+    expect(screen.queryByTestId("binge-metrics")).toBeNull();
+    fireEvent.keyDown(window, { key: "/" });
+    const search = screen.getByRole("textbox", { name: "Search binge items" });
+    expect(search).toHaveFocus();
+    fireEvent.change(search, { target: { value: "sci-fi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.change(screen.getByLabelText(/^Genre/), {
+      target: { value: "Mystery" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Platform/), {
+      target: { value: "Netflix" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Minimum rating/), {
+      target: { value: "10" },
+    });
+    fireEvent.click(screen.getByText("Show 0 titles"));
+    expect(screen.queryByText("Stranger Things")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Remove Minimum rating filter"));
+    expect(screen.getByText("Stranger Things")).toBeDefined();
+    expect(screen.queryByText("Inception")).toBeNull();
+    fireEvent.click(screen.getByText("Reset"));
+    expect(screen.getByText("Inception")).toBeDefined();
+    expect(search).toHaveValue("");
+  });
+
+  it("remembers layout and sort order across visits", async () => {
+    const first = render(<BingeAdminView />);
+    await screen.findByText("Inception");
+    fireEvent.click(screen.getByLabelText("List view"));
+    fireEvent.change(screen.getByLabelText("Sort titles"), {
+      target: { value: "rating" },
+    });
+    first.unmount();
+    render(<BingeAdminView />);
+    await screen.findByText("Inception");
+    expect(screen.getByLabelText("Sort titles")).toHaveValue("rating");
+    expect(screen.getByLabelText("List view")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("handles edit flow", async () => {

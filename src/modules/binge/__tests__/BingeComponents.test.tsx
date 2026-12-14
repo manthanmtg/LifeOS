@@ -6,7 +6,7 @@ import BingeDetailModal from "../components/BingeDetailModal";
 import BingeFilters from "../components/BingeFilters";
 import BingeMetrics from "../components/BingeMetrics";
 import BingeForm from "../components/BingeForm";
-import type { BingeItem } from "../types";
+import { EMPTY_FILTERS, type BingeItem } from "../types";
 
 const sampleSeries: BingeItem = {
   _id: "series-1",
@@ -46,7 +46,7 @@ const sampleMovie: BingeItem = {
 };
 
 describe("Binge revamped components", () => {
-  it("renders BingeSpotlight continue watching and next up actions", () => {
+  it("renders BingeSpotlight only for active watches", () => {
     const onSelect = vi.fn();
     const onQuickIncrementEpisode = vi.fn();
     const onQuickStatusChange = vi.fn();
@@ -54,7 +54,6 @@ describe("Binge revamped components", () => {
     render(
       <BingeSpotlight
         watchingItems={[sampleSeries]}
-        nextUpItems={[sampleMovie]}
         updatingId={null}
         onSelect={onSelect}
         onQuickIncrementEpisode={onQuickIncrementEpisode}
@@ -63,17 +62,37 @@ describe("Binge revamped components", () => {
     );
 
     expect(screen.getByText("Continue Watching")).toBeInTheDocument();
-    expect(screen.getByText("Next up in queue")).toBeInTheDocument();
+    expect(screen.queryByText("Next up in queue")).toBeNull();
 
     fireEvent.click(
       screen.getByRole("button", { name: /next episode for severance/i }),
     );
     expect(onQuickIncrementEpisode).toHaveBeenCalledWith(sampleSeries);
+  });
 
+  it("moves Start to the title and keeps edit/delete in its actions sheet", () => {
+    const onQuickStatusChange = vi.fn();
+    const onEdit = vi.fn();
+    render(
+      <BingeCard
+        item={sampleMovie}
+        viewMode="grid"
+        busy={false}
+        onEdit={onEdit}
+        onDelete={vi.fn()}
+        onSelect={vi.fn()}
+        onQuickIncrementEpisode={vi.fn()}
+        onQuickStatusChange={onQuickStatusChange}
+      />,
+    );
     fireEvent.click(
       screen.getByRole("button", { name: /start watching dune part two/i }),
     );
     expect(onQuickStatusChange).toHaveBeenCalledWith(sampleMovie, "watching");
+    expect(screen.queryByText("Edit")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /actions for dune/i }));
+    fireEvent.click(screen.getByText("Edit"));
+    expect(onEdit).toHaveBeenCalledWith(sampleMovie);
   });
 
   it("renders BingeCard in grid and list modes with poster fallback and quick episode bump", () => {
@@ -89,10 +108,9 @@ describe("Binge revamped components", () => {
         onDelete={onDelete}
         onSelect={onSelect}
         onQuickIncrementEpisode={onQuickIncrementEpisode}
-        isDeletingId={null}
+        busy={false}
+        onQuickStatusChange={vi.fn()}
         viewMode="grid"
-        index={0}
-        currentTimeMs={Date.parse("2026-05-15T12:00:00.000Z")}
       />,
     );
 
@@ -116,10 +134,9 @@ describe("Binge revamped components", () => {
         onDelete={onDelete}
         onSelect={onSelect}
         onQuickIncrementEpisode={onQuickIncrementEpisode}
-        isDeletingId={null}
+        busy={false}
+        onQuickStatusChange={vi.fn()}
         viewMode="list"
-        index={0}
-        currentTimeMs={Date.parse("2026-05-15T12:00:00.000Z")}
       />,
     );
 
@@ -176,15 +193,15 @@ describe("Binge revamped components", () => {
         onSearchChange={onSearchChange}
         statusFilter="watching"
         onStatusFilterChange={vi.fn()}
-        typeFilter="all"
-        onTypeFilterChange={vi.fn()}
+        filters={EMPTY_FILTERS}
+        onFiltersChange={vi.fn()}
         sortField="recent"
         onSortFieldChange={onSortFieldChange}
         viewMode="grid"
         onViewModeChange={onViewModeChange}
         statusCounts={{ to_watch: 1, watching: 1, completed: 0, dropped: 0 }}
         totalVisible={1}
-        totalItems={2}
+        items={[sampleMovie, sampleSeries]}
         onResetFilters={onResetFilters}
       />,
     );
