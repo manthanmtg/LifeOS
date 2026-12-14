@@ -13,7 +13,7 @@ import {
 
 import DocPreview from "@/components/ui/DocPreview";
 import DocumentUpload from "@/components/ui/DocumentUpload";
-import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
+import { AdminModuleSkeleton, SkeletonBlock } from "@/components/ui/Skeletons";
 import {
   splitDocumentFilename,
   validateDocumentFilename,
@@ -97,6 +97,12 @@ function dayLabel(days: number) {
   return `${days} day${days === 1 ? "" : "s"}`;
 }
 
+function itemIdentity(
+  payload: Pick<WarrantyItem["payload"], "brand" | "model">,
+) {
+  return [payload.brand, payload.model].filter(Boolean).join(" ");
+}
+
 function getCoverageStatus(
   coverage: Coverage,
   now = new Date(),
@@ -172,6 +178,8 @@ export default function WarrantyAdminView() {
   const [items, setItems] = useState<WarrantyItem[]>([]);
   const [selected, setSelected] = useState<WarrantyItem | null>(null);
   const [documents, setDocuments] = useState<WarrantyDocument[]>([]);
+  const [documentsLoading, setDocumentsLoading] = useState(false);
+  const documentsRequestRef = useRef(0);
   const [preview, setPreview] = useState<{
     document: WarrantyDocument;
     src: string | null;
@@ -220,10 +228,20 @@ export default function WarrantyAdminView() {
     }
   }, []);
 
-  const loadDocuments = useCallback(async (item: WarrantyItem) => {
-    const response = await fetch(`/api/warranty/${item._id}/documents`);
-    const body = await response.json();
-    if (response.ok) setDocuments(body.data.documents || []);
+  const loadDocuments = useCallback(async (itemOrId: WarrantyItem | string) => {
+    const itemId = typeof itemOrId === "string" ? itemOrId : itemOrId._id;
+    const requestId = ++documentsRequestRef.current;
+    setDocumentsLoading(true);
+    try {
+      const response = await fetch(`/api/warranty/${itemId}/documents`);
+      const body = await response.json();
+      if (requestId !== documentsRequestRef.current) return;
+      setDocuments(response.ok ? body.data.documents || [] : []);
+    } catch {
+      if (requestId === documentsRequestRef.current) setDocuments([]);
+    } finally {
+      if (requestId === documentsRequestRef.current) setDocumentsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -329,12 +347,23 @@ export default function WarrantyAdminView() {
     }
   };
 
+  const selectItem = (item: WarrantyItem) => {
+    if (item._id !== selected?._id) {
+      setDocuments([]);
+      cancelRenameDocument();
+    }
+    setSelected(item);
+    setEditing(false);
+    setEditDraft(null);
+  };
+
+  const selectedId = selected?._id;
   useEffect(() => {
     void loadItems();
   }, [loadItems]);
   useEffect(() => {
-    if (selected) void loadDocuments(selected);
-  }, [selected, loadDocuments]);
+    if (selectedId) void loadDocuments(selectedId);
+  }, [selectedId, loadDocuments]);
 
   const createItem = async (event: FormEvent) => {
     event.preventDefault();
@@ -365,6 +394,7 @@ export default function WarrantyAdminView() {
       setCoverageStart("");
       setCoverageEnd("");
       const created = body.data as WarrantyItem;
+      setDocuments([]);
       setSelected(created);
       await loadItems();
     } catch (cause) {
@@ -560,29 +590,45 @@ export default function WarrantyAdminView() {
             <p className="p-5 text-sm text-zinc-400">No warranty items yet</p>
           ) : (
             <ul className="space-y-2">
-              {items.map((item) => (
-                <li key={item._id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelected(item);
-                      setEditing(false);
-                      setEditDraft(null);
-                    }}
-                    className="w-full rounded-xl border border-zinc-800 p-4 text-left hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  >
-                    <p className="font-bold text-zinc-100">
-                      {item.payload.name}
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {item.payload.coverages.length} coverage
-                      {item.payload.coverages.length === 1 ? "" : "s"} ·{" "}
-                      {item.payload.service_history.length} service record
-                      {item.payload.service_history.length === 1 ? "" : "s"}
-                    </p>
-                  </button>
-                </li>
-              ))}
+              {items.map((item) => {
+                const isSelected = selected?._id === item._id;
+                const identity = itemIdentity(item.payload);
+
+                return (
+                  <li key={item._id}>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => selectItem(item)}
+                      className={`w-full rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        isSelected
+                          ? "border-accent bg-accent/10"
+                          : "border-zinc-800 hover:border-accent/50"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-zinc-100">
+                          {item.payload.name}
+                        </p>
+                        <span className="shrink-0 rounded-full border border-zinc-700 px-2 py-0.5 text-[11px] capitalize text-zinc-400">
+                          {item.payload.category}
+                        </span>
+                      </div>
+                      {identity && (
+                        <p className="mt-0.5 truncate text-xs text-zinc-400">
+                          {identity}
+                        </p>
+                      )}
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {item.payload.coverages.length} coverage
+                        {item.payload.coverages.length === 1 ? "" : "s"} ·{" "}
+                        {item.payload.service_history.length} service record
+                        {item.payload.service_history.length === 1 ? "" : "s"}
+                      </p>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -594,9 +640,31 @@ export default function WarrantyAdminView() {
                   <h2 className="text-xl font-black text-zinc-50">
                     {selected.payload.name}
                   </h2>
-                  <p className="mt-1 text-sm text-zinc-400">
-                    Coverage and documents for this item.
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-300">
+                    <span className="rounded-full border border-zinc-700 bg-zinc-800/70 px-2.5 py-0.5 capitalize">
+                      {selected.payload.category}
+                    </span>
+                    {selected.payload.ownership_status !== "owned" && (
+                      <span className="rounded-full border border-warning/25 bg-warning/10 px-2.5 py-0.5 capitalize text-warning">
+                        {selected.payload.ownership_status}
+                      </span>
+                    )}
+                    {itemIdentity(selected.payload) && (
+                      <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-zinc-300">
+                        {itemIdentity(selected.payload)}
+                      </span>
+                    )}
+                    {selected.payload.location && (
+                      <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-zinc-400">
+                        {selected.payload.location}
+                      </span>
+                    )}
+                    {selected.payload.purchase_date && (
+                      <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-zinc-400">
+                        Purchased {selected.payload.purchase_date}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 {!editing && (
                   <button
@@ -929,139 +997,153 @@ export default function WarrantyAdminView() {
                   }}
                 />
               </div>
-              {documents.length > 0 && (
-                <ul className="mt-3 space-y-2">
-                  {documents.map((document) => (
-                    <li
-                      key={document._id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-zinc-800 p-3 text-sm"
-                    >
-                      <div className="min-w-0 flex-1">
-                        {editingDocumentId === document._id ? (
-                          <>
-                            <div className="flex min-w-0 items-center gap-1">
-                              <input
-                                autoFocus
-                                aria-label={`File name for ${document.payload.filename}`}
-                                value={draftDocumentName}
-                                onChange={(event) =>
-                                  setDraftDocumentName(event.target.value)
-                                }
-                                disabled={renaming}
-                                className="h-9 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent"
-                              />
-                              <span className="text-sm text-zinc-500">
-                                {
-                                  splitDocumentFilename(
-                                    document.payload.filename,
-                                  ).extension
-                                }
+              {documentsLoading ? (
+                <div
+                  role="status"
+                  aria-label="Loading documents"
+                  className="mt-3 space-y-2 animate-pulse"
+                >
+                  <SkeletonBlock className="h-12 w-full rounded-lg" />
+                  <SkeletonBlock className="h-12 w-full rounded-lg" />
+                </div>
+              ) : (
+                documents.length > 0 && (
+                  <ul className="mt-3 space-y-2">
+                    {documents.map((document) => (
+                      <li
+                        key={document._id}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-zinc-800 p-3 text-sm"
+                      >
+                        <div className="min-w-0 flex-1">
+                          {editingDocumentId === document._id ? (
+                            <>
+                              <div className="flex min-w-0 items-center gap-1">
+                                <input
+                                  autoFocus
+                                  aria-label={`File name for ${document.payload.filename}`}
+                                  value={draftDocumentName}
+                                  onChange={(event) =>
+                                    setDraftDocumentName(event.target.value)
+                                  }
+                                  disabled={renaming}
+                                  className="h-9 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent"
+                                />
+                                <span className="text-sm text-zinc-500">
+                                  {
+                                    splitDocumentFilename(
+                                      document.payload.filename,
+                                    ).extension
+                                  }
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={renaming}
+                                  onClick={() =>
+                                    void saveRenameDocument(selected, document)
+                                  }
+                                  aria-label={`Save file name for ${document.payload.filename}`}
+                                  className="flex h-9 w-9 items-center justify-center rounded-lg text-success hover:bg-success-muted/20 disabled:opacity-50"
+                                >
+                                  <Check
+                                    aria-hidden="true"
+                                    className="h-4 w-4"
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={renaming}
+                                  onClick={cancelRenameDocument}
+                                  aria-label="Discard file name"
+                                  className="flex h-9 w-9 items-center justify-center rounded-lg text-danger hover:bg-danger-muted/20 disabled:opacity-50"
+                                >
+                                  <X aria-hidden="true" className="h-4 w-4" />
+                                </button>
+                              </div>
+                              {renameError && (
+                                <p
+                                  role="alert"
+                                  className="mt-1 text-xs text-danger"
+                                >
+                                  {renameError}
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={Boolean(editingDocumentId)}
+                              onClick={() => beginRenameDocument(document)}
+                              title={document.payload.filename}
+                              aria-label={`Rename ${document.payload.filename}`}
+                              className="flex max-w-full items-center gap-1 truncate text-left text-sm font-semibold text-zinc-300 hover:text-accent disabled:opacity-50"
+                            >
+                              <span className="truncate">
+                                {document.payload.filename}
                               </span>
-                              <button
-                                type="button"
-                                disabled={renaming}
-                                onClick={() =>
-                                  void saveRenameDocument(selected, document)
-                                }
-                                aria-label={`Save file name for ${document.payload.filename}`}
-                                className="flex h-9 w-9 items-center justify-center rounded-lg text-success hover:bg-success-muted/20 disabled:opacity-50"
-                              >
-                                <Check aria-hidden="true" className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={renaming}
-                                onClick={cancelRenameDocument}
-                                aria-label="Discard file name"
-                                className="flex h-9 w-9 items-center justify-center rounded-lg text-danger hover:bg-danger-muted/20 disabled:opacity-50"
-                              >
-                                <X aria-hidden="true" className="h-4 w-4" />
-                              </button>
-                            </div>
-                            {renameError && (
-                              <p
-                                role="alert"
-                                className="mt-1 text-xs text-danger"
-                              >
-                                {renameError}
-                              </p>
-                            )}
-                          </>
-                        ) : (
+                              <Pencil
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5 shrink-0"
+                              />
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 gap-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void previewDocument(selected, document)
+                            }
+                            disabled={Boolean(editingDocumentId)}
+                            className="text-accent disabled:opacity-50"
+                            aria-label={`View ${document.payload.filename}`}
+                          >
+                            View
+                          </button>
+                          <a
+                            href={`/api/warranty/${selected._id}/documents/${document._id}`}
+                            className="text-accent"
+                          >
+                            Download
+                          </a>
                           <button
                             type="button"
                             disabled={Boolean(editingDocumentId)}
-                            onClick={() => beginRenameDocument(document)}
-                            title={document.payload.filename}
-                            aria-label={`Rename ${document.payload.filename}`}
-                            className="flex max-w-full items-center gap-1 truncate text-left text-sm font-semibold text-zinc-300 hover:text-accent disabled:opacity-50"
+                            className="text-danger disabled:opacity-50"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Delete ${document.payload.filename}? This can only be recovered from a backup.`,
+                                )
+                              )
+                                void fetch(
+                                  `/api/warranty/${selected._id}/documents/${document._id}`,
+                                  { method: "DELETE" },
+                                )
+                                  .then(async (response) => {
+                                    if (!response.ok) {
+                                      const body = await response.json();
+                                      throw new Error(
+                                        body.error || "Delete failed",
+                                      );
+                                    }
+                                    await loadDocuments(selected);
+                                  })
+                                  .catch((cause) =>
+                                    setError(
+                                      cause instanceof Error
+                                        ? cause.message
+                                        : "Delete failed",
+                                    ),
+                                  );
+                            }}
                           >
-                            <span className="truncate">
-                              {document.payload.filename}
-                            </span>
-                            <Pencil
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5 shrink-0"
-                            />
+                            Delete
                           </button>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 gap-3">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void previewDocument(selected, document)
-                          }
-                          disabled={Boolean(editingDocumentId)}
-                          className="text-accent disabled:opacity-50"
-                          aria-label={`View ${document.payload.filename}`}
-                        >
-                          View
-                        </button>
-                        <a
-                          href={`/api/warranty/${selected._id}/documents/${document._id}`}
-                          className="text-accent"
-                        >
-                          Download
-                        </a>
-                        <button
-                          type="button"
-                          disabled={Boolean(editingDocumentId)}
-                          className="text-danger disabled:opacity-50"
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Delete ${document.payload.filename}? This can only be recovered from a backup.`,
-                              )
-                            )
-                              void fetch(
-                                `/api/warranty/${selected._id}/documents/${document._id}`,
-                                { method: "DELETE" },
-                              )
-                                .then(async (response) => {
-                                  if (!response.ok) {
-                                    const body = await response.json();
-                                    throw new Error(
-                                      body.error || "Delete failed",
-                                    );
-                                  }
-                                  await loadDocuments(selected);
-                                })
-                                .catch((cause) =>
-                                  setError(
-                                    cause instanceof Error
-                                      ? cause.message
-                                      : "Delete failed",
-                                  ),
-                                );
-                          }}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )
               )}
             </section>
           </div>

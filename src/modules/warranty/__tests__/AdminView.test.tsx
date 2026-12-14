@@ -236,4 +236,94 @@ describe("WarrantyAdminView", () => {
       screen.getByRole("status", { name: "Loading receipt.pdf" }),
     ).toBeInTheDocument();
   });
+
+  it("highlights the selected item, displays item metadata, and resets documents when switching items", async () => {
+    const firstItem = {
+      _id: "warranty-1",
+      payload: {
+        name: "Laptop",
+        category: "computer",
+        brand: "Acme",
+        model: "Pro 13",
+        location: "Study",
+        purchase_date: "2026-01-10",
+        currency: "INR",
+        ownership_status: "owned",
+        archived: false,
+        revision: 1,
+        warranty_key: "laptop",
+        coverages: [],
+        service_history: [],
+      },
+    };
+    const secondItem = {
+      _id: "warranty-2",
+      payload: {
+        name: "Kettle",
+        category: "appliance",
+        currency: "INR",
+        ownership_status: "sold",
+        archived: false,
+        revision: 1,
+        warranty_key: "kettle",
+        coverages: [],
+        service_history: [],
+      },
+    };
+    const fetchMock = vi.fn((url: string) => {
+      if (url === "/api/warranty/warranty-1/documents") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            data: {
+              documents: [
+                {
+                  _id: "doc-1",
+                  payload: {
+                    filename: "laptop-invoice.pdf",
+                    content_type: "application/pdf",
+                    size: 1024,
+                    kind: "receipt",
+                  },
+                },
+              ],
+            },
+          }),
+        });
+      }
+      if (url === "/api/warranty/warranty-2/documents") {
+        return new Promise(() => undefined);
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ data: { items: [firstItem, secondItem] } }),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<WarrantyAdminView />);
+
+    const firstButton = (await screen.findByText("Laptop")).closest(
+      "button",
+    ) as HTMLButtonElement;
+    const secondButton = screen
+      .getByText("Kettle")
+      .closest("button") as HTMLButtonElement;
+
+    fireEvent.click(firstButton);
+    expect(firstButton).toHaveAttribute("aria-pressed", "true");
+    expect(secondButton).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Study")).toBeInTheDocument();
+    expect(screen.getByText("Purchased 2026-01-10")).toBeInTheDocument();
+    await screen.findByText("laptop-invoice.pdf");
+
+    fireEvent.click(secondButton);
+    expect(secondButton).toHaveAttribute("aria-pressed", "true");
+    expect(firstButton).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("sold")).toBeInTheDocument();
+    expect(screen.queryByText("laptop-invoice.pdf")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading documents" }),
+    ).toBeInTheDocument();
+  });
 });
