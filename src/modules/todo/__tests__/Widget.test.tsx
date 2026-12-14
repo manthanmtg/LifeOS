@@ -39,4 +39,18 @@ describe("TodoWidget", () => {
       screen.queryByText("Unable to load task summary"),
     ).not.toBeInTheDocument();
   });
+
+  it("reports a missing summary as unavailable", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
+
+    render(<TodoWidget />);
+
+    expect(
+      await screen.findByText("Unable to load task summary"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No tasks available")).not.toBeInTheDocument();
+  });
 });
