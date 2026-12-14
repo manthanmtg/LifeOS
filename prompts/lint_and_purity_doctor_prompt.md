@@ -41,7 +41,7 @@ Audit and resolve technical debt related to linting rules, type safety, and Reac
 ```
 
 - Step 2: Identify files with `eslint-disable` or `@ts-ignore` comments.
-- Step 3: Resolve the underlying issues and remove the suppressions.
+- Step 3: Inspect each suppression and its rationale. Remove it only when a small, verified fix resolves the underlying issue; leave justified suppressions in place.
 - Step 4: Check `useMemo` and `useCallback` dependency arrays for completeness.
 - Step 5: Run `pnpm check` and confirm zero regressions.
 
