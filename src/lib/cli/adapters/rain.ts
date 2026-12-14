@@ -42,7 +42,7 @@ function parseCalendarDate(value: string): string {
 }
 
 /** Normalize a CLI date (`YYYY-MM-DD` or ISO datetime with offset) to ISO UTC. */
-export function normalizeRainDate(
+function normalizeRainDate(
   value: string,
   edge: "start" | "end" = "start",
 ): string {
