@@ -75,7 +75,7 @@ export default function TodoCard({
         exit={{ opacity: 0, scale: 0.95 }}
         whileHover={{ y: -4, scale: 1.01 }}
         className={cn(
-          "group relative flex flex-col p-5 bg-zinc-900/40 backdrop-blur-md border border-zinc-800/50 rounded-3xl transition-all hover:border-accent/40 hover:shadow-2xl hover:shadow-accent/10",
+          "group relative flex min-w-0 flex-col p-5 bg-zinc-900/40 backdrop-blur-md border border-zinc-800/50 rounded-3xl transition-all hover:border-accent/40 hover:shadow-2xl hover:shadow-accent/10",
           completed && "opacity-60",
         )}
       >
@@ -165,7 +165,7 @@ export default function TodoCard({
       exit={{ opacity: 0, scale: 0.95 }}
       whileHover={{ x: 2 }}
       className={cn(
-        "group relative flex items-center gap-4 p-4 bg-zinc-900/40 backdrop-blur-md border border-zinc-800/50 rounded-2xl transition-all hover:border-accent/40 hover:shadow-xl hover:shadow-accent/5",
+        "group relative flex min-w-0 items-center gap-3 p-3.5 sm:gap-4 sm:p-4 bg-zinc-900/40 backdrop-blur-md border border-zinc-800/50 rounded-2xl transition-all hover:border-accent/40 hover:shadow-xl hover:shadow-accent/5",
         completed && "opacity-60",
       )}
     >
@@ -195,7 +195,7 @@ export default function TodoCard({
         >
           {title}
         </h3>
-        <div className="flex items-center gap-3 mt-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
           <span
             className={cn(
               "text-xs font-black uppercase tracking-widest transition-all",

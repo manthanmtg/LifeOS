@@ -26,10 +26,10 @@ export default function QuickAddTodo({ onAdd, isSaving }: QuickAddTodoProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="relative group bg-zinc-900/60 backdrop-blur-xl border border-zinc-800/80 rounded-3xl p-2 transition-all focus-within:border-accent/40 focus-within:shadow-2xl focus-within:shadow-accent/5 mb-8"
+      className="relative group bg-zinc-900/60 backdrop-blur-xl border border-zinc-800/80 rounded-3xl p-2 transition-all focus-within:border-accent/40 focus-within:shadow-2xl focus-within:shadow-accent/5 mb-4 sm:mb-5"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative w-full min-w-0 flex-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:items-center sm:gap-3">
+        <div className="relative min-w-0 flex-1">
           <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
             <Plus
               className={cn(
@@ -47,12 +47,12 @@ export default function QuickAddTodo({ onAdd, isSaving }: QuickAddTodoProps) {
             disabled={isSaving}
             placeholder="What objective will you conquer next?"
             aria-label="Task title"
-            className="w-full bg-transparent border-none rounded-2xl pl-11 pr-4 py-3 text-sm text-zinc-100 placeholder-zinc-600 focus:ring-0 transition-all font-medium"
+            className="w-full bg-transparent border-none rounded-2xl pl-10 pr-3 py-2.5 sm:pl-11 sm:pr-4 sm:py-3 text-sm text-zinc-100 placeholder-zinc-600 focus:ring-0 transition-all font-medium"
           />
         </div>
 
         <div
-          className="flex w-full items-center gap-1 bg-zinc-950/40 p-1 rounded-2xl border border-zinc-800/40 sm:w-auto"
+          className="col-span-2 flex w-full items-center gap-1 bg-zinc-950/40 p-1 rounded-2xl border border-zinc-800/40 sm:order-2 sm:w-auto"
           role="group"
           aria-label="Set task priority"
         >
@@ -65,7 +65,7 @@ export default function QuickAddTodo({ onAdd, isSaving }: QuickAddTodoProps) {
               aria-label={`${p} priority`}
               aria-pressed={priority === p}
               className={cn(
-                "flex-1 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all sm:flex-none",
+                "flex-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all sm:flex-none",
                 priority === p
                   ? p === "high"
                     ? "bg-danger text-zinc-950 shadow-lg shadow-danger/20"
@@ -84,7 +84,7 @@ export default function QuickAddTodo({ onAdd, isSaving }: QuickAddTodoProps) {
           type="submit"
           disabled={!title.trim() || isSaving}
           aria-label="Add task"
-          className="flex h-11 w-full items-center justify-center bg-accent text-zinc-950 rounded-2xl hover:bg-accent-hover transition-all disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed active:scale-95 shadow-lg shadow-accent/20 sm:w-11"
+          className="col-start-2 row-start-1 flex h-11 w-11 shrink-0 items-center justify-center bg-accent text-zinc-950 rounded-2xl hover:bg-accent-hover transition-all disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed active:scale-95 shadow-lg shadow-accent/20 sm:order-3"
         >
           <Command className="w-4 h-4" />
         </button>

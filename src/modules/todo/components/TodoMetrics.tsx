@@ -3,14 +3,20 @@
 import { useMemo } from "react";
 import { Target, Zap, AlertCircle } from "lucide-react";
 import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
 import type { TodoDocument } from "../types";
 
 interface TodoMetricsProps {
   todos: TodoDocument[];
   currentDate: Date;
+  className?: string;
 }
 
-export default function TodoMetrics({ todos, currentDate }: TodoMetricsProps) {
+export default function TodoMetrics({
+  todos,
+  currentDate,
+  className,
+}: TodoMetricsProps) {
   const stats = useMemo(() => {
     const total = todos.length;
     const completed = todos.filter((t) => t.payload.completed).length;
@@ -64,7 +70,7 @@ export default function TodoMetrics({ todos, currentDate }: TodoMetricsProps) {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+    <div className={cn("grid grid-cols-1 sm:grid-cols-3 gap-3", className)}>
       {cards.map((card, i) => (
         <motion.div
           key={card.label}

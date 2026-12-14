@@ -19,16 +19,21 @@ describe("QuickAddTodo", () => {
     });
   });
 
-  it("stacks quick-add controls on narrow screens", () => {
+  it("keeps the submit action beside the input on narrow screens while stacking priority", () => {
     render(
       React.createElement(QuickAddTodo, { onAdd: vi.fn(), isSaving: false }),
     );
 
-    expect(
-      screen.getByLabelText(/task title/i).closest(".relative")?.parentElement,
-    ).toHaveClass("flex-col");
+    const container = screen
+      .getByLabelText(/task title/i)
+      .closest(".relative")?.parentElement;
+    expect(container).toHaveClass("grid", "sm:flex");
+    expect(screen.getByRole("button", { name: /add task/i })).toHaveClass(
+      "col-start-2",
+      "row-start-1",
+    );
     expect(
       screen.getByRole("group", { name: /set task priority/i }),
-    ).toHaveClass("w-full");
+    ).toHaveClass("col-span-2", "w-full");
   });
 });

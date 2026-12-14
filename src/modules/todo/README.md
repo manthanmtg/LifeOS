@@ -76,7 +76,7 @@ await fetch("/api/content/:id", {
 - Toggle complete and automatic `completed_at` assignment
 - Task delete with confirmation, then delayed hard delete (5s undo window)
 - Bulk completion cleanup via `clearCompleted()` action
-- Periodic `Focus Score`, `Velocity`, and `Pressure` metrics in header area
+- Periodic `Focus Score`, `Velocity`, and `Pressure` metrics inside the `Insights` dialog
 - Realtime feedback via toast messages for success/failure states
 
 ## Widget (`Widget.tsx`)

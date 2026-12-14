@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { TodoDocument, TodoPayload, TodoPriority } from "./types";
 import { AnimatePresence, motion } from "framer-motion";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, ChartColumn, X } from "lucide-react";
 
 // Components
 import TodoModal from "./TodoModal";
@@ -20,6 +20,7 @@ import TodoLoading from "./components/TodoLoading";
 
 // UI Components
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import Dialog from "@/components/ui/Dialog";
 import Toast, { type ToastType } from "@/components/ui/Toast";
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
@@ -44,6 +45,7 @@ export default function TodoAdminView() {
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showInsights, setShowInsights] = useState(false);
   const [editingTodo, setEditingTodo] = useState<TodoDocument | undefined>(
     undefined,
   );
@@ -366,27 +368,31 @@ export default function TodoAdminView() {
           setEditingTodo(undefined);
           setIsModalOpen(true);
         }}
+        onOpenInsights={() => setShowInsights(true)}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
       />
 
-      <TodoMetrics todos={todos} currentDate={currentDate} />
-
       <QuickAddTodo onAdd={handleQuickAdd} isSaving={isSaving} />
 
-      <div className="flex flex-col gap-6">
-        <TodoToolbar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          sortBy={sortBy}
-          onSortChange={setSortBy}
-        />
+      <div className="flex flex-col gap-4">
+        <section
+          aria-label="Search, sort, and filter tasks"
+          className="flex flex-col gap-2.5 rounded-3xl border border-zinc-800/60 bg-zinc-900/30 p-2.5 sm:p-3"
+        >
+          <TodoToolbar
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+          />
 
-        <TodoFilters
-          activeFilter={activeFilter}
-          onFilterChange={setActiveFilter}
-          counts={counts}
-        />
+          <TodoFilters
+            activeFilter={activeFilter}
+            onFilterChange={setActiveFilter}
+            counts={counts}
+          />
+        </section>
 
         {loadError ? (
           <div
@@ -407,7 +413,7 @@ export default function TodoAdminView() {
           </div>
         ) : null}
 
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-900/20 bg-zinc-950/5 px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-900/20 bg-zinc-950/5 px-3 py-1.5 sm:px-4 sm:py-2">
           <span
             className="text-xs font-black text-zinc-600 uppercase tracking-[0.2em]"
             aria-live="polite"
@@ -458,6 +464,45 @@ export default function TodoAdminView() {
           <TodoEmptyState />
         )}
       </div>
+
+      <Dialog
+        isOpen={showInsights}
+        onClose={() => setShowInsights(false)}
+        aria-labelledby="todo-insights-title"
+        containerClassName="items-end p-0 md:items-center md:justify-center md:p-4"
+        backdropClassName="bg-zinc-950/80 backdrop-blur-md"
+        className="w-full rounded-b-none rounded-t-3xl border-zinc-800/60 bg-zinc-950/95 backdrop-blur-2xl md:max-w-2xl md:rounded-3xl"
+      >
+        <div className="flex items-center justify-between border-b border-zinc-800/60 px-5 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
+              <ChartColumn className="h-5 w-5" />
+            </div>
+            <div>
+              <h2
+                id="todo-insights-title"
+                className="text-lg font-black tracking-tight text-zinc-100"
+              >
+                Insights
+              </h2>
+              <p className="text-xs font-semibold text-zinc-500">
+                Task completion and cadence overview
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowInsights(false)}
+            aria-label="Close insights"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100 transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="p-5 sm:p-6">
+          <TodoMetrics todos={todos} currentDate={currentDate} />
+        </div>
+      </Dialog>
 
       <AnimatePresence>
         {isModalOpen && (
