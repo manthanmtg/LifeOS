@@ -1,9 +1,6 @@
 import type { UseRecurringSweepResult } from "../hooks/useRecurringSweep";
 import type { AccountName } from "../lib/format";
-import type {
-  UseExpenseDataResult,
-  CreateExpenseInput,
-} from "../hooks/useExpenseData";
+import type { UseExpenseDataResult } from "../hooks/useExpenseData";
 
 export type ExpenseType = "income" | "expense";
 
@@ -93,8 +90,6 @@ export interface LedgerTabProps {
   data: ExpenseDataApi;
   settings: ExpenseSettings;
 }
-
-export type QuickAddPayload = CreateExpenseInput;
 
 export interface AnalyticsTabProps {
   expenses: Expense[];

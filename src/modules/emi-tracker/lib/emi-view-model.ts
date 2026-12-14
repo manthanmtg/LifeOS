@@ -15,7 +15,6 @@ export type LoanSection =
   | "activity"
   | "documents";
 export type ActivityView = "payments" | "rates";
-export type EditorMode = "create" | "edit" | null;
 
 export interface PortfolioCurrencySummary {
   currency: string;
