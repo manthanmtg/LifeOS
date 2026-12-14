@@ -462,6 +462,7 @@ export function NotificationSettingsTab() {
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
+                          aria-label={`Test ${channel.name}`}
                           onClick={() => testChannel(channel)}
                           className="rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-300"
                         >
@@ -469,6 +470,7 @@ export function NotificationSettingsTab() {
                         </button>
                         <button
                           type="button"
+                          aria-label={`${channel.enabled ? "Disable" : "Enable"} ${channel.name}`}
                           onClick={() =>
                             updateChannel(channel, {
                               enabled: !channel.enabled,
