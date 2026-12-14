@@ -66,14 +66,14 @@
       "category": "feature-quality",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 8,
+      "totalSelected": 9,
       "totalCompleted": 7,
-      "totalNoop": 1,
+      "totalNoop": 2,
       "totalFailed": 0,
-      "lastSelectedAt": "2026-12-14T06:00:29Z",
-      "lastCompletedAt": "2026-12-14T06:10:37Z",
-      "lastOutcome": "completed",
-      "updatedAt": "2026-12-14T06:10:37Z"
+      "lastSelectedAt": "2026-12-14T11:21:07.843Z",
+      "lastCompletedAt": "2026-12-14T11:21:25.622Z",
+      "lastOutcome": "noop",
+      "updatedAt": "2026-12-14T11:21:25.622Z"
     },
     "dead_code_cleaner.md": {
       "id": "dead-code-cleaner",
@@ -388,15 +388,15 @@
       "category": "verification",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 58,
+      "totalSelected": 59,
       "totalCompleted": 54,
-      "totalNoop": 0,
+      "totalNoop": 1,
       "totalFailed": 5,
-      "lastCompletedAt": "2026-12-13T03:21:12.250Z",
-      "lastOutcome": "completed",
-      "lastSelectedAt": "2026-12-13T03:20:30.224Z",
-      "updatedAt": "2026-12-13T04:51:39.076Z"
+      "lastCompletedAt": "2026-12-14T11:21:07.843Z",
+      "lastOutcome": "noop",
+      "lastSelectedAt": "2026-12-14T11:20:30.334Z",
+      "updatedAt": "2026-12-14T11:21:07.843Z"
     }
   },
-  "updatedAt": "2026-12-14T10:43:40.484Z"
+  "updatedAt": "2026-12-14T11:21:25.622Z"
 }
