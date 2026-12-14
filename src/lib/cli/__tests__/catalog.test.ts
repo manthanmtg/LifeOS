@@ -424,6 +424,37 @@ describe("cli catalog", () => {
       "schedule_period",
       "search",
     ]);
+
+    const warrantyList = getCliAction("warranty", "list");
+    expect(warrantyList?.tableColumns).toEqual([
+      "id",
+      "payload.name",
+      "payload.brand",
+      "payload.category",
+      "payload.ownership_status",
+      "payload.archived",
+      "updated_at",
+    ]);
+    expect(warrantyList?.filters?.map((f) => f.name)).toEqual([
+      "archived",
+      "category",
+      "ownership",
+      "search",
+    ]);
+    const warrantyCreateProps = (
+      getCliAction("warranty", "create")?.inputSchema as
+        | { properties?: Record<string, unknown> }
+        | undefined
+    )?.properties;
+    expect(warrantyCreateProps?.name).toBeTruthy();
+    expect(warrantyCreateProps?.ownership_status).toBeTruthy();
+    expect(getCliAction("warranty", "update")?.inputSchema).toBeTruthy();
+    expect(
+      getCliAction("warranty", "archive")?.examples?.[0]?.command,
+    ).toContain("lifeos run warranty archive");
+    expect(
+      getCliAction("warranty", "unarchive")?.examples?.[0]?.command,
+    ).toContain("lifeos run warranty unarchive");
   });
 
   it("publishes input schemas for typed create/update actions", () => {

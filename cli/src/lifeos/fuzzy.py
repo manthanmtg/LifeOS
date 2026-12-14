@@ -571,6 +571,30 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("warranties", "coverage", "devices", "appliances"),
     ),
     FuzzyCommand(
+        "lifeos list warranty --filter category <CATEGORY>",
+        ("appliance warranty", "electronics warranty", "computer warranty", "mobile warranty"),
+    ),
+    FuzzyCommand(
+        "lifeos list warranty --filter archived <TEXT>",
+        ("archived warranties", "active warranties", "hidden warranties"),
+    ),
+    FuzzyCommand(
+        'lifeos list warranty --filter search "<TEXT>"',
+        ("search warranties", "find serial number", "find brand", "find warranty"),
+    ),
+    FuzzyCommand(
+        'lifeos create warranty --name "<TEXT>" --category <CATEGORY>',
+        ("add warranty", "track device", "new appliance", "register warranty"),
+    ),
+    FuzzyCommand(
+        "lifeos run warranty archive <ID> --version <VERSION>",
+        ("archive warranty", "retire warranty"),
+    ),
+    FuzzyCommand(
+        "lifeos run warranty unarchive <ID> --version <VERSION>",
+        ("restore warranty", "unarchive warranty"),
+    ),
+    FuzzyCommand(
         "lifeos list portfolio",
         ("profile", "bio", "portfolio"),
     ),

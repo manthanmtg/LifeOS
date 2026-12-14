@@ -79,6 +79,10 @@ def _rich_table_cell(column: str, value: str) -> Text:
         style = style_for_status(cleaned) or DOMAIN_STATUS_STYLE.get(cleaned.lower(), "")
         return Text(cleaned, style=style)
 
+    if tail == "ownership_status":
+        style = DOMAIN_STATUS_STYLE.get(cleaned.lower(), "")
+        return Text(human_enum(cleaned), style=style)
+
     if tail == "priority":
         return Text(cleaned, style=PRIORITY_STYLE.get(cleaned.lower(), ""))
 
@@ -105,6 +109,9 @@ def _rich_table_cell(column: str, value: str) -> Text:
 
     if tail == "is_public" and cleaned in ("True", "False"):
         return Text("Public", style="green") if cleaned == "True" else Text("Private", style="dim")
+
+    if tail == "archived" and cleaned in ("True", "False"):
+        return Text("Yes", style="yellow") if cleaned == "True" else Text("No", style="dim")
 
     if cleaned in ("True", "False") and (
         tail.startswith("is_") or tail in {"completed", "promoted_to_portfolio"}

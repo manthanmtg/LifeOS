@@ -155,7 +155,7 @@ class FormScreen(Screen):
                             "next_due",
                         )
                         or field.startswith("date_")
-                        or field.endswith("_at")
+                        or field.endswith(("_date", "_at"))
                     ):
                         hint = "(YYYY-MM-DD)"
                     else:
