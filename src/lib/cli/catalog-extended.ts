@@ -87,7 +87,9 @@ function toJsonSchema(
   schema: z.ZodTypeAny,
 ): Record<string, unknown> | undefined {
   try {
-    return z.toJSONSchema(schema) as unknown as Record<string, unknown>;
+    return z.toJSONSchema(schema, {
+      unrepresentable: "any",
+    }) as unknown as Record<string, unknown>;
   } catch {
     return undefined;
   }
@@ -1278,6 +1280,12 @@ export const warrantyResource: CliResourceDescriptor = {
       requiresVersion: true,
       outputKind: "record",
       state: "available",
+      examples: [
+        {
+          title: "Archive a warranty item",
+          command: "lifeos run warranty archive <id> --version <ver>",
+        },
+      ],
     },
     {
       name: "unarchive",
@@ -1288,6 +1296,12 @@ export const warrantyResource: CliResourceDescriptor = {
       requiresVersion: true,
       outputKind: "record",
       state: "available",
+      examples: [
+        {
+          title: "Restore an archived warranty item",
+          command: "lifeos run warranty unarchive <id> --version <ver>",
+        },
+      ],
     },
   ],
 };

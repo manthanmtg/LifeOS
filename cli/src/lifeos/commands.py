@@ -393,6 +393,8 @@ WARRANTY_FLAGS: dict[str, tuple[str, str]] = {
     "--location": ("location", "string"),
     "--purchase-date": ("purchase_date", "string"),
     "--purchase-price": ("purchase_price", "nonneg-number"),
+    "--order-number": ("order_number", "string"),
+    "--currency": ("currency", "string"),
     "--ownership": ("ownership_status", "string"),
     "--notes": ("notes", "string"),
 }

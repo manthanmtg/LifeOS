@@ -58,6 +58,9 @@ DOMAIN_STATUS_STYLE: dict[str, str] = {
     "self": "cyan",
     "family": "green",
     "pet": "yellow",
+    "owned": "green",
+    "sold": "yellow",
+    "retired": "dim",
 }
 
 PRIORITY_STYLE: dict[str, str] = {

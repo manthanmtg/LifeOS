@@ -340,7 +340,7 @@ another configured crop return 409 (`CONFLICT`).
 - `vehicle` (`vehicle`): CRUD plus embedded entry actions `add-entry`, `update-entry`, and `remove-entry` (`service`/`fuel`/`document`).
 - `slides` (`deck`): CRUD (`visibility` synced with `is_public`) plus `link`, `upload`, `download`, and `set-visibility`.
 - `bills` (`bill`) and `bills.folders` (`bill_folder`): CRUD, bill `move`, `folders` overview, and folder cycle-safe `move` + cascade unfile.
-- `warranty` (`warranty_item`): CRUD (with `delete` ineligible) plus `archive` and `unarchive`.
+- `warranty` (`warranty_item`): CRUD (`list` filters: `archived` in `false`/`true`/`all`, `category`, `ownership` in `owned`/`sold`/`retired`, and `search`; `delete` ineligible) plus version-checked `archive` and `unarchive`.
 
 ### Binge, Authentication Parity & Expenses Summary
 

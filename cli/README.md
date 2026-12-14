@@ -412,3 +412,11 @@ same capability lives in the admin UI under Crop History → Settings.
 For Blog Markdown, use `lifeos create blog --title "Field notes" --slug field-notes --content-file notes.md --tag notes`. `--content-file -` reads UTF-8 from stdin; it cannot be combined with `--content` or `--input`. Update an existing body with `lifeos update blog "$id" --version "$version" --content-file notes.md`, and export it without additional formatting with `lifeos get blog "$id" --body-only > notes.md`. The `--excerpt` and `--cover-image-alt` flags set optional editorial metadata. Find an exact slug with `lifeos list blog --filter slug field-notes --format json`. Restore archived posts using `lifeos run blog restore "$id" --version "$version"` and change visibility with `lifeos run blog set-visibility "$id" --version "$version" --public true` (or `--input visibility.json`, where the input is `{"public": true}` or `{"public": false}`).
 
 In the TUI Blog editor, a conflict retains the form. Press `Ctrl+R` to inspect the latest record, then return to the form to copy or reconcile your local text. Clearing the excerpt or cover description submits an empty value.
+
+### Warranty
+
+`warranty` (`warranty_item`) exposes private CRUD (`list`, `get`, `create`, `update`; `delete` is ineligible — archive items instead) plus version-checked `archive` and `unarchive`:
+
+- `list` filters: `archived` (`false`/`true`/`all`), `category` (`appliance`/`electronics`/`computer`/`mobile`/`home`/`other`), `ownership` (`owned`/`sold`/`retired`), and `search` (case-insensitive substring across name, brand, model, serial number, location, seller, and notes).
+- Typed flags: `--name`, `--category`, `--brand`, `--model`, `--serial-number`, `--seller`, `--location`, `--purchase-date` (`YYYY-MM-DD`), `--purchase-price`, `--order-number`, `--currency`, `--ownership`, `--notes`. Supply nested `coverages`, `service_history`, `support`, or `linked_bill_ids` via `--input FILE|-`.
+- Named actions: `lifeos run warranty archive <ID> --version <VERSION>` and `lifeos run warranty unarchive <ID> --version <VERSION>` (archived items reject edits until unarchived). Document uploads remain in `/admin/warranty`.

@@ -110,6 +110,15 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "parent_id": "Parent folder",
     "ownership_status": "Ownership",
     "brand": "Brand",
+    "warranty_key": "Warranty key",
+    "serial_number": "Serial no.",
+    "purchase_date": "Purchased",
+    "purchase_price": "Price",
+    "order_number": "Order no.",
+    "linked_bills": "Linked bills",
+    "service_history": "Service history",
+    "coverages": "Coverages",
+    "archived": "Archived",
     "poster_url": "Poster URL",
     "weight_kg": "Weight (kg)",
     "duration_minutes": "Duration (min)",
@@ -136,7 +145,7 @@ _RESOURCE_PART_LABELS: dict[str, str] = {
     "weigh-ins": "Weigh-ins",
 }
 
-_STATUS_FIELDS = {"status", "effective_status", "type"}
+_STATUS_FIELDS = {"status", "effective_status", "type", "ownership_status"}
 _PRIORITY_FIELDS = {"priority"}
 
 
@@ -273,6 +282,9 @@ def rich_cell(column: str, raw: Any, text: str) -> Text:
     if tail == "is_favorite" and isinstance(raw, bool):
         return Text("★ Yes", style="yellow") if raw else Text("No", style="dim")
 
+    if tail == "archived" and isinstance(raw, bool):
+        return Text("Yes", style="yellow") if raw else Text("No", style="dim")
+
     if isinstance(raw, bool):
         return Text("Yes", style="green") if raw else Text("No", style="dim")
 
@@ -376,11 +388,19 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     source = payload if isinstance(payload, dict) else record
 
     hero = Text(record_title(record), style="bold")
-    status = source.get("status") or source.get("type") or source.get("activity")
+    status = (
+        source.get("status")
+        or source.get("type")
+        or source.get("activity")
+        or source.get("ownership_status")
+    )
     if isinstance(status, str) and status.strip():
         style = DOMAIN_STATUS_STYLE.get(status.strip().lower(), "cyan")
         hero.append("   ")
         hero.append(f" {human_enum(status)} ", style=style)
+
+    if source.get("archived") is True:
+        hero.append("  ·  Archived", style="yellow")
 
     priority = source.get("priority")
     if isinstance(priority, str) and priority.strip():
@@ -402,6 +422,8 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     has_crop_id = isinstance(source.get("crop_id"), str) and bool(source["crop_id"].strip())
     for key in (
         "author",
+        "brand",
+        "model",
         "category",
         "relationship",
         "language",
@@ -558,6 +580,26 @@ def resource_summary(
             _latest_date, latest_weight = max(dated, key=lambda pair: pair[0])
             summary.append("   ·   ", style="dim")
             summary.append(f"Latest {latest_weight:g} kg", style="cyan")
+    elif resource == "warranty":
+        ownership_counts: dict[str, int] = {}
+        archived_count = 0
+        for record in records:
+            payload = record.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            if payload.get("archived") is True:
+                archived_count += 1
+            ownership = payload.get("ownership_status")
+            if isinstance(ownership, str) and ownership.strip():
+                key = ownership.strip().lower()
+                ownership_counts[key] = ownership_counts.get(key, 0) + 1
+        for key, n in sorted(ownership_counts.items()):
+            style = DOMAIN_STATUS_STYLE.get(key, "")
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{n} {human_enum(key)}", style=style)
+        if archived_count:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{archived_count} Archived", style="yellow")
 
     if filters:
         active = "  ·  ".join(
@@ -671,7 +713,7 @@ def _entry_summary(item: dict[str, Any]) -> str:
     a lab result): name/title first, then the labeled scalar fields with
     humanized dates. Ids and blobs never appear."""
     parts: list[str] = []
-    for key in ("name", "title", "label", "description", "summary", "type"):
+    for key in ("name", "title", "label", "description", "summary", "name_snapshot", "type"):
         value = item.get(key)
         if isinstance(value, str) and value.strip():
             parts.append(value.strip())
@@ -681,7 +723,19 @@ def _entry_summary(item: dict[str, Any]) -> str:
         if sets_summary:
             parts.append(sets_summary)
     for key, value in item.items():
-        if key in ("name", "title", "label", "description", "summary", "type", "id", "sets"):
+        if key in (
+            "name",
+            "title",
+            "label",
+            "description",
+            "summary",
+            "name_snapshot",
+            "type",
+            "id",
+            "bill_id",
+            "warranty_key",
+            "sets",
+        ):
             continue
         if key == "frequency_khz" and isinstance(value, (int, float)) and not isinstance(value, bool):
             parts.append(f"{float(value):g} kHz")
