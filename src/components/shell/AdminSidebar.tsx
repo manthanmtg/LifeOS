@@ -322,7 +322,7 @@ export default function AdminSidebar() {
                 <button
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close navigation menu"
-                  className="p-2 -mr-2 flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-zinc-500 hover:bg-zinc-900/50 hover:text-zinc-300 shrink-0 transition-colors"
+                  className="p-2 -mr-2 flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-zinc-500 hover:bg-zinc-900/50 hover:text-zinc-300 shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950"
                 >
                   <X className="w-5 h-5" />
                 </button>
