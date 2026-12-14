@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { FileStack, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +18,7 @@ function formatUploadDate(iso: string) {
   return iso.split("T")[0] || "Unknown date";
 }
 
-export function ResumeManager({
+export const ResumeManager = memo(function ResumeManager({
   setStatus,
 }: {
   setStatus: (s: { kind: "success" | "error"; text: string } | null) => void;
@@ -255,4 +255,4 @@ export function ResumeManager({
       </p>
     </div>
   );
-}
+});

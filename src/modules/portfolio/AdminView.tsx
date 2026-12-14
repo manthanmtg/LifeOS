@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Briefcase,
   ClipboardCheck,
@@ -130,10 +130,18 @@ export default function PortfolioAdminView() {
     fetchProfile();
   }, []);
 
-  const isDirty = useMemo(
-    () => JSON.stringify(profile) !== JSON.stringify(savedSnapshot),
-    [profile, savedSnapshot],
+  const savedSnapshotJson = useMemo(
+    () => JSON.stringify(savedSnapshot),
+    [savedSnapshot],
   );
+  const isDirty = useMemo(
+    () => JSON.stringify(profile) !== savedSnapshotJson,
+    [profile, savedSnapshotJson],
+  );
+
+  const updateSections = useCallback((patch: Extras) => {
+    setProfile((current) => ({ ...current, ...patch }));
+  }, []);
 
   const validSocialLinks = useMemo(
     () =>
@@ -649,9 +657,7 @@ export default function PortfolioAdminView() {
           <ProfileSections
             value={profile}
             saving={saving}
-            update={(patch) =>
-              setProfile((current) => ({ ...current, ...patch }))
-            }
+            update={updateSections}
           />
           <ResumeManager setStatus={setStatus} />
         </div>
