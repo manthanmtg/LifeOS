@@ -20,14 +20,14 @@ The Habits module tracks recurring routines and supports consistency tracking wi
 A habit item payload contains:
 
 | Field                 | Type                     | Notes                                                          |
-| --------------------- | ------------------------ | -------------------------------------------------------------- | ---------------------- |
+| --------------------- | ------------------------ | -------------------------------------------------------------- |
 | `name`                | `string`                 | Habit title, required, max length 100.                         |
-| `description`         | `string?`                | Optional plain-text description, max length 500.               |
-| `frequency`           | `"daily" \\              | "weekly"`                                                      | Defaults to `"daily"`. |
+| `description`         | `string?`                | Optional non-empty, trimmed description, max length 500.       |
+| `frequency`           | `"daily"` or `"weekly"`  | Defaults to `"daily"`.                                         |
 | `target_count`        | `number`                 | Integer, positive, defaults to `1`.                            |
 | `color`               | `string`                 | Hex color code (`#RGB` or `#RRGGBB`), defaults to `"#10b981"`. |
-| `completions`         | `Array<{ date, count }>` | Defaults to `[]`.                                              |
-| `completions[].date`  | `string`                 | Must match `YYYY-MM-DD`.                                       |
+| `completions`         | `Array<{ date, count }>` | Defaults to `[]`; maximum 3,660 entries.                       |
+| `completions[].date`  | `string`                 | Must be a valid calendar date in `YYYY-MM-DD` format.          |
 | `completions[].count` | `number`                 | Integer `>= 0`, defaults to `1`.                               |
 
 In `ContentDocument`, payload is persisted under `payload` and registered as `habit` in `SchemaRegistry`.
@@ -53,7 +53,7 @@ In `ContentDocument`, payload is persisted under `payload` and registered as `ha
 
 - 30-day mini heatmap-style visualization with current streak and completion trend.
 - Completion badges for today and streak states.
-- Weekly completion percentage (`x/30 days`) from completion log.
+- Number of days meeting the target in the last 30 days (`x/30 days`).
 
 ### Widget behavior
 
