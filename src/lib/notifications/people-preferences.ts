@@ -14,8 +14,8 @@ import {
   type PersonPayload,
 } from "@/modules/people/types";
 
-export const PEOPLE_BIRTHDAY_EVENT = "birthday";
-export const PEOPLE_CONTACT_REMINDER_EVENT = "contact_reminder";
+const PEOPLE_BIRTHDAY_EVENT = "birthday";
+const PEOPLE_CONTACT_REMINDER_EVENT = "contact_reminder";
 
 export type PeopleNotificationEvent =
   | typeof PEOPLE_BIRTHDAY_EVENT

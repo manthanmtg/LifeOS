@@ -15,8 +15,8 @@ import {
 import { buildDeliveryDedupeKey } from "./delivery-key";
 import type { NotificationError } from "./errors";
 
-export const NOTIFICATION_CHANNELS_COLLECTION = "notification_channels";
-export const NOTIFICATION_DELIVERIES_COLLECTION = "notification_deliveries";
+const NOTIFICATION_CHANNELS_COLLECTION = "notification_channels";
+const NOTIFICATION_DELIVERIES_COLLECTION = "notification_deliveries";
 
 export async function ensureNotificationIndexes(db: Db): Promise<void> {
   const channels = db.collection(NOTIFICATION_CHANNELS_COLLECTION);
