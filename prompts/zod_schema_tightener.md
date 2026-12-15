@@ -14,7 +14,7 @@ Audit `src/lib/schemas.ts` or a module integration to ensure boundaries are tigh
 
 ## Philosophy
 
-The LifeOS application utilizes a polymorphic MongoDB layer. Everything lives in the `content` collection. Zod is the only gatekeeper preventing malformed data from irreparably corrupting the persistence layer. "Type safe" isn't enough—we need runtime payload integrity.
+LifeOS stores module data in a polymorphic MongoDB `content` collection; other workflows use separate collections. Zod validates module payloads at runtime. "Type safe" isn't enough—we need runtime payload integrity.
 
 ## Workflow
 
