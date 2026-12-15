@@ -30,12 +30,12 @@ export function useSharedNavigation() {
   return useContext(NavigationContext);
 }
 
-export function resolveReportHref(pathname: string, href: string) {
+function resolveReportHref(pathname: string, href: string) {
   if (href.startsWith("?")) return (pathname || "") + href;
   return href;
 }
 
-export function isModifiedEvent(event: MouseEvent<HTMLAnchorElement>) {
+function isModifiedEvent(event: MouseEvent<HTMLAnchorElement>) {
   return (
     event.button !== 0 ||
     event.metaKey ||
