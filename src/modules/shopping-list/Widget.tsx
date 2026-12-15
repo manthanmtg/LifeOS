@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ListChecks, ShoppingBag } from "lucide-react";
+import { AlertTriangle, ListChecks, ShoppingBag } from "lucide-react";
 import { motion } from "framer-motion";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
@@ -18,6 +18,7 @@ export default function ShoppingListWidget() {
     null,
   );
   const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -25,10 +26,19 @@ export default function ShoppingListWidget() {
     fetch("/api/widgets/summary?module_type=shopping_list", {
       signal: ac.signal,
     })
-      .then((response) => response.json())
-      .then((data) => setSummary(data.data ?? null))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .then((response) => {
+        if (!response.ok) throw new Error("Summary request failed");
+        return response.json();
+      })
+      .then((data) => {
+        if (!ac.signal.aborted) setSummary(data.data ?? null);
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setHasError(true);
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
 
     return () => ac.abort();
   }, []);
@@ -48,20 +58,34 @@ export default function ShoppingListWidget() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: "easeOut" }}
       >
-        <WidgetStat
-          value={totalLists}
-          label={totalLists === 1 ? "list tracked" : "lists tracked"}
-        />
-        <WidgetHighlight
-          icon={ListChecks}
-          text={totalLists > 0 ? "Ready for the next trip" : "No lists yet"}
-          subtext={
-            totalLists > 0
-              ? "Open to add items or mark purchases"
-              : "Create one before your next shop"
-          }
-          variant={totalLists > 0 ? "accent" : "default"}
-        />
+        {hasError ? (
+          <>
+            <WidgetStat value="—" label="shopping list summary unavailable" />
+            <WidgetHighlight
+              icon={AlertTriangle}
+              text="Unable to load shopping lists"
+              subtext="Open Shopping List to retry"
+              variant="warning"
+            />
+          </>
+        ) : (
+          <>
+            <WidgetStat
+              value={totalLists}
+              label={totalLists === 1 ? "list tracked" : "lists tracked"}
+            />
+            <WidgetHighlight
+              icon={ListChecks}
+              text={totalLists > 0 ? "Ready for the next trip" : "No lists yet"}
+              subtext={
+                totalLists > 0
+                  ? "Open to add items or mark purchases"
+                  : "Create one before your next shop"
+              }
+              variant={totalLists > 0 ? "accent" : "default"}
+            />
+          </>
+        )}
       </motion.div>
     </WidgetCard>
   );
