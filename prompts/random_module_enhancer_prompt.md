@@ -31,7 +31,7 @@ find src/modules -maxdepth 1 -mindepth 1 -type d ! -name "_template" | sort -R |
 
 - **Break up large files**: Extract logical sub-components (`[Module]Metrics`, `[Module]List`, `[Module]Card`, etc.) when a file is doing too much.
 - **Share common patterns**: If the module builds something generic (viewer, carousel, reusable card), move it to `src/components/ui/`.
-- **Fix render purity**: Move `new Date()`, `Date.now()`, and similar calls out of the render path into `useMemo`/`useEffect` or module-level constants.
+- **Fix render purity**: When time-dependent rendering causes a real issue, preserve its intended update behavior. Use state and an effect for a changing clock; do not freeze the current time in `useMemo` or a module-level constant.
 - **Tighten types**: Replace `any` with proper interfaces.
 
 ### 3. Improve the UI
