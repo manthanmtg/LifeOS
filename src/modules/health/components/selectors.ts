@@ -7,15 +7,19 @@ import type {
   Measurement,
   HealthDocument,
   Vaccination,
+  Medication,
 } from "./types";
 
-interface HealthAlert {
+export type HealthAlert = {
   profileId: string;
   profileName: string;
   label: string;
   date: string;
   status: "overdue" | "warning";
-}
+} & (
+  | { kind: "medications"; record: Medication }
+  | { kind: "vaccinations"; record: Vaccination }
+);
 
 interface HealthTimelineItem {
   kind: "medication" | "vaccination";
@@ -162,6 +166,8 @@ export function getProfileAlerts(profile: HealthProfile): HealthAlert[] {
       alerts.push({
         profileId: profile._id,
         profileName: payload.name,
+        kind: "medications",
+        record: medication,
         label: `Refill: ${medication.name}`,
         date: medication.refill_date,
         status,
@@ -176,6 +182,8 @@ export function getProfileAlerts(profile: HealthProfile): HealthAlert[] {
       alerts.push({
         profileId: profile._id,
         profileName: payload.name,
+        kind: "vaccinations",
+        record: vaccination,
         label: `Vaccine: ${vaccination.name}`,
         date: vaccination.next_due,
         status,
@@ -193,7 +201,9 @@ export function getProfileAlerts(profile: HealthProfile): HealthAlert[] {
 }
 
 export function getHealthAlerts(profiles: HealthProfile[]): HealthAlert[] {
-  return profiles.flatMap(getProfileAlerts);
+  return profiles
+    .flatMap(getProfileAlerts)
+    .sort((a, b) => toEpochMs(a.date) - toEpochMs(b.date));
 }
 
 export function getHealthFilterOptions(

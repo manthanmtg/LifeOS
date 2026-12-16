@@ -33,7 +33,6 @@ import DocPreview from "@/components/ui/DocPreview";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 
 // Sub-components
-import HealthMetrics from "./components/HealthMetrics";
 import AlertsBanner from "./components/AlertsBanner";
 import ProfileCard from "./components/ProfileCard";
 import ProfileFormModal from "./components/ProfileFormModal";
@@ -858,8 +857,10 @@ export default function HealthAdminView() {
         {/* Back + Header */}
         <div className="flex items-center gap-2 sm:gap-4">
           <button
+            aria-label="Back to health profiles"
             onClick={() => {
               setSelectedProfile(null);
+              setShowSubForm(null);
               setActiveTab("overview");
             }}
             className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition-colors shrink-0 sm:h-10 sm:w-10"
@@ -1981,45 +1982,69 @@ export default function HealthAdminView() {
 
   // ─── Render: List View ───────────────────────────────────────────────────
 
+  const groups = [
+    {
+      label: "My family",
+      items: visibleProfiles.filter((p) => p.payload.type !== "pet"),
+    },
+    {
+      label: "Pets",
+      items: visibleProfiles.filter((p) => p.payload.type === "pet"),
+    },
+  ];
+
+  const openProfile = (profile: HealthProfile, tab: DetailTab = "overview") => {
+    setSelectedProfile(profile);
+    setActiveTab(tab);
+  };
+
   return (
-    <div className="animate-fade-in-up space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-50 mb-1">
-            Health
-          </h1>
-          <p className="text-sm text-zinc-500">
-            {profiles.length} profile{profiles.length !== 1 ? "s" : ""}
-          </p>
-        </div>
+    <div className="animate-fade-in-up space-y-6 sm:space-y-8">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl">
+          Health
+        </h1>
+        {profiles.length > 0 && (
+          <HealthProfileToolbar
+            filterOptions={filterOptions}
+            listFilter={listFilter}
+            onFilterChange={setListFilter}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            visibleCount={visibleProfiles.length}
+            totalCount={profiles.length}
+          />
+        )}
         <button
           onClick={openAddProfile}
-          className="flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 bg-zinc-50 text-zinc-950 rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-zinc-200 transition-all active:scale-95 shrink-0"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-zinc-50 px-5 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 focus-visible:outline-accent"
         >
-          <Plus className="w-4 h-4" />{" "}
-          <span className="hidden sm:inline">Add</span> Profile
+          <Plus className="size-4" /> Add profile
         </button>
       </div>
 
-      {/* Metrics bento grid */}
       {profiles.length > 0 && (
-        <HealthMetrics profiles={profiles} alertCount={profileAlerts.length} />
+        <AlertsBanner
+          alerts={profileAlerts}
+          onOpen={(alert) => {
+            const profile = profiles.find((p) => p._id === alert.profileId);
+            if (!profile) return;
+            openProfile(profile, alert.kind);
+            if (alert.kind === "medications") openMedicationForm(alert.record);
+            else openVaccinationForm(alert.record);
+          }}
+        />
       )}
 
-      {/* Alerts banner */}
-      <AlertsBanner alerts={profileAlerts} />
-
-      {profiles.length > 0 && (
-        <HealthProfileToolbar
-          filterOptions={filterOptions}
-          listFilter={listFilter}
-          onFilterChange={setListFilter}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          visibleCount={visibleProfiles.length}
-          totalCount={profiles.length}
-        />
+      {listFilter !== "all" && (
+        <button
+          className="inline-flex items-center gap-2 rounded-full bg-accent/15 px-4 py-2 text-sm font-medium text-zinc-100 hover:underline"
+          onClick={() => setListFilter("all")}
+          aria-label="Remove profile filter"
+        >
+          {filterOptions.find((option) => option.key === listFilter)?.label}
+          <X className="size-4" />
+        </button>
       )}
 
       {/* Profile Cards */}
@@ -2030,23 +2055,48 @@ export default function HealthAdminView() {
             No health profiles yet
           </p>
           <p className="text-sm text-zinc-600 mt-2">
-            Add your first profile to start tracking health records
+            Create a profile to start tracking health records
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          {visibleProfiles.map((profile) => (
-            <ProfileCard
-              key={profile._id}
-              profile={profile}
-              onClick={() => {
-                setSelectedProfile(profile);
-                setActiveTab("overview");
-              }}
-              onPreviewImage={(src, name) => setPreviewImage({ src, name })}
-            />
-          ))}
-        </div>
+        groups.map(
+          ({ label, items }) =>
+            items.length > 0 && (
+              <section key={label} aria-label={label}>
+                <h2 className="mb-4 flex items-baseline gap-2 text-2xl font-bold tracking-tight text-zinc-50">
+                  {label}
+                  <span className="text-lg font-normal text-zinc-400">
+                    {items.length}
+                  </span>
+                </h2>
+                <div
+                  className={cn(
+                    "grid gap-4",
+                    label === "Pets"
+                      ? "grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]"
+                      : "grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]",
+                  )}
+                >
+                  {items.map((profile) => (
+                    <ProfileCard
+                      key={profile._id}
+                      profile={profile}
+                      onClick={() => openProfile(profile)}
+                      onAdd={(tab) => {
+                        openProfile(profile, tab);
+                        if (tab === "vaccinations") openVaccinationForm();
+                        if (tab === "medications") openMedicationForm();
+                        if (tab === "visits") openVisitForm();
+                      }}
+                      onPreviewImage={(src, name) =>
+                        setPreviewImage({ src, name })
+                      }
+                    />
+                  ))}
+                </div>
+              </section>
+            ),
+        )
       )}
 
       {profiles.length > 0 && visibleProfiles.length === 0 && (
@@ -2059,6 +2109,15 @@ export default function HealthAdminView() {
               ? "Try a different search term or switch filters."
               : "Try switching back to all profiles or another group."}
           </p>
+          <button
+            onClick={() => {
+              setSearchQuery("");
+              setListFilter("all");
+            }}
+            className="mt-2 min-h-11 text-sm font-semibold text-accent hover:underline"
+          >
+            Clear filters
+          </button>
         </div>
       )}
 

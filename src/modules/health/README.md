@@ -50,9 +50,8 @@ Date fields are stored as ISO date-time strings. Currency defaults to `INR` for 
 
 ### Core Components
 
-- **ProfileCard.tsx**: Visual summary card for a health profile in the main list.
-- **AlertsBanner.tsx**: Contextual warning system for overdue items or critical health alerts.
-- **HealthMetrics.tsx**: Quick-look statistics (Total profiles, Alert counts, etc.).
+- **ProfileCard.tsx**: Family and pet cards with photo previews and quick actions for vaccinations, medications, and visits.
+- **AlertsBanner.tsx**: Upcoming vaccinations and medication refills, with links to edit the relevant record.
 - **OverviewInsightsPanel.tsx**: Detailed snapshot showing the medical timeline and recent activities.
 - **ProfileFormModal.tsx**: Comprehensive form for creating or editing health profiles, including image cropping for avatars.
 

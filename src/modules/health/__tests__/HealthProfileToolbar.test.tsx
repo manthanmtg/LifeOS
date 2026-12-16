@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import HealthProfileToolbar from "../components/HealthProfileToolbar";
@@ -23,6 +23,9 @@ describe("HealthProfileToolbar", () => {
     expect(
       screen.getByRole("searchbox", { name: "Search health profiles" }),
     ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Filter health profiles" }),
+    );
     expect(
       screen.getByRole("button", { name: "Needs Attention · 1" }),
     ).toHaveAttribute("aria-pressed", "true");

@@ -1,155 +1,198 @@
 "use client";
 
-import { AlertTriangle, AlertCircle, Pill, Syringe } from "lucide-react";
+import {
+  Activity,
+  Ellipsis,
+  PawPrint,
+  ChevronRight,
+  Droplet,
+  Pill,
+  Stethoscope,
+  Syringe,
+} from "lucide-react";
+import ProfileMenu from "./ProfileMenu";
 import Image from "next/image";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { PROFILE_TYPE_CONFIG } from "./constants";
 import { getInitials, formatDate } from "./helpers";
-import {
-  getLatestVisit,
-  getMedicationCounts,
-  getProfileAlerts,
-} from "./selectors";
+import { getProfileOverviewSnapshot, getProfileAlerts } from "./selectors";
 import type { HealthProfile } from "./types";
 
 interface ProfileCardProps {
   profile: HealthProfile;
   onClick: () => void;
+  onAdd: (tab: "vaccinations" | "medications" | "visits") => void;
   onPreviewImage: (src: string, name: string) => void;
 }
 
 export default function ProfileCard({
   profile,
   onClick,
+  onAdd,
   onPreviewImage,
 }: ProfileCardProps) {
-  const pl = profile.payload;
-  const typeConfig = PROFILE_TYPE_CONFIG[pl.type];
-  const TypeIcon = typeConfig.icon;
-  const activeCondCount = pl.conditions.filter(
-    (c) => c.status !== "resolved",
-  ).length;
-  const medicationCounts = getMedicationCounts(profile);
+  const {
+    name,
+    type,
+    relation,
+    profile_pic,
+    blood_group,
+    vaccinations,
+    visits,
+  } = profile.payload;
+  const pet = type === "pet";
+  const config = PROFILE_TYPE_CONFIG[type];
+  const photo =
+    profile_pic &&
+    `data:${profile_pic.content_type};base64,${profile_pic.data}`;
+  const {
+    activeConditionCount,
+    activeMedicationCount,
+    latestVisit,
+    nextTimelineItem: next,
+  } = getProfileOverviewSnapshot(profile);
   const alerts = getProfileAlerts(profile).length;
-  const latestVisit = getLatestVisit(profile);
+  const stats = [
+    { icon: Syringe, count: vaccinations.length, label: "vaccination" },
+    { icon: Pill, count: activeMedicationCount, label: "active med" },
+    { icon: Activity, count: activeConditionCount, label: "condition" },
+    { icon: Stethoscope, count: visits.length, label: "visit" },
+  ].filter((stat) => stat.count > 0);
 
-  return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      onClick={onClick}
+  const otherRecords =
+    profile.payload.lab_results.length +
+    profile.payload.documents.length +
+    profile.payload.measurements.length +
+    profile.payload.conditions.length +
+    profile.payload.medications.length;
+
+  const portrait = photo ? (
+    <button
+      aria-label={`Preview photo of ${name}`}
+      onClick={() => onPreviewImage(photo, name)}
       className={cn(
-        "bg-zinc-900 border rounded-2xl p-5 transition-all cursor-pointer group",
-        "hover:border-zinc-600 hover:shadow-lg hover:shadow-accent/5",
-        alerts > 0 ? "border-warning/20" : "border-zinc-800",
+        "relative z-10 shrink-0 overflow-hidden transition-shadow hover:ring-2 hover:ring-accent focus-visible:outline-accent",
+        pet ? "aspect-[2/1] w-full rounded-t-2xl" : "size-14 rounded-full",
       )}
     >
-      {/* Profile Header */}
-      <div className="flex items-start gap-3">
-        <div
-          onClick={(e) => {
-            if (pl.profile_pic) {
-              e.stopPropagation();
-              onPreviewImage(
-                `data:${pl.profile_pic.content_type};base64,${pl.profile_pic.data}`,
-                pl.name,
-              );
-            }
-          }}
-          className={cn(
-            "w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 overflow-hidden hover:scale-110 transition-transform",
-            typeConfig.bg,
-            typeConfig.color,
-          )}
-        >
-          {pl.profile_pic ? (
-            <div className="relative w-full h-full">
-              <Image
-                src={`data:${pl.profile_pic.content_type};base64,${pl.profile_pic.data}`}
-                alt={pl.name}
-                fill
-                unoptimized
-                className="object-cover"
-              />
-            </div>
-          ) : (
-            getInitials(pl.name)
-          )}
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-base font-bold text-zinc-100 truncate group-hover:text-zinc-50 transition-colors">
-            {pl.name}
-          </p>
-          <div className="flex items-center gap-2 mt-1">
-            <span
-              className={cn(
-                "text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border",
-                typeConfig.bg,
-                typeConfig.border,
-                typeConfig.color,
-              )}
-            >
-              <TypeIcon className="w-3 h-3 inline mr-0.5" />
-              {typeConfig.label}
-            </span>
-            {pl.relation && (
-              <span className="text-xs text-zinc-500">{pl.relation}</span>
+      <Image src={photo} alt="" fill unoptimized className="object-cover" />
+    </button>
+  ) : pet ? (
+    <div className="grid aspect-[2/1] place-items-center rounded-t-2xl bg-gradient-to-br from-warning/15 to-accent/10">
+      <PawPrint strokeWidth={1.25} className="size-14 text-zinc-400" />
+    </div>
+  ) : (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex size-14 shrink-0 items-center justify-center rounded-full text-lg font-semibold",
+        config.bg,
+        "text-zinc-200",
+      )}
+    >
+      {getInitials(name)}
+    </span>
+  );
+
+  return (
+    <article className="group relative flex min-w-0 flex-col rounded-2xl border border-zinc-800 bg-zinc-900 shadow-sm transition-colors hover:border-accent/50">
+      {pet && portrait}
+      <div
+        className={cn(
+          "flex items-center gap-2 px-4 sm:gap-3 sm:px-5",
+          pet ? "pt-1" : "py-4",
+        )}
+      >
+        {!pet && portrait}
+        <div className="min-w-0 flex-1">
+          <button
+            aria-label={`Open ${name}`}
+            onClick={onClick}
+            title={name}
+            className={cn(
+              "block max-w-full cursor-pointer truncate text-left font-bold tracking-tight text-zinc-50 after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent",
+              pet ? "text-xl" : "text-lg",
             )}
-          </div>
+          >
+            {name}
+          </button>
+          {(!pet ||
+            (relation?.trim() && relation.trim().toLowerCase() !== "pet")) && (
+            <p className="truncate text-sm text-zinc-400">
+              {relation?.trim() || config.label}
+            </p>
+          )}
         </div>
-        {pl.blood_group !== "unknown" && (
-          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-danger/10 border border-danger/20 text-danger shrink-0">
-            {pl.blood_group}
+        {blood_group && blood_group !== "unknown" && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-danger/15 bg-danger/10 px-2 py-1 text-xs font-semibold text-zinc-200">
+            <Droplet className="size-3.5 text-danger" />
+            <span className="sr-only">Blood group</span>
+            {blood_group}
           </span>
         )}
-      </div>
-
-      {/* Stats row */}
-      <div className="mt-4 pt-3 border-t border-zinc-800/60 flex items-center gap-3 text-xs text-zinc-500">
-        {activeCondCount > 0 && (
-          <span className="flex items-center gap-1">
-            <AlertCircle className="w-3 h-3 text-warning" />
-            {activeCondCount} condition{activeCondCount !== 1 ? "s" : ""}
-          </span>
-        )}
-        {medicationCounts.active > 0 && (
-          <span className="flex items-center gap-1">
-            <Pill className="w-3 h-3 text-accent" />
-            {medicationCounts.active} med
-            {medicationCounts.active !== 1 ? "s" : ""}
-          </span>
-        )}
-        {pl.vaccinations.length > 0 && (
-          <span className="flex items-center gap-1">
-            <Syringe className="w-3 h-3 text-success" />
-            {pl.vaccinations.length}
-          </span>
-        )}
-        {latestVisit && (
-          <span className="ml-auto text-zinc-600 text-xs">
-            Last visit: {formatDate(latestVisit.date)}
-          </span>
-        )}
-      </div>
-
-      {/* Alerts badge */}
-      {alerts > 0 && (
-        <div className="mt-3 p-2 rounded-xl border border-warning/20 bg-warning/5 flex items-center gap-2">
-          <AlertTriangle className="w-3 h-3 text-warning shrink-0" />
-          <span className="text-xs text-warning font-medium">
-            {alerts} alert{alerts !== 1 ? "s" : ""} need attention
-          </span>
+        <div className="-mr-3">
+          <ProfileMenu label={`Quick actions for ${name}`} icon={Ellipsis}>
+            {(
+              [
+                ["vaccinations", Syringe, "Add vaccination"],
+                ["medications", Pill, "Add medication"],
+                ["visits", Stethoscope, "Add visit"],
+              ] as const
+            ).map(([tab, Icon, label]) => (
+              <button
+                key={tab}
+                onClick={() => onAdd(tab)}
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium text-zinc-100 hover:bg-zinc-800 focus-visible:outline-accent"
+              >
+                <Icon className="size-4 text-accent" />
+                {label}
+              </button>
+            ))}
+          </ProfileMenu>
         </div>
-      )}
-
-      {/* Visit count footer */}
-      {pl.visits.length > 0 && (
-        <p className="text-xs text-zinc-600 mt-2">
-          {pl.visits.length} total visit{pl.visits.length !== 1 ? "s" : ""}
+      </div>
+      <div
+        className={cn(
+          "mx-4 flex items-center gap-2 pb-4 text-sm text-zinc-300 sm:mx-5",
+          !pet && "border-t border-zinc-800/70 pt-3",
+        )}
+      >
+        <div className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-2">
+          {stats.map(({ icon: Icon, count, label }) => (
+            <span key={label} className="inline-flex items-center gap-1.5">
+              <Icon className="size-4 text-accent" />
+              {count} {label}
+              {count === 1 ? "" : "s"}
+            </span>
+          ))}
+          {!stats.length && (
+            <span>
+              {otherRecords
+                ? `${otherRecords} record${otherRecords === 1 ? "" : "s"}`
+                : "No records yet"}
+            </span>
+          )}
+          {alerts > 0 && (
+            <span className="rounded-md bg-warning/15 px-2 py-1 text-xs font-semibold">
+              {alerts} alert{alerts === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
+        <ChevronRight className="size-4 shrink-0 text-zinc-400 group-hover:text-accent" />
+      </div>
+      {next && !alerts ? (
+        <p className="mx-4 mb-4 wrap-anywhere text-xs text-zinc-300 sm:mx-5">
+          Due {formatDate(next.date)} ·{" "}
+          {next.kind === "medication" ? "Refill " : ""}
+          {next.label}
         </p>
+      ) : (
+        latestVisit && (
+          <p className="mx-4 mb-4 text-xs text-zinc-400 sm:mx-5">
+            Last visit · {formatDate(latestVisit.date)}
+          </p>
+        )
       )}
-    </motion.div>
+    </article>
   );
 }

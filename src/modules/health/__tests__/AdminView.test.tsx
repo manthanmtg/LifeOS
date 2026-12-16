@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 
@@ -15,6 +21,7 @@ vi.mock("react-pdf", () => ({
   pdfjs: { GlobalWorkerOptions: {} },
 }));
 
+import { emptyPayload } from "../components/helpers";
 import HealthAdminView from "../AdminView";
 
 describe("HealthAdminView", () => {
@@ -63,6 +70,120 @@ describe("HealthAdminView", () => {
       { timeout: 3000 },
     );
   });
+
+  it("groups profiles, labels vaccination counts and clears a combined search and filter", async () => {
+    const data = [
+      { _id: "1", payload: { ...emptyPayload(), name: "Sam" } },
+      {
+        _id: "2",
+        payload: {
+          ...emptyPayload(),
+          name: "Milo",
+          type: "pet",
+          relation: "Pet",
+          vaccinations: [
+            { id: "v", name: "Example", date_administered: "2025-01-01" },
+          ],
+        },
+      },
+    ];
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ data }));
+    render(<HealthAdminView />);
+    expect(
+      await screen.findByRole("region", { name: "My family" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Pets" })).toBeInTheDocument();
+    expect(screen.getByText("1 vaccination")).toBeInTheDocument();
+    expect(screen.queryByText("Pet")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Filter health profiles" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pets · 1" }));
+    expect(screen.queryByText("Sam")).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "Sam" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Clear filters" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Open Milo" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Open Sam" }),
+    ).toBeInTheDocument();
+  });
+
+  it("orders care across profiles and opens the matching refill", async () => {
+    const date = (days: number) =>
+      new Date(Date.now() + days * 86400000).toISOString();
+    const data = [
+      {
+        _id: "1",
+        payload: {
+          ...emptyPayload(),
+          name: "Sam",
+          vaccinations: [
+            {
+              id: "v",
+              name: "Example",
+              date_administered: date(-365),
+              next_due: date(12),
+            },
+          ],
+        },
+      },
+      {
+        _id: "2",
+        payload: {
+          ...emptyPayload(),
+          name: "Robin",
+          medications: [
+            { id: "a", name: "Later", status: "active", refill_date: date(40) },
+            {
+              id: "b",
+              name: "Earlier",
+              status: "active",
+              refill_date: date(-2),
+            },
+          ],
+        },
+      },
+    ];
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ data }));
+    render(<HealthAdminView />);
+    const panel = await screen.findByRole("region", { name: "Upcoming care" });
+    const reminders = within(panel).getAllByRole("button");
+    expect(reminders).toHaveLength(2);
+    expect(reminders[0]).toHaveTextContent("Earlier refill");
+    expect(reminders[1]).toHaveTextContent("Example vaccination");
+    fireEvent.click(reminders[0]);
+    const dialog = await screen.findByRole("dialog", {
+      name: "Edit Medication",
+    });
+    expect(within(dialog).getByDisplayValue("Earlier")).toBeInTheDocument();
+  });
+
+  it.each(["Vaccination", "Medication", "Visit"])(
+    "opens Add %s for the chosen profile",
+    async (kind) => {
+      const data = [
+        { _id: "1", payload: { ...emptyPayload(), name: "Milo", type: "pet" } },
+      ];
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ data }));
+      render(<HealthAdminView />);
+      const trigger = await screen.findByRole("button", {
+        name: "Quick actions for Milo",
+      });
+      fireEvent.click(trigger);
+      fireEvent.click(
+        screen.getByRole("button", { name: `Add ${kind.toLowerCase()}` }),
+      );
+      expect(
+        await screen.findByRole("dialog", { name: `Add ${kind}` }),
+      ).toBeInTheDocument();
+    },
+  );
 
   it("keeps vaccination editors accessible to keyboard users", async () => {
     const profile = {
