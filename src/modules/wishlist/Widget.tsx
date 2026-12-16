@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Gift, Sparkles } from "lucide-react";
+import { AlertTriangle, Gift, Sparkles } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetHighlight,
@@ -86,20 +86,6 @@ export default function WishlistWidget() {
       icon={Gift}
       loading={loading}
       href="/admin/wishlist"
-      footer={
-        summary ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700/60 bg-zinc-800/60 px-2 py-1 text-zinc-400">
-              <Gift className="w-3 h-3" /> {summary.listCount}{" "}
-              {summary.listCount === 1 ? "list" : "lists"}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 py-1 text-success">
-              <CheckCircle2 className="w-3 h-3" /> {summary.purchasedCount}{" "}
-              purchased
-            </span>
-          </div>
-        ) : undefined
-      }
     >
       {failed || !summary ? (
         <WidgetHighlight

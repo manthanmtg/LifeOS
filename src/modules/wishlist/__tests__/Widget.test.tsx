@@ -42,8 +42,7 @@ describe("WishlistWidget", () => {
     await waitFor(() => {
       expect(screen.getByText("5")).toBeInTheDocument();
       expect(screen.getByText("Split Keyboard")).toBeInTheDocument();
-      expect(screen.getByText("2 lists")).toBeInTheDocument();
-      expect(screen.getByText("3 purchased")).toBeInTheDocument();
+      expect(screen.getByText("active wishes")).toBeInTheDocument();
     });
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/widgets/summary?module_type=wishlist_list",
