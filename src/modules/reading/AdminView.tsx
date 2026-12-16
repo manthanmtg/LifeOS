@@ -267,10 +267,10 @@ export default function ReadingAdminView() {
               aria-expanded={showSettings}
               title="Settings"
               className={cn(
-                "inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl text-sm transition-all shrink-0",
+                "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-3 py-2 text-sm transition-colors shrink-0",
                 showSettings
-                  ? "bg-accent/15 text-accent ring-1 ring-accent/30"
-                  : "bg-zinc-800 text-zinc-400 hover:text-zinc-300 hover:bg-zinc-700",
+                  ? "border-accent/30 bg-accent/15 text-accent"
+                  : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100",
               )}
             >
               <Settings className="w-4 h-4" />
