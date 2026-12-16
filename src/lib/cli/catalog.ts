@@ -2426,7 +2426,7 @@ export const cliResources: CliResourceDescriptor[] = [
           {
             title: "Update page progress and auto-update status",
             command:
-              'lifeos run bookshelf update-progress "$book_id" --version "$version" --input \'{"current_page":200}\'',
+              'printf \'%s\' \'{"current_page":200}\' | lifeos run bookshelf update-progress "$book_id" --version "$version" --input -',
           },
         ],
       },
@@ -2458,7 +2458,7 @@ export const cliResources: CliResourceDescriptor[] = [
           {
             title: "Update yearly reading goal or default status",
             command:
-              'lifeos run bookshelf settings-update --version "$version" --input \'{"yearlyGoal":24,"defaultStatus":"reading"}\'',
+              'printf \'%s\' \'{"yearlyGoal":24,"defaultStatus":"reading"}\' | lifeos run bookshelf settings-update --version "$version" --input -',
           },
         ],
       },
