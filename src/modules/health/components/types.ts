@@ -129,6 +129,7 @@ export interface HealthPayload {
   blood_group: BloodGroup;
   gender?: Gender;
   avatar_url?: string;
+  cover_position?: number;
   profile_pic?: {
     data: string;
     content_type: string;

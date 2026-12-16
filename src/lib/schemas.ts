@@ -1289,6 +1289,7 @@ export const HealthProfileSchema = z.object({
     .url("Must be a valid URL")
     .max(2048, "Avatar URL is too long")
     .optional(),
+  cover_position: z.number().min(0).max(100).optional(),
   profile_pic: ProfilePicSchema.optional(),
   emergency_contact: z.string().trim().max(200).optional(),
   insurance_info: z.string().trim().max(500).optional(),

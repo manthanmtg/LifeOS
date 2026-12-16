@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Move,
   Activity,
   Ellipsis,
   PawPrint,
@@ -10,6 +11,8 @@ import {
   Stethoscope,
   Syringe,
 } from "lucide-react";
+import { useState } from "react";
+import CoverPositionModal, { coverObjectPosition } from "./CoverPositionModal";
 import ProfileMenu from "./ProfileMenu";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
@@ -22,14 +25,14 @@ interface ProfileCardProps {
   profile: HealthProfile;
   onClick: () => void;
   onAdd: (tab: "vaccinations" | "medications" | "visits") => void;
-  onPreviewImage: (src: string, name: string) => void;
+  onSaveCover: (position: number) => Promise<void>;
 }
 
 export default function ProfileCard({
   profile,
   onClick,
   onAdd,
-  onPreviewImage,
+  onSaveCover,
 }: ProfileCardProps) {
   const {
     name,
@@ -40,6 +43,8 @@ export default function ProfileCard({
     vaccinations,
     visits,
   } = profile.payload;
+  const [positioning, setPositioning] = useState(false);
+  const position = profile.payload.cover_position ?? 50;
   const pet = type === "pet";
   const config = PROFILE_TYPE_CONFIG[type];
   const photo =
@@ -67,16 +72,23 @@ export default function ProfileCard({
     profile.payload.medications.length;
 
   const portrait = photo ? (
-    <button
-      aria-label={`Preview photo of ${name}`}
-      onClick={() => onPreviewImage(photo, name)}
+    <div
       className={cn(
-        "relative z-10 shrink-0 overflow-hidden transition-shadow hover:ring-2 hover:ring-accent focus-visible:outline-accent",
+        "pointer-events-none relative shrink-0 overflow-hidden",
         pet ? "aspect-[2/1] w-full rounded-t-2xl" : "size-14 rounded-full",
       )}
     >
-      <Image src={photo} alt="" fill unoptimized className="object-cover" />
-    </button>
+      <Image
+        src={photo}
+        alt=""
+        fill
+        unoptimized
+        className="object-cover"
+        style={
+          pet ? { objectPosition: coverObjectPosition(position) } : undefined
+        }
+      />
+    </div>
   ) : pet ? (
     <div className="grid aspect-[2/1] place-items-center rounded-t-2xl bg-gradient-to-br from-warning/15 to-accent/10">
       <PawPrint strokeWidth={1.25} className="size-14 text-zinc-400" />
@@ -105,12 +117,13 @@ export default function ProfileCard({
       >
         {!pet && portrait}
         <div className="min-w-0 flex-1">
+          {/* The workspace active filter would shrink the absolute hit area to the name on press. */}
           <button
             aria-label={`Open ${name}`}
             onClick={onClick}
             title={name}
             className={cn(
-              "block max-w-full cursor-pointer truncate text-left font-bold tracking-tight text-zinc-50 after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent",
+              "active:filter-none! block max-w-full cursor-pointer truncate text-left font-bold tracking-tight text-zinc-50 after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent",
               pet ? "text-xl" : "text-lg",
             )}
           >
@@ -132,6 +145,15 @@ export default function ProfileCard({
         )}
         <div className="-mr-3">
           <ProfileMenu label={`Quick actions for ${name}`} icon={Ellipsis}>
+            {pet && photo && (
+              <button
+                onClick={() => setPositioning(true)}
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium text-zinc-100 hover:bg-zinc-800 focus-visible:outline-accent"
+              >
+                <Move className="size-4 text-accent" />
+                Reposition cover
+              </button>
+            )}
             {(
               [
                 ["vaccinations", Syringe, "Add vaccination"],
@@ -192,6 +214,15 @@ export default function ProfileCard({
             Last visit · {formatDate(latestVisit.date)}
           </p>
         )
+      )}
+      {positioning && photo && (
+        <CoverPositionModal
+          src={photo}
+          name={name}
+          initial={position}
+          onClose={() => setPositioning(false)}
+          onSave={onSaveCover}
+        />
       )}
     </article>
   );

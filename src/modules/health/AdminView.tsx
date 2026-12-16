@@ -224,6 +224,7 @@ export default function HealthAdminView() {
   const handleCropComplete = (base64Data: string, mimeType: string) => {
     setFormData((f) => ({
       ...f,
+      cover_position: undefined,
       profile_pic: { data: base64Data, content_type: mimeType },
     }));
     if (cropFileState?.url) URL.revokeObjectURL(cropFileState.url);
@@ -289,7 +290,7 @@ export default function HealthAdminView() {
     }
   };
 
-  const updatePayload = async (
+  const patchProfile = async (
     profile: HealthProfile,
     payloadPatch: Partial<HealthPayload>,
   ) => {
@@ -299,7 +300,13 @@ export default function HealthAdminView() {
       body: JSON.stringify({ payload: payloadPatch }),
     });
     if (!response.ok) throw new Error("Failed to update health profile");
+  };
 
+  const updatePayload = async (
+    profile: HealthProfile,
+    payloadPatch: Partial<HealthPayload>,
+  ) => {
+    await patchProfile(profile, payloadPatch);
     await fetchProfiles();
     const r = await fetch(`/api/content/${profile._id}`);
     const d = await r.json();
@@ -868,7 +875,9 @@ export default function HealthAdminView() {
             <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-zinc-400" />
           </button>
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
-            <div
+            <button
+              disabled={!p.profile_pic}
+              aria-label={`Preview photo of ${p.name}`}
               onClick={() => {
                 if (p.profile_pic) {
                   setPreviewImage({
@@ -896,7 +905,7 @@ export default function HealthAdminView() {
               ) : (
                 getInitials(p.name)
               )}
-            </div>
+            </button>
             <div className="min-w-0">
               <h1 className="text-lg sm:text-2xl font-bold text-zinc-50 tracking-tight truncate">
                 {p.name}
@@ -2088,9 +2097,25 @@ export default function HealthAdminView() {
                         if (tab === "medications") openMedicationForm();
                         if (tab === "visits") openVisitForm();
                       }}
-                      onPreviewImage={(src, name) =>
-                        setPreviewImage({ src, name })
-                      }
+                      onSaveCover={async (position) => {
+                        await patchProfile(profile, {
+                          cover_position: position,
+                        });
+                        setProfiles((current) =>
+                          current.map((item) =>
+                            item._id === profile._id
+                              ? {
+                                  ...item,
+                                  payload: {
+                                    ...item.payload,
+                                    cover_position: position,
+                                  },
+                                }
+                              : item,
+                          ),
+                        );
+                        showToast("Cover position saved");
+                      }}
                     />
                   ))}
                 </div>
@@ -2161,13 +2186,6 @@ export default function HealthAdminView() {
         />
       )}
 
-      {previewImage && (
-        <ImagePreview
-          src={previewImage.src}
-          alt={previewImage.name}
-          onClose={() => setPreviewImage(null)}
-        />
-      )}
       {previewDoc && (
         <DocPreview
           src={`data:${previewDoc.contentType};base64,${previewDoc.src}`}

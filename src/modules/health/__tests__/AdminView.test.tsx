@@ -185,6 +185,59 @@ describe("HealthAdminView", () => {
     },
   );
 
+  it("saves only the pet cover position and keeps photo preview inside the profile", async () => {
+    const profile = {
+      _id: "pet-1",
+      payload: {
+        ...emptyPayload(),
+        type: "pet",
+        name: "Milo",
+        profile_pic: { data: "aaaa", content_type: "image/png" },
+      },
+    };
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(Response.json({ data: [profile] }))
+      .mockResolvedValueOnce(Response.json({}, { status: 500 }))
+      .mockResolvedValueOnce(Response.json({ success: true }));
+    render(<HealthAdminView />);
+    const menu = await screen.findByRole("button", {
+      name: "Quick actions for Milo",
+    });
+    expect(
+      screen.queryByRole("button", { name: "Preview photo of Milo" }),
+    ).toBeNull();
+    const edit = () => {
+      fireEvent.click(menu);
+      fireEvent.click(screen.getByRole("button", { name: "Reposition cover" }));
+      return screen.getByRole("slider", { name: "Cover position" });
+    };
+    const slider = edit();
+    expect(slider).toHaveValue("50");
+    fireEvent.change(slider, { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(/couldn’t save the cover position/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(fetch).toHaveBeenLastCalledWith(
+      "/api/content/pet-1",
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({ payload: { cover_position: 0 } }),
+      }),
+    );
+    expect(edit()).toHaveValue("0");
+    fireEvent.click(screen.getByRole("button", { name: "Center" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(edit()).toHaveValue("0");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Milo" }));
+    expect(
+      screen.getByRole("button", { name: "Preview photo of Milo" }),
+    ).toBeInTheDocument();
+  });
+
   it("keeps vaccination editors accessible to keyboard users", async () => {
     const profile = {
       _id: "profile-1",

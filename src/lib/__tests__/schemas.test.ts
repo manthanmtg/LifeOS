@@ -759,6 +759,21 @@ describe("schemas", () => {
   });
 
   describe("HealthProfileSchema", () => {
+    it("preserves valid cover positions and rejects out-of-range values", () => {
+      const profile = { name: "Milo", type: "pet" };
+      for (const cover_position of [0, 50, 100]) {
+        expect(
+          HealthProfileSchema.parse({ ...profile, cover_position })
+            .cover_position,
+        ).toBe(cover_position);
+      }
+      for (const cover_position of [-1, 101]) {
+        expect(
+          HealthProfileSchema.safeParse({ ...profile, cover_position }).success,
+        ).toBe(false);
+      }
+    });
+
     it("accepts optional vaccination scheduling and certificate fields", () => {
       const result = HealthProfileSchema.safeParse({
         name: "Milo",
