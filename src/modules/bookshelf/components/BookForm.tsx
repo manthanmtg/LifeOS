@@ -334,7 +334,7 @@ export default function BookForm({
               <input
                 id="book-total-pages"
                 type="number"
-                min={0}
+                min={1}
                 max={50000}
                 value={totalPages}
                 onChange={(e) => setTotalPages(e.target.value)}
