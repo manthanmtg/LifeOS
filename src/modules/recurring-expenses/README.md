@@ -63,8 +63,12 @@ uses `recurringExpenseSettings.defaultNotificationOffsetsDays` or `[1]`.
   `/api/content?module_type=recurring_expense`.
 - Creates, updates, duplicates, and deletes records through `/api/content` and
   `/api/content/[id]`.
-- Shows monthly burn, annualized burn, active expense count, and the next three
-  upcoming renewals.
+- Shows monthly and yearly equivalents per currency alongside upcoming payments.
+  Select a chart segment or use the center selector to filter by category.
+- The list and grid share expandable expense details and a renewal action.
+  Muting reminders leaves the due date and overdue status visible.
+- Sorting and layout preferences are saved in module settings. Only dragging
+  changes the custom order.
 - Converts daily, weekly, quarterly, and yearly billing cycles into monthly and
   annual equivalents.
 - Supports search by name, category, or billing cycle.

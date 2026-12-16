@@ -58,5 +58,6 @@ export interface RecurringExpenseSettings {
   defaultNotificationOffsetsDays: number[];
   numberFormat: NumberFormat;
   defaultSort: RecurringSortMode;
+  layout?: "list" | "grid";
   [key: string]: unknown;
 }

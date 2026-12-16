@@ -58,6 +58,7 @@ export interface RecurringAnalytics {
 }
 
 export interface BuildRecurringAnalyticsOptions {
+  includeAllCategories?: boolean;
   currency: string;
   now: number;
 }
@@ -124,7 +125,7 @@ function sortByValueName<T extends { value: number; name: string }>(
   return b.value - a.value || a.name.localeCompare(b.name);
 }
 
-function daysUntil(date: string, now: number): number | null {
+export function daysUntil(date: string, now: number): number | null {
   const timestamp = new Date(date).getTime();
   if (!Number.isFinite(timestamp)) return null;
   return Math.ceil((timestamp - now) / DAY_MS);
@@ -227,10 +228,11 @@ export function buildRecurringAnalytics(
   const sortedCategories = Array.from(categoryMap.values()).sort(
     sortByValueName,
   );
-  const topCategories = sortedCategories.slice(0, 5).map((category) => ({
+  const limit = options.includeAllCategories ? sortedCategories.length : 5;
+  const topCategories = sortedCategories.slice(0, limit).map((category) => ({
     ...category,
   }));
-  const collapsedCategories = sortedCategories.slice(5);
+  const collapsedCategories = sortedCategories.slice(limit);
 
   if (collapsedCategories.length > 0) {
     const other = topCategories.find((category) => category.name === "Other");

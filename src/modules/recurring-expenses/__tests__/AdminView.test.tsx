@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { _resetSystemCache } from "@/hooks/useModuleSettings";
@@ -97,7 +98,9 @@ describe("RecurringExpensesAdminView", () => {
     });
 
     render(<RecurringExpensesAdminView />);
-    expect(await screen.findByText("Upcoming fixture")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("article", { name: "Upcoming fixture" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("combobox", { name: "Sort recurring expenses" }),
     ).toBeInTheDocument();
@@ -126,8 +129,12 @@ describe("RecurringExpensesAdminView", () => {
     fireEvent.click(overdue);
     expect(overdue).toHaveFocus();
     expect(overdue).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Overdue fixture")).toBeInTheDocument();
-    expect(screen.queryByText("Upcoming fixture")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("article", { name: "Overdue fixture" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("article", { name: "Upcoming fixture" }),
+    ).not.toBeInTheDocument();
     expect(
       filters.filter(
         (button) => button.getAttribute("aria-pressed") === "true",
@@ -144,8 +151,12 @@ describe("RecurringExpensesAdminView", () => {
         (button) => button.getAttribute("aria-pressed") === "true",
       ),
     ).toHaveLength(1);
-    expect(screen.getByText("Overdue fixture")).toBeInTheDocument();
-    expect(screen.getByText("Upcoming fixture")).toBeInTheDocument();
+    expect(
+      screen.getByRole("article", { name: "Overdue fixture" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("article", { name: "Upcoming fixture" }),
+    ).toBeInTheDocument();
   });
 
   it("renders the Recurring Expenses view", async () => {
@@ -217,7 +228,9 @@ describe("RecurringExpensesAdminView", () => {
       }),
     );
 
-    expect(await screen.findByText("Netflix")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("article", { name: "Netflix" }),
+    ).toBeInTheDocument();
   });
 
   it("ignores a stale load failure after a newer sorted load succeeds", async () => {
@@ -265,7 +278,9 @@ describe("RecurringExpensesAdminView", () => {
 
     render(<RecurringExpensesAdminView />);
 
-    expect(await screen.findByText("Netflix")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("article", { name: "Netflix" }),
+    ).toBeInTheDocument();
 
     await act(async () => {
       resolveInitialLoad({
@@ -346,7 +361,7 @@ describe("RecurringExpensesAdminView", () => {
     );
   });
 
-  it("allows recurring expense card actions to wrap with larger mobile tap targets", async () => {
+  it("provides keyboard-accessible expense actions with mobile tap targets", async () => {
     vi.mocked(global.fetch).mockImplementation((url) => {
       const requestUrl = String(url);
       if (requestUrl === "/api/system") {
@@ -376,13 +391,90 @@ describe("RecurringExpensesAdminView", () => {
 
     render(<RecurringExpensesAdminView />);
 
-    const editButton = await screen.findByRole("button", {
-      name: "Edit expense",
+    const menu = await screen.findByRole("button", {
+      name: /Actions for Long recurring/,
     });
-    const actionToolbar = editButton.parentElement?.parentElement;
+    fireEvent.click(menu);
+    const edit = screen.getByRole("button", { name: "Edit expense" });
+    expect(edit).toHaveClass("min-h-11");
+    fireEvent.keyDown(edit, { key: "Escape" });
+    expect(menu).toHaveFocus();
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByRole("button", { name: "Edit expense" }));
+    expect(screen.getByLabelText("Name")).toHaveValue(
+      "Long recurring subscription name for mobile layout",
+    );
+  });
 
-    expect(actionToolbar).toHaveClass("flex-wrap", "justify-end");
-    expect(editButton).toHaveClass("min-h-11", "min-w-11");
+  it("separates currencies, filters by category and keeps muted overdue dates visible", async () => {
+    const data = [
+      ["Premium", "Insurance", "INR", 1200, "quarterly", "2020-01-01"],
+      ["Rent", "Housing", "INR", 600, "monthly", "2099-01-01"],
+      ["Streaming", "Media", "USD", 30, "monthly", "2099-01-02"],
+    ].map(
+      (
+        [name, category, currency, cost, billing_cycle, next_renewal_date],
+        i,
+      ) => ({
+        _id: String(i),
+        payload: {
+          name,
+          category,
+          currency,
+          cost,
+          billing_cycle,
+          next_renewal_date,
+          is_active: true,
+          enable_reminders: false,
+        },
+      }),
+    );
+    vi.mocked(fetch).mockImplementation((url) =>
+      mockResponse({
+        data: String(url).includes("/api/content")
+          ? data
+          : { recurringExpenseSettings: { defaultCurrency: "INR" } },
+      }),
+    );
+    render(<RecurringExpensesAdminView />);
+    const summary = within(
+      await screen.findByRole("region", { name: "Recurring totals" }),
+    );
+    expect(await summary.findByText("₹1,000")).toBeInTheDocument();
+    const premium = within(screen.getByRole("article", { name: "Premium" }));
+    expect(premium.getByText("Overdue")).toBeInTheDocument();
+    expect(premium.getByLabelText("Reminders off")).toBeInTheDocument();
+    expect(premium.getByText("₹400")).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole("region", { name: "Upcoming payments" }),
+      ).queryByText("Premium"),
+    ).toBeNull();
+    fireEvent.click(summary.getByRole("button", { name: "Yearly" }));
+    expect(premium.getByText("₹4,800")).toBeInTheDocument();
+    fireEvent.click(
+      summary.getByRole("button", { name: /Filter by Insurance/ }),
+    );
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    fireEvent.change(summary.getByLabelText("Summary currency"), {
+      target: { value: "USD" },
+    });
+    expect(summary.getByText("$360")).toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
+    expect(screen.getByRole("button", { name: "Grid view" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([url, options]) =>
+            String(url).includes("/api/content/") && options?.method === "PUT",
+        ),
+    ).toBe(false);
   });
 
   it("shows renewal notification offsets when notify is enabled", async () => {
