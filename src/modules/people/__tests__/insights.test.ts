@@ -71,10 +71,36 @@ describe("people insights", () => {
 
     expect(summary.total).toBe(3);
     expect(summary.favorites).toBe(1);
-    expect(summary.staleCount).toBe(2);
+    expect(summary.staleCount).toBe(1);
     expect(summary.upcomingBirthdaysCount).toBe(2);
     expect(summary.nextBirthday?.name).toBe("Jamie Stone");
     expect(summary.recentlyContactedCount).toBe(1);
+  });
+
+  it("keeps unlogged and recent contacts out of catch up", () => {
+    const contacts = [people[0], people[2]];
+    expect(getPeopleSummary(contacts, now).stalestPerson).toBeNull();
+    expect(
+      filterPeople(
+        people,
+        { searchQuery: "", activeBucket: "stale", relationshipFilter: "all" },
+        now,
+      ),
+    ).toEqual([people[1]]);
+  });
+
+  it("shows birthdays in date order even when a favorite comes later", () => {
+    expect(
+      filterPeople(
+        people,
+        {
+          searchQuery: "",
+          activeBucket: "upcoming",
+          relationshipFilter: "all",
+        },
+        now,
+      ),
+    ).toEqual([people[2], people[0]]);
   });
 
   it("filters by upcoming birthdays and search text", () => {
@@ -96,7 +122,7 @@ describe("people insights", () => {
     expect(getPeopleCounts(people, now)).toEqual({
       all: 3,
       favorites: 1,
-      stale: 2,
+      stale: 1,
       upcoming: 2,
     });
   });

@@ -49,11 +49,20 @@ export interface PersonSummary {
 
 type PersonLike = Pick<Person, "_id" | "payload">;
 
+export function localDateKey(date = new Date()) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 export function getDaysSinceDate(dateStr?: string, nowMs = Date.now()) {
   if (!dateStr) return null;
   const ts = new Date(dateStr).getTime();
   if (Number.isNaN(ts)) return null;
-  return Math.floor((nowMs - ts) / (1000 * 60 * 60 * 24));
+  const key = dateStr.length === 10 ? dateStr : localDateKey(new Date(ts));
+  return getCalendarDayDifference(key, localDateKey(new Date(nowMs)));
 }
 
 export function getBirthdayDetails(
@@ -64,9 +73,7 @@ export function getBirthdayDetails(
   const currentYear = now.getFullYear();
   const thisYear = getBirthdayOccurrenceDate(birthday, currentYear);
   const nextYear = getBirthdayOccurrenceDate(birthday, currentYear + 1);
-  const todayKey = `${String(now.getFullYear()).padStart(4, "0")}-${String(
-    now.getMonth() + 1,
-  ).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const todayKey = localDateKey(now);
 
   if (!thisYear || !nextYear) return null;
 
@@ -168,7 +175,7 @@ export function filterPeople(
           getDerivedLastContacted(person),
           now.getTime(),
         );
-        return days === null || days > STALE_CONTACT_DAYS;
+        return days !== null && days > STALE_CONTACT_DAYS;
       }
 
       if (filters.activeBucket === "upcoming") {
@@ -184,17 +191,18 @@ export function filterPeople(
       return person.payload.relationship === filters.relationshipFilter;
     })
     .sort((a, b) => {
-      if (a.payload.is_favorite !== b.payload.is_favorite) {
-        return a.payload.is_favorite ? -1 : 1;
+      if (filters.activeBucket === "upcoming") {
+        const diff =
+          (getBirthdayDetails(a.payload.birthday, now)?.daysUntil ?? Infinity) -
+          (getBirthdayDetails(b.payload.birthday, now)?.daysUntil ?? Infinity);
+        if (diff) return diff;
       }
-
-      const aDays = getDaysSinceDate(getDerivedLastContacted(a), now.getTime());
-      const bDays = getDaysSinceDate(getDerivedLastContacted(b), now.getTime());
-
-      if (aDays !== null && bDays !== null && aDays !== bDays) {
-        return bDays - aDays;
+      if (filters.activeBucket === "stale") {
+        const diff =
+          (getDaysSinceDate(getDerivedLastContacted(b), now.getTime()) ?? 0) -
+          (getDaysSinceDate(getDerivedLastContacted(a), now.getTime()) ?? 0);
+        if (diff) return diff;
       }
-
       return a.payload.name.localeCompare(b.payload.name);
     });
 }
@@ -215,7 +223,7 @@ export function getPeopleSummary(
   }));
 
   const stalePeople = withRecency.filter(
-    ({ daysSince }) => daysSince === null || daysSince > STALE_CONTACT_DAYS,
+    ({ daysSince }) => daysSince !== null && daysSince > STALE_CONTACT_DAYS,
   );
   const upcomingBirthdays = withRecency
     .filter(({ birthday }) => birthday?.isUpcoming)
@@ -227,9 +235,8 @@ export function getPeopleSummary(
     ({ daysSince }) => daysSince !== null && daysSince <= RECENT_CONTACT_DAYS,
   ).length;
   const stalestPerson =
-    withRecency
-      .filter(({ daysSince }) => daysSince !== null)
-      .sort((a, b) => (b.daysSince ?? -1) - (a.daysSince ?? -1))[0] ?? null;
+    stalePeople.sort((a, b) => (b.daysSince ?? -1) - (a.daysSince ?? -1))[0] ??
+    null;
 
   return {
     total: people.length,
@@ -239,7 +246,12 @@ export function getPeopleSummary(
       people.length === 0
         ? 0
         : Math.round(
-            ((people.length - stalePeople.length) / people.length) * 100,
+            (withRecency.filter(
+              ({ daysSince }) =>
+                daysSince !== null && daysSince <= STALE_CONTACT_DAYS,
+            ).length /
+              people.length) *
+              100,
           ),
     upcomingBirthdaysCount: upcomingBirthdays.length,
     recentlyContactedCount,

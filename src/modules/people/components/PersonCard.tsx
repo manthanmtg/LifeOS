@@ -1,213 +1,225 @@
 "use client";
 
-import { motion } from "framer-motion";
-import {
-  Heart,
-  Phone,
-  MessageSquare,
-  Video,
-  Clock,
-  Building2,
-} from "lucide-react";
 import Image from "next/image";
-import { useMemo, useState, memo } from "react";
+import { Cake, Heart, Plus } from "lucide-react";
+import { useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { Person, InteractionType } from "../types";
-import { getDaysSinceDate, getDerivedLastContacted } from "../insights";
+import type { Person } from "../types";
+import {
+  getDaysSinceDate,
+  getDerivedLastContacted,
+  getBirthdayDetails,
+} from "../insights";
+import { interactionLabels } from "./interactions";
 
-const RELATIONSHIP_STYLES: Record<string, string> = {
-  family: "bg-accent/10 text-accent border-accent/20",
-  friend: "bg-success/10 text-success border-success/20",
-  colleague: "bg-warning/10 text-warning border-warning/20",
-  acquaintance: "bg-zinc-800 text-zinc-500 border-zinc-700/50",
-  mentor: "bg-success/10 text-success border-success/20",
-  client: "bg-accent/10 text-accent border-accent/20",
-  other: "bg-zinc-800 text-zinc-500 border-zinc-700/50",
-};
+const colors = [
+  "var(--accent)",
+  "var(--series-fourth)",
+  "var(--series-primary)",
+  "var(--series-third)",
+  "var(--series-secondary)",
+];
 
-interface PersonCardProps {
-  person: Person;
-  onView: (person: Person) => void;
-  onToggleFavorite: (person: Person) => void;
-  onQuickLog: (person: Person, type: InteractionType) => void;
+function PortraitBand({ variant }: { variant: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 360 92"
+      preserveAspectRatio="none"
+      className="absolute inset-x-0 top-0 h-24 w-full rounded-t-2xl bg-[var(--portrait)]/15 text-[var(--portrait)]"
+    >
+      <g fill="none" stroke="currentColor" strokeWidth="0.8" opacity=".36">
+        {Array.from({ length: 24 }, (_, i) => (
+          <path
+            key={i}
+            d={`M-10 ${-30 + i * 6} C80 ${130 - variant * 26 + i * 2} 100 ${-70 + variant * 21 + i * 6} 190 ${36 + i * 2} S300 ${-32 + variant * 28 + i * 3} 380 ${-12 + i * 6}`}
+          />
+        ))}
+      </g>
+    </svg>
+  );
 }
 
-const PersonCard = memo(function PersonCard({
+function contactLabel(person: Person) {
+  const last = getDerivedLastContacted(person);
+  const days = getDaysSinceDate(last);
+  if (days === null || !last) return "No interactions yet";
+  const interaction = person.payload.interactions?.findLast(
+    (item) => item.date === last,
+  );
+  const when =
+    days === 0
+      ? "today"
+      : days === 1
+        ? "yesterday"
+        : days < 0
+          ? last
+          : `${days} days ago`;
+  return `${interaction ? interactionLabels[interaction.type] : "Last contact"} · ${when}`;
+}
+
+export default function PersonCard({
   person,
+  featured,
+  showBirthday = true,
   onView,
   onToggleFavorite,
   onQuickLog,
-}: PersonCardProps) {
-  const [nowMs] = useState(() => Date.now());
-  const lastContacted = getDerivedLastContacted(person);
-  const days = useMemo(
-    () => getDaysSinceDate(lastContacted, nowMs),
-    [lastContacted, nowMs],
+}: {
+  person: Person;
+  featured: boolean;
+  showBirthday?: boolean;
+  onView: (person: Person) => void;
+  onToggleFavorite: (person: Person) => Promise<void>;
+  onQuickLog: (person: Person) => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const {
+    name,
+    profile_pic,
+    avatar_url,
+    relationship,
+    company,
+    is_favorite,
+    birthday,
+  } = person.payload;
+  const photo = profile_pic
+    ? `data:${profile_pic.content_type};base64,${profile_pic.data}`
+    : avatar_url;
+  const variant = Array.from(name).reduce(
+    (n, c) => (n * 7 + c.charCodeAt(0)) % colors.length,
+    0,
   );
-
-  const isStale = days !== null && days > 90;
-  const isHot = days !== null && days < 14;
-
-  const { name, relationship, company, avatar_url, is_favorite } =
-    person.payload;
-
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+  const occasion = getBirthdayDetails(birthday);
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97 }}
-      onClick={() => onView(person)}
+    <article
+      style={{ "--portrait": colors[variant] } as CSSProperties}
       className={cn(
-        "group relative overflow-hidden bg-zinc-900/40 border p-4 rounded-xl transition-all cursor-pointer backdrop-blur-sm shadow-sm shadow-zinc-950/20 ring-1 ring-zinc-800/20",
-        isStale
-          ? "border-warning/15 hover:border-warning/30"
-          : isHot
-            ? "border-success/15 hover:border-success/30"
-            : "border-zinc-800/50 hover:border-accent/30",
-        "hover:bg-zinc-900/60 hover:scale-[1.01] hover:shadow-lg hover:shadow-zinc-950/30",
+        "relative flex items-center",
+        featured
+          ? "snap-start flex-col rounded-2xl border border-zinc-800 bg-zinc-900 px-5 pt-12 shadow-sm"
+          : "gap-3 px-3 py-4 max-sm:pb-9 hover:bg-zinc-800/30 sm:gap-4 sm:px-5",
       )}
     >
-      {/* Background Decoration */}
+      {featured && <PortraitBand variant={variant} />}
       <div
         className={cn(
-          "absolute -top-10 -right-10 w-20 h-20 rounded-full blur-2xl opacity-0 transition-opacity group-hover:opacity-10",
-          isStale ? "bg-warning" : isHot ? "bg-success" : "bg-accent",
+          "relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--portrait)_24%,var(--color-zinc-900))] font-semibold text-[color-mix(in_srgb,var(--portrait)_50%,var(--color-zinc-50))]",
+          featured
+            ? "size-24 text-4xl ring-4 ring-zinc-900"
+            : "size-11 text-base",
         )}
-      />
-
-      <div className="relative z-10">
-        <div className="flex items-start gap-3">
-          {/* Avatar */}
-          <div className="relative shrink-0">
-            {person.payload.profile_pic ? (
-              <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-zinc-700/50">
-                <Image
-                  src={`data:${person.payload.profile_pic.content_type};base64,${person.payload.profile_pic.data}`}
-                  alt={name}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-            ) : avatar_url ? (
-              <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-zinc-700/50">
-                <Image
-                  src={avatar_url}
-                  alt={name}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-            ) : (
-              <div className="w-10 h-10 rounded-xl bg-zinc-800/50 border border-zinc-700/50 flex items-center justify-center">
-                <span className="text-sm font-bold text-zinc-500">
-                  {name[0]}
-                </span>
-              </div>
-            )}
-            {isHot && (
-              <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-success border-2 border-zinc-900" />
-            )}
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-zinc-100 truncate group-hover:text-accent transition-colors">
-                {name}
-              </h3>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleFavorite(person);
-                }}
-                className={cn(
-                  "p-2 rounded-lg transition-all shrink-0",
-                  is_favorite
-                    ? "text-accent"
-                    : "text-zinc-700 hover:text-accent",
-                )}
-              >
-                <Heart
-                  className={cn("w-4 h-4", is_favorite && "fill-current")}
-                />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-              <span
-                className={cn(
-                  "text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded border",
-                  RELATIONSHIP_STYLES[relationship] ||
-                    "bg-zinc-800 text-zinc-500 border-zinc-700",
-                )}
-              >
-                {relationship}
-              </span>
-              {company && (
-                <span className="text-xs text-zinc-500 font-medium flex items-center gap-1 truncate">
-                  <Building2 className="w-3 h-3 shrink-0" />
-                  {company}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Quick actions + last seen */}
-        <div className="mt-3 pt-3 border-t border-zinc-800/30 flex items-center justify-between">
-          <div className="flex items-center gap-1">
-            {(
-              [
-                { type: "call", icon: Phone },
-                { type: "message", icon: MessageSquare },
-                { type: "meeting", icon: Video },
-              ] as const
-            ).map((act) => (
-              <button
-                key={act.type}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onQuickLog(person, act.type);
-                }}
-                className="p-2.5 text-zinc-600 rounded-lg hover:text-accent hover:bg-accent/10 transition-all active:scale-90"
-              >
-                <act.icon className="w-4 h-4" />
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <Clock
-              className={cn(
-                "w-3 h-3",
-                days === null
-                  ? "text-zinc-700"
-                  : isStale
-                    ? "text-warning"
-                    : isHot
-                      ? "text-success"
-                      : "text-zinc-600",
-              )}
-            />
-            <span
-              className={cn(
-                "text-xs font-medium",
-                days === null
-                  ? "text-zinc-700"
-                  : isStale
-                    ? "text-warning"
-                    : isHot
-                      ? "text-success"
-                      : "text-zinc-600",
-              )}
-            >
-              {days === null ? "New" : days === 0 ? "Today" : `${days}d ago`}
-            </span>
-          </div>
-        </div>
+      >
+        {photo && !failed ? (
+          <Image
+            src={photo}
+            alt=""
+            fill
+            unoptimized
+            onError={() => setFailed(true)}
+            className="object-cover"
+          />
+        ) : (
+          initials
+        )}
       </div>
-    </motion.div>
+      <div
+        className={cn(
+          "min-w-0",
+          featured ? "my-4 w-full text-center" : "flex-1",
+        )}
+      >
+        <h3
+          className={cn(
+            "font-semibold tracking-tight text-zinc-50",
+            featured ? "text-xl" : "text-base",
+          )}
+        >
+          <button
+            className="block w-full truncate text-inherit [text-align:inherit] after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-2 focus-visible:after:ring-accent active:filter-none!"
+            onClick={() => onView(person)}
+          >
+            {name}
+          </button>
+        </h3>
+        <p className="truncate text-sm text-zinc-400 first-letter:uppercase">
+          {relationship}
+          {company && ` · ${company}`}
+        </p>
+      </div>
+      <button
+        aria-label={`Inner circle for ${name}`}
+        aria-pressed={!!is_favorite}
+        title={is_favorite ? "Remove from inner circle" : "Add to inner circle"}
+        disabled={saving}
+        onClick={async () => {
+          setSaving(true);
+          try {
+            await onToggleFavorite(person);
+          } finally {
+            setSaving(false);
+          }
+        }}
+        className={cn(
+          "grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:text-danger",
+          featured
+            ? "absolute top-3 right-3 bg-zinc-900 text-danger shadow-sm"
+            : "relative order-last text-zinc-400 hover:bg-zinc-800",
+          is_favorite && "text-danger",
+        )}
+      >
+        <Heart
+          className="size-[18px]"
+          fill={is_favorite ? "currentColor" : "none"}
+        />
+      </button>
+      <div
+        className={cn(
+          "flex items-center justify-between gap-2",
+          featured ? "mt-auto w-full border-t border-zinc-800 py-2" : "sm:w-72",
+          !featured && "max-sm:contents",
+        )}
+      >
+        <p
+          className={cn(
+            "flex items-center gap-2 text-sm text-zinc-400",
+            !featured &&
+              "pointer-events-none max-sm:absolute max-sm:bottom-3 max-sm:left-[68px] max-sm:text-xs",
+          )}
+        >
+          {showBirthday && occasion?.isUpcoming ? (
+            <>
+              <Cake className="size-4 text-accent" />
+              Birthday{" "}
+              {occasion.daysUntil === 0
+                ? "today"
+                : new Date(occasion.nextBirthday).toLocaleDateString(
+                    undefined,
+                    { month: "short", day: "numeric" },
+                  )}
+            </>
+          ) : (
+            contactLabel(person)
+          )}
+        </p>
+        <button
+          disabled={saving}
+          aria-label={`Log interaction with ${name}`}
+          onClick={() => onQuickLog(person)}
+          className="relative inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
+        >
+          <Plus className="size-4" />
+          Log
+        </button>
+      </div>
+    </article>
   );
-});
-
-export default PersonCard;
+}

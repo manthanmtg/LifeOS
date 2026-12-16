@@ -13,6 +13,50 @@ describe("PeopleAdminView", () => {
     vi.resetAllMocks();
   });
 
+  it("logs only after choosing a type and keeps the directory open", async () => {
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () => ({
+        data:
+          url === "/api/system"
+            ? {}
+            : [
+                {
+                  _id: "p1",
+                  payload: {
+                    name: "Jane",
+                    relationship: "friend",
+                    interactions: [],
+                    is_favorite: true,
+                  },
+                },
+              ],
+      }),
+    }));
+    global.fetch = fetchMock;
+    render(<PeopleAdminView />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Log interaction with Jane" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Log interaction",
+    });
+    expect(
+      fetchMock.mock.calls.some(([, opts]) => opts?.method === "PUT"),
+    ).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Call" }));
+    expect(await screen.findByText("Call · today")).toBeTruthy();
+    const writes = fetchMock.mock.calls.filter(
+      ([, opts]) => opts?.method === "PUT",
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0][0]).toBe("/api/content/p1");
+    const { payload } = JSON.parse(writes[0][1].body);
+    expect(payload.interactions).toEqual([
+      { type: "call", date: payload.last_contacted },
+    ]);
+  });
+
   it("renders and interacts with people tabs", async () => {
     global.fetch = vi.fn().mockImplementation((url) => {
       if (url === "/api/system") {
@@ -63,7 +107,7 @@ describe("PeopleAdminView", () => {
 
     // Find person card
     const card = await screen.findByRole("heading", { name: /John Doe/i });
-    fireEvent.click(card);
+    fireEvent.click(within(card).getByRole("button"));
 
     // Verify detail view content
     await waitFor(() => {

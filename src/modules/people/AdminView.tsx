@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { cn } from "@/lib/utils";
 import { Search, Users } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
@@ -15,9 +16,12 @@ import type {
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 
 import PeopleHeader from "./components/PeopleHeader";
-import PeopleMetrics from "./components/PeopleMetrics";
+import Dialog from "@/components/ui/Dialog";
+import Toast, { type ToastType } from "@/components/ui/Toast";
+import { INTERACTION_TYPES, type Relationship } from "./types";
+import { interactionIcons, interactionLabels } from "./components/interactions";
 import PeopleFilters from "./components/PeopleFilters";
-import PeopleFocusStrip from "./components/PeopleFocusStrip";
+
 import PersonCard from "./components/PersonCard";
 import PersonProfile from "./components/PersonProfile";
 import PersonForm from "./components/PersonForm";
@@ -26,7 +30,7 @@ import { DEFAULT_PEOPLE_SETTINGS, type PeopleSettings } from "./config";
 import {
   filterPeople,
   getPeopleCounts,
-  getPeopleSummary,
+  localDateKey,
   toPersonDocument,
   type PeopleFilterType,
 } from "./insights";
@@ -54,16 +58,30 @@ export default function PeopleAdminView() {
 
   // Filters
   const [activeBucket, setActiveBucket] = useState<PeopleFilterType>("all");
-  const [relationshipFilter, setRelationshipFilter] = useState<string>("all");
+  const [relationshipFilter, setRelationshipFilter] = useState<
+    Relationship | "all"
+  >("all");
   const [searchQuery, setSearchQuery] = useState("");
 
+  const [loadError, setLoadError] = useState(false);
+  const [logError, setLogError] = useState(false);
+  const [logPerson, setLogPerson] = useState<Person | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<{
+    message: string;
+    type: ToastType;
+  } | null>(null);
+
   const fetchPeople = async () => {
+    setLoadError(false);
+    setLoading(true);
     try {
       const res = await fetch("/api/content?module_type=person");
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to fetch contacts");
       setPeople((data.data || []).map(toPersonDocument));
     } catch (err) {
+      setLoadError(true);
       console.error("fetchPeople failed:", err);
     } finally {
       setLoading(false);
@@ -169,6 +187,7 @@ export default function PeopleAdminView() {
           },
         });
       } catch (err) {
+        setToast({ type: "error", message: "Could not update inner circle" });
         console.error(err);
       }
     },
@@ -229,17 +248,23 @@ export default function PeopleAdminView() {
     [handleUpdateInteractions],
   );
 
-  const handleQuickLog = useCallback(
-    (person: Person, type: InteractionType) => {
-      handleLogInteraction(
-        person,
-        type,
-        new Date().toISOString().slice(0, 10),
-        `Quick Log: ${type}`,
-      );
-    },
-    [handleLogInteraction],
-  );
+  const handleQuickLog = async (type: InteractionType) => {
+    if (!logPerson || saving) return;
+    setSaving(true);
+    try {
+      await handleLogInteraction(logPerson, type, localDateKey());
+      setToast({
+        type: "success",
+        message:
+          interactionLabels[type] + " logged for " + logPerson.payload.name,
+      });
+      setLogPerson(null);
+    } catch {
+      setLogError(true);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleView = useCallback((p: Person) => {
     setSelectedPerson(p);
@@ -274,9 +299,7 @@ export default function PeopleAdminView() {
     return filterPeople(people, {
       searchQuery,
       activeBucket,
-      relationshipFilter: relationshipFilter as
-        | Person["payload"]["relationship"]
-        | "all",
+      relationshipFilter,
     });
   }, [people, searchQuery, activeBucket, relationshipFilter]);
 
@@ -284,7 +307,26 @@ export default function PeopleAdminView() {
     () => getPeopleCounts(people),
     [people],
   );
-  const summary = useMemo(() => getPeopleSummary(people), [people]);
+  const showFavorites = activeBucket === "all" || activeBucket === "favorites";
+  const favorites = showFavorites
+    ? filteredPeople.filter((p) => p.payload.is_favorite)
+    : [];
+  const directory = showFavorites
+    ? filteredPeople.filter((p) => !p.payload.is_favorite)
+    : filteredPeople;
+  const cardActions = {
+    onView: handleView,
+    onToggleFavorite: handleToggleFavorite,
+    onQuickLog: (person: Person) => {
+      setLogError(false);
+      setLogPerson(person);
+    },
+  };
+  const filtered = !!searchQuery.trim() || relationshipFilter !== "all";
+  const addPerson = () => {
+    setEditingPerson(undefined);
+    setShowForm(true);
+  };
 
   const handleSavePeopleNotificationSettings = async (next: PeopleSettings) => {
     return updatePeopleSettings({
@@ -295,29 +337,29 @@ export default function PeopleAdminView() {
 
   if (loading) return <AdminModuleSkeleton />;
 
+  if (loadError)
+    return (
+      <div className="py-16 text-center" role="alert">
+        Couldn’t load people.{" "}
+        <button className="underline" onClick={fetchPeople}>
+          Try again
+        </button>
+      </div>
+    );
   return (
     <div className="pb-24">
-      <PeopleHeader
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onOpenNotificationSettings={() => setShowNotificationSettings(true)}
-        peopleSettingsLoading={!peopleSettingsLoaded}
-        onAddPerson={() => {
-          setEditingPerson(undefined);
-          setShowForm(true);
-        }}
-      />
-
-      <AnimatePresence mode="wait">
-        {view === "list" ? (
-          <motion.div
-            key="list-view"
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-          >
-            <PeopleMetrics people={people} />
-            {people.length > 0 && <PeopleFocusStrip summary={summary} />}
+      {view === "list" && (
+        <PeopleHeader
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onOpenNotificationSettings={() => setShowNotificationSettings(true)}
+          peopleSettingsLoading={!peopleSettingsLoaded}
+          onAddPerson={addPerson}
+        />
+      )}
+      {view === "list" ? (
+        <>
+          {people.length > 0 && (
             <PeopleFilters
               activeFilter={activeBucket}
               onFilterChange={setActiveBucket}
@@ -325,87 +367,169 @@ export default function PeopleAdminView() {
               onRelationshipChange={setRelationshipFilter}
               counts={counts}
             />
-
-            <div className="mb-4 flex flex-col gap-1 rounded-2xl border border-zinc-700/45 bg-zinc-900/45 px-4 py-3 shadow-lg shadow-zinc-950/35 ring-1 ring-zinc-700/20 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-semibold text-zinc-100">
-                  {filteredPeople.length} match
-                  {filteredPeople.length === 1 ? "" : "es"}
-                </p>
-                <p className="text-xs text-zinc-500">
-                  Favorites stay pinned, then people who need attention rise up.
-                </p>
-              </div>
-              <p className="text-xs text-zinc-500">
-                {summary.stalestPerson?.daysSince !== null &&
-                summary.stalestPerson?.daysSince !== undefined
-                  ? `${summary.stalestPerson.name} has been quiet for ${summary.stalestPerson.daysSince} days.`
-                  : "Fresh list, no overdue follow-ups."}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              <AnimatePresence mode="popLayout">
-                {filteredPeople.map((person) => (
+          )}
+          {favorites.length > 0 && (
+            <section className="mt-2 sm:mt-6">
+              <h2 className="mb-4 text-lg font-semibold tracking-tight text-zinc-100">
+                Inner circle
+              </h2>
+              <div
+                className={cn(
+                  "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
+                  favorites.length > 1 &&
+                    activeBucket === "all" &&
+                    "max-sm:snap-x max-sm:snap-mandatory max-sm:auto-cols-[85%] max-sm:grid-flow-col max-sm:overflow-x-auto max-sm:pb-2",
+                )}
+              >
+                {favorites.map((person) => (
                   <PersonCard
                     key={person._id}
                     person={person}
-                    onView={handleView}
-                    onToggleFavorite={handleToggleFavorite}
-                    onQuickLog={handleQuickLog}
+                    featured
+                    {...cardActions}
                   />
                 ))}
-              </AnimatePresence>
-            </div>
-
-            {filteredPeople.length === 0 && (
-              <div className="mt-4 flex flex-col items-center justify-center rounded-2xl border border-zinc-800/50 bg-zinc-900/40 px-4 py-20 text-center">
-                {people.length === 0 ? (
-                  <Users className="mb-4 h-12 w-12 text-zinc-700" />
-                ) : (
-                  <Search className="mb-4 h-12 w-12 text-zinc-700" />
-                )}
-                <h3 className="text-lg font-bold text-zinc-500">
-                  {people.length === 0 ? "No one here yet" : "Nothing matches"}
-                </h3>
-                <p className="mt-2 text-sm text-zinc-600">
-                  {people.length === 0
-                    ? "Add someone you care about to get started"
-                    : "Try a different search, relationship, or focus bucket."}
-                </p>
               </div>
-            )}
-          </motion.div>
-        ) : (
-          <motion.div
-            key="profile-view"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 20 }}
-          >
-            {selectedPerson && (
-              <PersonProfile
-                person={selectedPerson}
-                onBack={() => setView("list")}
-                onEdit={(p) => {
-                  setEditingPerson(p);
-                  setShowForm(true);
-                }}
-                onDelete={handleDelete}
-                onToggleFavorite={handleToggleFavorite}
-                onLogInteraction={(_, type, date, note) =>
-                  handleLogInteraction(selectedPerson, type, date, note)
+            </section>
+          )}
+          {directory.length > 0 && (
+            <section className="mt-8">
+              <h2 className="mb-4 text-lg font-semibold tracking-tight text-zinc-100">
+                {activeBucket === "upcoming"
+                  ? "Birthdays in the next 30 days"
+                  : activeBucket === "stale"
+                    ? "Last contact over 90 days ago"
+                    : favorites.length
+                      ? "Other contacts"
+                      : "Contacts"}
+              </h2>
+              <div className="divide-y divide-zinc-800 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
+                {directory.map((person) => (
+                  <PersonCard
+                    key={person._id}
+                    person={person}
+                    featured={false}
+                    showBirthday={activeBucket !== "stale"}
+                    {...cardActions}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {!filteredPeople.length && (
+            <div className="py-20 text-center text-zinc-300">
+              {filtered ? (
+                <Search className="mx-auto mb-4" />
+              ) : (
+                <Users className="mx-auto mb-4" />
+              )}
+              <h2 className="font-semibold">
+                {!people.length
+                  ? "Add your first contact"
+                  : filtered
+                    ? "No matching contacts"
+                    : activeBucket === "favorites"
+                      ? "Tap a heart to add someone to your inner circle"
+                      : activeBucket === "upcoming"
+                        ? "No birthdays in the next 30 days"
+                        : "No logged contacts older than 90 days"}
+              </h2>
+              <button
+                className="mt-3 text-sm underline"
+                onClick={
+                  !people.length
+                    ? addPerson
+                    : () => {
+                        setActiveBucket("all");
+                        setRelationshipFilter("all");
+                        setSearchQuery("");
+                      }
                 }
-                onUpdateInteractions={(interactions) =>
-                  handleUpdateInteractions(selectedPerson, interactions)
-                }
-                onUpdateDocuments={handleUpdateDocuments}
-              />
-            )}
-          </motion.div>
+              >
+                {!people.length ? "Add person" : "Show everyone"}
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <motion.div
+          key="profile-view"
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 20 }}
+        >
+          {selectedPerson && (
+            <PersonProfile
+              person={selectedPerson}
+              onBack={() => setView("list")}
+              onEdit={(p) => {
+                setEditingPerson(p);
+                setShowForm(true);
+              }}
+              onDelete={handleDelete}
+              onToggleFavorite={handleToggleFavorite}
+              onLogInteraction={(_, type, date, note) =>
+                handleLogInteraction(selectedPerson, type, date, note)
+              }
+              onUpdateInteractions={(interactions) =>
+                handleUpdateInteractions(selectedPerson, interactions)
+              }
+              onUpdateDocuments={handleUpdateDocuments}
+            />
+          )}
+        </motion.div>
+      )}
+      <Dialog
+        isOpen={!!logPerson}
+        onClose={() => {
+          if (!saving) setLogPerson(null);
+        }}
+        aria-label="Log interaction"
+        className="max-w-sm p-5"
+      >
+        <h2 className="text-xl font-semibold break-words text-zinc-50">
+          {logPerson?.payload.name}
+        </h2>
+        <p className="mt-1 mb-4 text-sm text-zinc-400">
+          Choose an interaction to log for today.
+        </p>
+        {logError && (
+          <p role="alert" className="mb-3 text-sm text-danger">
+            Couldn’t save the interaction. Try again.
+          </p>
         )}
-      </AnimatePresence>
-
+        <div className="grid grid-cols-2 gap-2">
+          {INTERACTION_TYPES.map((type) => {
+            const Icon = interactionIcons[type];
+            return (
+              <button
+                key={type}
+                disabled={saving}
+                className="flex min-h-11 items-center gap-2 rounded-xl bg-zinc-800 px-3 text-sm text-zinc-100 hover:bg-zinc-700"
+                onClick={() => handleQuickLog(type)}
+              >
+                <Icon className="size-4" />
+                {interactionLabels[type]}
+              </button>
+            );
+          })}
+          <button
+            disabled={saving}
+            className="text-sm text-zinc-300"
+            onClick={() => setLogPerson(null)}
+          >
+            Cancel
+          </button>
+        </div>
+      </Dialog>
+      {toast && (
+        <Toast
+          isVisible
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
+        />
+      )}
       <AnimatePresence>
         {showForm && (
           <PersonForm

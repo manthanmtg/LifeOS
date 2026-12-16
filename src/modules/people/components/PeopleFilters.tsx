@@ -1,17 +1,15 @@
 "use client";
 
-import { Users, Heart, Cake, Clock, LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { RELATIONSHIPS } from "../types";
+import { RELATIONSHIPS, type Relationship } from "../types";
 import type { PeopleFilterType } from "../insights";
 
-interface PeopleFiltersProps {
-  activeFilter: PeopleFilterType;
-  onFilterChange: (filter: PeopleFilterType) => void;
-  relationshipFilter: string;
-  onRelationshipChange: (rel: string) => void;
-  counts: Record<PeopleFilterType, number>;
-}
+const filters = [
+  ["all", "Everyone"],
+  ["favorites", "Inner circle"],
+  ["upcoming", "Birthdays"],
+  ["stale", "Catch up"],
+] as const;
 
 export default function PeopleFilters({
   activeFilter,
@@ -19,61 +17,51 @@ export default function PeopleFilters({
   relationshipFilter,
   onRelationshipChange,
   counts,
-}: PeopleFiltersProps) {
-  const mainFilters: Array<{
-    id: PeopleFilterType;
-    label: string;
-    icon: LucideIcon;
-  }> = [
-    { id: "all", label: "Everyone", icon: Users },
-    { id: "favorites", label: "Inner Circle", icon: Heart },
-    { id: "upcoming", label: "Birthdays", icon: Cake },
-    { id: "stale", label: "Catch Up", icon: Clock },
-  ];
-
+}: {
+  activeFilter: PeopleFilterType;
+  onFilterChange: (value: PeopleFilterType) => void;
+  relationshipFilter: Relationship | "all";
+  onRelationshipChange: (value: Relationship | "all") => void;
+  counts: Record<PeopleFilterType, number>;
+}) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
-      {/* Tabs */}
-      <div className="flex items-center gap-1.5 flex-wrap">
-        {mainFilters.map((f) => (
+    <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:border-b sm:border-zinc-700/60">
+      <div className="flex w-full justify-between gap-1 border-b border-zinc-700/60 sm:w-auto sm:gap-6 sm:border-0">
+        {filters.map(([key, label]) => (
           <button
-            key={f.id}
-            onClick={() => onFilterChange(f.id)}
+            key={key}
+            aria-pressed={activeFilter === key}
+            onClick={() => onFilterChange(key)}
             className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border",
-              activeFilter === f.id
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100"
-                : "bg-transparent border-transparent text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900",
+              "flex min-h-12 items-center gap-2 border-b-2 text-xs font-medium sm:text-sm",
+              activeFilter === key
+                ? "border-zinc-50 text-zinc-50"
+                : "border-transparent text-zinc-400 hover:text-zinc-100",
             )}
           >
-            <f.icon className="w-3.5 h-3.5" />
-            {f.label}
-            {counts[f.id] > 0 && (
-              <span
-                className={cn(
-                  "px-1.5 py-0.5 rounded text-xs font-bold min-w-[1.2rem] text-center",
-                  activeFilter === f.id
-                    ? "bg-accent text-zinc-950"
-                    : "bg-zinc-800 text-zinc-600",
-                )}
-              >
-                {counts[f.id]}
+            {label}
+            {counts[key] > 0 && (
+              <span className="hidden text-xs tabular-nums text-zinc-400 sm:inline">
+                {counts[key]}
               </span>
             )}
           </button>
         ))}
       </div>
-
-      {/* Relationship dropdown */}
       <select
+        aria-label="Relationship"
         value={relationshipFilter}
-        onChange={(e) => onRelationshipChange(e.target.value)}
-        className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-400 outline-none focus:border-accent/40 transition-colors sm:ml-auto"
+        onChange={(e) =>
+          onRelationshipChange(e.target.value as Relationship | "all")
+        }
+        className="ml-auto min-h-10 bg-transparent text-sm font-medium text-zinc-300 capitalize"
       >
-        <option value="all">All types</option>
-        {RELATIONSHIPS.map((rel) => (
-          <option key={rel} value={rel}>
-            {rel.charAt(0).toUpperCase() + rel.slice(1)}
+        <option className="bg-zinc-900" value="all">
+          All relationships
+        </option>
+        {RELATIONSHIPS.map((r) => (
+          <option className="bg-zinc-900" key={r} value={r}>
+            {r}
           </option>
         ))}
       </select>

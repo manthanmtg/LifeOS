@@ -1,4 +1,5 @@
 "use client";
+import { interactionIcons, interactionLabels } from "./interactions";
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
@@ -12,11 +13,7 @@ import {
   Cake,
   Clock,
   Building2,
-  MessageSquare,
   Plus,
-  Video,
-  Gift,
-  MapPin,
   Tag as TagIcon,
   AlignLeft,
   Zap,
@@ -33,6 +30,7 @@ import {
 import PersonDocuments from "./PersonDocuments";
 import PersonLoans from "@/modules/lending/PersonLoans";
 import {
+  localDateKey,
   getBirthdayDisplay,
   getBirthdayDetails,
   getDaysSinceDate,
@@ -58,8 +56,6 @@ interface PersonProfileProps {
 const inputCls =
   "w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-200 outline-none focus:border-accent/40 transition-colors";
 
-const getTodayInputValue = () => new Date().toISOString().slice(0, 10);
-
 export default function PersonProfile({
   person,
   onBack,
@@ -75,7 +71,7 @@ export default function PersonProfile({
   const [logType, setLogType] = useState<InteractionType>("message");
   const [logNote, setLogNote] = useState("");
   const [today] = useState(() => new Date());
-  const [logDate, setLogDate] = useState(getTodayInputValue);
+  const [logDate, setLogDate] = useState(() => localDateKey());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
@@ -177,29 +173,6 @@ export default function PersonProfile({
     setLogNote(it.note || "");
     setEditingIndex(index);
     setShowLogForm(true);
-  };
-
-  const interactionIcons: Record<
-    InteractionType,
-    React.ComponentType<{ className?: string }>
-  > = {
-    call: Phone,
-    meeting: Video,
-    in_person: MapPin,
-    message: MessageSquare,
-    email: Mail,
-    gift: Gift,
-    other: Clock,
-  };
-
-  const interactionLabels: Record<InteractionType, string> = {
-    call: "Call",
-    meeting: "Meeting",
-    in_person: "In Person",
-    message: "Message",
-    email: "Email",
-    gift: "Gift",
-    other: "Other",
   };
 
   return (
@@ -539,7 +512,7 @@ export default function PersonProfile({
                         setShowLogForm(false);
                         setEditingIndex(null);
                         setLogNote("");
-                        setLogDate(getTodayInputValue());
+                        setLogDate(localDateKey());
                         setLogType("message");
                       }}
                       className="flex-1 py-2.5 rounded-xl bg-zinc-900 text-zinc-500 text-xs font-medium border border-zinc-800 hover:text-zinc-200 transition-all"
