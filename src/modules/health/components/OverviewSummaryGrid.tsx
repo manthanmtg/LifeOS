@@ -1,112 +1,75 @@
 "use client";
 
-import { AlertCircle, Pill, Stethoscope, TrendingUp } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { bmiCategory, calculateBMI } from "./helpers";
+import { calculateBMI, formatDate } from "./helpers";
+import type { HealthPayload } from "./types";
 import type { ProfileOverviewSnapshot } from "./selectors";
 
-interface OverviewSummaryGridProps {
-  snapshot: ProfileOverviewSnapshot;
-  visitCount: number;
-}
-
 export default function OverviewSummaryGrid({
+  payload: p,
   snapshot,
-  visitCount,
-}: OverviewSummaryGridProps) {
-  const latestBMI = snapshot.latestMeasurement
-    ? calculateBMI(
-        snapshot.latestMeasurement.height_cm,
-        snapshot.latestMeasurement.weight_kg,
-      )
-    : null;
-
+}: {
+  payload: HealthPayload;
+  snapshot: ProfileOverviewSnapshot;
+}) {
+  const measurement = snapshot.latestMeasurement;
+  const bmi =
+    p.type !== "pet" && measurement
+      ? calculateBMI(measurement.height_cm, measurement.weight_kg)
+      : null;
+  const fields = [
+    ["Born", p.date_of_birth && formatDate(p.date_of_birth)],
+    ["Vaccinations", p.vaccinations.length],
+    ["Active medications", snapshot.activeMedicationCount],
+    ["Visits", p.visits.length],
+    [
+      "Visit costs (INR)",
+      snapshot.totalVisitCostInr > 0 &&
+        `₹${snapshot.totalVisitCostInr.toLocaleString("en-IN")}`,
+    ],
+    ["Lab results", p.lab_results.length],
+    ["Documents", p.documents.length],
+    ["Measurements", p.measurements.length],
+    ["Weight", measurement?.weight_kg && `${measurement.weight_kg} kg`],
+    ["BMI", bmi?.toFixed(1)],
+    ["Emergency contact", p.emergency_contact],
+    ["Insurance", p.insurance_info],
+  ].filter(([, value]) => value);
+  if (!fields.length && !p.tags.length && !p.notes) return null;
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
-      <div className="flex items-start gap-3 rounded-2xl border border-warning/20 bg-zinc-900 p-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-warning/10">
-          <AlertCircle className="h-4 w-4 text-warning" />
+    <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+      <h2 className="text-lg font-semibold tracking-tight text-zinc-50">
+        Profile details
+      </h2>
+      <dl className="space-y-3 text-sm">
+        {fields.map(([key, value]) => (
+          <div
+            key={String(key)}
+            className="flex flex-wrap justify-between gap-x-4 gap-y-1"
+          >
+            <dt className="text-zinc-400">{key}</dt>
+            <dd className="wrap-anywhere font-semibold text-zinc-100">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {p.tags.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {p.tags.map((tag) => (
+            <span
+              key={tag}
+              className="max-w-full wrap-anywhere rounded-full bg-zinc-800 px-3 py-1 text-xs text-zinc-200"
+            >
+              {tag}
+            </span>
+          ))}
         </div>
-        <div>
-          <p className="text-xl font-bold text-zinc-50">
-            {snapshot.activeConditionCount}
-          </p>
-          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Conditions
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-start gap-3 rounded-2xl border border-accent/20 bg-zinc-900 p-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent/10">
-          <Pill className="h-4 w-4 text-accent" />
-        </div>
-        <div>
-          <p className="text-xl font-bold text-zinc-50">
-            {snapshot.activeMedicationCount}
-          </p>
-          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Active Meds
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-start gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-800">
-          <Stethoscope className="h-4 w-4 text-zinc-400" />
-        </div>
-        <div>
-          <p className="text-xl font-bold text-zinc-50">{visitCount}</p>
-          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Visits
-          </p>
-          {snapshot.totalVisitCostInr > 0 && (
-            <p className="mt-0.5 text-xs text-zinc-600">
-              ₹{snapshot.totalVisitCostInr.toLocaleString()} total
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-start gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-800">
-          <TrendingUp
-            className={cn(
-              "h-4 w-4",
-              latestBMI ? bmiCategory(latestBMI).color : "text-zinc-600",
-            )}
-          />
-        </div>
-        <div>
-          {latestBMI ? (
-            <>
-              <p
-                className={cn(
-                  "text-xl font-bold",
-                  bmiCategory(latestBMI).color,
-                )}
-              >
-                {latestBMI.toFixed(1)}
-              </p>
-              <p
-                className={cn(
-                  "mt-0.5 text-xs font-bold uppercase tracking-wider",
-                  bmiCategory(latestBMI).color,
-                )}
-              >
-                {bmiCategory(latestBMI).label}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="text-xl font-bold text-zinc-600">—</p>
-              <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-                BMI
-              </p>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+      )}
+      {p.notes && (
+        <p className="whitespace-pre-wrap wrap-anywhere border-t border-zinc-800 pt-3 text-sm text-zinc-300">
+          {p.notes}
+        </p>
+      )}
+    </section>
   );
 }

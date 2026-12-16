@@ -6,8 +6,7 @@ import { CONDITION_STATUS_CONFIG } from "./constants";
 import { formatDate } from "./helpers";
 import type { Condition } from "./types";
 
-const labelCls =
-  "text-xs font-bold text-zinc-500 uppercase tracking-widest block mb-1.5";
+const labelCls = "text-lg font-semibold tracking-tight text-zinc-50";
 
 interface ConditionsPanelProps {
   conditions: Condition[];
@@ -28,9 +27,9 @@ export default function ConditionsPanel({
         <p className={labelCls}>Conditions</p>
         <button
           onClick={onAddCondition}
-          className="flex items-center gap-1 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-zinc-200"
+          className="flex items-center gap-1 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-zinc-200"
         >
-          <Plus className="h-3 w-3" /> Add
+          <Plus className="size-4" /> Add
         </button>
       </div>
 
@@ -41,10 +40,10 @@ export default function ConditionsPanel({
           {conditions.map((condition) => (
             <div
               key={condition.id}
-              className="group flex items-center justify-between border-b border-zinc-800 py-2 last:border-0"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 py-2 last:border-0"
             >
               <div>
-                <p className="text-sm font-medium text-zinc-200">
+                <p className="text-sm font-medium text-zinc-200 wrap-anywhere">
                   {condition.name}
                 </p>
                 {condition.diagnosed_date && (
@@ -56,25 +55,27 @@ export default function ConditionsPanel({
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wider",
+                    "rounded-full px-2 py-0.5 text-xs font-medium",
                     CONDITION_STATUS_CONFIG[condition.status].bg,
                     CONDITION_STATUS_CONFIG[condition.status].color,
                   )}
                 >
                   {CONDITION_STATUS_CONFIG[condition.status].label}
                 </span>
-                <div className="flex items-center gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100">
+                <div className="flex items-center gap-1 ">
                   <button
+                    aria-label={`Edit ${condition.name}`}
                     onClick={() => onEditCondition(condition)}
-                    className="rounded p-1 hover:bg-zinc-800"
+                    className="grid size-10 place-items-center rounded-lg hover:bg-zinc-800"
                   >
-                    <Edit3 className="h-3 w-3 text-zinc-500" />
+                    <Edit3 className="size-4 text-zinc-500" />
                   </button>
                   <button
+                    aria-label={`Delete ${condition.name}`}
                     onClick={() => onDeleteCondition(condition.id)}
-                    className="rounded p-1 hover:bg-danger/50"
+                    className="grid size-10 place-items-center rounded-lg hover:bg-danger/50"
                   >
-                    <Trash2 className="h-3 w-3 text-danger" />
+                    <Trash2 className="size-4 text-danger" />
                   </button>
                 </div>
               </div>

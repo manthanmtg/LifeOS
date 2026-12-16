@@ -238,6 +238,64 @@ describe("HealthAdminView", () => {
     ).toBeInTheDocument();
   });
 
+  it("prioritizes the next follow-up and opens the exact history entry on a pet profile", async () => {
+    const profile = {
+      _id: "pet",
+      payload: {
+        ...emptyPayload(),
+        type: "pet",
+        name: "Milo",
+        measurements: [
+          { id: "m", date: "2024-05-01", weight_kg: 12, height_cm: 35 },
+        ],
+        vaccinations: [
+          { id: "old", name: "Earlier", date_administered: "2025-01-01" },
+          {
+            id: "new",
+            name: "Recent",
+            date_administered: "2025-03-01",
+            next_due: "2099-03-01",
+          },
+        ],
+      },
+    };
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ data: [profile] }));
+    render(<HealthAdminView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open Milo" }));
+    expect(
+      screen.getByRole("button", { name: /Next follow-up/ }),
+    ).toHaveTextContent("Recent");
+    expect(screen.queryByText("BMI")).toBeNull();
+    expect(screen.getByText("12 kg", { selector: "dd" })).toBeInTheDocument();
+    const history = within(
+      screen.getByRole("region", { name: "Record history" }),
+    ).getAllByRole("button");
+    expect(history[0]).toHaveTextContent("Recent");
+    expect(history[1]).toHaveTextContent("Earlier");
+    fireEvent.click(history[1]);
+    expect(
+      within(
+        await screen.findByRole("dialog", { name: "Edit Vaccination" }),
+      ).getByDisplayValue("Earlier"),
+    ).toBeInTheDocument();
+  });
+
+  it("offers first record creation without empty metric panels", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({
+        data: [{ _id: "1", payload: { ...emptyPayload(), name: "Sam" } }],
+      }),
+    );
+    render(<HealthAdminView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open Sam" }));
+    expect(screen.queryByText("Profile details")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add record" }));
+    fireEvent.click(screen.getByRole("button", { name: "Condition" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Add Condition" }),
+    ).toBeInTheDocument();
+  });
+
   it("keeps vaccination editors accessible to keyboard users", async () => {
     const profile = {
       _id: "profile-1",

@@ -8,11 +8,13 @@ export default function ProfileMenu({
   label,
   icon: Icon,
   active,
+  showLabel,
   children,
 }: {
   label: string;
   icon: LucideIcon;
   active?: boolean;
+  showLabel?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -56,18 +58,21 @@ export default function ProfileMenu({
           setOpen(!open);
         }}
         className={cn(
-          "grid size-11 place-items-center rounded-xl hover:bg-zinc-800 focus-visible:outline-accent",
-          active ? "bg-accent/15 text-accent" : "text-zinc-400",
+          showLabel
+            ? "inline-flex min-h-11 items-center gap-2 rounded-xl bg-zinc-50 px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
+            : "grid size-11 place-items-center rounded-xl hover:bg-zinc-800 focus-visible:outline-accent",
+          !showLabel && (active ? "bg-accent/15 text-accent" : "text-zinc-400"),
         )}
       >
         <Icon className="size-5" />
+        {showLabel && label}
       </button>
       {open && (
         <div
           role="group"
           aria-label={label}
           className={cn(
-            "absolute right-0 max-h-[60dvh] w-52 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-lg",
+            "absolute right-0 z-40 max-h-[60dvh] w-52 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-lg",
             above ? "bottom-full mb-1" : "top-full mt-1",
           )}
           onClick={(event) => {

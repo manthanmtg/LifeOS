@@ -7,23 +7,8 @@ import {
   useMemo,
   useState,
 } from "react";
-import Image from "next/image";
-import {
-  HeartPulse,
-  Plus,
-  X,
-  Edit3,
-  Trash2,
-  ChevronLeft,
-  Pill,
-  Syringe,
-  Stethoscope,
-  FileText,
-  Activity,
-  Ruler,
-  Droplets,
-  ImageIcon,
-} from "lucide-react";
+import ProfileHeader from "./components/ProfileHeader";
+import { HeartPulse, Plus, X, Trash2, FileText, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Toast, { type ToastType } from "@/components/ui/Toast";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -66,7 +51,6 @@ import type {
   BillAttachment,
 } from "./components/types";
 import {
-  PROFILE_TYPE_CONFIG,
   CONDITION_STATUS_CONFIG,
   VISIT_TYPE_CONFIG,
   LAB_STATUS_CONFIG,
@@ -80,7 +64,6 @@ import {
   toISODate,
   calculateNextDueDate,
   createVaccinationRepeatDraft,
-  getInitials,
   uuid,
   emptyPayload,
 } from "./components/helpers";
@@ -842,142 +825,54 @@ export default function HealthAdminView() {
 
   if (selectedProfile) {
     const p = selectedProfile.payload;
-    const typeConfig = PROFILE_TYPE_CONFIG[p.type];
-    const TypeIcon = typeConfig.icon;
-
-    const TAB_CONFIG: Array<{
-      key: DetailTab;
-      label: string;
-      icon: typeof HeartPulse;
-    }> = [
-      { key: "overview", label: "Overview", icon: HeartPulse },
-      { key: "medications", label: "Medications", icon: Pill },
-      { key: "vaccinations", label: "Vaccines", icon: Syringe },
-      { key: "visits", label: "Visits", icon: Stethoscope },
-      { key: "lab_results", label: "Lab Results", icon: Activity },
-      { key: "body_stats", label: "Body Stats", icon: Ruler },
-      { key: "documents", label: "Documents", icon: FileText },
-    ];
-
+    const openRecord = (tab: DetailTab, id?: string) => {
+      setActiveTab(tab);
+      const matches = (record: { id: string }) => record.id === id;
+      switch (tab) {
+        case "overview":
+          return openConditionForm(p.conditions.find(matches));
+        case "medications":
+          return openMedicationForm(p.medications.find(matches));
+        case "vaccinations":
+          return openVaccinationForm(p.vaccinations.find(matches));
+        case "visits":
+          return openVisitForm(p.visits.find(matches));
+        case "lab_results":
+          return openLabForm(p.lab_results.find(matches));
+        case "body_stats":
+          return openMeasurementForm(p.measurements.find(matches));
+        case "documents":
+          return openDocForm(p.documents.find(matches));
+      }
+    };
     return (
       <div className="animate-fade-in-up space-y-6">
-        {/* Back + Header */}
-        <div className="flex items-center gap-2 sm:gap-4">
-          <button
-            aria-label="Back to health profiles"
-            onClick={() => {
-              setSelectedProfile(null);
-              setShowSubForm(null);
-              setActiveTab("overview");
-            }}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition-colors shrink-0 sm:h-10 sm:w-10"
-          >
-            <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-zinc-400" />
-          </button>
-          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
-            <button
-              disabled={!p.profile_pic}
-              aria-label={`Preview photo of ${p.name}`}
-              onClick={() => {
-                if (p.profile_pic) {
-                  setPreviewImage({
-                    src: `data:${p.profile_pic.content_type};base64,${p.profile_pic.data}`,
-                    name: p.name,
-                  });
-                }
-              }}
-              className={cn(
-                "w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-xs sm:text-sm font-bold shrink-0 overflow-hidden cursor-pointer hover:scale-105 transition-transform",
-                typeConfig.bg,
-                typeConfig.color,
-              )}
-            >
-              {p.profile_pic ? (
-                <div className="relative w-full h-full">
-                  <Image
-                    src={`data:${p.profile_pic.content_type};base64,${p.profile_pic.data}`}
-                    alt={p.name}
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                </div>
-              ) : (
-                getInitials(p.name)
-              )}
-            </button>
-            <div className="min-w-0">
-              <h1 className="text-lg sm:text-2xl font-bold text-zinc-50 tracking-tight truncate">
-                {p.name}
-              </h1>
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-0.5">
-                <span
-                  className={cn(
-                    "text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border",
-                    typeConfig.bg,
-                    typeConfig.border,
-                    typeConfig.color,
-                  )}
-                >
-                  <TypeIcon className="w-3 h-3 inline mr-1" />
-                  {typeConfig.label}
-                </span>
-                {p.relation && (
-                  <span className="text-xs text-zinc-500">{p.relation}</span>
-                )}
-                {p.blood_group !== "unknown" && (
-                  <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-danger/10 border border-danger/20 text-danger">
-                    <Droplets className="w-3 h-3 inline mr-1" />
-                    {p.blood_group}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              onClick={() => openEditProfile(selectedProfile)}
-              className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition-colors sm:h-10 sm:w-10"
-            >
-              <Edit3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-400" />
-            </button>
-            <button
-              onClick={() =>
-                setConfirmDelete({
-                  open: true,
-                  id: selectedProfile._id,
-                  name: p.name,
-                })
-              }
-              className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-900 border border-danger/30 hover:bg-danger/50 transition-colors sm:h-10 sm:w-10"
-            >
-              <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-danger" />
-            </button>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex gap-1 bg-zinc-900/50 p-1 rounded-xl border border-zinc-800 overflow-x-auto scrollbar-none">
-          {TAB_CONFIG.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={cn(
-                "flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs sm:text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap",
-                activeTab === tab.key
-                  ? "bg-zinc-800 text-zinc-50 shadow-lg"
-                  : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50",
-              )}
-            >
-              <tab.icon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{tab.label}</span>
-            </button>
-          ))}
-        </div>
+        <ProfileHeader
+          payload={p}
+          activeTab={activeTab}
+          onTab={setActiveTab}
+          onBack={() => {
+            setSelectedProfile(null);
+            setShowSubForm(null);
+            setActiveTab("overview");
+          }}
+          onPreview={(src) => setPreviewImage({ src, name: p.name })}
+          onEdit={() => openEditProfile(selectedProfile)}
+          onDelete={() =>
+            setConfirmDelete({
+              open: true,
+              id: selectedProfile._id,
+              name: p.name,
+            })
+          }
+          onAdd={openRecord}
+        />
 
         {/* Tab Contents */}
         {activeTab === "overview" && (
           <OverviewTab
+            onRecord={openRecord}
+            onTab={setActiveTab}
             profile={selectedProfile}
             onAddCondition={() => openConditionForm()}
             onEditCondition={openConditionForm}

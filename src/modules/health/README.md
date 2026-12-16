@@ -52,12 +52,13 @@ Date fields are stored as ISO date-time strings. Currency defaults to `INR` for 
 
 - **ProfileCard.tsx**: Family and pet cards with photo previews and quick actions for vaccinations, medications, and visits.
 - **AlertsBanner.tsx**: Upcoming vaccinations and medication refills, with links to edit the relevant record.
+- **ProfileHeader.tsx**: Profile navigation, record creation, photo preview and profile actions.
 - **OverviewInsightsPanel.tsx**: Detailed snapshot showing the medical timeline and recent activities.
 - **ProfileFormModal.tsx**: Comprehensive form for creating or editing health profiles, including image cropping for avatars.
 
 ### Tabbed Detail Views
 
-- **OverviewTab.tsx**: Dashboard-style overview of a single profile with insights and summary grids.
+- **OverviewTab.tsx**: Shows the next follow-up, record history and populated profile details. Each history row opens its record for editing.
 - **MedicationsTab.tsx**: Management interface for current and historical medications.
 - **VaccinationsTab.tsx**: Vaccination schedule and history log.
 - **VisitsTab.tsx**: Searchable history of medical consultations and procedures.
