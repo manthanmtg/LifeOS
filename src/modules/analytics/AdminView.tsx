@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Monitor,
   Smartphone,
@@ -114,6 +114,7 @@ export default function AnalyticsAdminView() {
   const [metrics, setMetrics] = useState<MetricEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
   const [dateRange, setDateRange] = useState("30");
   const [selectedModule, setSelectedModule] = useState<string>("all");
   const [trafficSource, setTrafficSource] = useState<
@@ -131,15 +132,18 @@ export default function AnalyticsAdminView() {
   }, []);
 
   const fetchMetrics = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
       const r = await fetch(`/api/metrics?days=${dateRange}`);
       const d = await r.json();
+      if (currentRequest !== requestId.current) return;
       if (!r.ok) throw new Error(d.error || "Failed to fetch metrics");
       setMetrics(d.data || []);
       setNowMs(Date.now());
     } catch (err: unknown) {
+      if (currentRequest !== requestId.current) return;
       const message =
         err instanceof Error
           ? err.message
@@ -148,12 +152,16 @@ export default function AnalyticsAdminView() {
       setError(message);
       setMetrics([]);
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   }, [dateRange]);
 
   useEffect(() => {
+    const activeRequestId = requestId;
     fetchMetrics();
+    return () => {
+      activeRequestId.current++;
+    };
   }, [fetchMetrics]);
 
   const availableModules = useMemo(() => {
