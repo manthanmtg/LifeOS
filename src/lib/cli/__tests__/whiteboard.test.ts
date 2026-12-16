@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
+import type { Db } from "mongodb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createWhiteboardAdapter } from "../adapters/whiteboard";
 import { MockCollection, mockDb } from "./mongo-mock";
@@ -11,13 +11,13 @@ vi.mock("@/lib/mongodb", () => ({
 
 describe("whiteboard adapter", () => {
   let content: MockCollection;
-  let db: any;
+  let db: Db;
   let adapter: ReturnType<typeof createWhiteboardAdapter>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     content = new MockCollection();
-    db = mockDb({ content }) as any;
+    db = mockDb({ content }) as unknown as Db;
     adapter = createWhiteboardAdapter();
   });
 
@@ -61,7 +61,9 @@ describe("whiteboard adapter", () => {
       body: null,
     });
     expect(favorites.data).toHaveLength(1);
-    expect((favorites.data[0].payload as any).name).toBe("System Architecture");
+    expect((favorites.data[0].payload as { name: string }).name).toBe(
+      "System Architecture",
+    );
 
     const byTag = await adapter.list({
       db,
