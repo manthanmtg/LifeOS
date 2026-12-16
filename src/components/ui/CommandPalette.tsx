@@ -93,6 +93,7 @@ export default function CommandPalette() {
   const [config, setConfig] = useState<SystemConfig | null>(null);
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const hasRequestedConfigRef = useRef(false);
   const dialogRef = useDialogAccessibility({
     isOpen: open,
@@ -175,13 +176,17 @@ export default function CommandPalette() {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === "ArrowDown") {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        if (filtered.length) setSelectedIndex((i) => (i + 1) % filtered.length);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        if (filtered.length)
-          setSelectedIndex((i) => (i - 1 + filtered.length) % filtered.length);
+        if (filtered.length) {
+          const step = e.key === "ArrowDown" ? 1 : -1;
+          const next =
+            (selectedIndex + step + filtered.length) % filtered.length;
+          setSelectedIndex(next);
+          resultsRef.current?.children[next]?.scrollIntoView({
+            block: "nearest",
+          });
+        }
       } else if (e.key === "Enter" && filtered[selectedIndex]) {
         e.preventDefault();
         filtered[selectedIndex].action();
@@ -244,6 +249,7 @@ export default function CommandPalette() {
 
               {/* Results */}
               <div
+                ref={resultsRef}
                 id="command-results"
                 role="listbox"
                 aria-label="Command results"
