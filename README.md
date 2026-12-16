@@ -154,7 +154,7 @@ pnpm dev
 ```
 
 - **Public site:** http://localhost:3091
-- **Admin login:** http://localhost:3091/login
+- **Admin login:** http://localhost:3091/admin/login
 
 > 💡 First run auto-seeds the database with default config.
 
