@@ -114,14 +114,14 @@
       "category": "maintenance",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 12,
+      "totalSelected": 13,
       "totalCompleted": 7,
-      "totalNoop": 5,
+      "totalNoop": 6,
       "totalFailed": 0,
-      "lastSelectedAt": "2026-12-16T05:20:28.555Z",
-      "lastCompletedAt": "2026-12-16T05:20:43.896Z",
+      "lastSelectedAt": "2026-12-16T15:35:49.262Z",
+      "lastCompletedAt": "2026-12-16T15:36:12.529Z",
       "lastOutcome": "noop",
-      "updatedAt": "2026-12-16T05:20:43.896Z"
+      "updatedAt": "2026-12-16T15:36:12.529Z"
     },
     "lint_and_purity_doctor_prompt.md": {
       "id": "lint-and-purity-doctor-prompt",
@@ -388,15 +388,15 @@
       "category": "verification",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 60,
+      "totalSelected": 61,
       "totalCompleted": 55,
-      "totalNoop": 1,
+      "totalNoop": 2,
       "totalFailed": 5,
-      "lastCompletedAt": "2026-12-14T20:45:30.000Z",
-      "lastOutcome": "completed",
-      "lastSelectedAt": "2026-12-14T20:40:30.000Z",
-      "updatedAt": "2026-12-14T20:45:30.000Z"
+      "lastCompletedAt": "2026-12-16T15:35:42.417Z",
+      "lastOutcome": "noop",
+      "lastSelectedAt": "2026-12-16T15:35:25.344Z",
+      "updatedAt": "2026-12-16T15:35:42.417Z"
     }
   },
-  "updatedAt": "2026-12-16T15:22:04.208Z"
+  "updatedAt": "2026-12-16T15:36:12.529Z"
 }
