@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export default function ProfileMenu({
+export default function ActionMenu({
   label,
   icon: Icon,
   active,
@@ -78,7 +78,7 @@ export default function ProfileMenu({
           onClick={(event) => {
             if (
               event.target instanceof Element &&
-              event.target.closest("button")
+              event.target.closest("button, a")
             ) {
               setOpen(false);
               trigger.current?.focus();

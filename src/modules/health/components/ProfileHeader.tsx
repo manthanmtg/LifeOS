@@ -18,7 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import ProfileMenu from "./ProfileMenu";
+import ActionMenu from "@/components/ui/ActionMenu";
 import { PROFILE_TYPE_CONFIG } from "./constants";
 import { getInitials } from "./helpers";
 import type { DetailTab, HealthPayload } from "./types";
@@ -103,7 +103,7 @@ export default function ProfileHeader({
           Health
         </button>
         <div className="flex items-center gap-1">
-          <ProfileMenu label="Add record" icon={Plus} showLabel>
+          <ActionMenu label="Add record" icon={Plus} showLabel>
             {sections.map(({ key, icon: Icon, record }) => (
               <button
                 key={key}
@@ -114,8 +114,8 @@ export default function ProfileHeader({
                 {record}
               </button>
             ))}
-          </ProfileMenu>
-          <ProfileMenu label="Profile actions" icon={Ellipsis}>
+          </ActionMenu>
+          <ActionMenu label="Profile actions" icon={Ellipsis}>
             <button
               onClick={onEdit}
               className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-zinc-100 hover:bg-zinc-800"
@@ -130,7 +130,7 @@ export default function ProfileHeader({
               <Trash2 className="size-4" />
               Delete profile
             </button>
-          </ProfileMenu>
+          </ActionMenu>
         </div>
       </div>
       <div className="flex items-center gap-4">
@@ -205,7 +205,7 @@ export default function ProfileHeader({
           ))}
         </nav>
         <div className="border-l border-zinc-800 lg:hidden">
-          <ProfileMenu icon={List} label="All sections">
+          <ActionMenu icon={List} label="All sections">
             {sections.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
@@ -217,7 +217,7 @@ export default function ProfileHeader({
                 {label}
               </button>
             ))}
-          </ProfileMenu>
+          </ActionMenu>
         </div>
       </div>
     </header>

@@ -1,6 +1,6 @@
 "use client";
 
-import ProfileMenu from "./ProfileMenu";
+import ActionMenu from "@/components/ui/ActionMenu";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { HealthFilterOption, HealthListFilter } from "./selectors";
@@ -40,7 +40,7 @@ export default function HealthProfileToolbar({
       <p className="sr-only" role="status">
         Showing {visibleCount} of {totalCount} profiles
       </p>
-      <ProfileMenu
+      <ActionMenu
         icon={SlidersHorizontal}
         active={listFilter !== "all"}
         label="Filter health profiles"
@@ -62,7 +62,7 @@ export default function HealthProfileToolbar({
             <span>{filter.count}</span>
           </button>
         ))}
-      </ProfileMenu>
+      </ActionMenu>
     </div>
   );
 }

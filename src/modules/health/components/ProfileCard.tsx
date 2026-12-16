@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import CoverPositionModal, { coverObjectPosition } from "./CoverPositionModal";
-import ProfileMenu from "./ProfileMenu";
+import ActionMenu from "@/components/ui/ActionMenu";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { PROFILE_TYPE_CONFIG } from "./constants";
@@ -144,7 +144,7 @@ export default function ProfileCard({
           </span>
         )}
         <div className="-mr-3">
-          <ProfileMenu label={`Quick actions for ${name}`} icon={Ellipsis}>
+          <ActionMenu label={`Quick actions for ${name}`} icon={Ellipsis}>
             {pet && photo && (
               <button
                 onClick={() => setPositioning(true)}
@@ -170,7 +170,7 @@ export default function ProfileCard({
                 {label}
               </button>
             ))}
-          </ProfileMenu>
+          </ActionMenu>
         </div>
       </div>
       <div
