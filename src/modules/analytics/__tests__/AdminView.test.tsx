@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import AnalyticsAdminView, {
   getAverageSessionFormatted,
@@ -58,6 +64,63 @@ describe("AnalyticsAdminView", () => {
       screen.getByRole("status", { name: /loading analytics/i }),
     ).toBeDefined();
     expect(screen.queryByText(/OS Analytics/i)).toBeNull();
+  });
+
+  it("keeps the latest date range when earlier requests finish later", async () => {
+    const pending: Record<string, (value: unknown) => void> = {};
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith("30")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            data: [
+              {
+                _id: "initial",
+                module: "core",
+                action: "page_view",
+                path: "/",
+                device_type: "desktop",
+                session_id: "initial",
+                timestamp: new Date().toISOString(),
+              },
+            ],
+          }),
+        });
+      }
+      return new Promise((resolve) => {
+        pending[url] = resolve;
+      });
+    });
+
+    render(<AnalyticsAdminView />);
+    fireEvent.click(await screen.findByRole("button", { name: "7D" }));
+    fireEvent.click(screen.getByRole("button", { name: "90D" }));
+
+    const response = (module: string) => ({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            _id: module,
+            module,
+            action: "page_view",
+            path: "/",
+            device_type: "desktop",
+            session_id: module,
+            timestamp: new Date().toISOString(),
+          },
+        ],
+      }),
+    });
+    await act(async () => pending["/api/metrics?days=90"](response("blog")));
+    await act(async () => pending["/api/metrics?days=7"](response("expenses")));
+
+    expect(screen.getByRole("button", { name: "90D" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("option", { name: "Blog" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Expenses" })).toBeNull();
   });
 
   it("aggregates device data in display order", () => {
