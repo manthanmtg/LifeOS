@@ -105,7 +105,7 @@ export default function WhiteboardCard({
         <button
           type="button"
           onClick={() => toggleFavorite(board)}
-          className="min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-warning/20 text-zinc-400 hover:text-warning transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center justify-center min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-warning/20 text-zinc-400 hover:text-warning transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           aria-label={
             board.payload.is_favorite ? "Unfavorite board" : "Favorite board"
           }
@@ -119,7 +119,7 @@ export default function WhiteboardCard({
         <button
           type="button"
           onClick={() => toggleVisibility(board)}
-          className="min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-success/20 text-zinc-400 hover:text-success transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center justify-center min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-success/20 text-zinc-400 hover:text-success transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           aria-label={
             board.is_public ? "Make board private" : "Make board public"
           }
@@ -134,7 +134,7 @@ export default function WhiteboardCard({
         <button
           type="button"
           onClick={() => duplicateBoard(board)}
-          className="min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center justify-center min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           aria-label="Duplicate board"
           title="Duplicate"
         >
@@ -145,7 +145,7 @@ export default function WhiteboardCard({
           <button
             type="button"
             onClick={() => setColorMenuOpen((open) => !open)}
-            className="min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex items-center justify-center min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             title="Color label"
             aria-label={`Current color label: ${colorLabel || "none"}`}
             aria-haspopup="true"
@@ -198,7 +198,7 @@ export default function WhiteboardCard({
           }}
           type="button"
           aria-label={`Rename ${board.payload.name}`}
-          className="min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center justify-center min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           title="Rename"
         >
           <Edit3 className="w-3.5 h-3.5" />
@@ -207,7 +207,7 @@ export default function WhiteboardCard({
           onClick={() => setDeleteTarget(board)}
           type="button"
           aria-label={`Delete board ${board.payload.name}`}
-          className="min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-danger/20 text-zinc-400 hover:text-danger transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center justify-center min-h-11 min-w-11 p-2 rounded-lg bg-zinc-800/90 hover:bg-danger/20 text-zinc-400 hover:text-danger transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           title="Delete"
         >
           <Trash2 className="w-3.5 h-3.5" />
@@ -245,7 +245,7 @@ export default function WhiteboardCard({
             aria-label="Save board name"
             title="Save"
             onClick={() => handleRename(board._id)}
-            className="min-h-11 min-w-11 p-2 rounded-lg bg-zinc-50 text-zinc-950 hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex items-center justify-center min-h-11 min-w-11 p-2 rounded-lg bg-zinc-50 text-zinc-950 hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <Save className="w-3.5 h-3.5" />
           </button>
