@@ -36,6 +36,34 @@ describe("GlobalModuleSearch", () => {
     expect(input).toHaveValue("");
   });
 
+  it("dismisses results on Escape and reopens them when typing", () => {
+    render(<GlobalModuleSearch />);
+    const input = screen.getByRole("combobox", { name: /search modules/i });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "todo" } });
+    expect(input).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveValue("todo");
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "tasks" } });
+    expect(input).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("closes results after the search field loses focus", async () => {
+    render(<GlobalModuleSearch />);
+    const input = screen.getByRole("combobox", { name: /search modules/i });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "todo" } });
+    fireEvent.blur(input);
+    await waitFor(() =>
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
+    );
+    expect(input).toHaveValue("todo");
+  });
+
   it("routes to the selected module on enter", async () => {
     render(<GlobalModuleSearch />);
 

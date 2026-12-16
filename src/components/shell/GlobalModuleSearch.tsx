@@ -142,7 +142,7 @@ export default function GlobalModuleSearch({
     () => getModuleSearchResults(modules, query).slice(0, hasQuery ? 8 : 6),
     [modules, query, hasQuery],
   );
-  const showResults = focused || hasQuery;
+  const showResults = focused;
   const activeIndex =
     results.length === 0 ? 0 : Math.min(selectedIndex, results.length - 1);
   const selectedResult = results[activeIndex];
@@ -191,23 +191,31 @@ export default function GlobalModuleSearch({
               }}
               onChange={(event) => {
                 setQuery(event.target.value);
+                setFocused(true);
                 setSelectedIndex(0);
               }}
               onKeyDown={(event) => {
+                if (event.key === "Escape" && showResults) {
+                  event.preventDefault();
+                  setFocused(false);
+                }
+
                 if (event.key === "ArrowDown" && results.length > 0) {
                   event.preventDefault();
+                  setFocused(true);
                   setSelectedIndex((current) => (current + 1) % results.length);
                 }
 
                 if (event.key === "ArrowUp" && results.length > 0) {
                   event.preventDefault();
+                  setFocused(true);
                   setSelectedIndex(
                     (current) =>
                       (current - 1 + results.length) % results.length,
                   );
                 }
 
-                if (event.key === "Enter" && selectedResult) {
+                if (event.key === "Enter" && showResults && selectedResult) {
                   event.preventDefault();
                   router.push(selectedResult.item.href);
                 }
