@@ -2783,7 +2783,7 @@ export const cliResources: CliResourceDescriptor[] = [
           {
             title: "Compute rainfall analytics for an area",
             command:
-              'lifeos run rain-tracker analytics --input \'{"area_id":"...","unit":"mm"}\' --format json',
+              "lifeos run rain-tracker analytics --input analytics.json --format json",
           },
         ],
       },
@@ -2815,7 +2815,7 @@ export const cliResources: CliResourceDescriptor[] = [
           {
             title: "Update Rain Tracker unit or chart preferences",
             command:
-              'lifeos run rain-tracker settings-update --version "$version" --input \'{"defaultUnit":"in","chartType":"area"}\'',
+              'lifeos run rain-tracker settings-update --version "$version" --input settings.json',
           },
         ],
       },
