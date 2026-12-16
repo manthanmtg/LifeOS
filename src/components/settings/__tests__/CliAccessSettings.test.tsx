@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,8 +37,11 @@ const REVOKED_TOKEN = {
 };
 
 describe("CliAccessSettings token manager", () => {
-  let calls: { url: string; method?: string; body?: any }[];
-  let responses: (call: { url: string; method?: string }) => any;
+  let calls: { url: string; method?: string; body?: unknown }[];
+  let responses: (call: {
+    url: string;
+    method?: string;
+  }) => ReturnType<typeof json>;
 
   const json = (data: unknown, status = 200) => ({
     json: async () => data,
