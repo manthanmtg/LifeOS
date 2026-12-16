@@ -114,14 +114,14 @@
       "category": "maintenance",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 13,
+      "totalSelected": 14,
       "totalCompleted": 7,
-      "totalNoop": 6,
+      "totalNoop": 7,
       "totalFailed": 0,
-      "lastSelectedAt": "2026-12-16T15:35:49.262Z",
-      "lastCompletedAt": "2026-12-16T15:36:12.529Z",
+      "lastSelectedAt": "2026-12-16T21:20:50.852Z",
+      "lastCompletedAt": "2026-12-16T21:21:10.043Z",
       "lastOutcome": "noop",
-      "updatedAt": "2026-12-16T15:36:12.529Z"
+      "updatedAt": "2026-12-16T21:21:10.043Z"
     },
     "lint_and_purity_doctor_prompt.md": {
       "id": "lint-and-purity-doctor-prompt",
@@ -356,14 +356,14 @@
       "category": "feature-quality",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 41,
+      "totalSelected": 42,
       "totalCompleted": 28,
-      "totalNoop": 15,
+      "totalNoop": 16,
       "totalFailed": 0,
-      "lastSelectedAt": "2026-12-15T14:01:00.245Z",
-      "lastCompletedAt": "2026-12-15T14:01:14.887Z",
+      "lastSelectedAt": "2026-12-16T21:20:31.235Z",
+      "lastCompletedAt": "2026-12-16T21:20:41.699Z",
       "lastOutcome": "noop",
-      "updatedAt": "2026-12-15T14:01:14.887Z"
+      "updatedAt": "2026-12-16T21:20:41.699Z"
     },
     "widget_enhancer.md": {
       "id": "widget-enhancer",
@@ -398,5 +398,5 @@
       "updatedAt": "2026-12-16T19:21:32.859Z"
     }
   },
-  "updatedAt": "2026-12-16T19:21:32.859Z"
+  "updatedAt": "2026-12-16T21:21:10.043Z"
 }
