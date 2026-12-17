@@ -276,13 +276,13 @@ const normalizeExpenseSpaceName = (value: string) =>
 
 const ExpenseSpaceNameSchema = z.string().trim().min(1).max(80);
 
-export const ExpenseSpaceSubcategorySchema = z.object({
+const ExpenseSpaceSubcategorySchema = z.object({
   id: z.string().uuid(),
   name: ExpenseSpaceNameSchema,
   is_active: z.boolean().default(true),
 });
 
-export const ExpenseSpaceCategorySchema = z.object({
+const ExpenseSpaceCategorySchema = z.object({
   id: z.string().uuid(),
   name: ExpenseSpaceNameSchema,
   is_active: z.boolean().default(true),
