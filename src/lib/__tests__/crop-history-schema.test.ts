@@ -14,6 +14,23 @@ describe("CropHistorySchema numeric cells", () => {
     expect(result.summary_data.total).toBe(12.5);
   });
 
+  it("preserves empty spreadsheet cells while rejecting whitespace-only values", () => {
+    expect(
+      CropHistorySchema.parse({ ...base, summary_data: { total: "" } })
+        .summary_data.total,
+    ).toBe(0);
+    expect(
+      CropHistorySchema.safeParse({
+        ...base,
+        source_data: { source: { yield: "  " } },
+      }).success,
+    ).toBe(false);
+    expect(
+      CropHistorySchema.safeParse({ ...base, summary_data: { total: "\t" } })
+        .success,
+    ).toBe(false);
+  });
+
   it.each([[null], [true], [false], [[]], [[1]], [{}]])(
     "rejects non-numeric input %j in either map",
     (value) => {
