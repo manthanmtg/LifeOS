@@ -214,6 +214,8 @@ export default function SnippetsAdminView() {
             </div>
             <div className="flex items-center gap-3">
               <button
+                aria-label="Settings"
+                aria-expanded={showSettings}
                 onClick={() => setShowSettings((prev) => !prev)}
                 className={cn(
                   "p-3 rounded-2xl transition-all duration-300 border",
