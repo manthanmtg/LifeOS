@@ -477,7 +477,7 @@ export default function BingeAdminView() {
           role="alert"
           className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger-muted/20 p-3.5 text-xs sm:text-sm text-danger"
         >
-          <span>{actionError}</span>
+          <span className="min-w-0 break-words">{actionError}</span>
           <button
             type="button"
             onClick={() => setActionError(null)}
