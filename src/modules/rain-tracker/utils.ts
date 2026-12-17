@@ -94,30 +94,68 @@ function formatRainSourceLabel(value: unknown) {
   return source.charAt(0).toUpperCase() + source.slice(1);
 }
 
-function formatRainValue(mmValue: number, unit: RainDisplayUnit, digits = 2) {
+export function formatRainValue(
+  mmValue: number,
+  unit: RainDisplayUnit,
+  digits = 2,
+) {
   const precision = unit === "in-cents" || unit === "cents" ? 0 : digits;
   return Number((mmValue * CONVERSION_FROM_MM[unit]).toFixed(precision));
 }
 
-export function formatRainDisplay(value: number, unit: RainDisplayUnit) {
-  if (unit === "in-cents") {
-    const cents = Math.max(0, Math.round(value));
-    return `${Math.floor(cents / 100)}'in ${String(cents % 100).padStart(2, "0")}'ce`;
+export function rainAmountParts(value: number, unit: RainDisplayUnit) {
+  if (unit === "in-cents" || unit === "cents") {
+    const total = Math.max(0, Math.round(value));
+    const inches = unit === "in-cents" ? Math.floor(total / 100) : 0;
+    const cents = total - inches * 100;
+    const parts = [];
+    if (inches) parts.push({ value: inches.toLocaleString(), unit: "in" });
+    if (cents || !inches) {
+      parts.push({
+        value: cents.toLocaleString(),
+        unit: cents === 1 ? "cent" : "cents",
+      });
+    }
+    return parts;
   }
-  if (unit === "cents") {
-    return `${Math.max(0, Math.round(value))}'ce`;
-  }
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${DISPLAY_UNIT_LABELS[unit]}`;
+  return [
+    {
+      value: value.toLocaleString(undefined, { maximumFractionDigits: 2 }),
+      unit,
+    },
+  ];
 }
 
-function formatRainAmount(mmValue: number, unit: RainDisplayUnit, digits = 2) {
-  if (unit === "in-cents" || unit === "cents") {
-    return formatRainDisplay(formatRainValue(mmValue, unit, 6), unit);
+export function formatRainDisplay(value: number, unit: RainDisplayUnit) {
+  return rainAmountParts(value, unit)
+    .map((part) => `${part.value} ${part.unit}`)
+    .join(" ");
+}
+
+function formatRainAmount(mmValue: number, unit: RainDisplayUnit) {
+  return formatRainDisplay(formatRainValue(mmValue, unit), unit);
+}
+
+// The CLI analytics response uses the original compact unit notation.
+function formatCliAmount(mmValue: number, unit: RainDisplayUnit) {
+  const cents = Math.max(0, formatRainValue(mmValue, unit));
+  if (unit === "in-cents") {
+    return `${Math.floor(cents / 100)}'in ${String(cents % 100).padStart(2, "0")}'ce`;
   }
-  return formatRainDisplay(formatRainValue(mmValue, unit, digits), unit);
+  if (unit === "cents") return `${cents}'ce`;
+  return formatRainAmount(mmValue, unit);
 }
 
 export function getRainIntensity(mmAmount: number) {
+  if (mmAmount === 0) {
+    return {
+      label: "No rain",
+      color: "text-zinc-400",
+      bgColor: "bg-zinc-900 border-zinc-800",
+      icon: Cloud,
+    };
+  }
+
   if (mmAmount <= 2.5) {
     return {
       label: "Light",
@@ -359,6 +397,26 @@ export function buildRainAnalytics(
   displayUnit: RainDisplayUnit,
   now = new Date(),
 ): RainAnalytics {
+  return buildRainOverview(
+    entries,
+    selectedAreaId,
+    displayUnit,
+    now,
+    formatCliAmount,
+  ).analytics;
+}
+
+export function buildRainOverview(
+  entries: RainEntry[],
+  selectedAreaId: string | null,
+  displayUnit: RainDisplayUnit,
+  now = new Date(),
+  formatAmount = formatRainAmount,
+): {
+  analytics: RainAnalytics;
+  monthlyAggregate: Record<string, number>;
+  latestAmount?: number;
+} {
   const areaEntries = entries
     .filter((entry) => entry.payload.area_id === selectedAreaId)
     .sort(
@@ -369,15 +427,18 @@ export function buildRainAnalytics(
 
   if (areaEntries.length === 0) {
     return {
-      total: 0,
-      last7: 0,
-      last30: 0,
-      prevLast30: 0,
-      avgPerEntry: 0,
-      maxSingle: 0,
-      rainyDays: 0,
-      chartData: [],
-      dailyData: [],
+      monthlyAggregate: {},
+      analytics: {
+        total: 0,
+        last7: 0,
+        last30: 0,
+        prevLast30: 0,
+        avgPerEntry: 0,
+        maxSingle: 0,
+        rainyDays: 0,
+        chartData: [],
+        dailyData: [],
+      },
     };
   }
 
@@ -441,7 +502,7 @@ export function buildRainAnalytics(
       )
     : 0;
 
-  return {
+  const analytics: RainAnalytics = {
     total: formatRainValue(totalMm, displayUnit),
     last7: formatRainValue(last7Mm, displayUnit),
     last30: formatRainValue(last30Mm, displayUnit),
@@ -477,10 +538,7 @@ export function buildRainAnalytics(
     latestEntry: latestEntry
       ? {
           label: "Latest reading",
-          value: formatRainAmount(
-            latestEntry.payload.rainfall_amount,
-            displayUnit,
-          ),
+          value: formatAmount(latestEntry.payload.rainfall_amount, displayUnit),
           sublabel: new Date(latestEntry.payload.date).toLocaleDateString(
             undefined,
             {
@@ -494,7 +552,7 @@ export function buildRainAnalytics(
     wettestDay: wettestDayEntry
       ? {
           label: "Wettest day",
-          value: formatRainAmount(wettestDayEntry[1], displayUnit),
+          value: formatAmount(wettestDayEntry[1], displayUnit),
           sublabel: new Date(
             `${wettestDayEntry[0]}T00:00:00`,
           ).toLocaleDateString(undefined, {
@@ -508,7 +566,7 @@ export function buildRainAnalytics(
       rainyDays.size > 0
         ? {
             label: "Average rainy day",
-            value: formatRainAmount(totalMm / rainyDays.size, displayUnit),
+            value: formatAmount(totalMm / rainyDays.size, displayUnit),
             sublabel: `${rainyDays.size} ${rainyDays.size === 1 ? "day" : "days"} with rain`,
           }
         : undefined,
@@ -532,7 +590,7 @@ export function buildRainAnalytics(
     wettestMonth: wettestMonthEntry
       ? {
           label: "Wettest month",
-          value: formatRainAmount(wettestMonthEntry[1], displayUnit),
+          value: formatAmount(wettestMonthEntry[1], displayUnit),
           sublabel: new Date(
             `${wettestMonthEntry[0]}-01T00:00:00`,
           ).toLocaleDateString(undefined, {
@@ -541,6 +599,14 @@ export function buildRainAnalytics(
           }),
         }
       : undefined,
+  };
+  return {
+    analytics,
+    monthlyAggregate,
+    latestAmount: formatRainValue(
+      latestEntry.payload.rainfall_amount,
+      displayUnit,
+    ),
   };
 }
 

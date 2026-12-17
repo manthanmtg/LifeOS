@@ -189,6 +189,7 @@ vi.mock("recharts", () => ({
   XAxis: () => null,
   YAxis: () => null,
   CartesianGrid: () => null,
+  ReferenceDot: () => null,
   Tooltip: () => null,
   ResponsiveContainer: ({ children }: { children?: React.ReactNode }) =>
     React.createElement("div", {}, children),
