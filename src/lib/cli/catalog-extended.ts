@@ -746,7 +746,7 @@ export const analyticsResource: CliResourceDescriptor = {
         { name: "to", description: "End date", type: "date" },
         {
           name: "search",
-          description: "Search path, module, action, label",
+          description: "Search path, module, action, label, and referrer",
           type: "string",
         },
       ],

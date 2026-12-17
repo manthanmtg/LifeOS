@@ -334,7 +334,7 @@ another configured crop return 409 (`CONFLICT`).
 
 ### Analytics, Shopping List, AI Usage, Vehicle, Slides, Bills, Warranty
 
-- `analytics` (`metric`): `metrics`-collection CRUD plus `summary`.
+- `analytics` (`metric`): `metrics`-collection CRUD plus `summary`. The `search` filter matches path, module, action, label, and referrer.
 - `shopping-list` (`shopping_list`): CRUD plus `duplicate`, `add-item`, `update-item`, `check-item`, and `remove-item`.
 - `ai-usage` (`ai_usage`): CRUD plus `provider-summaries` (masked secrets only), `limits`, and `sync`.
 - `vehicle` (`vehicle`): CRUD plus embedded entry actions `add-entry`, `update-entry`, and `remove-entry` (`service`/`fuel`/`document`).
