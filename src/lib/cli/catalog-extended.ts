@@ -186,7 +186,8 @@ export const portfolioResource: CliResourceDescriptor = {
         },
         {
           name: "search",
-          description: "Search across name, hero title, bio, and skills",
+          description:
+            "Search across name, hero title, sub-headline, bio, and skills",
           type: "string",
         },
       ],

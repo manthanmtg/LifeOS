@@ -53,6 +53,24 @@ describe("extended CLI life & media adapters", () => {
     expect((secondInit.data.payload as any).hero_title).toBe("Systems Builder");
   });
 
+  it("finds portfolio profiles by sub-headline", async () => {
+    const adapter = createPortfolioAdapter();
+    await adapter.initialize({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { sub_headline: "Accessible design advocate" } },
+    });
+
+    const result = await adapter.list({
+      db,
+      query: new URLSearchParams({ search: "accessible design" }),
+    });
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0].payload.sub_headline).toBe(
+      "Accessible design advocate",
+    );
+  });
+
   it("tracks analytics events in metrics collection and builds summaries", async () => {
     const adapter = createAnalyticsAdapter();
     const created = await adapter.create({
