@@ -353,7 +353,14 @@ describe("extended CLI finance adapters", () => {
       db,
       id: "sip",
       query: new URLSearchParams(),
-      body: { input: { monthly: "10000", rate: "12", years: "10" } },
+      body: {
+        input: { monthlyInvestment: "5000", annualReturn: "8", years: "10" },
+      },
+    });
+    expect(calc.data.inputsUsed).toEqual({
+      monthlyInvestment: "5000",
+      annualReturn: "8",
+      years: "10",
     });
     expect((calc.data as any).result.primaryValue).toBeTruthy();
 

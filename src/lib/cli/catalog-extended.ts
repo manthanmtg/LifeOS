@@ -670,7 +670,7 @@ export const calculatorsResource: CliResourceDescriptor = {
         {
           title: "Run SIP calculation",
           command:
-            'lifeos run calculators calculate sip --input \'{"monthly":"10000","rate":"12","years":"10"}\'',
+            'lifeos run calculators calculate sip --input \'{"monthlyInvestment":"10000","annualReturn":"12","years":"10"}\'',
         },
       ],
     },
