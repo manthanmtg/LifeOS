@@ -24,7 +24,7 @@ This file provides consolidated guidance to all AI agents (Antigravity, Claude C
 
 When executing files from `prompts/`, read `prompts/README.md` first and treat it as the run contract. For random autonomous runs, use `prompts/random_selector.md`, update `prompts/prompts_metadata.json` selection and terminal outcome counters in the same branch, include the selected prompt in the commit body, and keep the selected prompt's changes small enough for quick review. If a prompt cannot be completed safely, log the reason in `issues_to_look/` instead of inventing new policy.
 
-- `prompts/random_selector.md` uses eligibility and scheduling from `prompts/prompts_metadata.json`: it selects only `enabled` and `autonomousSafe` prompts where `totalNoop < totalCompleted`, and treats `prompts_optimizer.md` as a rare (~1 in 25) maintenance run.
+- `prompts/random_selector.md` uses eligibility and scheduling from `prompts/prompts_metadata.json`: it selects only `enabled` and `autonomousSafe` prompts where `totalNoop < totalCompleted`, and treats `prompts_optimizer.md` as a rare (~1 in 25) maintenance run. Eligible prompts are weighted with a three-selection recency cooldown when more than three candidates exist. A no-op may retry with a different prompt up to `maxNoopRetries` times.
 - For terminal outcomes, increment exactly one of `totalCompleted` / `totalNoop` / `totalFailed`, set `lastOutcome`, `lastCompletedAt`, and refresh the corresponding prompt and top-level `updatedAt` timestamps together.
 
 ### Quality Verification
