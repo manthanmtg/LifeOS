@@ -142,13 +142,13 @@ describe("CommandPalette", () => {
 
     const input = await screen.findByPlaceholderText(/Type a command/i);
     const commands = screen.getAllByRole("option");
-    const lastCommand = commands.at(-1)!;
+    expect(commands.every((command) => command.tabIndex === -1)).toBe(true);
 
     input.focus();
     expect(input).toHaveFocus();
 
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(lastCommand).toHaveFocus();
+    expect(input).toHaveFocus();
 
     fireEvent.keyDown(document, { key: "Tab" });
     expect(input).toHaveFocus();
