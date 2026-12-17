@@ -261,6 +261,7 @@ export default function CommandPalette() {
                       key={cmd.id}
                       id={cmd.id}
                       role="option"
+                      tabIndex={-1}
                       aria-selected={i === selectedIndex}
                       onClick={() => {
                         cmd.action();
