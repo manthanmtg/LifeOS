@@ -836,6 +836,10 @@ export const EmiLoanSchema = z.object({
 });
 
 // --- 11. CROP HISTORY ---
+const CropHistoryNumberSchema = z
+  .union([z.number(), z.string()])
+  .pipe(z.coerce.number());
+
 export const CropHistorySchema = z.object({
   crop_id: z.string().trim().min(1, "Crop ID is required").max(100),
   schedule_period: z
@@ -845,10 +849,15 @@ export const CropHistorySchema = z.object({
     .max(100),
   // actual data records for each source { sourceId: { fieldId: value } }
   source_data: z
-    .record(z.string(), z.record(z.string(), z.coerce.number().optional()))
+    .record(
+      z.string(),
+      z.record(z.string(), CropHistoryNumberSchema.optional()),
+    )
     .default({}),
   // summary user-entered data for the period { fieldId: value }
-  summary_data: z.record(z.string(), z.coerce.number().optional()).default({}),
+  summary_data: z
+    .record(z.string(), CropHistoryNumberSchema.optional())
+    .default({}),
   notes: z.string().trim().max(2000).optional(),
 });
 

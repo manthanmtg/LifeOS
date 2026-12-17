@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { CropHistorySchema } from "../schemas";
+
+describe("CropHistorySchema numeric cells", () => {
+  const base = { crop_id: "crop", schedule_period: "2026" };
+
+  it("accepts numbers and numeric strings in both maps", () => {
+    const result = CropHistorySchema.parse({
+      ...base,
+      source_data: { source: { yield: "12.5" } },
+      summary_data: { total: 12.5 },
+    });
+    expect(result.source_data.source.yield).toBe(12.5);
+    expect(result.summary_data.total).toBe(12.5);
+  });
+
+  it.each([[null], [true], [false], [[]], [[1]], [{}]])(
+    "rejects non-numeric input %j in either map",
+    (value) => {
+      expect(
+        CropHistorySchema.safeParse({
+          ...base,
+          source_data: { source: { yield: value } },
+        }).success,
+      ).toBe(false);
+      expect(
+        CropHistorySchema.safeParse({ ...base, summary_data: { total: value } })
+          .success,
+      ).toBe(false);
+    },
+  );
+});
