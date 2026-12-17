@@ -22,13 +22,15 @@ export async function ensureNotificationIndexes(db: Db): Promise<void> {
   const channels = db.collection(NOTIFICATION_CHANNELS_COLLECTION);
   const deliveries = db.collection(NOTIFICATION_DELIVERIES_COLLECTION);
 
-  await channels.createIndex({ adapter_type: 1, created_at: -1 });
-  await channels.createIndex({ enabled: 1, adapter_type: 1 });
+  await Promise.all([
+    channels.createIndex({ adapter_type: 1, created_at: -1 }),
+    channels.createIndex({ enabled: 1, adapter_type: 1 }),
 
-  await deliveries.createIndex({ dedupe_key: 1 }, { unique: true });
-  await deliveries.createIndex({ status: 1, next_attempt_at: 1 });
-  await deliveries.createIndex({ channel_id: 1, created_at: -1 });
-  await deliveries.createIndex({ expire_at: 1 }, { expireAfterSeconds: 0 });
+    deliveries.createIndex({ dedupe_key: 1 }, { unique: true }),
+    deliveries.createIndex({ status: 1, next_attempt_at: 1 }),
+    deliveries.createIndex({ channel_id: 1, created_at: -1 }),
+    deliveries.createIndex({ expire_at: 1 }, { expireAfterSeconds: 0 }),
+  ]);
 }
 
 function channelCollection(db: Db) {

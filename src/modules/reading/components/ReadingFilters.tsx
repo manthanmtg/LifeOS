@@ -115,7 +115,7 @@ export function ReadingFilters({
               <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
               <span>Filters</span>
               {activePickerCount > 0 && (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-zinc-50 tabular-nums">
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-zinc-50 tabular-nums">
                   {activePickerCount}
                 </span>
               )}
@@ -176,7 +176,7 @@ export function ReadingFilters({
           <div className="min-w-0">
             <label
               htmlFor="reading-filter-type"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1"
+              className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1"
             >
               Content Type
             </label>
@@ -198,7 +198,7 @@ export function ReadingFilters({
           <div className="min-w-0">
             <label
               htmlFor="reading-filter-tag"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1"
+              className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1"
             >
               Tag{allUniqueTags.length > 0 ? ` (${allUniqueTags.length})` : ""}
             </label>

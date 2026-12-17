@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect, memo } from "react";
 import { AlertCircle, CheckCircle, Map } from "lucide-react";
 import { motion } from "framer-motion";
@@ -24,7 +26,7 @@ export default memo(function CompassWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=compass_task", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=compass_task", {
       signal: ac.signal,
     })
       .then((r) => r.json())

@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useEffect, useState } from "react";
 import { AlertTriangle, Gift, Sparkles } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
@@ -42,7 +44,7 @@ export default function WishlistWidget() {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch("/api/widgets/summary?module_type=wishlist_list", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=wishlist_list", {
       signal: controller.signal,
     })
       .then(async (response) => {

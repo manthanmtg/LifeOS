@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect, memo, useMemo } from "react";
 import {
   HeartPulse,
@@ -32,7 +34,7 @@ export default memo(function HealthWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=health_profile", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=health_profile", {
       signal: ac.signal,
     })
       .then((response) => {

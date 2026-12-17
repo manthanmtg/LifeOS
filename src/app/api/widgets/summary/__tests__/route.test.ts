@@ -84,6 +84,35 @@ describe("GET /api/widgets/summary", () => {
     expect(body.error).toBe("module_type is required");
   });
 
+  it("batches authenticated requests and retains individual validation errors", async () => {
+    const params = new URLSearchParams();
+    params.append("batch", "module_type=todo");
+    params.append("batch", "");
+    const response = await GET(
+      createRequest(`http://localhost/api/widgets/summary?${params}`),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.data.map((item: { status: number }) => item.status)).toEqual([
+      200, 400,
+    ]);
+  });
+
+  it("requires authentication for batches and rejects nested batches", async () => {
+    vi.mocked(cookies).mockResolvedValueOnce({
+      get: vi.fn().mockReturnValue(undefined),
+    } as any);
+    const url = "http://localhost/api/widgets/summary?batch=module_type%3Dtodo";
+    expect((await GET(createRequest(url))).status).toBe(401);
+    expect(
+      (
+        await GET(
+          createRequest("http://localhost/api/widgets/summary?batch=batch%3Dx"),
+        )
+      ).status,
+    ).toBe(400);
+  });
+
   it("returns 401 if unauthorized", async () => {
     vi.mocked(cookies).mockResolvedValue({
       get: vi.fn().mockReturnValue(undefined),

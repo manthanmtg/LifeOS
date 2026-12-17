@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { AlertTriangle, CheckSquare, ListTodo } from "lucide-react";
 import { motion } from "framer-motion";
@@ -23,7 +25,9 @@ export default function TodoWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=todo", { signal: ac.signal })
+    fetchWidgetSummary("/api/widgets/summary?module_type=todo", {
+      signal: ac.signal,
+    })
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Summary request failed: ${response.status}`);

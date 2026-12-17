@@ -1,3 +1,4 @@
+import { siteIconUrl } from "@/lib/site-icon";
 import { MetadataRoute } from "next";
 import { getDb } from "@/lib/mongodb";
 import { SystemConfig } from "@/lib/types";
@@ -19,7 +20,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     }
 
     if (config?.site_icon) {
-      icon = config.site_icon;
+      icon = siteIconUrl(config.site_icon);
     }
   } catch (error) {
     console.error("Failed to fetch manifest config:", error);

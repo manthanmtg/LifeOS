@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchSystem } from "@/lib/fetch-system";
+
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -74,6 +76,7 @@ function renderNavLinks(
           <Link
             key={link.href}
             href={link.href}
+            prefetch={false}
             onClick={() => setMobileOpen(false)}
             aria-current={isActive ? "page" : undefined}
             className={cn(
@@ -201,7 +204,7 @@ export default function AdminSidebar() {
       const cached = readCachedModuleOrder();
       if (cached) setCachedModuleOrder(cached);
       try {
-        const r = await fetch("/api/system");
+        const r = await fetchSystem();
         const d = await r.json();
         const cfg = d.data as SystemConfig | undefined;
         if (cfg?.site_title) {

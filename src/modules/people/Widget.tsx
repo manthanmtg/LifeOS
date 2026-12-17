@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { Users, Clock, AlertTriangle, Activity } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
@@ -35,7 +37,9 @@ export default function PeopleWidget() {
     const ac = new AbortController();
     let active = true;
 
-    fetch("/api/widgets/summary?module_type=person", { signal: ac.signal })
+    fetchWidgetSummary("/api/widgets/summary?module_type=person", {
+      signal: ac.signal,
+    })
       .then(async (r) => {
         if (!r.ok) throw new Error("Failed to load people summary");
         return r.json();

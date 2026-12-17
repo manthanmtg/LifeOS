@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useMemo, useState, useEffect, memo } from "react";
 import { PenLine, Star, Globe } from "lucide-react";
 import { motion } from "framer-motion";
@@ -27,7 +29,7 @@ export default memo(function WhiteboardWidget() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/widgets/summary?module_type=whiteboard_note", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=whiteboard_note", {
       signal: controller.signal,
     })
       .then((r) => r.json())

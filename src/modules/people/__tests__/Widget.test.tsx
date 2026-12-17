@@ -51,6 +51,7 @@ describe("PeopleWidget", () => {
 
     const { unmount } = render(React.createElement(PeopleWidget));
 
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     unmount();
     resolveFetch!({ json });
 

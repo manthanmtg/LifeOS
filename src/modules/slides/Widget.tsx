@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { memo, useState, useEffect } from "react";
 import { Presentation } from "lucide-react";
 import { motion } from "framer-motion";
@@ -29,7 +31,9 @@ const SlidesWidget = memo(function SlidesWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=deck", { signal: ac.signal })
+    fetchWidgetSummary("/api/widgets/summary?module_type=deck", {
+      signal: ac.signal,
+    })
       .then((res) => res.json())
       .then((data) => setSummary(data.data || null))
       .catch(() => {})

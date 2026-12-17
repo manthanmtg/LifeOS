@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect, memo } from "react";
 import { motion } from "framer-motion";
 import { AlertTriangle, Tv, Star, Play } from "lucide-react";
@@ -47,7 +49,7 @@ export default memo(function BingeWidget() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/widgets/summary?module_type=binge_item", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=binge_item", {
       signal: controller.signal,
     })
       .then((res) => {

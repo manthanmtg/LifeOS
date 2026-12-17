@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { Car, AlertTriangle } from "lucide-react";
 import { motion } from "framer-motion";
@@ -39,7 +41,7 @@ export default function VehicleWidget() {
       setLoading(true);
       setHasError(false);
       try {
-        const response = await fetch(
+        const response = await fetchWidgetSummary(
           "/api/widgets/summary?module_type=vehicle",
           {
             signal: controller.signal,

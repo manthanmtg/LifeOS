@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { Receipt, AlertTriangle } from "lucide-react";
 import { motion } from "framer-motion";
@@ -31,7 +33,7 @@ export default function BillsWidget() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    fetch("/api/widgets/summary?module_type=bill")
+    fetchWidgetSummary("/api/widgets/summary?module_type=bill")
       .then((r) => {
         if (!r.ok) {
           throw new Error(`Request failed: ${r.status}`);

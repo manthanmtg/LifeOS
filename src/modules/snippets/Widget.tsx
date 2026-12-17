@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect, memo, useMemo } from "react";
 import { Code, Star } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
@@ -27,7 +29,7 @@ export default memo(function SnippetsWidget() {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch("/api/widgets/summary?module_type=snippet", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=snippet", {
       signal: controller.signal,
     })
       .then((r) => r.json())

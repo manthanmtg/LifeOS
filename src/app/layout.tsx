@@ -1,3 +1,4 @@
+import { siteIconUrl } from "@/lib/site-icon";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import "./globals.css";
@@ -6,7 +7,7 @@ import ThemeProvider from "@/components/ThemeProvider";
 import MetricsTracker from "@/components/analytics/MetricsTracker";
 import { ensureSystemConfig } from "@/lib/seed";
 import { getDb } from "@/lib/mongodb";
-import { SystemConfig } from "@/lib/types";
+import { getBranding } from "@/lib/branding";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +24,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
   try {
     const db = await getDb();
-    const portfolio = await db
-      .collection("content")
-      .findOne({ module_type: "portfolio_profile" });
-    const config = await db
-      .collection<SystemConfig>("system")
-      .findOne({ _id: "global" });
+    const [portfolio, config] = await Promise.all([
+      db
+        .collection("content")
+        .findOne(
+          { module_type: "portfolio_profile" },
+          { projection: { "payload.full_name": 1 } },
+        ),
+      getBranding(),
+    ]);
 
     if (portfolio?.payload?.full_name) {
       title = portfolio.payload.full_name;
@@ -37,7 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
     }
 
     if (config?.site_icon) {
-      icon = config.site_icon;
+      icon = siteIconUrl(config.site_icon);
     }
   } catch {
     // Fallback
@@ -76,20 +80,13 @@ export default async function RootLayout({
   let colorMode = "dark";
 
   try {
-    const db = await getDb();
-    const config = await db
-      .collection<SystemConfig>("system")
-      .findOne({ _id: "global" });
+    const config = await getBranding();
     if (config?.active_theme) {
       activeTheme = config.active_theme;
     }
     if (config?.color_mode) {
       colorMode = config.color_mode;
     }
-
-    await db
-      .collection("content")
-      .findOne({ module_type: "portfolio_profile" });
   } catch {
     // Fallback to default on error
   }

@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { Lightbulb, AlertTriangle, CheckCheck } from "lucide-react";
 import { motion } from "framer-motion";
@@ -26,7 +28,9 @@ export default function IdeasWidget() {
   useEffect(() => {
     const ac = new AbortController();
 
-    fetch("/api/widgets/summary?module_type=idea", { signal: ac.signal })
+    fetchWidgetSummary("/api/widgets/summary?module_type=idea", {
+      signal: ac.signal,
+    })
       .then((r) => {
         if (!r.ok) throw new Error("Failed to load ideas summary");
         return r.json();

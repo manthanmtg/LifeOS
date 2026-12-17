@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { AlertTriangle, Sparkles, Timer } from "lucide-react";
 import { motion } from "framer-motion";
@@ -41,7 +43,7 @@ export default function RecurringExpensesWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=recurring_expense", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=recurring_expense", {
       signal: ac.signal,
     })
       .then((response) => {

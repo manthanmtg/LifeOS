@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useEffect, useState } from "react";
 import { AlertTriangle, ListChecks, ShoppingBag } from "lucide-react";
 import { motion } from "framer-motion";
@@ -23,7 +25,7 @@ export default function ShoppingListWidget() {
   useEffect(() => {
     const ac = new AbortController();
 
-    fetch("/api/widgets/summary?module_type=shopping_list", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=shopping_list", {
       signal: ac.signal,
     })
       .then((response) => {

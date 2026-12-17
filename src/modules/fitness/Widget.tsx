@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useEffect, useState } from "react";
 import { Dumbbell } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
@@ -20,7 +22,7 @@ export default function FitnessWidget() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(
+    fetchWidgetSummary(
       `/api/widgets/summary?module_type=fitness_workout&date=${localFitnessDate()}`,
       {
         signal: controller.signal,

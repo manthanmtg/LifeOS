@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect, useMemo } from "react";
 import {
   AlertTriangle,
@@ -55,7 +57,7 @@ export default function AiUsageWidget() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/widgets/summary?module_type=ai_usage", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=ai_usage", {
       signal: controller.signal,
     })
       .then(async (response) => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { Landmark, Clock, AlertTriangle } from "lucide-react";
 import { motion } from "framer-motion";
@@ -53,7 +55,7 @@ export default function EMITrackerWidget() {
     const ac = new AbortController();
     const dec = settings.roundingDecimals ?? 2;
     const cur = settings.defaultCurrency || "INR";
-    fetch(
+    fetchWidgetSummary(
       `/api/widgets/summary?module_type=emi_loan&decimals=${dec}&currency=${cur}`,
       { signal: ac.signal },
     )

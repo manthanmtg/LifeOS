@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Target, Flame, TrendingUp } from "lucide-react";
@@ -25,7 +27,7 @@ export default function HabitsWidget() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/widgets/summary?module_type=habit", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=habit", {
       signal: controller.signal,
     })
       .then((r) => r.json())

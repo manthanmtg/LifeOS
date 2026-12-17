@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchSystem } from "@/lib/fetch-system";
+
 import Link from "next/link";
 import { memo, useEffect, useId, useRef, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -130,7 +132,7 @@ export default function GlobalModuleSearch({
   }
 
   useEffect(() => {
-    fetch("/api/system")
+    fetchSystem()
       .then((response) => response.json())
       .then((data) => setConfig((data.data || null) as SystemConfig | null))
       .catch(() => setConfig(null));

@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchSystem } from "@/lib/fetch-system";
+
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -82,7 +84,7 @@ export default function AdminHeader() {
   useEffect(() => {
     async function loadTopModules() {
       try {
-        const r = await fetch("/api/system");
+        const r = await fetchSystem();
         const d = await r.json();
         const cfg = d.data as SystemConfig | undefined;
 

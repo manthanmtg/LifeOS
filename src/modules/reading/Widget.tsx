@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { BookOpen, ArrowUpCircle, Sparkles, Inbox } from "lucide-react";
 import { motion } from "framer-motion";
@@ -31,7 +33,7 @@ export default function ReadingWidget() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/widgets/summary?module_type=reading_item", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=reading_item", {
       signal: controller.signal,
     })
       .then((r) => r.json())

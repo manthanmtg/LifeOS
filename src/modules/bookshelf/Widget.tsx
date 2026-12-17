@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { Library, BookOpen } from "lucide-react";
 import { motion } from "framer-motion";
@@ -28,7 +30,9 @@ export default function BookshelfWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=book", { signal: ac.signal })
+    fetchWidgetSummary("/api/widgets/summary?module_type=book", {
+      signal: ac.signal,
+    })
       .then((r) => r.json())
       .then((data) => setSummary(data.data ?? null))
       .catch((error) => {

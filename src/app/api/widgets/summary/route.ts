@@ -60,12 +60,12 @@ function roundTo(n: number, decimals: number) {
   return Math.round(n * f) / f;
 }
 
-export async function GET(request: Request) {
+export async function GET(request: Request): Promise<Response> {
   try {
     const { searchParams } = new URL(request.url);
     const module_type = searchParams.get("module_type");
 
-    if (!module_type) {
+    if (!module_type && !searchParams.has("batch")) {
       return ApiError("module_type is required", 400);
     }
 
@@ -76,6 +76,30 @@ export async function GET(request: Request) {
     if (!isAdmin) {
       return ApiError("Unauthorized", 401);
     }
+
+    const batch = searchParams.getAll("batch");
+    if (batch.length) {
+      if (
+        batch.length > 40 ||
+        batch.some(
+          (query) =>
+            query.length > 1024 || new URLSearchParams(query).has("batch"),
+        )
+      ) {
+        return ApiError("Invalid summary batch", 400);
+      }
+      const results = await Promise.all(
+        batch.map(async (query) => {
+          const url = new URL(request.url);
+          url.search = query;
+          const response = await GET(new Request(url));
+          return { status: response.status, body: await response.json() };
+        }),
+      );
+      return ApiSuccess(results);
+    }
+
+    if (!module_type) return ApiError("module_type is required", 400);
 
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");

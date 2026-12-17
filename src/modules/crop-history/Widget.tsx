@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useEffect, useState } from "react";
 import { Wheat, TrendingUp, TrendingDown } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
@@ -22,7 +24,7 @@ export default function CropHistoryWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=crop_history", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=crop_history", {
       signal: ac.signal,
     })
       .then((r) => r.json())

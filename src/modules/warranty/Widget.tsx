@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useEffect, useState } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 
@@ -26,7 +28,7 @@ export default function WarrantyWidget() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/widgets/summary?module_type=warranty_item", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=warranty_item", {
       signal: controller.signal,
     })
       .then(async (response) => {

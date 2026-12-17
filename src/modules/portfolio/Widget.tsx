@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Briefcase, User } from "lucide-react";
@@ -82,7 +84,7 @@ export default function PortfolioWidget() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/widgets/summary?module_type=portfolio_profile")
+    fetchWidgetSummary("/api/widgets/summary?module_type=portfolio_profile")
       .then((r) => r.json())
       .then((d) => setProfile(toProfilePayload(d.data)))
       .catch(() => {})

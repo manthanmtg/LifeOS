@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useEffect, useState } from "react";
 import { FileText, PenLine, Sparkles } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
@@ -25,7 +27,7 @@ export default function BlogWidget() {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch("/api/widgets/summary?module_type=blog_post", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=blog_post", {
       signal: controller.signal,
     })
       .then((response) => response.json())

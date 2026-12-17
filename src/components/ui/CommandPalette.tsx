@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchSystem } from "@/lib/fetch-system";
+
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -104,7 +106,7 @@ export default function CommandPalette() {
     if (!open || hasRequestedConfigRef.current) return;
 
     hasRequestedConfigRef.current = true;
-    fetch("/api/system")
+    fetchSystem()
       .then((r) => r.json())
       .then((d) => setConfig((d.data || null) as SystemConfig | null))
       .catch(() => {});

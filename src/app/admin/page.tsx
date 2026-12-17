@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchSystem } from "@/lib/fetch-system";
+
 import { useState, useEffect, useMemo, ComponentType } from "react";
 import dynamic from "next/dynamic";
 import { Settings2, X, Check, LayoutGrid, Calendar } from "lucide-react";
@@ -151,7 +153,7 @@ export default function AdminDashboard() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    fetch("/api/system")
+    fetchSystem()
       .then((r) => r.json())
       .then((d) => {
         const registry: Record<string, ModuleVisibility> =

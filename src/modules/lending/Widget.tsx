@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useEffect, useState } from "react";
 import { CircleAlert, HandCoins } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
@@ -20,7 +22,7 @@ export default function LendingWidget() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/widgets/summary?module_type=${LENDING_TYPE}`, {
+    fetchWidgetSummary(`/api/widgets/summary?module_type=${LENDING_TYPE}`, {
       signal: controller.signal,
     })
       .then(async (response) => {

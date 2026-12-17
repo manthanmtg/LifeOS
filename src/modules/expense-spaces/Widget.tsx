@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -26,7 +28,7 @@ export default function ExpenseSpacesWidget() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/widgets/summary?module_type=expense_space", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=expense_space", {
       signal: controller.signal,
     })
       .then((response) => {

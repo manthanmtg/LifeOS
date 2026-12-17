@@ -610,7 +610,7 @@ export default function WarrantyAdminView() {
                         <p className="font-bold text-zinc-100">
                           {item.payload.name}
                         </p>
-                        <span className="shrink-0 rounded-full border border-zinc-700 px-2 py-0.5 text-[11px] capitalize text-zinc-400">
+                        <span className="shrink-0 rounded-full border border-zinc-700 px-2 py-0.5 text-xs capitalize text-zinc-400">
                           {item.payload.category}
                         </span>
                       </div>

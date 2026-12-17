@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect } from "react";
 import {
   BarChart3,
@@ -22,7 +24,9 @@ export default function AnalyticsWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=analytics", { signal: ac.signal })
+    fetchWidgetSummary("/api/widgets/summary?module_type=analytics", {
+      signal: ac.signal,
+    })
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Summary request failed: ${response.status}`);

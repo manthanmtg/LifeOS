@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect, memo } from "react";
 import { Wrench, AlertTriangle, Clock } from "lucide-react";
 import { motion } from "framer-motion";
@@ -47,7 +49,7 @@ export default memo(function MaintenanceWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=maintenance_task", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=maintenance_task", {
       signal: ac.signal,
     })
       .then(async (r) => {

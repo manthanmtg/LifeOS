@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useState, useEffect, memo } from "react";
 import { AlertTriangle, Banknote, Tag, Target } from "lucide-react";
 import { motion } from "framer-motion";
@@ -40,7 +42,9 @@ export default memo(function ExpensesWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=expense", { signal: ac.signal })
+    fetchWidgetSummary("/api/widgets/summary?module_type=expense", {
+      signal: ac.signal,
+    })
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Summary request failed: ${response.status}`);

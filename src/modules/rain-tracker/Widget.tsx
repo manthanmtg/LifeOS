@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
 import { useEffect, useState, useMemo } from "react";
 import { CloudRain, Droplets } from "lucide-react";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
@@ -27,7 +29,9 @@ export default function RainTrackerWidget() {
 
   useEffect(() => {
     const ac = new AbortController();
-    fetch("/api/widgets/summary?module_type=rain_entry", { signal: ac.signal })
+    fetchWidgetSummary("/api/widgets/summary?module_type=rain_entry", {
+      signal: ac.signal,
+    })
       .then((r) => r.json())
       .then((d) => setData(d.data ?? null))
       .catch(() => {})
