@@ -3,6 +3,8 @@ import {
   buildRainAreaPortfolioSummary,
   buildRainAnalytics,
   coerceRainSource,
+  formatRainDisplay,
+  getRainIntensity,
   getVisibleRainEntries,
   matchesRainFilters,
 } from "../utils";
@@ -74,6 +76,21 @@ const entries: RainEntry[] = [
 ];
 
 describe("rain tracker utils", () => {
+  it("labels cents without ambiguous punctuation or redundant zero units", () => {
+    expect(formatRainDisplay(0, "in-cents")).toBe("0 cents");
+    expect(formatRainDisplay(91, "in-cents")).toBe("91 cents");
+    expect(formatRainDisplay(100, "in-cents")).toBe("1 in");
+    expect(formatRainDisplay(201, "in-cents")).toBe("2 in 1 cent");
+    expect(formatRainDisplay(201, "cents")).toBe("201 cents");
+    expect(getRainIntensity(0).label).toBe("No rain");
+  });
+
+  it("preserves the compact CLI analytics response", () => {
+    const analytics = buildRainAnalytics(entries, "area-1", "in-cents");
+    expect(analytics.latestEntry?.value).toBe("0'in 47'ce");
+    expect(analytics).not.toHaveProperty("monthlyAggregate");
+  });
+
   it("filters by amount and notes in the selected display unit", () => {
     expect(
       matchesRainFilters(

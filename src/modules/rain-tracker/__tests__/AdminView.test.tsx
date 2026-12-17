@@ -112,6 +112,8 @@ describe("RainTrackerAdminView", () => {
     const logButton = await screen.findByRole("button", {
       name: "Log rainfall",
     });
+    expect(screen.getByText("No readings yet")).toBeVisible();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     fireEvent.click(logButton);
     const form = () =>
       within(screen.getByRole("dialog", { name: "Log rainfall" }));

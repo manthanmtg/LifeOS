@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudRain, ListFilter, Search } from "lucide-react";
+import { ChevronDown, CloudRain, ListFilter, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
   RainEntry,
@@ -8,7 +8,7 @@ import type {
   RainFilters,
   RainDisplayUnit,
 } from "../types";
-import { DISPLAY_UNIT_LABELS, QUICK_FILTER_PRESETS } from "../utils";
+import { QUICK_FILTER_PRESETS } from "../utils";
 import { RainEntryList } from "./RainEntryList";
 import { actionClass, controlClass, secondaryClass } from "./styles";
 
@@ -39,6 +39,7 @@ export function RainEntriesPanel({
   onEditEntry: (entry: RainEntry) => void;
   onDeleteEntry: (id: string) => void;
 }) {
+  const filterUnit = displayUnit === "in-cents" ? "cents" : displayUnit;
   const advancedFilterCount = [
     filters.amountMin,
     filters.amountMax,
@@ -54,8 +55,8 @@ export function RainEntriesPanel({
       aria-labelledby="rain-log-title"
       className="@container/rain-log rounded-2xl border border-zinc-800 bg-zinc-950"
     >
-      <div className="flex flex-col gap-4 border-b border-zinc-800 px-4 py-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="grid items-center gap-3 border-b border-zinc-800 px-4 py-4 sm:px-6 @4xl/rain-log:grid-cols-[1fr_minmax(30rem,auto)]">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2
             id="rain-log-title"
             className="text-lg font-semibold tracking-tight text-zinc-100"
@@ -68,7 +69,7 @@ export function RainEntriesPanel({
           </p>
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 @2xl/rain-log:grid-cols-[minmax(0,1fr)_11rem_auto]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 @2xl/rain-log:grid-cols-[minmax(0,1fr)_10rem_auto] @4xl/rain-log:grid-cols-[minmax(0,15rem)_10rem_auto]">
           <label className="relative col-span-2 min-w-0 @2xl/rain-log:col-span-1">
             <span className="sr-only">Search readings</span>
             <Search
@@ -83,7 +84,7 @@ export function RainEntriesPanel({
               className={cn(controlClass, "pl-9")}
             />
           </label>
-          <label className="min-w-0">
+          <label className="relative min-w-0">
             <span className="sr-only">Quick filter</span>
             <select
               value={filters.preset}
@@ -92,7 +93,7 @@ export function RainEntriesPanel({
                   preset: event.target.value as RainFilters["preset"],
                 })
               }
-              className={controlClass}
+              className={cn(controlClass, "appearance-none pr-8")}
             >
               {QUICK_FILTER_PRESETS.map(({ id, label }) => (
                 <option key={id} value={id}>
@@ -100,6 +101,10 @@ export function RainEntriesPanel({
                 </option>
               ))}
             </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 top-3.5 size-4 text-zinc-400"
+            />
           </label>
           <button
             type="button"
@@ -118,12 +123,14 @@ export function RainEntriesPanel({
           </button>
         </div>
 
-        <div hidden={!showFilters} id="rain-advanced-filters">
+        <div
+          hidden={!showFilters}
+          className="col-span-full"
+          id="rain-advanced-filters"
+        >
           <div className="grid grid-cols-2 gap-3 rounded-lg bg-zinc-900/60 p-3 @2xl/rain-log:grid-cols-[1fr_1fr_1.5fr]">
             <label className="min-w-0 space-y-1.5 text-xs font-medium text-zinc-400">
-              <span className="block">
-                Minimum ({DISPLAY_UNIT_LABELS[displayUnit]})
-              </span>
+              <span className="block">Minimum ({filterUnit})</span>
               <input
                 type="number"
                 min="0"
@@ -136,9 +143,7 @@ export function RainEntriesPanel({
               />
             </label>
             <label className="min-w-0 space-y-1.5 text-xs font-medium text-zinc-400">
-              <span className="block">
-                Maximum ({DISPLAY_UNIT_LABELS[displayUnit]})
-              </span>
+              <span className="block">Maximum ({filterUnit})</span>
               <input
                 type="number"
                 min="0"
@@ -168,7 +173,7 @@ export function RainEntriesPanel({
             onClick={onClearFilters}
             className={cn(
               actionClass,
-              "min-h-9 self-start px-0 text-zinc-300 underline decoration-zinc-600 underline-offset-4 hover:text-zinc-100",
+              "col-span-full min-h-9 justify-self-start px-0 text-zinc-300 underline decoration-zinc-600 underline-offset-4 hover:text-zinc-100",
             )}
           >
             Clear filters

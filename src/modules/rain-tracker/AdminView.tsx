@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
+  ChevronDown,
   CloudRain,
   Edit3,
   MapPin,
@@ -20,6 +21,7 @@ import {
 } from "./components/RainEditorDialogs";
 import { RainEntriesPanel } from "./components/RainEntriesPanel";
 import { RainMeasurementGuide } from "./components/RainMeasurementGuide";
+import { RainLandscape } from "./components/RainLandscape";
 import { RainOverview } from "./components/RainOverview";
 import { RainTrackerPreferences } from "./components/RainTrackerPreferences";
 import {
@@ -27,7 +29,6 @@ import {
   controlClass,
   iconActionClass,
   primaryClass,
-  secondaryClass,
 } from "./components/styles";
 import type {
   RainArea,
@@ -38,7 +39,7 @@ import type {
 } from "./types";
 import {
   buildRainAreaPortfolioSummary,
-  buildRainAnalytics,
+  buildRainOverview,
   DEFAULT_RAIN_SETTINGS,
   getAreaListItems,
   getEntryUnitForDisplay,
@@ -155,6 +156,7 @@ export default function RainTrackerAdminView() {
     ({ area }) => area._id === selectedAreaId,
   );
   const selectedArea = selectedAreaItem?.area;
+  const hasReadings = Boolean(selectedAreaItem?.entryCount);
   const selectedAreaEntries = useMemo(
     () =>
       getVisibleRainEntries(
@@ -170,12 +172,22 @@ export default function RainTrackerAdminView() {
     () => buildRainAreaPortfolioSummary(areas, entries, displayUnit),
     [areas, entries, displayUnit],
   );
-  const analytics = useMemo(
-    () => buildRainAnalytics(entries, selectedAreaId, displayUnit),
+  const { analytics, monthlyAggregate, latestAmount } = useMemo(
+    () => buildRainOverview(entries, selectedAreaId, displayUnit),
     [displayUnit, entries, selectedAreaId],
   );
   const editingArea = editor?.type === "area" ? editor.area : undefined;
   const last30Trend = getLast30Trend(analytics.last30, analytics.prevLast30);
+
+  function logRainfall() {
+    if (selectedArea) {
+      setEditor({
+        type: "entry",
+        area: selectedArea,
+        unit: getEntryUnitForDisplay(displayUnit),
+      });
+    }
+  }
 
   function clearFilters() {
     setFilters(EMPTY_FILTERS);
@@ -185,12 +197,12 @@ export default function RainTrackerAdminView() {
   if (loading) return <AdminModuleSkeleton />;
 
   return (
-    <div className="space-y-5 pb-4 sm:space-y-6">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 sm:flex sm:flex-wrap sm:justify-between sm:gap-x-4">
-        <h1 className="text-3xl font-semibold tracking-[-0.045em] text-zinc-50 sm:text-4xl">
+    <div className="space-y-4 pb-4 sm:space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-[-0.04em] sm:text-3xl text-zinc-50 lg:text-4xl">
           Rain Tracker
         </h1>
-        <div className="contents sm:flex sm:items-center sm:gap-2">
+        <div className="flex items-center sm:gap-2">
           {selectedArea && (
             <button
               type="button"
@@ -199,49 +211,45 @@ export default function RainTrackerAdminView() {
               aria-label="Rain Tracker preferences"
               aria-haspopup="dialog"
               title="Preferences"
-              className={cn(
-                iconActionClass,
-                "col-start-2 row-start-1 border border-zinc-800 disabled:opacity-50",
-              )}
+              className={cn(iconActionClass, "text-zinc-400")}
             >
               <Settings2 aria-hidden="true" className="size-4" />
             </button>
           )}
-          <div className="col-span-2 flex flex-wrap items-center gap-2">
+
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label="How to measure"
+            title="How to measure"
+            onClick={() => setEditor({ type: "guide" })}
+            className={cn(
+              actionClass,
+              "text-zinc-300 hover:bg-zinc-900 max-sm:size-11 max-sm:px-0",
+            )}
+          >
+            <BookOpen aria-hidden="true" className="size-4" />
+            <span className="hidden sm:inline">How to measure</span>
+          </button>
+          {hasReadings && (
             <button
               type="button"
               aria-haspopup="dialog"
-              onClick={() => setEditor({ type: "guide" })}
+              onClick={logRainfall}
+              aria-label="Log rainfall"
+              title="Log rainfall"
               className={cn(
                 actionClass,
-                secondaryClass,
-                "gap-1.5 px-2.5 sm:gap-2 sm:px-3",
+                primaryClass,
+                "ml-1 max-[365px]:size-11 max-[365px]:px-0 sm:px-4",
               )}
             >
-              <BookOpen
-                aria-hidden="true"
-                className="size-4 max-[350px]:hidden"
-              />
-              How to measure
+              <Plus aria-hidden="true" className="size-4" />
+              <span className="max-[365px]:hidden">
+                Log<span className="hidden sm:inline"> rainfall</span>
+              </span>
             </button>
-            {selectedArea && (
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() =>
-                  setEditor({
-                    type: "entry",
-                    area: selectedArea,
-                    unit: getEntryUnitForDisplay(displayUnit),
-                  })
-                }
-                className={cn(actionClass, primaryClass, "sm:px-4")}
-              >
-                <Plus aria-hidden="true" className="size-4" />
-                Log rainfall
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </header>
 
@@ -277,82 +285,91 @@ export default function RainTrackerAdminView() {
         </p>
       )}
 
-      {selectedArea && selectedAreaItem ? (
-        <>
-          <div className="grid gap-3 border-y border-zinc-800 py-3 sm:flex sm:items-center sm:justify-between sm:gap-5">
-            <div className="flex min-w-0 items-center gap-2">
-              <label className="flex min-w-0 flex-1 items-center gap-2 sm:flex-initial sm:gap-3">
-                <span className="text-xs font-medium text-zinc-500">Area</span>
-                <select
-                  value={selectedArea._id}
-                  onChange={(event) => {
-                    setSelectedAreaId(event.target.value);
-                    setActionError("");
-                    clearFilters();
-                    setShowFilters(false);
-                  }}
-                  className={cn(
-                    controlClass,
-                    "font-medium sm:min-w-32 sm:max-w-64",
-                  )}
-                >
-                  {areas.map((area) => (
-                    <option key={area._id} value={area._id}>
-                      {area.payload.name}
-                      {area.payload.is_active === false ? " (inactive)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                aria-label={`Edit ${selectedArea.payload.name}`}
-                title="Edit area"
-                onClick={() => setEditor({ type: "area", area: selectedArea })}
-                className={iconActionClass}
-              >
-                <Edit3 aria-hidden="true" className="size-4" />
-              </button>
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => setEditor({ type: "area" })}
-                aria-label="Add area"
-                title="Add area"
+      {selectedArea && (
+        <div className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+          <div className="flex min-w-0 max-w-full items-center max-sm:w-full">
+            <label className="relative min-w-0 flex-1 sm:flex-initial">
+              <span className="sr-only">Area</span>
+              <MapPin
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3.5 left-3 size-4 text-accent"
+              />
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3.5 right-3 size-4 text-zinc-400"
+              />
+              <select
+                value={selectedArea._id}
+                onChange={(event) => {
+                  setSelectedAreaId(event.target.value);
+                  setActionError("");
+                  clearFilters();
+                  setShowFilters(false);
+                }}
                 className={cn(
-                  actionClass,
-                  secondaryClass,
-                  "max-[440px]:w-11 max-[440px]:px-0",
+                  controlClass,
+                  "appearance-none px-9 font-semibold hover:border-zinc-700 sm:min-w-32 sm:max-w-64 sm:field-sizing-content",
                 )}
               >
-                <Plus aria-hidden="true" className="size-4" />
-                <span className="max-[440px]:hidden">Add area</span>
-              </button>
-            </div>
-            {(selectedArea.payload.location ||
-              selectedArea.payload.description) && (
-              <div className="min-w-0 text-sm break-words text-zinc-500 sm:text-right">
-                {selectedArea.payload.location && (
-                  <p className="flex items-start gap-1.5 text-zinc-300 sm:justify-end">
-                    <MapPin
-                      aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0 text-zinc-500"
-                    />
-                    <span className="min-w-0">
-                      {selectedArea.payload.location}
-                    </span>
-                  </p>
-                )}
-                {selectedArea.payload.description && (
-                  <p className="mt-0.5">{selectedArea.payload.description}</p>
-                )}
-              </div>
-            )}
+                {areas.map((area) => (
+                  <option key={area._id} value={area._id}>
+                    {area.payload.name}
+                    {area.payload.is_active === false ? " (inactive)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={`Edit ${selectedArea.payload.name}`}
+              title="Edit area"
+              onClick={() => setEditor({ type: "area", area: selectedArea })}
+              className={iconActionClass}
+            >
+              <Edit3 aria-hidden="true" className="size-4" />
+            </button>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setEditor({ type: "area" })}
+              aria-label="Add area"
+              title="Add area"
+              className={cn(
+                actionClass,
+                "px-2 text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100",
+              )}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Add area
+            </button>
           </div>
+          {(selectedArea.payload.location ||
+            selectedArea.payload.description) && (
+            <div className="min-w-0 flex-1 basis-44 break-words text-zinc-400 sm:border-l sm:border-zinc-800 sm:pl-5">
+              {selectedArea.payload.location && (
+                <span className="font-medium text-zinc-300">
+                  {selectedArea.payload.location}
+                </span>
+              )}
+              {selectedArea.payload.description && (
+                <>
+                  {selectedArea.payload.location && " · "}
+                  <span>{selectedArea.payload.description}</span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
+      {hasReadings && selectedArea && selectedAreaItem ? (
+        <>
           <RainOverview
+            key={selectedArea._id}
             analytics={analytics}
+            latestAmount={latestAmount}
+            monthlyAggregate={monthlyAggregate}
             last30Trend={last30Trend}
             displayUnit={displayUnit}
             chartType={chartType}
@@ -394,30 +411,42 @@ export default function RainTrackerAdminView() {
               }
             }}
           />
-          <RainAreaSummary
-            areas={areaListItems}
-            summary={portfolioSummary}
-            displayUnit={displayUnit}
-          />
         </>
       ) : !loadError ? (
-        <section className="flex flex-col items-center rounded-2xl border border-dashed border-zinc-800 px-5 py-14 text-center">
+        <section className="relative isolate overflow-hidden rounded-2xl border border-zinc-800 px-6 pt-10 pb-32 sm:px-10 sm:pt-14 sm:pb-36">
+          <div className="absolute inset-y-0 right-0 -z-10 w-full max-w-3xl max-sm:mask-t-from-40% sm:mask-l-from-60%">
+            <RainLandscape />
+          </div>
           <CloudRain aria-hidden="true" className="mb-4 size-7 text-accent" />
-          <h2 className="text-lg font-semibold text-zinc-100">No areas yet</h2>
-          <p className="mt-1 text-sm text-zinc-500">
-            Add an area to start logging rainfall.
+          <h2 className="text-2xl font-semibold tracking-tight text-zinc-100">
+            {selectedArea ? "No readings yet" : "No areas yet"}
+          </h2>
+          <p className="mt-1 text-sm text-zinc-300">
+            {selectedArea
+              ? "Log your first reading to see monthly totals."
+              : "Add an area to start logging rainfall."}
           </p>
           <button
             type="button"
             aria-haspopup="dialog"
-            onClick={() => setEditor({ type: "area" })}
+            onClick={
+              selectedArea ? logRainfall : () => setEditor({ type: "area" })
+            }
             className={cn(actionClass, primaryClass, "mt-5")}
           >
             <Plus aria-hidden="true" className="size-4" />
-            Add area
+            {selectedArea ? "Log rainfall" : "Add area"}
           </button>
         </section>
       ) : null}
+
+      {selectedArea && (
+        <RainAreaSummary
+          areas={areaListItems}
+          summary={portfolioSummary}
+          displayUnit={displayUnit}
+        />
+      )}
 
       {editor?.type === "area" && (
         <RainAreaEditor

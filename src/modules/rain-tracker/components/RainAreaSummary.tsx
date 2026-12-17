@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MapPinned } from "lucide-react";
 import type {
   RainAreaListItem,
   RainAreaPortfolioSummary,
@@ -21,7 +21,10 @@ export function RainAreaSummary({
   return (
     <details className="@container/rain-areas group rounded-2xl border border-zinc-800 px-5 sm:px-6">
       <summary className={disclosureClass}>
-        Across all areas
+        <span className="flex items-center gap-2">
+          <MapPinned aria-hidden="true" className="size-4 text-zinc-400" />
+          Across all areas
+        </span>
         <ChevronDown
           aria-hidden="true"
           className="size-4 text-zinc-500 group-open:rotate-180"
