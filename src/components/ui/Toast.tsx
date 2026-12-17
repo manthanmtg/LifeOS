@@ -9,9 +9,9 @@ const TOAST_ICON_BY_TYPE = {
 } as const;
 
 const TOAST_CLASSES_BY_TYPE = {
-  success: "border-success/20 bg-success/10 text-success",
-  error: "border-danger/20 bg-danger/10 text-danger",
-  info: "border-accent/20 bg-accent/10 text-accent",
+  success: "border-success/20 text-success",
+  error: "border-danger/20 text-danger",
+  info: "border-accent/20 text-accent",
 } as const;
 
 export type ToastType = "success" | "error" | "info";
@@ -55,7 +55,7 @@ function Toast({
           exit={{ opacity: 0, scale: 0.95 }}
           role={type === "error" ? "alert" : "status"}
           aria-live="polite"
-          className={`fixed left-4 right-4 bottom-4 sm:left-auto sm:right-8 sm:bottom-8 z-[10000] flex items-center gap-3 px-4 py-3 border rounded-2xl shadow-2xl backdrop-blur-md min-w-0 sm:min-w-[300px] max-w-[calc(100%-2rem)] sm:max-w-md ${colors}`}
+          className={`fixed left-4 right-4 bottom-4 sm:left-auto sm:right-8 sm:bottom-8 z-[10000] flex items-center gap-3 px-4 py-3 border rounded-2xl bg-zinc-950 shadow-2xl min-w-0 sm:min-w-[300px] max-w-[calc(100%-2rem)] sm:max-w-md ${colors}`}
         >
           <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
           <p className="text-sm font-semibold flex-1 leading-tight min-w-0 break-words">
