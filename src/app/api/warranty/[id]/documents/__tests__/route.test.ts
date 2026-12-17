@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/lib/mongodb";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
-import { POST } from "../route";
+import { GET, POST } from "../route";
 
 vi.mock("@/lib/mongodb", () => ({ getDb: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
@@ -71,5 +71,46 @@ describe("POST /api/warranty/[id]/documents", () => {
       data: { payload: { filename: "manual.txt" } },
     });
     expect(body.data.payload).not.toHaveProperty("data");
+  });
+});
+
+describe("GET /api/warranty/[id]/documents", () => {
+  it("excludes stored file data while preserving filtered metadata", async () => {
+    vi.mocked(cookies).mockResolvedValue({
+      get: vi.fn().mockReturnValue({ value: "token" }),
+    } as any);
+    vi.mocked(verifyToken).mockResolvedValue({ role: "admin" } as any);
+    const find = vi.fn().mockReturnValue({
+      sort: vi.fn().mockReturnValue({
+        toArray: vi.fn().mockResolvedValue([
+          { _id: id, payload: { filename: "Manual.pdf" } },
+          { _id: id, payload: { filename: "receipt.pdf" } },
+        ]),
+      }),
+    });
+    vi.mocked(getDb).mockResolvedValue({
+      collection: vi.fn().mockReturnValue({
+        findOne: vi
+          .fn()
+          .mockResolvedValue({ payload: { warranty_key: "key" } }),
+        find,
+      }),
+    } as any);
+
+    const response = await GET(
+      new Request(
+        `http://localhost/api/warranty/${id}/documents?search=manual`,
+      ),
+      { params: Promise.resolve({ id }) },
+    );
+
+    expect(find).toHaveBeenCalledWith(
+      { module_type: "warranty_document", "payload.warranty_key": "key" },
+      { projection: { "payload.data": 0 } },
+    );
+    expect((await response.json()).data).toEqual({
+      documents: [{ _id: id, payload: { filename: "Manual.pdf" } }],
+      total: 1,
+    });
   });
 });

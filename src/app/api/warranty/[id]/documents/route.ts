@@ -154,10 +154,13 @@ export async function GET(request: Request, { params }: Params) {
       ?.trim()
       .toLowerCase();
     const documents = await content
-      .find({
-        module_type: "warranty_document",
-        "payload.warranty_key": warrantyKey,
-      })
+      .find(
+        {
+          module_type: "warranty_document",
+          "payload.warranty_key": warrantyKey,
+        },
+        { projection: { "payload.data": 0 } },
+      )
       .sort({ created_at: -1, _id: -1 })
       .toArray();
     const metadata = documents.map(documentMetadata).filter((document) => {
