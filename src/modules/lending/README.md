@@ -39,12 +39,12 @@ All monetary values are stored in integer **paise** (`100 paise = ₹1.00`, max 
 
 Each entry in `repayments` matches `RepaymentSchema`:
 
-| Field     | Type      | Constraints / Notes                                            |
-| --------- | --------- | -------------------------------------------------------------- |
-| `id`      | `string`  | UUID v4 used as an idempotency key; unique within `repayments` |
-| `amount`  | `number`  | Positive integer in paise (`<= 100_000_000_000`)               |
-| `paid_on` | `string`  | ISO date (`YYYY-MM-DD`); must satisfy `paid_on >= lent_on`     |
-| `note`    | `string?` | Optional trimmed string, max 500 chars                         |
+| Field     | Type      | Constraints / Notes                                         |
+| --------- | --------- | ----------------------------------------------------------- |
+| `id`      | `string`  | UUID used as an idempotency key; unique within `repayments` |
+| `amount`  | `number`  | Positive integer in paise (`<= 100_000_000_000`)            |
+| `paid_on` | `string`  | ISO date (`YYYY-MM-DD`); must satisfy `paid_on >= lent_on`  |
+| `note`    | `string?` | Optional trimmed string, max 500 chars                      |
 
 ### Guarded API lifecycle
 
@@ -66,7 +66,7 @@ flowchart LR
 
 - **Total outstanding hero**: Aggregates `principal - sum(repayments.amount)` across all loans in INR (`en-IN` currency formatting via `formatAmount()`).
 - **People-backed borrowers**: `GET /api/lending` disambiguates duplicate contact names using `email`, `phone`, `company`, or the trailing 8 characters of `_id`. If no contacts exist in **People**, `AdminView` prompts the user to create one first.
-- **Idempotent loan & repayment writes**: `LoanDialog` generates a deterministic operation ID per modal session. Re-submitting identical payloads succeeds idempotently (`200`), while reusing an ID with different details returns `409`.
+- **Idempotent loan & repayment writes**: `LoanDialog` generates a random operation ID on the first submission and reuses it for retries in that modal session. Re-submitting identical payloads succeeds idempotently (`200`), while reusing an ID with different details returns `409`.
 - **Optimistic concurrency on repayments**: `POST /api/lending/[id]/repayments` verifies `paid_on >= lent_on` and `amount <= outstanding(loan)`, then atomically pushes the repayment only if `payload.repayments` has not changed (up to 3 attempts).
 - **Per-contact view**: `PersonLoans` renders inside `src/modules/people/components/PersonProfile.tsx` with the borrower's combined outstanding balance and individual `LoanCard` items.
 
@@ -92,7 +92,7 @@ curl -s http://localhost:3091/api/lending \
   -H 'Cookie: lifeos_token=<admin-jwt>'
 ```
 
-Create a loan (`principal` and `id` in minor units / 24-hex ObjectId):
+Create a loan (`principal` is in paise; `id` is a 24-hex ObjectId):
 
 ```bash
 curl -X POST http://localhost:3091/api/lending \
