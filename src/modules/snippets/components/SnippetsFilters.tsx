@@ -52,6 +52,7 @@ export default function SnippetsFilters({
 
         <button
           onClick={onFavoritesToggle}
+          aria-pressed={favoritesOnly}
           className={cn(
             "px-3 py-1.5 rounded-lg text-xs border transition-colors inline-flex items-center gap-1.5",
             favoritesOnly
@@ -69,6 +70,7 @@ export default function SnippetsFilters({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={() => onLangFilterChange("all")}
+            aria-pressed={langFilter === "all"}
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs border transition-colors",
               langFilter === "all"
@@ -82,6 +84,7 @@ export default function SnippetsFilters({
             <button
               key={lang}
               onClick={() => onLangFilterChange(lang)}
+              aria-pressed={langFilter === lang}
               className={cn(
                 "px-3 py-1.5 rounded-lg text-xs border transition-colors",
                 langFilter === lang

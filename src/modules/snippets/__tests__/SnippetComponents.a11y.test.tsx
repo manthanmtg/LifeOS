@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import SnippetForm from "../components/SnippetForm";
+import SnippetsFilters from "../components/SnippetsFilters";
 import SnippetsSettings from "../components/SnippetsSettings";
 
 const settings = {
@@ -10,6 +11,40 @@ const settings = {
 };
 
 describe("snippets component accessibility", () => {
+  it("exposes the active filters as pressed buttons", () => {
+    const props = {
+      searchQuery: "",
+      onSearchChange: vi.fn(),
+      langFilter: "all",
+      onLangFilterChange: vi.fn(),
+      favoritesOnly: false,
+      onFavoritesToggle: vi.fn(),
+      languageChips: ["typescript"],
+      filteredCount: 1,
+      totalCount: 1,
+    };
+    const { rerender } = render(<SnippetsFilters {...props} />);
+
+    expect(
+      screen.getByRole("button", { name: "All", pressed: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Favorites", pressed: false }),
+    ).toBeInTheDocument();
+    rerender(
+      <SnippetsFilters {...props} langFilter="typescript" favoritesOnly />,
+    );
+    expect(
+      screen.getByRole("button", { name: "typescript", pressed: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "All", pressed: false }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Favorites", pressed: true }),
+    ).toBeInTheDocument();
+  });
+
   it("names settings icon buttons by their language action", () => {
     render(
       <SnippetsSettings
