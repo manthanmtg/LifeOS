@@ -423,7 +423,7 @@ export default function CropHistoryAdminView({
                 <button
                   type="button"
                   onClick={() => void fetchRecords().catch(() => {})}
-                  className="rounded-lg border border-danger/30 px-3 py-1.5 font-medium"
+                  className="min-h-[44px] shrink-0 rounded-lg border border-danger/30 px-3 py-1.5 font-medium lg:min-h-0"
                 >
                   Retry
                 </button>
