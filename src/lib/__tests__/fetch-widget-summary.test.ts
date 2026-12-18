@@ -56,3 +56,67 @@ describe("fetchWidgetSummary", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("fetchWidgetSummary edge cases", () => {
+  it("forwards a single request and its options unchanged", async () => {
+    const response = new Response("single");
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
+    const init = { headers: { "X-Test": "value" } };
+    await expect(
+      fetchWidgetSummary("/summary?module=todo", init),
+    ).resolves.toBe(response);
+    expect(fetchSpy).toHaveBeenCalledWith("/summary?module=todo", init);
+  });
+
+  it("drops requests aborted while waiting for the batch", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("ok"));
+    const controller = new AbortController();
+    const aborted = fetchWidgetSummary("/summary?module=todo", {
+      signal: controller.signal,
+    });
+    const rejection = expect(aborted).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    const active = fetchWidgetSummary("/summary?module=idea");
+    controller.abort();
+    await rejection;
+    await active;
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    expect(fetchSpy).toHaveBeenCalledWith("/summary?module=idea", undefined);
+  });
+
+  it("falls back when the batch response has the wrong number of results", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] })))
+      .mockImplementation(async () => new Response("individual"));
+    const responses = await Promise.all([
+      fetchWidgetSummary("/summary?module=todo"),
+      fetchWidgetSummary("/summary?module=idea"),
+    ]);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(await responses[0].text()).toBe("individual");
+    expect(await responses[1].text()).toBe("individual");
+  });
+
+  it("falls back when the batch returns an HTTP error", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
+      .mockResolvedValue(new Response("ok"));
+    await Promise.all([
+      fetchWidgetSummary("/summary?module=todo"),
+      fetchWidgetSummary("/summary?module=idea"),
+    ]);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it("propagates failures from an individual request", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    await expect(fetchWidgetSummary("/summary?module=todo")).rejects.toThrow(
+      "offline",
+    );
+  });
+});
