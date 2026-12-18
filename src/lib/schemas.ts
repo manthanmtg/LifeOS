@@ -839,9 +839,16 @@ export const EmiLoanSchema = z.object({
 const CropHistoryNumberSchema = z
   .union([
     z.number(),
-    z.string().refine((value) => value === "" || value.trim().length > 0, {
-      message: "Must be a number or an empty value",
-    }),
+    z
+      .string()
+      .refine(
+        (value) =>
+          value === "" ||
+          /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()),
+        {
+          message: "Must be a number or an empty value",
+        },
+      ),
   ])
   .pipe(z.coerce.number());
 

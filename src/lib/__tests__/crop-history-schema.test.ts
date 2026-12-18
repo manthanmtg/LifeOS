@@ -31,6 +31,19 @@ describe("CropHistorySchema numeric cells", () => {
     ).toBe(false);
   });
 
+  it("accepts decimal notation and rejects non-decimal JavaScript literals", () => {
+    expect(
+      CropHistorySchema.parse({ ...base, summary_data: { total: " -1.2e2 " } })
+        .summary_data.total,
+    ).toBe(-120);
+    for (const value of ["0x10", "0b10", "0o10"]) {
+      expect(
+        CropHistorySchema.safeParse({ ...base, summary_data: { total: value } })
+          .success,
+      ).toBe(false);
+    }
+  });
+
   it.each([[null], [true], [false], [[]], [[1]], [{}]])(
     "rejects non-numeric input %j in either map",
     (value) => {
