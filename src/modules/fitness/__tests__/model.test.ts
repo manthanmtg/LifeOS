@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FitnessBcaSchema, FitnessWorkoutSchema } from "../model";
 import { fitnessWeek, sortWeightHistory } from "../history";
+import { sameFitnessDevice } from "../records";
 
 describe("Fitness records", () => {
   it("preserves the values reported by the device", () => {
@@ -52,6 +53,13 @@ describe("Fitness records", () => {
         impedance: [{ frequency_khz: 50 }, { frequency_khz: 50 }],
       }).success,
     ).toBe(false);
+  });
+
+  it("compares scan devices without treating capitalization as a difference", () => {
+    expect(sameFitnessDevice("InBody 270", "inbody 270")).toBe(true);
+    expect(sameFitnessDevice("InBody 270", "InBody 570")).toBe(false);
+    expect(sameFitnessDevice(undefined, "InBody 270")).toBe(false);
+    expect(sameFitnessDevice(undefined, undefined)).toBe(true);
   });
 
   it("calculates a Monday-to-Sunday week from a calendar date", () => {

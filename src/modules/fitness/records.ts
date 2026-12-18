@@ -18,6 +18,10 @@ export function newestFirst<T extends { date: string }>(
   );
 }
 
+export function sameFitnessDevice(first?: string, second?: string) {
+  return first?.toLowerCase() === second?.toLowerCase();
+}
+
 export function latestBcaMetric(
   reports: FitnessRecord<BcaSummary>[],
   key: "body_fat_percent" | "skeletal_muscle_mass_kg",
@@ -28,7 +32,7 @@ export function latestBcaMetric(
   const previous = device
     ? populated
         .slice(1)
-        .find(({ payload }) => payload.device?.toLowerCase() === device)
+        .find(({ payload }) => sameFitnessDevice(payload.device, device))
         ?.payload
     : undefined;
   return {

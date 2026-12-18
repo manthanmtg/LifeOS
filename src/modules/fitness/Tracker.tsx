@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Scale, ScanLine } from "lucide-react";
 import { bcaSections, regionKeys, regions, type BcaSummary } from "./model";
 import { formatFitnessDate, type WeightReading } from "./history";
-import type { FitnessRecord } from "./records";
+import { sameFitnessDevice, type FitnessRecord } from "./records";
 import { button, input, panel, primary } from "./ui";
 
 type ReportRow = { key: string; group: string; label: string; value: string };
@@ -147,11 +147,12 @@ function ScanComparison({ scans }: { scans: FitnessRecord<BcaSummary>[] }) {
           </select>
         </label>
       </div>
-      {second && first.payload.device !== second.payload.device && (
-        <p className="mb-3 text-sm text-zinc-400">
-          These scans list different devices or sources.
-        </p>
-      )}
+      {second &&
+        !sameFitnessDevice(first.payload.device, second.payload.device) && (
+          <p className="mb-3 text-sm text-zinc-400">
+            These scans list different devices or sources.
+          </p>
+        )}
       <div className="space-y-2">
         {Array.from(groups.entries()).map(([group, fields]) => (
           <details
