@@ -27,7 +27,7 @@ export function formatWishlistMoney(
   );
 }
 
-export interface WishlistFilterOptions {
+interface WishlistFilterOptions {
   listId: string; // "all" | "unassigned" | <list._id>
   status: WishlistStatus | "all" | "active";
   priority: WishlistPriority | "all";
