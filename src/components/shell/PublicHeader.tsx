@@ -102,7 +102,7 @@ export default function PublicHeader({
             exit={{ height: 0, opacity: 0 }}
             className="md:hidden overflow-hidden border-t border-zinc-800"
           >
-            <nav className="px-6 py-4 space-y-1">
+            <nav className="max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain px-6 py-4 space-y-1">
               {navLinks.map((link) => (
                 <Link
                   key={link.href}
