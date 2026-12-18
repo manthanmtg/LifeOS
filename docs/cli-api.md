@@ -343,7 +343,8 @@ another configured crop return 409 (`CONFLICT`).
 - `ai-usage` (`ai_usage`): CRUD plus `provider-summaries` (masked secrets only), `limits`, and `sync`.
 - `vehicle` (`vehicle`): CRUD plus embedded entry actions `add-entry`, `update-entry`, and `remove-entry` (`service`/`fuel`/`document`).
 - `slides` (`deck`): CRUD (`visibility` synced with `is_public`) plus `link`, `upload`, `download`, and `set-visibility`.
-- `bills` (`bill`) and `bills.folders` (`bill_folder`): CRUD, bill `move`, `folders` overview, and folder cycle-safe `move` + cascade unfile.
+- `bills` (`bill`): CRUD, version-checked `move`, and `folders` overview. List filters: `folder_id` (folder ID or `unfiled`), `tag`, `from`, `to`, and `search` (name, description, notes, or tags). Typed flags: `--name`, `--bill-date` (ISO date-time), `--amount`, `--currency`, `--folder-id`, `--description`, `--notes`, and repeatable `--tag`; use `--input FILE|-` for attachments.
+- `bills.folders` (`bill_folder`): CRUD and cycle-safe, version-checked `move`; deleting a folder unfiles its bills. List filters: `parent_id` (folder ID or `root`) and `search` (folder name). Typed flags: `--name`, `--parent-id`, and `--color`.
 - `warranty` (`warranty_item`): CRUD (`list` filters: `archived` in `false`/`true`/`all`, `category`, `ownership` in `owned`/`sold`/`retired`, and `search`; `delete` ineligible) plus version-checked `archive` and `unarchive`.
 
 ### Binge, Authentication Parity & Expenses Summary
