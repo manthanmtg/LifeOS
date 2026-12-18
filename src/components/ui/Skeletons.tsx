@@ -13,7 +13,7 @@ const PUBLIC_MODULE_KEYS = [...Array(6).keys()];
 /** Shimmer overlay for skeleton elements */
 function Shimmer() {
   return (
-    <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.5s_infinite] bg-gradient-to-r from-transparent via-zinc-700/10 to-transparent" />
+    <div className="absolute inset-0 -translate-x-full motion-safe:animate-[shimmer_1.5s_infinite] bg-gradient-to-r from-transparent via-zinc-700/10 to-transparent" />
   );
 }
 
@@ -43,7 +43,7 @@ export function WidgetSkeleton() {
   return (
     <div
       style={{ maxHeight: 280 }}
-      className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between h-full animate-pulse overflow-hidden"
+      className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between h-full motion-safe:animate-pulse overflow-hidden"
     >
       <div className="flex items-center justify-between mb-4">
         <SkeletonBlock className="h-3 w-16" />
@@ -78,7 +78,7 @@ export function ContentListSkeleton({ length = 5 }: { length?: number }) {
       {Array.from({ length }).map((_, i) => (
         <div
           key={i}
-          className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 animate-pulse"
+          className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 motion-safe:animate-pulse"
         >
           <div className="flex items-center justify-between">
             <div className="space-y-2 flex-1">
@@ -117,7 +117,7 @@ export function AdminModuleSkeleton({
         {ADMIN_STATS_KEYS.map((i) => (
           <div
             key={i}
-            className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 animate-pulse"
+            className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 motion-safe:animate-pulse"
           >
             <SkeletonBlock className="h-3 w-16 mb-2" />
             <SkeletonBlock className="h-6 w-12" />
@@ -137,7 +137,7 @@ export function BlogListSkeleton() {
     <div className="flex-1 px-6 py-14 md:py-16">
       <div className="max-w-6xl mx-auto">
         {/* Hero section */}
-        <div className="border border-zinc-800 rounded-3xl bg-zinc-900/70 p-6 md:p-8 mb-8 animate-pulse">
+        <div className="border border-zinc-800 rounded-3xl bg-zinc-900/70 p-6 md:p-8 mb-8 motion-safe:animate-pulse">
           <SkeletonBlock className="h-3 w-20 mb-3" />
           <SkeletonBlock className="h-10 w-3/4 mb-3" />
           <SkeletonBlock className="h-4 w-1/2 mb-6" />
@@ -163,7 +163,7 @@ export function BlogListSkeleton() {
         </div>
 
         {/* Featured post */}
-        <div className="border border-zinc-800 rounded-3xl bg-zinc-900/60 p-6 md:p-8 mb-6 animate-pulse">
+        <div className="border border-zinc-800 rounded-3xl bg-zinc-900/60 p-6 md:p-8 mb-6 motion-safe:animate-pulse">
           <SkeletonBlock className="h-3 w-16 mb-3" />
           <SkeletonBlock className="h-8 w-3/4 mb-3" />
           <SkeletonBlock className="h-4 w-full mb-2" />
@@ -180,7 +180,7 @@ export function BlogListSkeleton() {
           {BLOG_GRID_KEYS.map((i) => (
             <div
               key={i}
-              className="border border-zinc-800 rounded-2xl bg-zinc-900/40 p-5 animate-pulse"
+              className="border border-zinc-800 rounded-2xl bg-zinc-900/40 p-5 motion-safe:animate-pulse"
             >
               <SkeletonBlock className="h-5 w-3/4 mb-2" />
               <SkeletonBlock className="h-3 w-full mb-1" />
@@ -233,7 +233,7 @@ export function PublicModuleSkeleton() {
   return (
     <div className="flex-1 py-16 px-6">
       <div className="max-w-5xl mx-auto">
-        <div className="mb-10 animate-pulse">
+        <div className="mb-10 motion-safe:animate-pulse">
           <SkeletonBlock className="h-8 w-48 mb-2" />
           <SkeletonBlock className="h-4 w-72 max-w-full" />
         </div>
@@ -241,7 +241,7 @@ export function PublicModuleSkeleton() {
           {PUBLIC_MODULE_KEYS.map((i) => (
             <div
               key={i}
-              className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 animate-pulse"
+              className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 motion-safe:animate-pulse"
             >
               <SkeletonBlock className="h-4 w-1/3 mb-2" />
               <SkeletonBlock className="h-3 w-2/3" />
@@ -288,7 +288,7 @@ export function FinanceListSkeleton({ length = 5 }: { length?: number }) {
       {Array.from({ length }).map((_, i) => (
         <div
           key={i}
-          className="p-4 flex items-center justify-between animate-pulse"
+          className="p-4 flex items-center justify-between motion-safe:animate-pulse"
         >
           <div className="flex items-center gap-4 flex-1">
             <div className="w-11 h-11 rounded-2xl bg-zinc-800/50 flex-shrink-0" />
