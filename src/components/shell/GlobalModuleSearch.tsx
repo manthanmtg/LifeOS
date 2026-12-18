@@ -165,7 +165,7 @@ export default function GlobalModuleSearch({
           className={cn(
             "rounded-xl border bg-zinc-950/40 backdrop-blur-md transition-all duration-200",
             showResults
-              ? "border-zinc-700 shadow-2xl shadow-black/40 ring-1 ring-zinc-700/50"
+              ? "border-zinc-700 shadow-2xl shadow-zinc-950/40 ring-1 ring-zinc-700/50"
               : "border-zinc-800/50",
             isSidebar ? "rounded-lg" : "rounded-2xl",
           )}
@@ -280,7 +280,7 @@ export default function GlobalModuleSearch({
             role="listbox"
             aria-label="Module search results"
             className={cn(
-              "absolute top-full z-[100] mt-2 rounded-xl border border-zinc-800/80 bg-zinc-950/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150",
+              "absolute top-full z-[100] mt-2 rounded-xl border border-zinc-800/80 bg-zinc-950/95 p-1.5 shadow-2xl shadow-zinc-950/60 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150",
               variant === "header"
                 ? "right-0 w-72"
                 : isSidebar
