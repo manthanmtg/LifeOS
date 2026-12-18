@@ -46,7 +46,7 @@ describe("AnalyticsWidget", () => {
 
     render(<AnalyticsWidget />);
 
-    expect(await screen.findByText("Steady as she goes")).toBeInTheDocument();
+    expect(await screen.findByText("No recent engagement")).toBeInTheDocument();
     expect(screen.getByText("engagements today")).toBeInTheDocument();
     expect(
       screen.queryByText("Unable to load analytics summary"),
