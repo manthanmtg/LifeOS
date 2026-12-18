@@ -119,7 +119,7 @@ Reference implementation: `src/modules/_template/Widget.tsx`
 
 `/api/maintenance` does not currently map to dedicated route files in `src/app/api`; maintenance tasks are read/written through `/api/content?module_type=maintenance_task`.
 
-Before `DEV_BYPASS_AUTH` cookie synthesis, `/api/cli/v1/*` exits early (bearer PAT auth only, no browser CSRF check), while `/api/admin/cli-token/*`, `/api/admin/cli-device/*`, and `/api/crop-history/shares` require a real signed admin session (`sub === "admin"` on shares). The middleware also adds no-store/no-index headers on `/shared/crop-history/*` and `/shared/expense-space/*`, redirects authenticated users from `/` to `/admin` unless `?public=1` is present, redirects authenticated `/admin/login` visits to `/admin`, and validates same-origin `Origin`/`Referer` headers on non-GET/non-HEAD `/api/*` requests as CSRF protection.
+Before `DEV_BYPASS_AUTH` cookie synthesis, `/api/cli/v1/*` exits early (bearer PAT auth only, no browser CSRF check), while `/api/admin/cli-token/*`, `/api/admin/cli-device/*`, and `/api/crop-history/shares` require a real signed admin session (`sub === "admin"` on shares). The middleware also adds no-store/no-index headers on `/shared/crop-history/*` and `/shared/expense-space/*`, rejects methods other than GET and HEAD on shared crop-history pages with HTTP 405, redirects authenticated users from `/` to `/admin` unless `?public=1` is present, redirects authenticated `/admin/login` visits to `/admin`, and validates same-origin `Origin`/`Referer` headers on non-GET/non-HEAD `/api/*` requests as CSRF protection.
 
 ### Key Files
 
