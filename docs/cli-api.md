@@ -330,7 +330,11 @@ another configured crop return 409 (`CONFLICT`).
 - `expense-spaces` (`expense_space`) and `expense-spaces.entries` (`expense_space_entry`): CRUD, cascade delete, taxonomy/currency guards, `analytics`, and `report-download`.
 - `emi-tracker` (`emi_loan`): CRUD plus `schedule`, `simulate`, `record-payment`, `record-prepayment`, `record-rate-change`, and `export-schedule`.
 - `lending` (`lending_loan`): CRUD (minor-unit paise, linked to `people`) plus `repay` and `borrowers` (`requiredModules: ["people"]`).
-- `calculators` (`calculator_profile`): code-backed discovery `list`/`get` and `calculate` (`create`/`update`/`delete` ineligible).
+- `calculators` (`calculator_profile`): code-backed discovery `list`/`get` and `calculate` (`create`/`update`/`delete` ineligible). Pass calculator values as a JSON file or via standard input, for example:
+
+  ```sh
+  printf '{"monthlyInvestment":"10000","annualReturn":"12","years":"10"}' | lifeos run calculators calculate sip --input -
+  ```
 
 ### Analytics, Shopping List, AI Usage, Vehicle, Slides, Bills, Warranty
 
