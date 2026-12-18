@@ -22,7 +22,7 @@ import path from "node:path";
 export const CLI_CLIENT_VERSION = "1.17.9";
 
 /** Static asset directory (relative to the server origin). */
-export const CLI_ASSET_DIR = "/cli";
+const CLI_ASSET_DIR = "/cli";
 
 export function wheelFilename(version: string = CLI_CLIENT_VERSION): string {
   return `lifeos-${version}-py3-none-any.whl`;
@@ -36,7 +36,7 @@ export function wheelPath(version: string = CLI_CLIENT_VERSION): string {
   return `${CLI_ASSET_DIR}/${wheelFilename(version)}`;
 }
 
-export function sdistPath(version: string = CLI_CLIENT_VERSION): string {
+function sdistPath(version: string = CLI_CLIENT_VERSION): string {
   return `${CLI_ASSET_DIR}/${sdistFilename(version)}`;
 }
 
