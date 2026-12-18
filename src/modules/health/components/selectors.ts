@@ -54,7 +54,7 @@ export interface WeightTrendPoint {
   heightPercent: number;
 }
 
-export interface VaccinationGroups {
+interface VaccinationGroups {
   needsAttention: Vaccination[];
   upcoming: Vaccination[];
   history: Vaccination[];
