@@ -72,7 +72,7 @@ export default function ImageCropper({
       aria-labelledby="image-cropper-title"
       tabIndex={-1}
     >
-      <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[calc(100dvh-2rem)] sm:max-h-[90vh]">
+      <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl overflow-y-auto sm:overflow-hidden shadow-2xl flex flex-col max-h-[calc(100dvh-2rem)] sm:max-h-[90vh]">
         <div className="p-4 sm:p-6 border-b border-zinc-800 flex items-center justify-between shrink-0">
           <h3
             id="image-cropper-title"
