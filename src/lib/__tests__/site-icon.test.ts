@@ -2,13 +2,28 @@ import { describe, expect, it } from "vitest";
 import { siteIconUrl } from "../site-icon";
 
 describe("siteIconUrl", () => {
-  it("uses the icon endpoint for embedded raster images", () => {
-    expect(siteIconUrl("data:image/png;base64,YQ==")).toBe("/api/site-icon");
+  it.each(["png", "jpeg", "webp", "gif", "x-icon", "vnd.microsoft.icon"])(
+    "routes embedded %s images through the icon endpoint",
+    (type) => {
+      expect(siteIconUrl(`data:image/${type};base64,YQ==`)).toBe(
+        "/api/site-icon",
+      );
+    },
+  );
+
+  it("recognizes media types and base64 markers without regard to case", () => {
+    expect(siteIconUrl("DATA:IMAGE/PNG;BASE64,YQ==")).toBe("/api/site-icon");
   });
-  it("preserves URLs and unsupported data URLs", () => {
-    expect(siteIconUrl("/favicon.ico")).toBe("/favicon.ico");
-    expect(siteIconUrl("data:image/svg+xml,<svg/>")).toBe(
-      "data:image/svg+xml,<svg/>",
-    );
+
+  it.each([
+    "",
+    "/favicon.ico",
+    "https://example.com/icon.png",
+    "data:image/svg+xml,<svg/>",
+    "data:image/png,YQ==",
+    "data:image/png;base64ish,YQ==",
+    "data:image/vndXmicrosoftXicon;base64,YQ==",
+  ])("preserves unsupported or non-embedded icons: %s", (icon) => {
+    expect(siteIconUrl(icon)).toBe(icon);
   });
 });
