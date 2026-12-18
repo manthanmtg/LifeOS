@@ -458,7 +458,7 @@ export default function ReadingAdminView() {
             type="button"
             onClick={() => setShowInsights(false)}
             aria-label="Close insights"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100 transition-colors"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100 transition-colors md:h-10 md:w-10"
           >
             <X className="h-5 w-5" />
           </button>
