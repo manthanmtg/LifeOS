@@ -24,13 +24,14 @@ Pick one category per run:
 
 - **Unused exports**: Functions, constants, or types exported but never imported anywhere.
 - **Commented-out code**: Large blocks of `// old implementation` that serve no purpose.
-- **Orphaned files**: Files in `src/` that are not imported by any other file.
-- **Stale dependencies**: Packages in `package.json` that are no longer imported anywhere in `src/`.
+- **Orphaned files**: Files in `src/` that have no imports or framework-discovered entry point.
+- **Stale dependencies**: Packages in `package.json` unused across application code, scripts, configuration, and tests.
 - **Unused CSS**: Classes defined in stylesheets but never referenced in components.
 
 ### 2. Verify It's Actually Dead
 
 - **Search thoroughly**: Use ripgrep to confirm the export/file/dependency is genuinely unused. Check dynamic imports, string-based references, and test files.
+- **Check implicit usage**: Next.js discovers route and special files without imports; package scripts and tool configuration can use dependencies without importing them from `src/`.
 - **Be conservative**: If there's any ambiguity, do NOT remove it. Log it to `issues_to_look/` with your analysis.
 
 ### 3. Remove (Small Batches)
