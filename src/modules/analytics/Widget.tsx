@@ -78,7 +78,14 @@ export default function AnalyticsWidget() {
           <>
             <WidgetStat value={todayCount} label="engagements today" />
 
-            {trend !== 0 ? (
+            {todayCount === 0 && yesterdayCount === 0 ? (
+              <WidgetHighlight
+                icon={Activity}
+                text="No recent engagement"
+                subtext="No activity today or yesterday"
+                variant="default"
+              />
+            ) : trend !== 0 ? (
               <WidgetHighlight
                 icon={trend > 0 ? ArrowUp : ArrowDown}
                 text={`${Math.abs(trend)} ${trend > 0 ? "more" : "fewer"} than yesterday`}
