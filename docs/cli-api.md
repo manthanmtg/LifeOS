@@ -302,6 +302,20 @@ current UTC timestamp automatically.
 `schedule_period` (exact match), and `search` (case-insensitive substring across
 `crop_id`, `schedule_period`, and `notes`).
 
+Create and update accept `source_data` and `summary_data` through `--input`
+(the typed flags cover `crop_id`, `schedule_period`, and `notes`). Source data
+is keyed by source ID and then field ID; summary data is keyed by field ID.
+Values accept numbers, numeric strings, or empty strings, which are stored as
+numbers. For example:
+
+```sh
+printf '%s\n' '{"crop_id":"cotton","schedule_period":"2025-26","source_data":{"field-a":{"yield":12.5}},"summary_data":{"total":12.5}}' | lifeos create crop-history --input - --format json
+```
+
+Updates require the observed record version and can supply only the fields to
+change; use `lifeos get crop-history "$record_id" --format json` to retrieve
+it before updating.
+
 The `period-lock-status` GET action takes `crop_id` and `schedule_period`
 query parameters. The `lock-period` and `unlock-period` POST actions require a
 write token, those fields in `input` (via `--input FILE|-` or typed flags
