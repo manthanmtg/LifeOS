@@ -272,6 +272,7 @@ export default function CompassAdminView() {
         <button
           onClick={() => setShowFilters(!showFilters)}
           aria-label="Toggle priority filters"
+          aria-expanded={showFilters}
           className={cn(
             "flex items-center gap-2 px-4 py-3.5 rounded-2xl text-sm font-medium transition-colors border",
             showFilters || filterPriority
@@ -311,6 +312,7 @@ export default function CompassAdminView() {
             {PRIORITY_FILTERS.map((pf) => (
               <button
                 key={String(pf.value)}
+                aria-pressed={filterPriority === pf.value}
                 onClick={() => setFilterPriority(pf.value)}
                 className={cn(
                   "px-3 py-1 rounded-full text-xs font-semibold transition-colors border",
