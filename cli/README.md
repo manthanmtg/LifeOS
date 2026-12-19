@@ -150,7 +150,7 @@ Follow this order and nothing requires reading source code:
 - `lifeos describe RESOURCE [ACTION]`
 - `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
 - `lifeos get RESOURCE ID`
-- `lifeos create|update|delete RESOURCE [ID]` — typed flags for all editable LifeOS modules (`expenses`, `binge`, `fitness`, `fitness.bca`, `fitness.weigh-ins`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`), or `--input FILE|-` with a JSON object for any resource
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for all editable LifeOS modules (`expenses`, `binge`, `fitness`, `fitness.bca`, `fitness.weigh-ins`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`), or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
 - `lifeos tui` — interactive full-screen app (see below)
@@ -198,7 +198,7 @@ face, never a second permission path.
   pagination (`n` next, `p` previous).
 - **Detail** — every field of one record; `e` opens the edit form,
   `d` opens the delete confirmation.
-- **Forms** — typed fields for every editable LifeOS module (`expenses`, `binge`, `fitness`, `fitness.bca`, `fitness.weigh-ins`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `snippets`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`; the same flag map the classic grammar uses) and a JSON editor for generic resources;
+- **Forms** — typed fields for every editable LifeOS module (`expenses`, `binge`, `fitness`, `fitness.bca`, `fitness.weigh-ins`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`; the same flag map the classic grammar uses) and a JSON editor for generic resources;
   server validation errors render inline. Updates send only what you
   changed plus the observed `version`.
 - **Delete** — requires typing `delete` and always carries the
@@ -365,12 +365,6 @@ Named actions:
 
 - `list` filters: `completed` (`true`/`false`), `from` / `to` (inclusive `due_date` bounds in `YYYY-MM-DD` or ISO datetime), and `search` (case-insensitive substring across title and notes).
 - `due_date` and `completed_at` accept `YYYY-MM-DD` or ISO datetimes, and setting `--completed true` without `completed_at` records `completed_at` automatically.
-
-### Snippets
-
-`snippets` (`snippet`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--title`, `--code`, `--language`, `--description`, `--favorite`, `--tag`) or `--input FILE|-`:
-
-- `list` filters: `language` (case-insensitive exact match), `favorite` (`true`/`false`), `tag` (case-insensitive exact match), and `search` (case-insensitive substring across title, language, description, code, and tags).
 
 ### Crop History
 

@@ -668,17 +668,7 @@ export const IdeaSchema = z.object({
   order: z.number().int().min(0).optional(),
 });
 
-// --- 8. SNIPPET BOX ---
-export const SnippetSchema = z.object({
-  title: z.string().trim().min(1, "Snippet title is required").max(200),
-  code: z.string().min(1, "Code content is required").max(100000),
-  language: z.string().trim().min(1, "Language is required").max(50),
-  description: z.string().trim().max(1000).optional(),
-  tags: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
-  is_favorite: z.boolean().default(false),
-});
-
-// --- 9. HABIT TRACKER ---
+// --- 8. HABIT TRACKER ---
 const HabitSchema = z.object({
   name: z.string().trim().min(1, "Habit name is required").max(100),
   description: z.string().trim().min(1).max(500).optional(),
@@ -1891,7 +1881,6 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   reading_item: ReadingItemSchema,
   book: BookSchema,
   idea: IdeaSchema,
-  snippet: SnippetSchema,
   habit: HabitSchema,
   calculator_profile: CalculatorProfileSchema,
   metric: MetricEventSchema,

@@ -78,7 +78,7 @@ Interacts only with **finalized public views**, expecting a high-performance, po
 ```json
 {
   "_id": "ObjectId",
-  "module_type": "expense" | "blog_post" | "portfolio_profile" | "book" | "subscription" | "snippet" | "habit" | "idea" | "reading_item",
+  "module_type": "expense" | "blog_post" | "portfolio_profile" | "book" | "subscription" | "habit" | "idea" | "reading_item",
   "is_public": false,
   "created_at": "ISO-Date",
   "updated_at": "ISO-Date",
@@ -288,14 +288,7 @@ Every module folder `src/modules/[name]/` MUST export:
 
 ### 5.1 — Module 4: Personal Productivity
 
-#### 5.1.1 — Snippet Box
-
-- [x] `SnippetSchema` added to `schemas.ts` (title, code, language, description, tags, is_favorite)
-- [x] `src/modules/snippets/AdminView.tsx` — Code card grid with monospace preview, one-click copy (✓ feedback), star favorites, language filter (dynamic), full-text search, 16 languages
-- [x] `src/modules/snippets/Widget.tsx` — Total count, favorites, languages
-- [x] Registered `snippets` in `registry.ts`
-
-#### 5.1.2 — Habit Tracker
+#### 5.1.1 — Habit Tracker
 
 - [x] `HabitSchema` added to `schemas.ts` (name, description, frequency, target_count, color, completions)
 - [x] `src/modules/habits/AdminView.tsx` — GitHub-style heatmap (182 days / 26 weeks), click cells to toggle, 7 color presets, streak counters (current + longest), "Log today" button, CRUD
@@ -398,7 +391,6 @@ All schemas live in `src/lib/schemas.ts`. The `SchemaRegistry` object maps `modu
 | `reading_item`      | `ReadingItemSchema`      | ✅ Defined |
 | `book`              | `BookSchema`             | ✅ Defined |
 | `idea`              | `IdeaSchema`             | ✅ Defined |
-| `snippet`           | `SnippetSchema`          | ✅ Defined |
 | `habit`             | `HabitSchema`            | ✅ Defined |
 
 ---

@@ -204,15 +204,6 @@ BLOG_VISIBILITY_FLAGS: dict[str, tuple[str, str]] = {
     "--public": ("public", "boolean"),
 }
 
-SNIPPETS_FLAGS: dict[str, tuple[str, str]] = {
-    "--title": ("title", "string"),
-    "--code": ("code", "string"),
-    "--language": ("language", "string"),
-    "--description": ("description", "string"),
-    "--favorite": ("is_favorite", "boolean"),
-    "--tag": ("tags", "repeat-string"),
-}
-
 MAINTENANCE_FLAGS: dict[str, tuple[str, str]] = {
     "--name": ("name", "string"),
     "--description": ("description", "string"),
@@ -468,7 +459,6 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "todo": TODO_FLAGS,
     "people": PEOPLE_FLAGS,
     "blog": BLOG_FLAGS,
-    "snippets": SNIPPETS_FLAGS,
     "maintenance": MAINTENANCE_FLAGS,
     "crop-history": CROP_HISTORY_FLAGS,
     "portfolio": PORTFOLIO_FLAGS,

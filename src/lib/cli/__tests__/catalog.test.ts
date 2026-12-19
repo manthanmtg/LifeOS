@@ -125,7 +125,6 @@ describe("cli catalog", () => {
       "reading",
       "bookshelf",
       "ideas",
-      "snippets",
       "todo",
       "binge",
       "crop-history",
@@ -370,22 +369,6 @@ describe("cli catalog", () => {
     expect(blogList?.filters?.map((f) => f.name)).toEqual([
       "slug",
       "status",
-      "tag",
-      "search",
-    ]);
-
-    const snippetsList = getCliAction("snippets", "list");
-    expect(snippetsList?.tableColumns).toEqual([
-      "id",
-      "payload.title",
-      "payload.language",
-      "payload.is_favorite",
-      "payload.description",
-      "updated_at",
-    ]);
-    expect(snippetsList?.filters?.map((f) => f.name)).toEqual([
-      "language",
-      "favorite",
       "tag",
       "search",
     ]);

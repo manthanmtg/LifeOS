@@ -14,6 +14,7 @@ import time
 from conftest import VALID_TOKEN
 from fake_server import FakeServer
 
+from lifeos.errors import TransportError
 from lifeos.http import CliHttpClient
 from lifeos.ui.app import LifeosApp
 from lifeos.ui.context import AppContext
@@ -62,6 +63,37 @@ async def test_dashboard_lists_modules_and_statuses() -> None:
         statuses = [card.module_status for card in cards]
         assert names == ["expenses", "whiteboard", "notes"]
         assert statuses[:2] == ["available", "planned"]
+
+
+async def test_dashboard_drops_removed_resources_on_refresh() -> None:
+    from lifeos.ui.widgets.modcard import ModuleCard
+
+    server = FakeServer()
+    app = make_app(server)
+    async with app.run_test() as pilot:
+        await wait_until(lambda: app.catalog is not None)
+        await pilot.pause()
+        dashboard = app.screen
+        assert isinstance(dashboard, DashboardScreen)
+        assert len(dashboard.query(ModuleCard)) == 3
+
+        app.catalog = {"resources": [app.catalog["resources"][2]]}
+        await pilot.pause()
+        assert [card.module_name for card in dashboard.query(ModuleCard)] == ["notes"]
+
+        dashboard.populate(None, TransportError("offline"))
+        await pilot.pause()
+        assert not dashboard.query(ModuleCard)
+        assert "retry" in str(dashboard.query_one("#loading").render()).lower()
+
+        app.catalog = {"resources": [], "modules": []}
+        await pilot.pause()
+        assert not dashboard.query(ModuleCard)
+        assert "No modules" in str(dashboard.query_one("#loading").render())
+        dashboard.action_open()
+        await pilot.pause()
+        assert app.screen is dashboard
+        assert not server.list_queries
 
 
 async def test_ineligible_module_refuses_to_open() -> None:

@@ -287,14 +287,6 @@ timestamp when `is_read` is set to `true` without it).
 datetimes, and setting `completed: true` without `completed_at` records the
 current UTC timestamp automatically.
 
-### Snippets
-
-`snippets` (`snippet`) exposes guarded CRUD (`list`, `get`, `create`, `update`,
-`delete`) with `list` filters `language` (case-insensitive exact match),
-`favorite` (`true`/`false`), `tag` (case-insensitive exact tag match), and
-`search` (case-insensitive substring across `title`, `language`, `description`,
-`code`, and `tags`).
-
 ### Crop History
 
 `crop-history` (`crop_history`) exposes guarded CRUD (`list`, `get`, `create`,

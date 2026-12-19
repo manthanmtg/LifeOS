@@ -422,22 +422,6 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("export blog markdown", "blog body", "download post markdown"),
     ),
     FuzzyCommand(
-        "lifeos list snippets",
-        ("code snippets", "snippets", "saved code"),
-    ),
-    FuzzyCommand(
-        "lifeos list snippets --filter language <LANGUAGE>",
-        ("filter snippets", "typescript snippets", "python snippets", "bash snippets"),
-    ),
-    FuzzyCommand(
-        'lifeos create snippets --title "<TEXT>" --language <LANGUAGE> --code "<TEXT>"',
-        ("new snippet", "save code snippet", "add snippet"),
-    ),
-    FuzzyCommand(
-        "lifeos update snippets <ID> --version <VERSION> --favorite true",
-        ("favorite snippet", "star snippet", "edit snippet"),
-    ),
-    FuzzyCommand(
         "lifeos list maintenance",
         ("maintenance tasks", "repairs", "upkeep", "service schedule"),
     ),

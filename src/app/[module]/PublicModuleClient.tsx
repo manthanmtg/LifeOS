@@ -44,9 +44,6 @@ const publicViews: Record<string, ComponentType<any>> = {
   bookshelf: dynamic(() => import("@/modules/bookshelf/PublicView"), {
     loading: () => <ViewLoadingFallback />,
   }),
-  snippets: dynamic(() => import("@/modules/snippets/PublicView"), {
-    loading: () => <ViewLoadingFallback />,
-  }),
   ideas: dynamic(() => import("@/modules/ideas/PublicView"), {
     loading: () => <ViewLoadingFallback />,
   }),
@@ -77,7 +74,6 @@ const publicViews: Record<string, ComponentType<any>> = {
 /* ── Module descriptions for public pages ─────────────────────── */
 const moduleDescriptions: Record<string, string> = {
   bookshelf: "Books I'm reading, have read, and want to read.",
-  snippets: "Reusable code snippets and references.",
   ideas: "A collection of ideas and explorations.",
   reading: "Articles, papers, videos, and podcasts in my queue.",
   habits: "Tracking consistency and building streaks.",

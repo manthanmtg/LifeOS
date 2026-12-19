@@ -49,7 +49,6 @@ Current `module_type` keys:
 - `reading_item`
 - `book`
 - `idea`
-- `snippet`
 - `habit`
 - `calculator_profile`
 - `metric`

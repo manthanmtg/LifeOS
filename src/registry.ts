@@ -100,14 +100,6 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     description: "Capture ideas, concepts, and rough explorations.",
     tags: ["brainstorm", "notes", "concepts", "creative"],
   },
-  snippets: {
-    name: "Snippets",
-    icon: "Code",
-    defaultPublic: false,
-    contentType: "snippet",
-    description: "Reusable code snippets and technical references.",
-    tags: ["code", "dev", "reference", "programming"],
-  },
   habits: {
     name: "Habits",
     icon: "Target",

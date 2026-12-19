@@ -61,10 +61,6 @@ const widgetImports: Record<string, ComponentType> = {
     ssr: false,
     loading: () => <WidgetSkeleton />,
   }),
-  snippets: dynamic(() => import("@/modules/snippets/Widget"), {
-    ssr: false,
-    loading: () => <WidgetSkeleton />,
-  }),
   habits: dynamic(() => import("@/modules/habits/Widget"), {
     ssr: false,
     loading: () => <WidgetSkeleton />,

@@ -23,7 +23,6 @@ import { createReadingAdapter } from "./adapters/reading";
 import { createRecurringExpensesAdapter } from "./adapters/recurring-expenses";
 import { createShoppingListAdapter } from "./adapters/shopping-list";
 import { createSlidesAdapter } from "./adapters/slides";
-import { createSnippetsAdapter } from "./adapters/snippets";
 import { createTodoAdapter } from "./adapters/todo";
 import { createVehicleAdapter } from "./adapters/vehicle";
 import { createWarrantyAdapter } from "./adapters/warranty";
@@ -150,7 +149,6 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["recurring-expenses", createRecurringExpensesAdapter()],
     ["shopping-list", createShoppingListAdapter()],
     ["slides", createSlidesAdapter()],
-    ["snippets", createSnippetsAdapter()],
     ["todo", createTodoAdapter()],
     ["vehicle", createVehicleAdapter()],
     ["warranty", createWarrantyAdapter()],

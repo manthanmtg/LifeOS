@@ -27,7 +27,6 @@ import {
   HealthProfileSchema,
   RecurringExpenseSchema,
   BillSchema,
-  SnippetSchema,
   WhiteboardNoteSchema,
 } from "@/lib/schemas";
 import type { EmiLoan } from "@/modules/emi-tracker/types";
@@ -45,7 +44,6 @@ type VehiclePayload = z.infer<typeof VehicleSchema>;
 type HealthProfilePayload = z.infer<typeof HealthProfileSchema>;
 type RecurringExpensePayload = z.infer<typeof RecurringExpenseSchema>;
 type BillPayload = z.infer<typeof BillSchema>;
-type SnippetPayload = z.infer<typeof SnippetSchema>;
 type WhiteboardNotePayload = z.infer<typeof WhiteboardNoteSchema>;
 type BingeSummaryPayload = {
   title: string;
@@ -325,28 +323,6 @@ export async function GET(request: Request): Promise<Response> {
           new Date().toISOString().slice(0, 10),
         ),
       );
-    }
-
-    if (module_type === "snippet") {
-      const snippetDocs = (await contentColl
-        .find(
-          { module_type },
-          { projection: { "payload.is_favorite": 1, "payload.language": 1 } },
-        )
-        .toArray()) as ContentDocument<SnippetPayload>[];
-      const languageSet = new Set<string>();
-      let favorites = 0;
-
-      for (const snippet of snippetDocs) {
-        if (snippet.payload.is_favorite) favorites++;
-        if (snippet.payload.language) languageSet.add(snippet.payload.language);
-      }
-
-      return ApiSuccess({
-        total: snippetDocs.length,
-        favorites,
-        languageCount: languageSet.size,
-      });
     }
 
     if (module_type === "analytics") {

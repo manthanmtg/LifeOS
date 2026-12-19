@@ -10,7 +10,7 @@ autonomousSafe: true
 
 ## Objective
 
-Improve how quickly someone can complete a real task in one LifeOS module across desktop, iPad and phone. Start with the user's verb. Find a book, copy a snippet, capture a task, check a renewal or resume an episode. Give that action and the information needed to perform it the best space on screen.
+Improve how quickly someone can complete a real task in one LifeOS module across desktop, iPad and phone. Start with the user's verb. Find a book, capture a task, check a renewal or resume an episode. Give that action and the information needed to perform it the best space on screen.
 
 A successful change has observable evidence. For example, a person can now see the first matching book and open it without scrolling past six statistics, or can save an edit with the keyboard open and return to the same list position.
 
@@ -21,7 +21,7 @@ Read `prompts/README.md` first, then `AGENTS.md`. Run `git status --short` and p
 Use the user's module, route, issue, screenshot and requested outcome when supplied. These are example invocations in natural language.
 
 - **Audit** — “Use ui_ux_optimizer to review the Reading Queue on phone and iPad. Report only.” Inspect, reproduce and rank problems. Leave files untouched.
-- **Focused fix** — “Use ui_ux_optimizer to make Snippets search immediately accessible.” Fix one verified obstacle across the affected widths. This is the default when invoked for implementation without an explicit redesign request.
+- **Focused fix** — “Use ui_ux_optimizer to make Reading search immediately accessible.” Fix one verified obstacle across the affected widths. This is the default when invoked for implementation without an explicit redesign request.
 - **Module redesign** — “Use ui_ux_optimizer to overhaul Bookshelf across desktop, iPad and mobile.” Only use this mode when the user explicitly requests a redesign. Cover the connected browse, search, detail and editing flows within that module. Keep each change tied to a demonstrated problem.
 
 **When selected by `random_selector.md`, always use focused fix mode.** Choose one small change reviewable in under five minutes. A broad issue provides context, not authorization to rewrite the module. Follow the selector's metadata, verification, commit and outcome rules. Never invent a completed run to make a prompt eligible.
@@ -74,7 +74,7 @@ Rank findings by impact. Fix blocked actions, hidden errors and data loss risks 
 | Surface                                | Lead with                                                                 | Secondary information                                             |
 | -------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Bookshelf, Binge, Wishlist             | Recognizable covers or products, names, status and the next useful action | Trends, rankings, goals and deeper metadata                       |
-| Snippets, Reading                      | Search, a scannable title, language or source, Copy or Open               | Tag clouds, distributions, usage statistics                       |
+| Reading                                | Search, a scannable title, source, Open                                   | Tag clouds, distributions, usage statistics                       |
 | Todo, Ideas, Maintenance               | Fast capture, current work, priority and due dates                        | Productivity scores, historical charts and optional review queues |
 | People, Health                         | Lookup, identity, relevant reminders and urgent alerts                    | Aggregate counts and full profile history                         |
 | Bills, Recurring Expenses, EMI Tracker | Lookup, amount with currency, due date and record access                  | Historical breakdowns and detailed portfolio summaries            |

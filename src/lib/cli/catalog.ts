@@ -54,10 +54,6 @@ import {
   ReadingCreateInputSchema,
   ReadingUpdateInputSchema,
 } from "./adapters/reading";
-import {
-  SnippetCreateInputSchema,
-  SnippetUpdateInputSchema,
-} from "./adapters/snippets";
 import { TodoCreateInputSchema, TodoUpdateInputSchema } from "./adapters/todo";
 import {
   CompassCreateInputSchema,
@@ -1615,128 +1611,6 @@ const todoResource: CliResourceDescriptor = {
   ],
 };
 
-const snippetsResource: CliResourceDescriptor = {
-  name: "snippets",
-  owner: "snippets",
-  summary: "Reusable code snippets and technical references.",
-  contentType: "snippet",
-  actions: [
-    {
-      name: "list",
-      verb: "list",
-      mode: "read",
-      method: "GET",
-      outputKind: "list",
-      state: "available",
-      tableColumns: [
-        "id",
-        "payload.title",
-        "payload.language",
-        "payload.is_favorite",
-        "payload.description",
-        "updated_at",
-      ],
-      filters: [
-        {
-          name: "language",
-          description: "Exact language match (case-insensitive)",
-          type: "string",
-        },
-        {
-          name: "favorite",
-          description: "Filter by favorite status",
-          type: "enum",
-          values: ["true", "false"],
-        },
-        {
-          name: "tag",
-          description: "Exact tag match (case-insensitive)",
-          type: "string",
-        },
-        {
-          name: "search",
-          description:
-            "Case-insensitive search across title, language, description, code, and tags",
-          type: "string",
-        },
-      ],
-      examples: [
-        {
-          title: "List favorite TypeScript snippets",
-          command:
-            "lifeos list snippets --filter language typescript --filter favorite true --format json",
-        },
-      ],
-    },
-    {
-      name: "get",
-      verb: "get",
-      mode: "read",
-      method: "GET",
-      requiresId: true,
-      outputKind: "record",
-      state: "available",
-      examples: [
-        {
-          title: "Fetch one code snippet",
-          command: 'lifeos get snippets "$snippet_id"',
-        },
-      ],
-    },
-    {
-      name: "create",
-      verb: "create",
-      mode: "write",
-      method: "POST",
-      outputKind: "record",
-      state: "available",
-      inputSchema: toJsonSchemaSafe(SnippetCreateInputSchema),
-      examples: [
-        {
-          title: "Save a shell snippet",
-          command:
-            'lifeos create snippets --title "Find large files" --language bash --code "du -sh * | sort -h"',
-        },
-      ],
-    },
-    {
-      name: "update",
-      verb: "update",
-      mode: "write",
-      method: "POST",
-      requiresId: true,
-      requiresVersion: true,
-      outputKind: "record",
-      state: "available",
-      inputSchema: toJsonSchemaSafe(SnippetUpdateInputSchema),
-      examples: [
-        {
-          title: "Favorite a snippet",
-          command:
-            'lifeos update snippets "$snippet_id" --version "$version" --favorite true',
-        },
-      ],
-    },
-    {
-      name: "delete",
-      verb: "delete",
-      mode: "write",
-      method: "POST",
-      requiresId: true,
-      requiresVersion: true,
-      outputKind: "value",
-      state: "available",
-      examples: [
-        {
-          title: "Delete a snippet",
-          command:
-            'lifeos delete snippets "$snippet_id" --version "$version" --yes',
-        },
-      ],
-    },
-  ],
-};
-
 const cropHistoryResource: CliResourceDescriptor = {
   name: "crop-history",
   owner: "crop-history",
@@ -2288,7 +2162,6 @@ export const cliResources: CliResourceDescriptor[] = [
   fitnessWeighInsResource,
   ideasResource,
   readingResource,
-  snippetsResource,
   todoResource,
   cropHistoryResource,
   bingeResource,

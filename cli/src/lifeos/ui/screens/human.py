@@ -445,7 +445,6 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         "genre",
         "category",
         "relationship",
-        "language",
         "source_domain",
         "company",
         "blood_group",

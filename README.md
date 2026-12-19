@@ -15,7 +15,7 @@
 > **One app. Infinite possibilities.** Your public portfolio, private dashboard, and life operating system — all in one beautiful, self-hosted package.
 
 - **Public Portfolio** — Professional presence that showcases your work, blog, and skills
-- **Private Command Center** — 18 powerful modules for tasks, habits, finance, health & more
+- **Private Command Center** — 30 modules for tasks, habits, finance, health & more
 - **100% You** — Full ownership. Your data. Your rules. Self-host anywhere
 - **AI-Powered** — Track AI usage, costs, and integrate intelligent automation
 
@@ -51,7 +51,6 @@
 
 - **Blog** — Markdown editor with dual-pane preview, draft/publish/archive workflow, SEO-friendly.
 - **Portfolio** — Hero section, bio, skills, social links, "Available for hire" badge.
-- **Snippets** — Code library with one-click copy, syntax highlighting, favorites.
 - **Calculators** — Custom math tools with saved calculations.
 - **Shopping List** — Inventory management with category filters.
 - **Rain Tracker** — Precipitation logging with area-wise distribution.
@@ -88,7 +87,7 @@
 │  Client (Next.js)                                           │
 │  ├── Public Portfolio / Blog                                │
 │  ├── Admin Dashboard (Bento Grid)                           │
-│  └── 18 Modular AdminViews                                  │
+│  └── 30 Modular AdminViews                                  │
 ├─────────────────────────────────────────────────────────────┤
 │  API Layer                                                  │
 │  ├── /api/content — Polymorphic CRUD                       │
@@ -230,7 +229,7 @@ src/
 │   ├── schemas.ts                  # Zod validation
 │   ├── seed.ts                     # DB initializer
 │   └── utils.ts                    # Utilities
-├── modules/                        # 18 modules
+├── modules/                        # 30 modules
 │   ├── portfolio/, blog/, expenses/
 │   ├── ideas/, compass/, habits/
 │   └── ... (see full list below)

@@ -11,7 +11,6 @@ describe("SchemaRegistry and Constants", () => {
       "reading_item",
       "book",
       "idea",
-      "snippet",
       "habit",
       "compass_task",
       "emi_loan",

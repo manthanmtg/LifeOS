@@ -413,13 +413,13 @@ Longer-term ideas that would significantly extend the platform.
 
 ## Appendix: Current Codebase Stats
 
-| Metric              | Value                                                                                                 |
-| ------------------- | ----------------------------------------------------------------------------------------------------- |
-| Total source files  | 54                                                                                                    |
-| Routes              | 15 (includes /blog, /blog/[slug])                                                                     |
-| Modules             | 10 (Portfolio, Blog, Expenses, Subscriptions, Reading, Bookshelf, Ideas, Snippets, Habits, Analytics) |
-| Zod schemas         | 9 registered                                                                                          |
-| Themes              | 7 (One Dark, Dracula, Studio Dark, Nordic Light, Cyberpunk, Midnight One, Vampire)                    |
-| API endpoints       | 8 (auth, content, content/[id], system, metrics, export, import, blog routes)                         |
-| MongoDB collections | 3 (system, content, metrics)                                                                          |
-| MongoDB indexes     | 5 auto-created                                                                                        |
+| Metric              | Value                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| Total source files  | 54                                                                                         |
+| Routes              | 15 (includes /blog, /blog/[slug])                                                          |
+| Modules             | 9 (Portfolio, Blog, Expenses, Subscriptions, Reading, Bookshelf, Ideas, Habits, Analytics) |
+| Zod schemas         | 9 registered                                                                               |
+| Themes              | 7 (One Dark, Dracula, Studio Dark, Nordic Light, Cyberpunk, Midnight One, Vampire)         |
+| API endpoints       | 8 (auth, content, content/[id], system, metrics, export, import, blog routes)              |
+| MongoDB collections | 3 (system, content, metrics)                                                               |
+| MongoDB indexes     | 5 auto-created                                                                             |

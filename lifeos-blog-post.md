@@ -17,7 +17,7 @@ The core idea behind LifeOS is **data autonomy** and **modular extensibility**. 
 
 ## What Makes LifeOS Special?
 
-### 🧩 10 Built-in Modules
+### 🧩 Built-in Modules
 
 LifeOS comes with a comprehensive suite of modules covering every aspect of digital life management:
 
@@ -30,7 +30,6 @@ LifeOS comes with a comprehensive suite of modules covering every aspect of digi
 | **Reading Queue** | Private | URL-based reading list with priority management                   |
 | **Bookshelf**     | Private | Personal library with progress tracking                           |
 | **Ideas**         | Private | Kanban-style idea management system                               |
-| **Snippets**      | Private | Code library with syntax highlighting                             |
 | **Habits**        | Private | GitHub-style habit tracking with streaks                          |
 | **Analytics**     | Private | Self-hosted website analytics                                     |
 
@@ -98,7 +97,6 @@ Adding a new module is as simple as:
 
 - **Portfolio**: Showcase your work and skills
 - **Blog**: Share technical articles and insights
-- **Snippets**: Keep your code snippets organized
 - **Expenses**: Track business expenses and subscriptions
 
 ### For Personal Knowledge Management
