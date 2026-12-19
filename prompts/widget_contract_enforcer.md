@@ -35,7 +35,7 @@ Evaluate the widget code against the Widget Contract rules:
 ### 3. Fix (Small Scope)
 
 - Refactor data fetching to utilize the lightweight `/api/widgets/summary` endpoint.
-- Strip out any buttons or interactive forms inside the widget body.
+- Remove internal buttons or forms only after confirming their actions remain accessible in the linked module. If an action would be lost or its destination is unclear, document the issue in `issues_to_look/` and stop instead.
 - Rewrite the JSX to use the predefined `Widget*` primitives exclusively.
 
 ### 4. No-Op Conditions
