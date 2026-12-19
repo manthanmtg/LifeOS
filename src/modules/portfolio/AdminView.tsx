@@ -350,7 +350,7 @@ export default function PortfolioAdminView() {
               Publish appearance changes in Themes.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
             <span
               className={cn(
                 "text-xs px-2.5 py-1 rounded-full border",
