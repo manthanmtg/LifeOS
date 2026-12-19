@@ -13,10 +13,12 @@ export default function SpendingMix({
   breakdown,
   total,
   open,
+  opensDialog = true,
 }: {
   breakdown: SharedExpenseBreakdownCategory[];
   total: number;
   open: () => void;
+  opensDialog?: boolean;
 }) {
   const groups = breakdown
     .slice(0, 3)
@@ -37,7 +39,7 @@ export default function SpendingMix({
   return (
     <button
       type="button"
-      aria-haspopup="dialog"
+      aria-haspopup={opensDialog ? "dialog" : undefined}
       aria-label="Spending breakdown"
       onClick={open}
       className="group @container flex min-w-0 flex-col justify-center gap-3 rounded-3xl border border-zinc-800 bg-zinc-900/60 p-4 text-left transition hover:border-accent/60 focus-visible:outline-accent sm:p-5"

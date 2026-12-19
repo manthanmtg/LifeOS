@@ -506,7 +506,7 @@ export default function ExpenseSpaceSettings({
         </p>
       )}
 
-      <div className="sticky bottom-0 z-10 flex justify-end bg-zinc-950/90 py-3 backdrop-blur-md">
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-0 z-10 flex justify-end bg-zinc-950/90 py-3 backdrop-blur-md">
         <Button
           type="button"
           disabled={saving}

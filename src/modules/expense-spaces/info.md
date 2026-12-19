@@ -13,6 +13,13 @@ Your regular **Expenses** module stays separate.
 4. Use the provided **Other** category immediately, or create your own category
    and subcategory structure in **Settings**.
 
+## On a phone
+
+Open a space to see its budget and recent expenses in **Overview**. Use the
+bottom tabs to search the **Ledger**, explore **Analytics**, open **Docs**,
+or adjust **Settings**. Shared links offer the same first four tabs in
+read-only mode. Tap a category in **Analytics** to filter the ledger.
+
 ## Record expenses
 
 Open a space and choose **Add expense**. Amount, date, description, paid to,

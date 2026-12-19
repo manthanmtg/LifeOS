@@ -144,7 +144,10 @@ curl -o report.pdf http://localhost:3091/api/expense-spaces/<spaceId>/report
 ## UI behavior
 
 The overview supports active, archived, and all-space filters. Selecting a
-space opens URL-backed `expenses`, `docs`, `analytics`, and `settings` tabs:
+space opens URL-backed `expenses`, `docs`, `analytics`, and `settings` tabs.
+Below 48rem, the workspace starts on `overview` and uses bottom tabs.
+Shared links support `#overview`, `#ledger`, `#analytics` and `#documents` on
+phones. Larger screens keep the combined shared view.
 
 - **Expenses**: Responsive ledger with visible, searchable notes, multi-receipt upload and inline preview, and inline category
   creation during entry capture (the parent taxonomy save completes before the

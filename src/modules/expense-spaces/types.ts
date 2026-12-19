@@ -231,7 +231,12 @@ export interface ExpenseSpaceAnalyticsResponse extends ExpenseSpaceAnalytics {
   no_conversion: true;
 }
 
-export type ExpenseSpaceTab = "expenses" | "docs" | "analytics" | "settings";
+export type ExpenseSpaceTab =
+  | "overview"
+  | "expenses"
+  | "docs"
+  | "analytics"
+  | "settings";
 
 export interface ExpenseSpacesWidgetSummary {
   active_spaces: number;

@@ -26,10 +26,12 @@ import { EXPENSE_SPACE_PAGE_SIZE } from "../constants";
 import { expenseSpacesApi } from "../api";
 import ExpenseEntryForm from "./ExpenseEntryForm";
 import ExpenseSpaceReportDialog from "./ExpenseSpaceReportDialog";
+import { expenseDate, formatExpenseMoney } from "../format";
 import LedgerItem from "./LedgerItem";
 import LedgerFilters, { field } from "./LedgerFilters";
 
 interface Props {
+  onViewLedger?: () => void;
   space: ExpenseSpaceDocument;
   onSpaceUpdated: (space: ExpenseSpaceDocument) => void;
   onLedgerChanged: () => Promise<void>;
@@ -40,6 +42,8 @@ const DEFAULT_FILTERS: ExpenseEntryFilters = {
   pageSize: EXPENSE_SPACE_PAGE_SIZE,
   sort: "date-desc",
 };
+
+const RECENT_FILTERS = { ...DEFAULT_FILTERS, pageSize: 3 };
 
 function getEntryReceipts(entry: ExpenseSpaceEntryDocument) {
   const receipts = [
@@ -56,6 +60,7 @@ function getEntryReceipts(entry: ExpenseSpaceEntryDocument) {
 }
 
 export default function ExpenseEntryList({
+  onViewLedger,
   space,
   onSpaceUpdated,
   onLedgerChanged,
@@ -75,7 +80,7 @@ export default function ExpenseEntryList({
     index: number;
   } | null>(null);
   const { data, loading, error, reload, create, update, remove } =
-    useExpenseEntries(space._id, filters);
+    useExpenseEntries(space._id, onViewLedger ? RECENT_FILTERS : filters);
 
   const activeFilterCount = [
     filters.search,
@@ -120,19 +125,21 @@ export default function ExpenseEntryList({
   const viewedReceipt = receiptViewer?.receipts[receiptViewer.index];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-4">
+    <div className={onViewLedger ? "space-y-1" : "space-y-4"}>
+      <div className="flex flex-col gap-3 md:gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="text-lg font-semibold text-zinc-50">
-              Expense ledger
-            </h3>
-            <p className="mt-1 text-sm text-zinc-400">
-              {data.total} {data.total === 1 ? "expense" : "expenses"} in this
-              view
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 [&_button]:flex-1 [&_button]:px-3 [&_button]:text-sm [&_button]:normal-case [&_button]:tracking-normal sm:[&_button]:flex-auto">
+          {!onViewLedger && (
+            <div>
+              <h3 className="text-lg font-semibold text-zinc-50">
+                Expense ledger
+              </h3>
+              <p className="mt-1 text-sm text-zinc-400">
+                {data.total} {data.total === 1 ? "expense" : "expenses"} in this
+                view
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2 [&_button]:flex-1 [&_button]:whitespace-nowrap [&_button]:px-3 max-[360px]:[&_button]:px-2 [&_button]:text-sm [&_button]:normal-case [&_button]:tracking-normal sm:[&_button]:flex-auto">
             <Button
               type="button"
               variant="outline"
@@ -157,48 +164,63 @@ export default function ExpenseEntryList({
           </div>
         </div>
 
-        <LedgerFilters
-          filters={filters}
-          categories={space.payload.categories}
-          update={updateFilter}
-          reset={() => setFilters(DEFAULT_FILTERS)}
-        >
-          <label>
-            Subcategory
-            <select
-              value={filters.subcategoryId ?? ""}
-              disabled={!filters.categoryId}
-              onChange={(event) =>
-                updateFilter({
-                  subcategoryId: event.target.value || undefined,
-                })
-              }
-              className={field + " disabled:opacity-50"}
+        {onViewLedger ? (
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold tracking-tight text-zinc-100">
+              Recent expenses
+            </h2>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent"
+              onClick={onViewLedger}
             >
-              <option value="">All subcategories</option>
-              {selectedFilterCategory?.subcategories.map((subcategory) => (
-                <option key={subcategory.id} value={subcategory.id}>
-                  {subcategory.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs font-medium text-zinc-400">
-            Paid to
-            <select
-              value={filters.paidTo ?? ""}
-              onChange={(event) =>
-                updateFilter({ paidTo: event.target.value || undefined })
-              }
-              className={field}
-            >
-              <option value="">All payees</option>
-              {data.facets.paid_to.map((payee) => (
-                <option key={payee}>{payee}</option>
-              ))}
-            </select>
-          </label>
-        </LedgerFilters>
+              View all <ChevronRight size={16} />
+            </button>
+          </div>
+        ) : (
+          <LedgerFilters
+            filters={filters}
+            categories={space.payload.categories}
+            update={updateFilter}
+            reset={() => setFilters(DEFAULT_FILTERS)}
+          >
+            <label>
+              Subcategory
+              <select
+                value={filters.subcategoryId ?? ""}
+                disabled={!filters.categoryId}
+                onChange={(event) =>
+                  updateFilter({
+                    subcategoryId: event.target.value || undefined,
+                  })
+                }
+                className={field + " disabled:opacity-50"}
+              >
+                <option value="">All subcategories</option>
+                {selectedFilterCategory?.subcategories.map((subcategory) => (
+                  <option key={subcategory.id} value={subcategory.id}>
+                    {subcategory.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-zinc-400">
+              Paid to
+              <select
+                value={filters.paidTo ?? ""}
+                onChange={(event) =>
+                  updateFilter({ paidTo: event.target.value || undefined })
+                }
+                className={field}
+              >
+                <option value="">All payees</option>
+                {data.facets.paid_to.map((payee) => (
+                  <option key={payee}>{payee}</option>
+                ))}
+              </select>
+            </label>
+          </LedgerFilters>
+        )}
       </div>
 
       {(error || actionError) && (
@@ -228,11 +250,36 @@ export default function ExpenseEntryList({
             No expenses in this view
           </h3>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-400">
-            {activeFilterCount > 0
+            {!onViewLedger && activeFilterCount > 0
               ? "Reset filters or try a broader date range."
               : "Add the first expense to start building this space’s ledger and analytics."}
           </p>
         </div>
+      ) : onViewLedger ? (
+        <ul className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4">
+          {data.entries.slice(0, 3).map(({ _id, payload }) => (
+            <li
+              key={_id}
+              className="flex items-center justify-between gap-3 py-3 text-sm"
+            >
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-zinc-100">
+                  {payload.description}
+                </p>
+                <p className="mt-1 truncate text-xs text-zinc-400">
+                  {expenseDate(payload.date)} · {payload.paid_to}
+                </p>
+              </div>
+              <span className="max-w-1/2 text-right font-semibold tabular-nums text-zinc-100 [overflow-wrap:anywhere]">
+                {formatExpenseMoney(
+                  payload.amount,
+                  payload.currency,
+                  space.payload.number_format,
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900/40">
           {data.entries.map((entry) => (
@@ -297,7 +344,7 @@ export default function ExpenseEntryList({
         </div>
       )}
 
-      {data.totalPages > 1 && (
+      {!onViewLedger && data.totalPages > 1 && (
         <nav
           aria-label="Expense pages"
           className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/40 p-3"

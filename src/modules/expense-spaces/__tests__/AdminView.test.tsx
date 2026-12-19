@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminView from "../AdminView";
 import { navigationState, routerMocks } from "@/test/mocks/navigation";
 
@@ -49,8 +49,67 @@ const response = (data: unknown, ok = true, status = ok ? 200 : 500) =>
 
 describe("Expense Spaces AdminView", () => {
   beforeEach(() => {
-    vi.resetAllMocks();
+    vi.clearAllMocks();
     navigationState.searchParams = new URLSearchParams();
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("starts a phone workspace on Overview and keeps explicit ledger links working", async () => {
+    const media = window.matchMedia("(width < 48rem)");
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ ...media, matches: true })),
+    );
+    const fetcher = vi.fn((url: string) =>
+      url.endsWith("/" + spaceId)
+        ? response({ data: { ...space, entry_count: 3 } })
+        : url.includes("/entries")
+          ? response({
+              data: {
+                entries: [],
+                total: 0,
+                totalPages: 0,
+                facets: { paid_to: [] },
+              },
+            })
+          : response({ data: [space] }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    navigationState.searchParams = new URLSearchParams({ space: spaceId });
+    const { rerender } = render(<AdminView />);
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((item) => item.textContent)).toEqual([
+      "Overview",
+      "Ledger",
+      "Analytics",
+      "Docs",
+      "Settings",
+    ]);
+    expect(screen.getByRole("tabpanel", { name: "Overview" })).toBeVisible();
+    expect(screen.getByText("Recent expenses")).toBeVisible();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(
+      fetcher.mock.calls.some(([url]) => url.includes("page_size=3&")),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "View all" }));
+    expect(routerMocks.push).toHaveBeenCalledWith(
+      `/admin/expense-spaces?space=${spaceId}&tab=expenses`,
+    );
+    navigationState.searchParams = new URLSearchParams({
+      space: spaceId,
+      tab: "expenses",
+    });
+    rerender(<AdminView />);
+    expect(await screen.findByRole("searchbox")).toBeVisible();
+    expect(screen.getByRole("tabpanel", { name: "Ledger" })).toBeVisible();
+    expect(screen.queryByText("Total spent")).toBeNull();
+    navigationState.searchParams = new URLSearchParams({ space: spaceId });
+    rerender(<AdminView />);
+    expect(
+      screen.getByRole("tab", { name: "Overview", selected: true }),
+    ).toBeVisible();
+    await screen.findByText("No expenses in this view");
   });
 
   it("shows a rich skeleton until the space list resolves", () => {

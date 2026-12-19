@@ -10,7 +10,7 @@ import {
   Share2,
   Layers,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import type {
@@ -26,9 +26,11 @@ import ExpenseSpaceSettings from "./ExpenseSpaceSettings";
 import ExpenseSpaceDocuments from "./ExpenseSpaceDocuments";
 import { ShareDialog } from "./ExpenseSpaceShareManager";
 import ExpenseSpaceTabLoadingSkeleton from "./ExpenseSpaceTabLoadingSkeleton";
+import MobileSpaceTabs from "./MobileSpaceTabs";
 import SpaceSummary from "./SpaceSummary";
 
 interface Props {
+  phone: boolean;
   space: ExpenseSpaceDetail;
   summary?: ExpenseSpaceSummary;
   spaces: ExpenseSpaceSummary[];
@@ -49,6 +51,7 @@ const TABS = [
 ];
 
 export default function ExpenseSpaceWorkspace({
+  phone,
   space,
   summary,
   spaces,
@@ -64,6 +67,13 @@ export default function ExpenseSpaceWorkspace({
     from: ExpenseSpaceTab;
     to: ExpenseSpaceTab;
   } | null>(null);
+  // A completed navigation must not become pending again on browser Back.
+  if (pendingTransition && pendingTransition.from !== tab)
+    setPendingTransition(null);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (phone) root.current?.closest("main")?.scrollTo?.(0, 0);
+  }, [phone, tab]);
   const pendingTab =
     pendingTransition?.from === tab ? pendingTransition.to : null;
   const tabPendingForSkeleton =
@@ -75,13 +85,22 @@ export default function ExpenseSpaceWorkspace({
   const isTabPending = tabPendingForSkeleton !== null;
   const activeTab: ExpenseSpaceTab = pendingTab ?? tab;
 
+  function selectTab(next: ExpenseSpaceTab) {
+    if (next === activeTab) return;
+    setPendingTransition({ from: tab, to: next });
+    onTabChange(next);
+  }
+  const showSummary = !phone || tab === "overview";
   const totalSpend = summary?.summary.total_spend ?? 0;
   const thisMonthSpend = summary?.summary.this_month_spend ?? 0;
   const [sharing, setSharing] = useState(false);
 
   return (
-    <div className="@container/workspace space-y-5">
-      <div className="flex items-center justify-between gap-2">
+    <div
+      ref={root}
+      className="@container/workspace max-md:pb-[calc(4.5rem+env(safe-area-inset-bottom))]"
+    >
+      <div className="mb-4 flex items-center justify-between gap-2 md:mb-5">
         <Button
           type="button"
           variant="ghost"
@@ -99,7 +118,9 @@ export default function ExpenseSpaceWorkspace({
           className="h-11 px-3 text-sm normal-case tracking-normal text-accent"
         >
           <Share2 size={16} className="mr-2" />
-          Share this space
+          <span>
+            Share<span className="max-[360px]:sr-only"> this space</span>
+          </span>
         </Button>
       </div>
       {sharing && (
@@ -109,104 +130,126 @@ export default function ExpenseSpaceWorkspace({
           onClose={() => setSharing(false)}
         />
       )}
-      <header className="grid items-center gap-4 @2xl/workspace:grid-cols-[0.9fr_1.1fr] @4xl/workspace:gap-8">
-        <div className="min-w-0 [overflow-wrap:anywhere]">
-          <h1 className="text-3xl font-bold tracking-tight text-zinc-50 @4xl/workspace:text-4xl">
+      {phone && (
+        <MobileSpaceTabs admin active={activeTab} onChange={selectTab} />
+      )}
+      <div
+        id="space-tab-panel"
+        role={phone ? "tabpanel" : undefined}
+        aria-labelledby={phone ? `space-tab-${activeTab}` : undefined}
+        className="space-y-4 md:space-y-5"
+      >
+        {showSummary ? (
+          <header className="grid items-center gap-4 @2xl/workspace:grid-cols-[0.9fr_1.1fr] @4xl/workspace:gap-8">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <h1 className="text-3xl font-bold tracking-tight text-zinc-50 @4xl/workspace:text-4xl">
+                {space.payload.name}
+              </h1>
+              {space.payload.description && (
+                <p className="mt-2 text-sm leading-6 text-zinc-400">
+                  {space.payload.description}
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-300">
+                <Layers size={15} className="text-accent" />
+                {space.payload.categories.length} categories
+                <span aria-hidden="true">·</span>
+                {space.payload.currency}
+                {space.payload.status === "archived" && (
+                  <span className="rounded-full bg-warning/10 px-2 py-1 text-warning">
+                    Archived
+                  </span>
+                )}
+              </div>
+            </div>
+            <SpaceSummary
+              space={space.payload}
+              total={totalSpend}
+              month={thisMonthSpend}
+              count={space.entry_count}
+            />
+          </header>
+        ) : (
+          <h1 className="truncate text-xl font-bold tracking-tight text-zinc-100">
             {space.payload.name}
           </h1>
-          {space.payload.description && (
-            <p className="mt-2 text-sm leading-6 text-zinc-400">
-              {space.payload.description}
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-300">
-            <Layers size={15} className="text-accent" />
-            {space.payload.categories.length} categories
-            <span aria-hidden="true">·</span>
-            {space.payload.currency}
-            {space.payload.status === "archived" && (
-              <span className="rounded-full bg-warning/10 px-2 py-1 text-warning">
-                Archived
-              </span>
-            )}
-          </div>
-        </div>
-        <SpaceSummary
-          space={space.payload}
-          total={totalSpend}
-          month={thisMonthSpend}
-          count={space.entry_count}
-        />
-      </header>
-      {space.payload.status === "archived" && (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-muted/15 p-4 text-sm leading-6 text-warning"
-        >
-          <Archive aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-          This archived space is read-only. Restore it in Settings before
-          adding, editing, or deleting expenses.
-        </div>
-      )}
-
-      <div className="min-w-0">
-        <div
-          role="tablist"
-          aria-label="Expense space sections"
-          className="grid grid-cols-4 border-b border-zinc-800 @xl/workspace:flex @xl/workspace:gap-4"
-        >
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === item.id}
-              onClick={() => {
-                if (item.id === activeTab) return;
-                setPendingTransition({ from: tab, to: item.id });
-                onTabChange(item.id);
-              }}
-              className={cn(
-                "flex min-h-12 flex-col items-center justify-center gap-1.5 border-b-2 pb-2 text-xs font-semibold transition focus-visible:outline-accent @xl/workspace:flex-row @xl/workspace:gap-2 @xl/workspace:px-3 @xl/workspace:pb-0 @xl/workspace:text-sm",
-                activeTab === item.id
-                  ? "border-accent text-accent"
-                  : "border-transparent text-zinc-400 hover:text-zinc-100",
-              )}
-            >
-              <item.icon aria-hidden="true" className="h-4 w-4" /> {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div role="tabpanel">
-        {isTabPending ? (
-          <div aria-busy="true">
-            {tabPendingForSkeleton && (
-              <ExpenseSpaceTabLoadingSkeleton tab={tabPendingForSkeleton} />
-            )}
-          </div>
-        ) : tab === "expenses" ? (
-          <ExpenseEntryList
-            space={space}
-            onSpaceUpdated={onSpaceUpdated}
-            onLedgerChanged={onReload}
-          />
-        ) : tab === "analytics" ? (
-          <ExpenseSpaceAnalytics scope="space" space={space} spaces={spaces} />
-        ) : tab === "docs" ? (
-          <ExpenseSpaceDocuments space={space} />
-        ) : (
-          <ExpenseSpaceSettings
-            space={space}
-            entryCount={space.entry_count}
-            usedCategoryIds={space.used_category_ids ?? []}
-            usedSubcategoryIds={space.used_subcategory_ids ?? []}
-            onUpdate={onUpdate}
-            onDelete={onDelete}
-            onReload={onReload}
-          />
         )}
+        {space.payload.status === "archived" && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-muted/15 p-4 text-sm leading-6 text-warning"
+          >
+            <Archive aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+            This archived space is read-only. Restore it in Settings before
+            adding, editing, or deleting expenses.
+          </div>
+        )}
+
+        {!phone && (
+          <div className="min-w-0">
+            <div
+              role="tablist"
+              aria-label="Expense space sections"
+              className="grid grid-cols-4 border-b border-zinc-800 @xl/workspace:flex @xl/workspace:gap-4"
+            >
+              {TABS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === item.id}
+                  onClick={() => selectTab(item.id)}
+                  className={cn(
+                    "flex min-h-12 flex-col items-center justify-center gap-1.5 border-b-2 pb-2 text-xs font-semibold transition focus-visible:outline-accent @xl/workspace:flex-row @xl/workspace:gap-2 @xl/workspace:px-3 @xl/workspace:pb-0 @xl/workspace:text-sm",
+                    activeTab === item.id
+                      ? "border-accent text-accent"
+                      : "border-transparent text-zinc-400 hover:text-zinc-100",
+                  )}
+                >
+                  <item.icon aria-hidden="true" className="h-4 w-4" />{" "}
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div role={phone ? undefined : "tabpanel"}>
+          {isTabPending ? (
+            <div aria-busy="true">
+              {tabPendingForSkeleton && (
+                <ExpenseSpaceTabLoadingSkeleton tab={tabPendingForSkeleton} />
+              )}
+            </div>
+          ) : tab === "expenses" || tab === "overview" ? (
+            <ExpenseEntryList
+              onViewLedger={
+                tab === "overview" ? () => selectTab("expenses") : undefined
+              }
+              space={space}
+              onSpaceUpdated={onSpaceUpdated}
+              onLedgerChanged={onReload}
+            />
+          ) : tab === "analytics" ? (
+            <ExpenseSpaceAnalytics
+              scope="space"
+              space={space}
+              spaces={spaces}
+            />
+          ) : tab === "docs" ? (
+            <ExpenseSpaceDocuments space={space} />
+          ) : (
+            <ExpenseSpaceSettings
+              space={space}
+              entryCount={space.entry_count}
+              usedCategoryIds={space.used_category_ids ?? []}
+              usedSubcategoryIds={space.used_subcategory_ids ?? []}
+              onUpdate={onUpdate}
+              onDelete={onDelete}
+              onReload={onReload}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

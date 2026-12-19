@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { expenseSpacesApi } from "../api";
 import type {
   ExpenseEntryFilters,
@@ -26,17 +26,21 @@ export function useExpenseEntries(
   const [error, setError] = useState<string | null>(null);
   const filterKey = useMemo(() => JSON.stringify(filters), [filters]);
 
+  const request = useRef(0);
   const reload = useCallback(async () => {
+    const id = ++request.current;
     setLoading(true);
     setError(null);
     try {
-      setData(await expenseSpacesApi.listEntries(spaceId, filters));
+      const result = await expenseSpacesApi.listEntries(spaceId, filters);
+      if (id === request.current) setData(result);
     } catch (cause) {
+      if (id !== request.current) return;
       setError(
         cause instanceof Error ? cause.message : "Unable to load expenses",
       );
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }, [spaceId, filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
 

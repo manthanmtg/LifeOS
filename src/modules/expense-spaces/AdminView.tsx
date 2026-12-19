@@ -12,12 +12,14 @@ import type {
   ExpenseSpaceTab,
   ExpenseSpaceUpdateInput,
 } from "./types";
+import { usePhoneLayout } from "./components/MobileSpaceTabs";
 import ExpenseSpaceForm from "./components/ExpenseSpaceForm";
 import ExpenseSpacesOverview from "./components/ExpenseSpacesOverview";
 import ExpenseSpaceWorkspace from "./components/ExpenseSpaceWorkspace";
 import ExpenseSpaceAnalytics from "./components/ExpenseSpaceAnalytics";
 
 const VALID_TABS = new Set<ExpenseSpaceTab>([
+  "overview",
   "expenses",
   "docs",
   "analytics",
@@ -30,8 +32,14 @@ export default function AdminView() {
   const selectedId = searchParams.get("space");
   const view = searchParams.get("view");
   const requestedTab = searchParams.get("tab") as ExpenseSpaceTab | null;
+  const phone = usePhoneLayout();
+  const defaultTab = phone ? "overview" : "expenses";
   const tab =
-    requestedTab && VALID_TABS.has(requestedTab) ? requestedTab : "expenses";
+    requestedTab &&
+    VALID_TABS.has(requestedTab) &&
+    (phone || requestedTab !== "overview")
+      ? requestedTab
+      : defaultTab;
   const requestedStatus = searchParams.get("status");
   const [status, setStatus] = useState<"active" | "archived" | "all">(
     requestedStatus === "archived" || requestedStatus === "all"
@@ -77,7 +85,7 @@ export default function AdminView() {
 
   const navigateToSpace = (
     spaceId: string,
-    nextTab: ExpenseSpaceTab = "expenses",
+    nextTab: ExpenseSpaceTab = defaultTab,
   ) => {
     router.push(`/admin/expense-spaces?space=${spaceId}&tab=${nextTab}`);
   };
@@ -113,6 +121,8 @@ export default function AdminView() {
 
       {selected ? (
         <ExpenseSpaceWorkspace
+          key={selected._id}
+          phone={phone}
           space={selected}
           summary={selectedSummary}
           spaces={spaces}

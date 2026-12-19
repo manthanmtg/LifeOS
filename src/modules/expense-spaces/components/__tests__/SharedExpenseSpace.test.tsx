@@ -50,8 +50,72 @@ const result = {
   documentTotal: 1,
   docsPage: 1,
 };
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", window.location.pathname);
+});
 describe("shared expense space", () => {
+  it("navigates the shared phone tabs, drills down and retains ledger filters", async () => {
+    const media = window.matchMedia("(width < 48rem)");
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ ...media, matches: true })),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => result }),
+    );
+    render(<SharedExpenseSpace token="abcdef" />);
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((item) => item.textContent)).toEqual([
+      "Overview",
+      "Ledger",
+      "Analytics",
+      "Docs",
+    ]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("article")).toBeNull();
+    expect(screen.queryByRole("link", { name: /invoice.pdf/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Spending breakdown" }));
+    expect(tabs[2]).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Average expense")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Food" }));
+    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+    expect(window.location.hash).toBe("#ledger");
+    expect(screen.getByText(/Reimbursed in full/)).toBeVisible();
+    fireEvent.keyDown(tabs[1], { key: "End" });
+    expect(tabs[3]).toHaveFocus();
+    expect(screen.getByRole("link", { name: /invoice.pdf/ })).toBeVisible();
+    expect(screen.queryByRole("article")).toBeNull();
+    fireEvent.click(tabs[1]);
+    expect(screen.getByLabelText("Category")).toHaveValue("food");
+    expect(
+      screen.queryByRole("button", { name: /add expense|delete|edit/i }),
+    ).toBeNull();
+    await waitFor(() => expect(screen.getByRole("article")).toBeVisible());
+  });
+
+  it("opens the requested shared phone section and handles history navigation", async () => {
+    const media = window.matchMedia("(width < 48rem)");
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ ...media, matches: true })),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => result }),
+    );
+    window.history.replaceState(null, "", "#documents");
+    render(<SharedExpenseSpace token="abcdef" />);
+    expect(await screen.findByRole("tabpanel", { name: "Docs" })).toBeVisible();
+    window.history.replaceState(null, "", "#overview");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    expect(screen.getByRole("tabpanel", { name: "Overview" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "View ledger" }));
+    expect(screen.getByRole("tabpanel", { name: "Ledger" })).toBeVisible();
+  });
+
   it("renders a read-only ledger and requests the selected category and search", async () => {
     const fetcher = vi
       .fn()
