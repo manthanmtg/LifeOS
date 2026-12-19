@@ -38,13 +38,13 @@ const NotificationEventSchema = z
   .max(80)
   .regex(/^[a-z0-9_-]+$/, "Event must be lowercase slug text");
 
-export const NotificationMessageSchema = z.object({
+const NotificationMessageSchema = z.object({
   title: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(3000),
   url: UrlSchema.optional(),
 });
 
-export const NotificationRuleSchema = z
+const NotificationRuleSchema = z
   .object({
     event: NotificationEventSchema,
     offsets_days: z
