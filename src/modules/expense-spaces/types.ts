@@ -18,6 +18,7 @@ export interface ExpenseSpaceSubcategory {
 }
 
 export interface SharedExpenseBreakdownCategory {
+  categoryId?: string;
   category: string;
   currency: string;
   amount: number;

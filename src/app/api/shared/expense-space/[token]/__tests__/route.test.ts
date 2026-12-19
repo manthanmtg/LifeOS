@@ -84,6 +84,7 @@ it("reads fresh, space-scoped entries and exposes only public fields", async () 
     },
   };
   let amount = 20;
+  const sort = vi.fn();
   const find = vi.fn(
     (query: { module_type: string; "payload.space_key": string }) => {
       expect(query["payload.space_key"]).toBe("space-a");
@@ -92,7 +93,10 @@ it("reads fresh, space-scoped entries and exposes only public fields", async () 
           ? [{ ...entry, payload: { ...entry.payload, amount } }]
           : [];
       const cursor = {
-        sort: () => cursor,
+        sort: (order: unknown) => {
+          sort(order);
+          return cursor;
+        },
         skip: () => cursor,
         limit: () => cursor,
         toArray: async () => rows,
@@ -134,7 +138,7 @@ it("reads fresh, space-scoped entries and exposes only public fields", async () 
   const params = { params: Promise.resolve({ token }) };
   const first = await GET(
     new Request(
-      "http://localhost/api/shared/expense-space/token?page=2&category=food&search=Dinner",
+      "http://localhost/api/shared/expense-space/token?page=2&category=food&search=Dinner&date_from=2026-01-01&date_to=2026-01-31&payment_method=Cash&sort=amount-desc&notes=1",
     ),
     params,
   );
@@ -148,6 +152,7 @@ it("reads fresh, space-scoped entries and exposes only public fields", async () 
   expect(body.summary).toEqual({ total: 60, month: 0, count: 3 });
   expect(body.breakdown).toEqual([
     {
+      categoryId: "food",
       category: "Food",
       currency: "USD",
       amount: 60,
@@ -158,6 +163,23 @@ it("reads fresh, space-scoped entries and exposes only public fields", async () 
       ],
     },
   ]);
+  expect(find).toHaveBeenCalledWith(
+    expect.objectContaining({
+      "payload.space_key": "space-a",
+      "payload.category_id": "food",
+      "payload.notes": { $regex: "\\S" },
+      "payload.date": { $gte: "2026-01-01", $lte: "2026-01-31" },
+      "payload.payment_method": "Cash",
+      $or: expect.arrayContaining([
+        { "payload.notes": { $regex: "Dinner", $options: "i" } },
+      ]),
+    }),
+    expect.objectContaining({
+      projection: expect.objectContaining({ "payload.notes": 1 }),
+    }),
+  );
+  expect(sort).toHaveBeenCalledWith({ "payload.amount": -1, _id: -1 });
+  expect(body.entries[0].notes).toBe("shared note");
   expect(body.entries[0].amount).toBe(20);
   expect(body.entries[0].receipts).toEqual([
     { filename: "receipt.pdf", index: 0 },
@@ -168,6 +190,18 @@ it("reads fresh, space-scoped entries and exposes only public fields", async () 
   expect(shares.findOne).toHaveBeenCalledWith(
     expect.objectContaining({ paused: false }),
   );
+  for (const invalid of [
+    "sort=constructor",
+    "date_from=2026-02-31",
+    "payment_method=unsupported",
+  ]) {
+    const response = await GET(
+      new Request("http://localhost/api/shared/expense-space/token?" + invalid),
+      params,
+    );
+    expect(response.status).toBe(400);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  }
   amount = 42;
   const second = await GET(
     new Request("http://localhost/api/shared/expense-space/token"),

@@ -11,20 +11,26 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { ExpenseSpaceAnalyticsResponse } from "../types";
+import { formatExpenseMoney } from "../format";
+import type {
+  ExpenseSpaceAnalyticsResponse,
+  ExpenseSpaceNumberFormat,
+} from "../types";
 
 export default function ExpenseSpaceCharts({
   analytics,
+  format,
 }: {
+  format: ExpenseSpaceNumberFormat;
   analytics: ExpenseSpaceAnalyticsResponse;
 }) {
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <figure className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+      <figure className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
         <figcaption className="mb-4">
           <p className="font-semibold text-zinc-50">Category allocation</p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Bars compare spend; exact values are listed below the charts.
+          <p className="mt-1 text-xs text-zinc-400">
+            Top categories by amount spent.
           </p>
         </figcaption>
         <div className="mb-3 flex items-center gap-2 text-xs text-zinc-400">
@@ -48,10 +54,18 @@ export default function ExpenseSpaceCharts({
               <YAxis
                 type="category"
                 dataKey="name"
-                width={100}
-                tick={{ fill: "var(--zinc-500)", fontSize: 11 }}
+                width={90}
+                tickFormatter={(label: string) =>
+                  label.length > 13 ? label.slice(0, 12) + "…" : label
+                }
+                tick={{ fill: "var(--zinc-400)", fontSize: 11 }}
               />
               <Tooltip
+                formatter={(value) => [
+                  formatExpenseMoney(Number(value), analytics.currency, format),
+                  "Spent",
+                ]}
+                cursor={{ fill: "var(--zinc-800)", stroke: "var(--zinc-700)" }}
                 contentStyle={{
                   background: "var(--zinc-950)",
                   border: "1px solid var(--zinc-800)",
@@ -68,10 +82,10 @@ export default function ExpenseSpaceCharts({
         </div>
       </figure>
 
-      <figure className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+      <figure className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
         <figcaption className="mb-4">
           <p className="font-semibold text-zinc-50">Monthly trend</p>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-zinc-400">
             Calendar-month spend within the selected range.
           </p>
         </figcaption>
@@ -90,10 +104,15 @@ export default function ExpenseSpaceCharts({
               <CartesianGrid stroke="var(--zinc-800)" strokeDasharray="3 3" />
               <XAxis
                 dataKey="month"
-                tick={{ fill: "var(--zinc-500)", fontSize: 11 }}
+                tick={{ fill: "var(--zinc-400)", fontSize: 11 }}
               />
-              <YAxis tick={{ fill: "var(--zinc-500)", fontSize: 11 }} />
+              <YAxis tick={{ fill: "var(--zinc-400)", fontSize: 11 }} />
               <Tooltip
+                formatter={(value) => [
+                  formatExpenseMoney(Number(value), analytics.currency, format),
+                  "Spent",
+                ]}
+                cursor={{ fill: "var(--zinc-800)", stroke: "var(--zinc-700)" }}
                 contentStyle={{
                   background: "var(--zinc-950)",
                   border: "1px solid var(--zinc-800)",
@@ -104,7 +123,8 @@ export default function ExpenseSpaceCharts({
                 type="monotone"
                 dataKey="amount"
                 stroke="var(--success)"
-                fill="var(--success-muted)"
+                fillOpacity={0.18}
+                fill="var(--success)"
                 strokeWidth={2}
               />
             </AreaChart>

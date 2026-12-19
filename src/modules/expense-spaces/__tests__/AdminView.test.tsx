@@ -195,6 +195,7 @@ describe("Expense Spaces AdminView", () => {
                       currency: "INR",
                       date: "2025-09-25",
                       description: "Halsina Mara",
+                      notes: "Delivery included",
                       paid_to: "Mill",
                       category_id: categoryId,
                       payment_method: "Cash",
@@ -218,6 +219,7 @@ describe("Expense Spaces AdminView", () => {
     );
     render(<AdminView />);
 
+    expect(await screen.findByText("Delivery included")).toBeVisible();
     fireEvent.click(
       await screen.findByRole("button", { name: /duplicate halsina mara/i }),
     );

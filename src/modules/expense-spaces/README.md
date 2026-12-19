@@ -146,8 +146,7 @@ curl -o report.pdf http://localhost:3091/api/expense-spaces/<spaceId>/report
 The overview supports active, archived, and all-space filters. Selecting a
 space opens URL-backed `expenses`, `docs`, `analytics`, and `settings` tabs:
 
-- **Expenses**: Responsive ledger (table on wide screens, cards on narrow
-  screens), multi-receipt upload and inline preview, and inline category
+- **Expenses**: Responsive ledger with visible, searchable notes, multi-receipt upload and inline preview, and inline category
   creation during entry capture (the parent taxonomy save completes before the
   entry is submitted, and a failed entry save retains the draft).
 - **Docs**: Searchable, paginated document vault with upload, inline preview,
@@ -205,8 +204,9 @@ Public read-only routes:
 
 - Page: `/shared/expense-space/[token]` (`SharedExpenseSpace.tsx`)
 - Summary & paginated ledger/documents: `GET /api/shared/expense-space/[token]`
-  (exposes current budget, paginated entries and documents, and category/subcategory
-  spending breakdowns)
+  includes the current budget, expense notes, documents and spending breakdown.
+  The ledger supports `search`, `category`, `notes=1`, `date_from`, `date_to`,
+  `payment_method` and `sort`. Filters leave whole-space totals unchanged.
 - Attachment/document download:
   `GET /api/shared/expense-space/[token]/attachment/[kind]/[id]` (`kind` is
   `document` or `receipt`, with optional `index` for multi-receipt entries)

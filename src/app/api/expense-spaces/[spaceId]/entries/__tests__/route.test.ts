@@ -139,7 +139,9 @@ describe("/api/expense-spaces/[spaceId]/entries", () => {
         "payload.space_key": spaceKey,
         "payload.date": { $gte: "2026-08-01" },
         "payload.category_id": categoryId,
-        $or: expect.any(Array),
+        $or: expect.arrayContaining([
+          { "payload.notes": { $regex: "ACME \\(North\\)", $options: "i" } },
+        ]),
       }),
       expect.objectContaining({ projection: expect.any(Object) }),
     );

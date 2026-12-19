@@ -91,7 +91,7 @@ export default function AdminView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl animate-fade-in-up pb-12">
+    <div className="mx-auto w-full max-w-7xl pb-12">
       {(error || selectedError) && (
         <div
           role="alert"

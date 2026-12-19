@@ -12,13 +12,16 @@ import type {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const ENTRY_SORTS = new Set<ExpenseEntryFilters["sort"]>([
-  "date-desc",
-  "date-asc",
-  "amount-desc",
-  "amount-asc",
-  "paid-to-asc",
-]);
+export const ENTRY_SORTS: Record<
+  ExpenseEntryFilters["sort"],
+  import("mongodb").Sort
+> = {
+  "date-desc": { "payload.date": -1, _id: -1 },
+  "date-asc": { "payload.date": 1, _id: 1 },
+  "amount-desc": { "payload.amount": -1, _id: -1 },
+  "amount-asc": { "payload.amount": 1, _id: 1 },
+  "paid-to-asc": { "payload.paid_to": 1, _id: 1 },
+};
 
 export class ExpenseSpaceQueryError extends Error {}
 
@@ -193,7 +196,7 @@ export function parseExpenseEntryFilters(
   }
 
   const sortValue = params.get("sort") ?? "date-desc";
-  if (!ENTRY_SORTS.has(sortValue as ExpenseEntryFilters["sort"])) {
+  if (!Object.hasOwn(ENTRY_SORTS, sortValue)) {
     throw new ExpenseSpaceQueryError("sort is not supported");
   }
 

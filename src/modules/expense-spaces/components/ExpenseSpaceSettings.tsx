@@ -159,7 +159,7 @@ export default function ExpenseSpaceSettings({
     "mt-2 h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-base text-zinc-50 outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 [&_button]:normal-case [&_button]:tracking-normal">
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
         <div className="mb-5">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">
@@ -192,7 +192,7 @@ export default function ExpenseSpaceSettings({
               ))}
             </select>
             {entryCount > 0 && (
-              <span className="mt-1 block text-xs leading-5 text-zinc-500">
+              <span className="mt-1 block text-xs leading-5 text-zinc-400">
                 Currency is locked after the first expense to protect historical
                 amounts.
               </span>
@@ -254,7 +254,7 @@ export default function ExpenseSpaceSettings({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">
-              Taxonomy
+              Organization
             </p>
             <h3 className="mt-2 text-xl font-semibold text-zinc-50">
               Categories & subcategories
@@ -323,7 +323,7 @@ export default function ExpenseSpaceSettings({
                       <ChevronRight aria-hidden="true" className="h-4 w-4" />
                     )}
                   </Button>
-                  <label className="min-w-0 flex-1 text-xs font-medium uppercase tracking-wider text-zinc-500">
+                  <label className="min-w-0 flex-1 text-xs font-medium uppercase tracking-wider text-zinc-400">
                     Category name {category.name}
                     <input
                       aria-label={`Category name ${category.name}`}
@@ -383,7 +383,7 @@ export default function ExpenseSpaceSettings({
                             key={subcategory.id}
                             className="flex flex-col gap-2 sm:flex-row sm:items-center"
                           >
-                            <label className="min-w-0 flex-1 text-xs text-zinc-500">
+                            <label className="min-w-0 flex-1 text-xs text-zinc-400">
                               Subcategory name {subcategory.name}
                               <input
                                 aria-label={`Subcategory name ${subcategory.name}`}
@@ -506,12 +506,12 @@ export default function ExpenseSpaceSettings({
         </p>
       )}
 
-      <div className="flex justify-end">
+      <div className="sticky bottom-0 z-10 flex justify-end bg-zinc-950/90 py-3 backdrop-blur-md">
         <Button
           type="button"
           disabled={saving}
           onClick={() => void save()}
-          className="h-11"
+          className="h-11 w-full bg-accent hover:bg-accent-hover sm:w-auto"
         >
           {saving ? "Saving settings…" : "Save settings"}
         </Button>

@@ -133,10 +133,12 @@ export default function ExpenseSpaceDocuments({
   };
   return (
     <section className="space-y-5">
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
-        <h2 className="text-xl font-black text-zinc-50">Space documents</h2>
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight text-zinc-50">
+          Space documents
+        </h2>
         <p className="mt-1 text-sm text-zinc-400">
-          Store files for {space.payload.name}. Files are private to this space.
+          Anyone with an active share link can view these files.
         </p>
         {space.payload.status !== "active" && (
           <p className="mt-5 rounded-xl border border-warning/30 bg-warning-muted/15 p-3 text-sm text-warning">
@@ -146,11 +148,11 @@ export default function ExpenseSpaceDocuments({
         )}
       </div>
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 sm:p-6">
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <label className="relative block min-w-0 flex-1">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-zinc-500"
+              className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-zinc-400"
             />
             <input
               value={search}
@@ -158,8 +160,9 @@ export default function ExpenseSpaceDocuments({
                 setSearch(event.target.value);
                 setPage(1);
               }}
+              aria-label="Search documents"
               placeholder="Search documents"
-              className="h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950/50 pl-10 pr-3 text-sm text-zinc-50 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-accent"
+              className="h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950/50 pl-10 pr-3 text-sm text-zinc-50 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-accent"
               disabled={Boolean(editingId)}
             />
           </label>
@@ -168,7 +171,7 @@ export default function ExpenseSpaceDocuments({
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={uploading || Boolean(editingId)}
-              className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-zinc-50 disabled:opacity-50"
+              className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-zinc-950 disabled:opacity-50"
             >
               <Upload aria-hidden="true" className="h-4 w-4" /> Upload
             </button>
@@ -192,12 +195,12 @@ export default function ExpenseSpaceDocuments({
           <div className="py-12 text-center">
             <FileText
               aria-hidden="true"
-              className="mx-auto h-9 w-9 text-zinc-600"
+              className="mx-auto h-11 w-11 text-zinc-400"
             />
             <p className="mt-3 font-semibold text-zinc-300">
               {search ? "No documents match your search" : "No documents yet"}
             </p>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               {search
                 ? "Try a different filename or clear your search."
                 : "Upload a PDF, image, spreadsheet, or any other file."}
@@ -215,7 +218,10 @@ export default function ExpenseSpaceDocuments({
         ) : (
           <ul className="mt-4 divide-y divide-zinc-800">
             {documents.map((document) => (
-              <li key={document._id} className="flex items-center gap-3 py-3">
+              <li
+                key={document._id}
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+              >
                 <FileText
                   aria-hidden="true"
                   className="h-5 w-5 shrink-0 text-accent"
@@ -239,7 +245,7 @@ export default function ExpenseSpaceDocuments({
                         aria-label={`Rename ${document.payload.filename}`}
                         className="h-9 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm font-semibold text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent"
                       />
-                      <span className="text-sm text-zinc-500">
+                      <span className="text-sm text-zinc-400">
                         {
                           splitDocumentFilename(document.payload.filename)
                             .extension
@@ -249,7 +255,7 @@ export default function ExpenseSpaceDocuments({
                         type="button"
                         disabled={saving}
                         onClick={() => void saveRename(document)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-success hover:bg-success-muted/20"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg text-success hover:bg-success-muted/20"
                         aria-label={`Save name for ${document.payload.filename}`}
                       >
                         <Check className="h-4 w-4" />
@@ -258,7 +264,7 @@ export default function ExpenseSpaceDocuments({
                         type="button"
                         disabled={saving}
                         onClick={cancelRename}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-danger hover:bg-danger-muted/20"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg text-danger hover:bg-danger-muted/20"
                         aria-label="Discard document name"
                       >
                         <X className="h-4 w-4" />
@@ -267,7 +273,9 @@ export default function ExpenseSpaceDocuments({
                   ) : (
                     <button
                       type="button"
-                      disabled={Boolean(editingId)}
+                      disabled={
+                        Boolean(editingId) || space.payload.status !== "active"
+                      }
                       onClick={() => beginRename(document)}
                       title={document.payload.filename}
                       className="flex max-w-full items-center gap-1 truncate text-left text-sm font-semibold text-zinc-100 hover:text-accent disabled:opacity-50"
@@ -287,12 +295,12 @@ export default function ExpenseSpaceDocuments({
                       {renameError}
                     </p>
                   )}
-                  <p className="mt-0.5 text-xs text-zinc-500">
+                  <p className="mt-0.5 text-xs text-zinc-400">
                     {formatBytes(document.payload.size)} ·{" "}
                     {new Date(document.created_at).toLocaleDateString()}
                   </p>
                 </div>
-                <div className="flex gap-1">
+                <div className="col-span-2 flex justify-end gap-1 sm:col-auto">
                   <button
                     type="button"
                     onClick={() => void previewDocument(document)}
@@ -346,8 +354,9 @@ export default function ExpenseSpaceDocuments({
           </div>
         )}
         {!loading && total > 0 && (
-          <p className="mt-4 text-xs text-zinc-500">
-            {total} {search ? "results" : "documents"}
+          <p className="mt-4 text-xs text-zinc-400">
+            {total} {search ? "result" : "document"}
+            {total === 1 ? "" : "s"}
           </p>
         )}
         {space.payload.status === "active" && (

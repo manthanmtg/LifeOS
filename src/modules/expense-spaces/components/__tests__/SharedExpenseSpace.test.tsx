@@ -20,6 +20,7 @@ const result = {
   breakdown: [
     {
       category: "Food",
+      categoryId: "food",
       currency: "USD",
       amount: 60,
       count: 3,
@@ -33,6 +34,7 @@ const result = {
     {
       id: "entry",
       description: "Lunch",
+      notes: "Lunch with team\nReimbursed in full",
       paid_to: "Cafe",
       amount: 20,
       currency: "USD",
@@ -79,6 +81,76 @@ describe("shared expense space", () => {
       expect(fetcher.mock.calls.at(-1)?.[0]).toContain("category=food"),
     );
     expect(fetcher.mock.calls.at(-1)?.[0]).toContain("search=Lunch");
+  });
+  it("keeps multiline notes visible and resets filters and sorting", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => result });
+    vi.stubGlobal("fetch", fetcher);
+    render(<SharedExpenseSpace token="abcdef" />);
+    const item = await screen.findByRole("article");
+    expect(within(item).getByText("Notes")).toBeVisible();
+    expect(within(item).getByText(/Reimbursed in full/).textContent).toBe(
+      result.entries[0].notes,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByLabelText("Only expenses with notes"));
+    fireEvent.change(screen.getByLabelText("From date"), {
+      target: { value: "2026-01-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Sort expenses"), {
+      target: { value: "amount-desc" },
+    });
+    const params = () =>
+      new URL(fetcher.mock.calls.at(-1)?.[0], "https://example.org")
+        .searchParams;
+    await waitFor(() => expect(params().get("sort")).toBe("amount-desc"));
+    expect(params().get("notes")).toBe("1");
+    expect(params().get("date_from")).toBe("2026-01-01");
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    await waitFor(() => expect(params().get("sort")).toBe("date-desc"));
+    expect(params().has("notes")).toBe(false);
+    expect(params().has("date_from")).toBe(false);
+  });
+  it("shows monthly overspending based on this month's spend", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          ...result,
+          summary: { ...result.summary, total: 300, month: 65 },
+          space: {
+            ...result.space,
+            budget: { amount: 50, cadence: "monthly" },
+          },
+        }),
+      }),
+    );
+    render(<SharedExpenseSpace token="abcdef" />);
+    expect(await screen.findByText("Monthly budget")).toBeVisible();
+    expect(screen.getByText("Over budget").parentElement).toHaveTextContent(
+      "$15.00",
+    );
+    expect(screen.getByText("130% used")).toBeVisible();
+  });
+  it("filters the ledger from the whole-space breakdown", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => result });
+    vi.stubGlobal("fetch", fetcher);
+    render(<SharedExpenseSpace token="abcdef" />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Spending breakdown" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Food" }));
+    await waitFor(() =>
+      expect(fetcher.mock.calls.at(-1)?.[0]).toContain("category=food"),
+    );
+    expect(screen.getByLabelText("Category")).toHaveValue("food");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
   });
   it("opens and closes the whole-space spending breakdown", async () => {
     vi.stubGlobal(

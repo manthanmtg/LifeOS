@@ -18,7 +18,7 @@ import type {
   ExpenseSpaceDocument,
   ExpenseSpaceSummary,
 } from "../types";
-import { formatExpenseMoney } from "./ExpenseSpacesOverview";
+import { formatExpenseMoney } from "../format";
 
 const ExpenseSpaceCharts = dynamic(() => import("./ExpenseSpaceCharts"), {
   ssr: false,
@@ -144,12 +144,12 @@ export default function ExpenseSpaceAnalytics({
       <div className="rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/25 px-5 py-12 text-center">
         <BarChart3
           aria-hidden="true"
-          className="mx-auto h-8 w-8 text-zinc-500"
+          className="mx-auto h-8 w-8 text-zinc-400"
         />
         <h2 className="mt-4 text-xl font-semibold text-zinc-50">
           No spaces to analyze
         </h2>
-        <p className="mt-2 text-sm text-zinc-500">
+        <p className="mt-2 text-sm text-zinc-400">
           Create an expense space first.
         </p>
       </div>
@@ -159,9 +159,9 @@ export default function ExpenseSpaceAnalytics({
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5">
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {scope === "all" && (
-            <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Currency scope
               <select
                 value={currency}
@@ -177,7 +177,7 @@ export default function ExpenseSpaceAnalytics({
               </select>
             </label>
           )}
-          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
             Date range
             <select
               value={preset}
@@ -194,7 +194,7 @@ export default function ExpenseSpaceAnalytics({
             </select>
           </label>
           {scope === "all" && (
-            <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Number format
               <select
                 value={numberFormat}
@@ -211,8 +211,8 @@ export default function ExpenseSpaceAnalytics({
             </label>
           )}
           {preset === "custom" && (
-            <div className="grid grid-cols-2 gap-2 md:col-span-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 From
                 <input
                   type="date"
@@ -224,7 +224,7 @@ export default function ExpenseSpaceAnalytics({
                   className="mt-2 h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-2 text-sm text-zinc-50"
                 />
               </label>
-              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 To
                 <input
                   type="date"
@@ -301,10 +301,10 @@ export default function ExpenseSpaceAnalytics({
                   aria-hidden="true"
                   className="h-4 w-4 text-accent"
                 />
-                <p className="mt-4 break-words text-lg font-bold tabular-nums text-zinc-50 sm:text-xl">
+                <p className="mt-3 text-base tracking-tight [overflow-wrap:anywhere] font-bold tabular-nums text-zinc-50 sm:text-xl">
                   {metric.value}
                 </p>
-                <p className="mt-1 text-xs font-bold uppercase tracking-wider text-zinc-600">
+                <p className="mt-1 text-xs font-medium text-zinc-400">
                   {metric.label}
                 </p>
               </div>
@@ -316,12 +316,12 @@ export default function ExpenseSpaceAnalytics({
               <h3 className="text-lg font-semibold text-zinc-50">
                 No expenses in this range
               </h3>
-              <p className="mt-2 text-sm text-zinc-500">
+              <p className="mt-2 text-sm text-zinc-400">
                 Try All time or choose a broader custom range.
               </p>
             </div>
           ) : (
-            <ExpenseSpaceCharts analytics={analytics} />
+            <ExpenseSpaceCharts analytics={analytics} format={numberFormat} />
           )}
 
           {analytics.by_space.length > 1 && (
@@ -357,19 +357,19 @@ export default function ExpenseSpaceAnalytics({
 
           <div className="grid gap-4 xl:grid-cols-2">
             <AccessibleBreakdownTable
-              title="Category values"
+              title="By category"
               currency={analytics.currency}
               format={numberFormat}
               rows={analytics.by_category}
             />
             <AccessibleBreakdownTable
-              title="Paid-to values"
+              title="By payee"
               currency={analytics.currency}
               format={numberFormat}
               rows={analytics.by_paid_to}
             />
             <AccessibleBreakdownTable
-              title="Category / subcategory values"
+              title="By subcategory"
               currency={analytics.currency}
               format={numberFormat}
               rows={analytics.by_subcategory.map((item) => ({
@@ -379,7 +379,7 @@ export default function ExpenseSpaceAnalytics({
               }))}
             />
             <AccessibleBreakdownTable
-              title="Payment method values"
+              title="By payment method"
               currency={analytics.currency}
               format={numberFormat}
               rows={analytics.by_payment_method}
@@ -389,25 +389,28 @@ export default function ExpenseSpaceAnalytics({
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5">
             <h3 className="font-semibold text-zinc-50">Largest expenses</h3>
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-sm">
-                <thead className="text-xs uppercase tracking-wider text-zinc-600">
+              <table className="w-full text-left text-sm [overflow-wrap:anywhere]">
+                <thead className="text-xs uppercase tracking-wider text-zinc-400">
                   <tr>
-                    <th className="py-2 pr-3">Date</th>
+                    <th className="hidden py-2 pr-3 sm:table-cell">Date</th>
                     <th className="py-2 pr-3">Expense</th>
-                    <th className="py-2 pr-3">Paid to</th>
+                    <th className="hidden py-2 pr-3 sm:table-cell">Paid to</th>
                     <th className="py-2 text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800">
                   {analytics.largest_expenses.map((item) => (
                     <tr key={item.id}>
-                      <td className="py-3 pr-3 tabular-nums text-zinc-500">
+                      <td className="hidden py-3 pr-3 tabular-nums sm:table-cell text-zinc-400">
                         {item.date}
                       </td>
                       <td className="py-3 pr-3 text-zinc-200">
                         {item.description}
+                        <span className="mt-1 block text-xs text-zinc-400 sm:hidden">
+                          {item.paid_to} · {item.date}
+                        </span>
                       </td>
-                      <td className="py-3 pr-3 text-zinc-400">
+                      <td className="hidden py-3 pr-3 text-zinc-400 sm:table-cell">
                         {item.paid_to}
                       </td>
                       <td className="py-3 text-right font-semibold tabular-nums text-zinc-50">
@@ -490,12 +493,13 @@ function AccessibleBreakdownTable({
   currency: string;
   format: "western" | "indian";
 }) {
+  const max = rows.reduce((largest, row) => Math.max(largest, row.amount), 0);
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5">
+    <section className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5">
       <h3 className="font-semibold text-zinc-50">{title}</h3>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider text-zinc-600">
+          <thead className="text-xs uppercase tracking-wider text-zinc-400">
             <tr>
               <th className="py-2 pr-3">Name</th>
               <th className="py-2 pr-3 text-right">Count</th>
@@ -505,8 +509,16 @@ function AccessibleBreakdownTable({
           <tbody className="divide-y divide-zinc-800">
             {rows.map((row) => (
               <tr key={row.name}>
-                <td className="py-2.5 pr-3 text-zinc-300">{row.name}</td>
-                <td className="py-2.5 pr-3 text-right tabular-nums text-zinc-500">
+                <td className="py-3 pr-3 text-zinc-200 [overflow-wrap:anywhere]">
+                  {row.name}
+                  <div className="mt-1.5 h-1 rounded-full bg-zinc-800">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width: (row.amount / (max || 1)) * 100 + "%" }}
+                    />
+                  </div>
+                </td>
+                <td className="py-2.5 pr-3 text-right tabular-nums text-zinc-400">
                   {row.count}
                 </td>
                 <td className="py-2.5 text-right font-medium tabular-nums text-zinc-100">

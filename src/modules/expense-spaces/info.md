@@ -53,10 +53,15 @@ space name, and cannot be undone through LifeOS.
 
 Open **Share this space** inside a space, or use **Public shares** on the
 Expense Spaces home page to generate a link. Anyone with the link can see the
-live budget, ledger, receipts, and documents, including future changes. They
+live budget, ledger, expense notes, receipts, and documents, including future changes. They
 cannot edit the space, but they can forward the link or save its contents.
 New links use six-character codes, which can be guessed; use them only for
 spaces whose contents you are comfortable exposing.
+
+Visitors can search expense notes or choose **Filters** and **Only expenses with notes**.
+They can also narrow the ledger by category, date, or payment method. The budget
+and spending breakdown always cover the whole space. Select a category in
+**Spending breakdown** to see its expenses in the ledger.
 
 Use the manager to copy or open a link, pause it temporarily, resume the same
 link, or delete it permanently. Creating a link after deletion gives it a new

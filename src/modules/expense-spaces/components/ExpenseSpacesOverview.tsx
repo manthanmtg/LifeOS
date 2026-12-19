@@ -10,11 +10,11 @@ import {
   Plus,
   Search,
   WalletCards,
-  X,
+  Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import Dialog from "@/components/ui/Dialog";
-import ExpenseSpaceShareManager from "./ExpenseSpaceShareManager";
+import { Contours } from "./SpaceSummary";
+import { ShareDialog } from "./ExpenseSpaceShareManager";
 import { cn } from "@/lib/utils";
 import type { ExpenseSpaceSummary } from "../types";
 
@@ -27,26 +27,7 @@ interface Props {
   onOpenAnalytics: () => void;
 }
 
-const moneyFormatterCache = new Map<string, Intl.NumberFormat>();
-
-export function formatExpenseMoney(
-  amount: number,
-  currency: string,
-  format: "western" | "indian" = "western",
-) {
-  const cacheKey = `${format}:${currency}`;
-  let formatter = moneyFormatterCache.get(cacheKey);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(format === "indian" ? "en-IN" : "en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    });
-    moneyFormatterCache.set(cacheKey, formatter);
-  }
-  return formatter.format(amount);
-}
-
+import { formatExpenseMoney, expenseDate } from "../format";
 export default function ExpenseSpacesOverview({
   spaces,
   status,
@@ -68,72 +49,51 @@ export default function ExpenseSpacesOverview({
     });
   }, [search, spaces, status]);
 
+  const active = spaces.filter(
+    (space) => space.payload.status === "active",
+  ).length;
   return (
-    <div className="space-y-7">
-      <header className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/55 p-5 sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent/10 blur-3xl" />
-        <div className="relative flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-          <div className="min-w-0 max-w-2xl xl:flex-1">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-accent/20 bg-accent/10 text-accent">
-              <WalletCards aria-hidden="true" className="h-6 w-6" />
-            </div>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-accent">
-              Project finance
-            </p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight text-zinc-50 sm:text-4xl">
-              Expense Spaces
-            </h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base">
-              Separate renovation, pet, estate, and other life-event spending
-              without mixing budgets or currencies.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap xl:shrink-0 xl:flex-nowrap">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setSharesOpen(true)}
-              className="h-11"
-            >
-              <Link2 aria-hidden="true" className="mr-2 h-4 w-4" /> Public
-              shares
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onOpenAnalytics}
-              className="h-11"
-              disabled={spaces.length === 0}
-            >
-              <BarChart3 aria-hidden="true" className="mr-2 h-4 w-4" /> All
-              analytics
-            </Button>
-            <Button type="button" onClick={onCreate} className="h-11">
-              <Plus aria-hidden="true" className="mr-2 h-4 w-4" /> New expense
-              space
-            </Button>
-          </div>
+    <div className="@container space-y-6">
+      <header className="flex flex-col gap-5 @4xl:flex-row @4xl:items-center @4xl:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-zinc-50 @xl:text-4xl">
+            Expense Spaces
+          </h1>
+          <p className="mt-2 flex items-center gap-2 text-sm text-zinc-400">
+            <Layers className="text-accent" size={16} />
+            {active} active · {spaces.length - active} archived
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 @xl:flex @xl:flex-wrap [&_button]:h-11 [&_button]:px-3 [&_button]:text-sm [&_button]:normal-case [&_button]:tracking-normal">
+          <Button
+            variant="outline"
+            onClick={() => setSharesOpen(true)}
+            aria-haspopup="dialog"
+          >
+            <Link2 size={17} className="mr-2" />
+            Public shares
+          </Button>
+          <Button
+            variant="outline"
+            onClick={onOpenAnalytics}
+            disabled={!spaces.length}
+          >
+            <BarChart3 size={17} className="mr-2" />
+            All analytics
+          </Button>
+          <Button
+            onClick={onCreate}
+            className="col-span-2 bg-accent hover:bg-accent-hover"
+          >
+            <Plus size={18} className="mr-2" />
+            New expense space
+          </Button>
         </div>
       </header>
-
-      <Dialog
-        isOpen={sharesOpen}
-        onClose={() => setSharesOpen(false)}
-        aria-label="Public shares"
-        className="max-h-[min(90dvh,48rem)] max-w-2xl overflow-y-auto"
-      >
-        <button
-          type="button"
-          onClick={() => setSharesOpen(false)}
-          aria-label="Close public shares"
-          className="absolute right-4 top-4 z-10 rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <X aria-hidden="true" className="h-5 w-5" />
-        </button>
-        {sharesOpen && <ExpenseSpaceShareManager spaces={spaces} />}
-      </Dialog>
-
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
+      {sharesOpen && (
+        <ShareDialog spaces={spaces} onClose={() => setSharesOpen(false)} />
+      )}
+      <div className="grid gap-2 border-t border-zinc-800 pt-5 @xs:grid-cols-[minmax(0,1fr)_minmax(9rem,11rem)]">
         <label className="relative block">
           <span className="sr-only">Search expense spaces</span>
           <Search
@@ -188,8 +148,8 @@ export default function ExpenseSpacesOverview({
           )}
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visible.map((space) => {
+        <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+          {visible.map((space, index) => {
             const budget = space.payload.budget;
             const spendForBudget =
               budget?.cadence === "monthly"
@@ -204,98 +164,108 @@ export default function ExpenseSpacesOverview({
                 type="button"
                 aria-label={`Open ${space.payload.name}`}
                 onClick={() => onOpen(space._id)}
-                className="group min-h-[220px] rounded-2xl border border-zinc-800 bg-zinc-900/55 p-5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+                className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/60 text-left transition duration-200 hover:border-accent/60 focus-visible:outline-accent motion-safe:hover:-translate-y-0.5 [overflow-wrap:anywhere]"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-semibold text-zinc-50">
-                        {space.payload.name}
-                      </h2>
-                      {space.payload.status === "archived" && (
-                        <span className="inline-flex items-center rounded-full border border-warning/30 bg-warning-muted/20 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-warning">
-                          <Archive
-                            aria-hidden="true"
-                            className="mr-1 h-3 w-3"
-                          />{" "}
-                          Archived
-                        </span>
-                      )}
-                    </div>
-                    {space.payload.description && (
-                      <p className="mt-1 line-clamp-2 text-sm leading-5 text-zinc-500">
-                        {space.payload.description}
-                      </p>
+                <div
+                  className={cn(
+                    "relative flex w-full flex-1 flex-col items-start bg-linear-to-br from-current/10 to-transparent p-5",
+                    [
+                      "text-accent",
+                      "text-success",
+                      "text-warning",
+                      "text-zinc-300",
+                    ][index % 4],
+                  )}
+                >
+                  <Contours />
+                  <div className="relative flex w-full items-center justify-between gap-2">
+                    <span className="grid size-10 place-items-center rounded-xl border border-current/20 bg-zinc-950/50 text-lg font-bold">
+                      {Array.from(space.payload.name)[0]?.toUpperCase()}
+                    </span>
+                    {space.payload.status === "archived" && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-zinc-950/70 px-2 py-1 text-xs text-warning">
+                        <Archive size={14} />
+                        Archived
+                      </span>
                     )}
+                    <ArrowUpRight
+                      size={20}
+                      className="transition-transform motion-safe:group-hover:translate-x-0.5"
+                    />
                   </div>
-                  <ArrowUpRight
-                    aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-zinc-600 transition group-hover:text-accent"
-                  />
-                </div>
-
-                <div className="mt-6 grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-zinc-600">
-                      Total spend
-                    </p>
-                    <p className="mt-1 truncate text-lg font-bold tabular-nums text-zinc-50">
-                      {formatExpenseMoney(
-                        space.summary.total_spend,
-                        space.payload.currency,
-                        space.payload.number_format,
-                      )}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-zinc-600">
-                      Activity
-                    </p>
-                    <p className="mt-1 text-sm font-semibold text-zinc-200">
-                      {space.summary.entry_count}{" "}
-                      {space.summary.entry_count === 1 ? "expense" : "expenses"}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
-                      <CalendarDays
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5"
-                      />
-                      {space.summary.last_entry_date ?? "No entries yet"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 border-t border-zinc-800 pt-4">
-                  {budget ? (
-                    <>
-                      <div className="flex items-center justify-between gap-3 text-xs">
-                        <span className="text-zinc-500">
-                          {budget.cadence === "monthly" ? "Monthly" : "Total"}{" "}
-                          budget
-                        </span>
-                        <span className="font-semibold tabular-nums text-zinc-300">
-                          {Math.round((spendForBudget / budget.amount) * 100)}%
-                        </span>
-                      </div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
-                        <div
-                          className={cn(
-                            "h-full rounded-full",
-                            progress >= 100
-                              ? "bg-danger"
-                              : progress >= 75
-                                ? "bg-warning"
-                                : "bg-success",
-                          )}
-                          style={{ width: `${progress}%` }}
-                        />
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-xs text-zinc-600">
-                      No budget configured
+                  <h2 className="relative mt-4 text-xl font-semibold tracking-tight text-zinc-50">
+                    {space.payload.name}
+                  </h2>
+                  {space.payload.description && (
+                    <p className="relative mt-1 line-clamp-2 text-sm leading-5 text-zinc-300">
+                      {space.payload.description}
                     </p>
                   )}
+                </div>
+                <div className="w-full p-5 pt-2">
+                  <p className="text-xs font-medium text-zinc-400">
+                    Total spent
+                  </p>
+                  <p className="mt-1 text-2xl font-bold tracking-tight text-zinc-50 tabular-nums">
+                    {formatExpenseMoney(
+                      space.summary.total_spend,
+                      space.payload.currency,
+                      space.payload.number_format,
+                    )}
+                  </p>
+                  <div className="mt-4 min-h-9 text-xs text-zinc-300">
+                    {budget ? (
+                      <>
+                        <div className="flex flex-wrap justify-between gap-1">
+                          <span>
+                            {budget.cadence === "monthly" ? "Monthly" : "Total"}{" "}
+                            budget ·{" "}
+                            {formatExpenseMoney(
+                              budget.amount,
+                              space.payload.currency,
+                              space.payload.number_format,
+                            )}
+                          </span>
+                          <span
+                            className={cn(
+                              "font-semibold",
+                              spendForBudget > budget.amount && "text-danger",
+                            )}
+                          >
+                            {Math.round((spendForBudget / budget.amount) * 100)}
+                            %
+                          </span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                          <div
+                            className={cn(
+                              "h-full rounded-full",
+                              spendForBudget > budget.amount
+                                ? "bg-danger"
+                                : progress >= 90
+                                  ? "bg-warning"
+                                  : "bg-accent",
+                            )}
+                            style={{ width: progress + "%" }}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <p>No budget configured</p>
+                    )}
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-4 text-xs text-zinc-400">
+                    <span>
+                      {space.summary.entry_count}{" "}
+                      {space.summary.entry_count === 1 ? "expense" : "expenses"}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays size={14} />
+                      {space.summary.last_entry_date
+                        ? expenseDate(space.summary.last_entry_date)
+                        : "No entries yet"}
+                    </span>
+                  </div>
                 </div>
               </button>
             );

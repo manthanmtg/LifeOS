@@ -1,7 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileDown, ReceiptText, WalletCards } from "lucide-react";
+import {
+  ListFilter,
+  FileDown,
+  ReceiptText,
+  Layers,
+  RefreshCw,
+  Files,
+  Eye,
+} from "lucide-react";
+import SpaceSummary from "./SpaceSummary";
+import LedgerItem from "./LedgerItem";
+import LedgerFilters, { type LedgerQuery } from "./LedgerFilters";
+import SpendingMix from "./SpendingMix";
 import Dialog from "@/components/ui/Dialog";
 import type {
   ExpenseSpaceBudget,
@@ -9,7 +21,7 @@ import type {
   ExpenseSpaceNumberFormat,
   SharedExpenseBreakdownCategory,
 } from "../types";
-import { formatExpenseMoney } from "./ExpenseSpacesOverview";
+import { formatExpenseMoney } from "../format";
 
 type Entry = {
   id: string;
@@ -50,9 +62,9 @@ export default function SharedExpenseSpace({ token }: { token: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
+  const [filters, setFilters] = useState<LedgerQuery>({ sort: "date-desc" });
+  const [refresh, setRefresh] = useState(0);
+  const [updating, setUpdating] = useState(false);
   const [page, setPage] = useState(1);
   const [docsPage, setDocsPage] = useState(1);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
@@ -61,9 +73,15 @@ export default function SharedExpenseSpace({ token }: { token: string }) {
     const params = new URLSearchParams({
       page: String(page),
       docsPage: String(docsPage),
-      search: query,
-      category: categoryFilter,
+      search: filters.search ?? "",
+      category: filters.categoryId ?? "",
+      sort: filters.sort,
+      ...(filters.paymentMethod && { payment_method: filters.paymentMethod }),
+      ...(filters.dateFrom && { date_from: filters.dateFrom }),
+      ...(filters.dateTo && { date_to: filters.dateTo }),
+      ...(filters.notesOnly && { notes: "1" }),
     });
+    setUpdating(true);
     fetch(`/api/shared/expense-space/${encodeURIComponent(token)}?${params}`, {
       cache: "no-store",
       signal: controller.signal,
@@ -78,20 +96,24 @@ export default function SharedExpenseSpace({ token }: { token: string }) {
         return response.json();
       })
       .then((result) => {
+        if (controller.signal.aborted) return;
         setData(result);
         setError("");
       })
       .catch((cause) => {
-        if (cause.name !== "AbortError") {
+        if (!controller.signal.aborted && cause.name !== "AbortError") {
           setData(null);
           setError(cause.message);
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setUpdating(false);
+        }
       });
     return () => controller.abort();
-  }, [token, page, docsPage, query, categoryFilter]);
+  }, [token, page, docsPage, filters, refresh]);
   if (loading)
     return (
       <main
@@ -111,81 +133,87 @@ export default function SharedExpenseSpace({ token }: { token: string }) {
         <p role="alert" className="mt-4 text-zinc-400">
           {error}
         </p>
+        <button
+          className="mt-5 min-h-11 rounded-xl border border-zinc-700 px-4"
+          onClick={() => {
+            setLoading(true);
+            setRefresh((r) => r + 1);
+          }}
+        >
+          Try again
+        </button>
       </main>
     );
   const { space, summary } = data;
   const money = (amount: number, currency = space.currency) =>
     formatExpenseMoney(amount, currency, space.number_format);
-  const category = (entry: Entry) => {
-    const c = space.categories.find((item) => item.id === entry.category_id);
-    const sub = c?.subcategories.find(
-      (item) => item.id === entry.subcategory_id,
-    );
-    return [c?.name, sub?.name].filter(Boolean).join(" / ") || "Uncategorized";
-  };
   const attachment = (kind: string, id: string, index?: number) =>
     `/api/shared/expense-space/${encodeURIComponent(token)}/attachment/${kind}/${encodeURIComponent(id)}${index === undefined ? "" : `?index=${index}`}`;
-  const budgetSpend =
-    space.budget?.cadence === "monthly" ? summary.month : summary.total;
+  const filtered = !!(
+    filters.search ||
+    filters.categoryId ||
+    filters.paymentMethod ||
+    filters.dateFrom ||
+    filters.dateTo ||
+    filters.notesOnly
+  );
   return (
-    <main className="min-h-screen bg-zinc-950 px-4 py-8 text-zinc-100 sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <header className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900 p-6 sm:p-10">
-          <div className="absolute -right-10 -top-20 h-56 w-56 rounded-full bg-accent/10 blur-3xl" />
-          <div className="relative">
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-accent">
-              <WalletCards className="h-4 w-4" /> Shared expense space
-            </p>
-            <h1 className="mt-5 break-words text-3xl font-black tracking-tight sm:text-5xl">
+    <main className="min-h-screen bg-zinc-950 px-4 pb-16 text-zinc-100 sm:px-7">
+      <div className="mx-auto max-w-6xl space-y-5 sm:space-y-7">
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-zinc-800 py-2">
+          <div className="flex items-center gap-2 text-sm font-semibold tracking-tight text-zinc-200">
+            <Layers size={21} className="text-accent" />
+            Expense Spaces
+          </div>
+          <div className="flex items-center gap-2 text-sm text-zinc-300">
+            <a
+              href="#documents"
+              className="flex min-h-11 items-center gap-2 px-2 hover:text-accent"
+            >
+              <Files size={17} />
+              Docs ({data.documentTotal})
+            </a>
+            <button
+              aria-label="Refresh shared space"
+              onClick={() => setRefresh((r) => r + 1)}
+              disabled={updating}
+              className="grid size-11 place-items-center rounded-xl border border-zinc-800 hover:bg-zinc-900"
+            >
+              <RefreshCw
+                size={16}
+                className={updating ? "motion-safe:animate-spin" : ""}
+              />
+            </button>
+          </div>
+        </div>
+        <header className="[overflow-wrap:anywhere]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl">
               {space.name}
             </h1>
-            {space.description && (
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400 sm:text-base">
-                {space.description}
-              </p>
-            )}
-            <p className="mt-5 text-xs text-zinc-400">
-              Read-only · reflects the latest changes when refreshed
-            </p>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-800/60 px-3 py-1 text-xs font-medium text-zinc-300">
+              <Eye size={14} />
+              Read-only
+            </span>
           </div>
-        </header>
-        <section
-          aria-label="Spending overview"
-          className={space.budget ? "grid gap-3 sm:grid-cols-3" : "grid gap-3"}
-        >
-          <Metric
-            label="Total spent"
-            value={money(summary.total)}
-            detail={`${summary.count} expenses`}
-          />
-          {space.budget && (
-            <>
-              <Metric
-                label={
-                  space.budget.cadence === "monthly"
-                    ? "Monthly budget"
-                    : "Budget"
-                }
-                value={money(space.budget.amount)}
-                detail={`${money(budgetSpend)} used${space.budget.cadence === "monthly" ? " this month" : ""}`}
-              />
-              <Metric
-                label="Remaining"
-                value={money(space.budget.amount - budgetSpend)}
-                detail={`${space.budget.cadence === "monthly" ? "Monthly" : "Total"} budget`}
-              />
-            </>
+          {space.description && (
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400 sm:text-base">
+              {space.description}
+            </p>
           )}
-        </section>
-        <div className="flex justify-end">
-          <button
-            type="button"
-            className="min-h-11 rounded-xl border border-zinc-700 bg-zinc-900 px-4 text-sm font-semibold hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            aria-haspopup="dialog"
-            onClick={() => setBreakdownOpen(true)}
-          >
-            Spending breakdown
-          </button>
+        </header>
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-[1.25fr_1fr] lg:gap-5">
+          <SpaceSummary
+            space={space}
+            total={summary.total}
+            month={summary.month}
+            count={summary.count}
+          />
+          <SpendingMix
+            breakdown={data.breakdown}
+            total={summary.total}
+            open={() => setBreakdownOpen(true)}
+          />
         </div>
         <Dialog
           isOpen={breakdownOpen}
@@ -222,15 +250,15 @@ export default function SharedExpenseSpace({ token }: { token: string }) {
             ) : (
               <table
                 aria-labelledby="spending-breakdown-title"
-                className="w-full text-left text-sm"
+                className="w-full table-fixed text-left text-xs sm:table-auto sm:text-sm [overflow-wrap:anywhere]"
               >
                 <thead className="sticky top-0 bg-zinc-950 text-zinc-400">
                   <tr className="border-b border-zinc-800">
                     <th scope="col" className="py-3 pr-2">
                       Category / subcategory
                     </th>
-                    <th scope="col" className="px-2 py-3 text-right">
-                      Expenses
+                    <th scope="col" className="w-1/5 px-1 py-3 text-right">
+                      Count
                     </th>
                     <th scope="col" className="py-3 pl-2 text-right">
                       Total spent
@@ -243,258 +271,158 @@ export default function SharedExpenseSpace({ token }: { token: string }) {
                     className="border-b border-zinc-800 last:border-b-0"
                   >
                     <tr className="bg-zinc-900 font-semibold">
-                      <th scope="rowgroup" className="break-words py-2 pr-2">
-                        {category.category}
+                      <th scope="rowgroup" className="break-words pr-1">
+                        {category.categoryId ? (
+                          <button
+                            type="button"
+                            title={`Filter by ${category.category}`}
+                            className="inline-flex min-h-11 max-w-full items-center gap-1.5 text-left text-accent hover:underline"
+                            onClick={() => {
+                              setPage(1);
+                              setFilters((current) => ({
+                                ...current,
+                                categoryId: category.categoryId,
+                              }));
+                              setBreakdownOpen(false);
+                              // Move focus after the dialog restores focus to the chart.
+                              requestAnimationFrame(() => {
+                                const ledger =
+                                  document.getElementById("ledger");
+                                ledger?.focus({ preventScroll: true });
+                                ledger?.scrollIntoView?.({ block: "start" });
+                              });
+                            }}
+                          >
+                            {category.category}
+                            <ListFilter size={14} className="shrink-0" />
+                          </button>
+                        ) : (
+                          category.category
+                        )}
                       </th>
                       <td className="px-2 py-2 text-right tabular-nums">
                         {category.count}
                       </td>
-                      <td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">
+                      <td className="py-2 pl-2 text-right tabular-nums">
                         {money(category.amount, category.currency)}
                       </td>
                     </tr>
-                    {category.subcategories.map((subcategory, subIndex) => (
-                      <tr key={subIndex}>
-                        <th
-                          scope="row"
-                          className="break-words py-2 pr-2 pl-3 font-normal text-zinc-300"
-                        >
-                          {subcategory.name}
-                        </th>
-                        <td className="px-2 py-2 text-right tabular-nums">
-                          {subcategory.count}
-                        </td>
-                        <td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">
-                          {money(subcategory.amount, category.currency)}
-                        </td>
-                      </tr>
-                    ))}
+                    {category.subcategories
+                      .filter(
+                        (sub) =>
+                          category.subcategories.length > 1 ||
+                          sub.name !== "No subcategory",
+                      )
+                      .map((subcategory, subIndex) => (
+                        <tr key={subIndex}>
+                          <th
+                            scope="row"
+                            className="break-words py-2 pr-2 pl-3 font-normal text-zinc-300"
+                          >
+                            {subcategory.name}
+                          </th>
+                          <td className="px-2 py-2 text-right tabular-nums">
+                            {subcategory.count}
+                          </td>
+                          <td className="py-2 pl-2 text-right tabular-nums">
+                            {money(subcategory.amount, category.currency)}
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 ))}
               </table>
             )}
           </div>
         </Dialog>
-        <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5 sm:p-7">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">
-                The ledger
-              </p>
-              <h2 className="mt-2 text-2xl font-bold">Expenses</h2>
-              <p className="mt-1 text-sm text-zinc-400">
-                {data.total} {data.total === 1 ? "expense" : "expenses"}
-                {query ? " found" : ""}
-              </p>
-            </div>
-            <form
-              className="flex gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setPage(1);
-                setQuery(search.trim());
-              }}
+        <section
+          id="ledger"
+          tabIndex={-1}
+          className="scroll-mt-4 space-y-4 focus:outline-none"
+          aria-busy={updating}
+        >
+          <div className="flex items-center gap-3">
+            <h2 className="text-xl font-semibold tracking-tight text-zinc-50 sm:text-2xl">
+              Expenses
+            </h2>
+            <span
+              aria-live="polite"
+              className="rounded-full bg-zinc-800/70 px-2.5 py-1 text-xs font-medium tabular-nums text-zinc-200"
             >
-              <label className="sr-only" htmlFor="expense-search">
-                Search expenses
-              </label>
-              <input
-                id="expense-search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search expenses"
-                maxLength={100}
-                className="min-w-0 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-              />
-              <button className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-zinc-950">
-                Search
-              </button>
-            </form>
+              {filtered ? data.total + " of " + summary.count : data.total}
+            </span>
           </div>
-          <label className="mt-4 block text-sm text-zinc-400">
-            Category
-            <select
-              value={categoryFilter}
-              onChange={(event) => {
-                setPage(1);
-                setCategoryFilter(event.target.value);
-              }}
-              className="ml-3 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-zinc-100"
-            >
-              <option value="">All categories</option>
-              {space.categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {data.entries.length === 0 ? (
-            <p className="py-10 text-center text-sm text-zinc-400">
-              {query || categoryFilter
-                ? "No expenses match your filters."
-                : "No expenses have been added yet."}
-            </p>
-          ) : (
-            <>
-              <div className="mt-5 hidden overflow-x-auto md:block">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-zinc-800 text-xs uppercase tracking-wider text-zinc-400">
-                    <tr>
-                      <th className="py-3 pr-4">Expense</th>
-                      <th className="py-3 pr-4">Date</th>
-                      <th className="py-3 pr-4">Category</th>
-                      <th className="py-3 text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-800">
-                    {data.entries.map((entry) => (
-                      <tr key={entry.id} className="align-top">
-                        <td className="max-w-sm py-4 pr-4">
-                          <div className="break-words font-semibold text-zinc-50">
-                            {entry.description}
-                          </div>
-                          <div className="mt-1 text-zinc-400">
-                            {entry.paid_to}
-                          </div>
-                          {entry.payment_method && (
-                            <div className="mt-1 text-xs text-zinc-400">
-                              Payment: {entry.payment_method}
-                            </div>
-                          )}
-                          {entry.reference && (
-                            <div className="mt-1 break-words text-xs text-zinc-400">
-                              Reference: {entry.reference}
-                            </div>
-                          )}
-                          {entry.tags?.length > 0 && (
-                            <div className="mt-1 text-xs text-zinc-400">
-                              Tags: {entry.tags.join(", ")}
-                            </div>
-                          )}
-                          {entry.notes && (
-                            <div className="mt-2 whitespace-pre-wrap break-words text-zinc-300">
-                              {entry.notes}
-                            </div>
-                          )}
-                          <div className="mt-2 flex flex-wrap gap-3">
-                            {entry.receipts.map((receipt) => (
-                              <a
-                                key={receipt.index}
-                                href={attachment(
-                                  "receipt",
-                                  entry.id,
-                                  receipt.index,
-                                )}
-                                className="break-all text-accent underline underline-offset-4"
-                              >
-                                {receipt.filename}
-                              </a>
-                            ))}
-                            {entry.receipt_url &&
-                              /^https?:\/\//i.test(entry.receipt_url) && (
-                                <a
-                                  href={entry.receipt_url}
-                                  target="_blank"
-                                  rel="noreferrer noopener"
-                                  className="text-accent underline underline-offset-4"
-                                >
-                                  Receipt link
-                                </a>
-                              )}
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap py-4 pr-4 text-zinc-300">
-                          {entry.date}
-                        </td>
-                        <td className="py-4 pr-4 text-zinc-300">
-                          {category(entry)}
-                        </td>
-                        <td className="whitespace-nowrap py-4 text-right font-bold tabular-nums">
-                          {money(entry.amount, entry.currency)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="mt-5 space-y-3 md:hidden">
-                {data.entries.map((entry) => (
-                  <article
-                    key={entry.id}
-                    className="rounded-2xl border border-zinc-800 bg-zinc-950/40 p-4"
+          <LedgerFilters
+            categories={space.categories}
+            filters={filters}
+            update={(patch) => {
+              setPage(1);
+              setFilters((current) => ({ ...current, ...patch }));
+            }}
+            reset={() => {
+              setPage(1);
+              setFilters({ sort: "date-desc" });
+            }}
+          >
+            <label className="min-h-11 grid-cols-[auto_1fr] items-center self-end text-sm">
+              <input
+                type="checkbox"
+                checked={!!filters.notesOnly}
+                onChange={(event) => {
+                  setPage(1);
+                  setFilters({ ...filters, notesOnly: event.target.checked });
+                }}
+                className="size-5 accent-accent"
+              />
+              Only expenses with notes
+            </label>
+          </LedgerFilters>
+          <div className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900/40">
+            {data.entries.length === 0 && (
+              <p className="py-10 text-center text-sm text-zinc-400">
+                {filtered
+                  ? "No expenses match your filters."
+                  : "No expenses have been added yet."}
+              </p>
+            )}
+            {data.entries.map((entry) => (
+              <LedgerItem
+                key={entry.id}
+                entry={entry}
+                space={space}
+                attachments={entry.receipts.map((receipt) => (
+                  <a
+                    key={receipt.index}
+                    href={attachment("receipt", entry.id, receipt.index)}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex min-h-11 items-center gap-2 hover:underline"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="break-words font-semibold text-zinc-50">
-                          {entry.description}
-                        </p>
-                        <p className="mt-1 text-sm text-zinc-400">
-                          {entry.paid_to} · {entry.date} · {category(entry)}
-                        </p>
-                      </div>
-                      <p className="text-lg font-bold tabular-nums">
-                        {money(entry.amount, entry.currency)}
-                      </p>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-                      {entry.payment_method && (
-                        <span>Payment: {entry.payment_method}</span>
-                      )}
-                      {entry.reference && (
-                        <span>Reference: {entry.reference}</span>
-                      )}
-                      {entry.tags?.length > 0 && (
-                        <span>Tags: {entry.tags.join(", ")}</span>
-                      )}
-                    </div>
-                    {entry.notes && (
-                      <p className="mt-3 whitespace-pre-wrap break-words text-sm text-zinc-300">
-                        {entry.notes}
-                      </p>
-                    )}
-                    <div className="mt-2 flex flex-wrap gap-3">
-                      {entry.receipts.map((receipt) => (
-                        <a
-                          key={receipt.index}
-                          href={attachment("receipt", entry.id, receipt.index)}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="text-sm text-accent underline underline-offset-4"
-                        >
-                          <ReceiptText className="mr-1 inline h-4 w-4" />
-                          {receipt.filename}
-                        </a>
-                      ))}
-                      {entry.receipt_url &&
-                        /^https?:\/\//i.test(entry.receipt_url) && (
-                          <a
-                            href={entry.receipt_url}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            className="text-sm text-accent underline underline-offset-4"
-                          >
-                            Receipt link
-                          </a>
-                        )}
-                    </div>
-                  </article>
+                    <ReceiptText className="size-4 shrink-0" />
+                    {receipt.filename}
+                  </a>
                 ))}
-              </div>
-            </>
-          )}
+              />
+            ))}
+          </div>
           <Pagination
             page={data.page}
             total={data.total}
-            onChange={setPage}
+            onChange={(next) => {
+              setPage(next);
+              document.getElementById("ledger")?.scrollIntoView();
+            }}
             label="Expense"
           />
         </section>
-        <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5 sm:p-7">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">
-            Attachments
-          </p>
-          <h2 className="mt-2 text-2xl font-bold">Documents</h2>
+        <section
+          id="documents"
+          className="scroll-mt-4 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5"
+        >
+          <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <Files className="text-accent" size={20} />
+            Documents
+          </h2>
           {data.documents.length === 0 ? (
             <p className="mt-5 text-sm text-zinc-400">
               No documents have been added yet.
@@ -532,27 +460,6 @@ export default function SharedExpenseSpace({ token }: { token: string }) {
     </main>
   );
 }
-function Metric({
-  label,
-  value,
-  detail,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-      <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-        {label}
-      </p>
-      <p className="mt-3 break-words text-2xl font-bold tabular-nums text-zinc-50">
-        {value}
-      </p>
-      <p className="mt-1 text-sm text-zinc-400">{detail}</p>
-    </div>
-  );
-}
 function Pagination({
   page,
   total,
@@ -574,7 +481,7 @@ function Pagination({
       <button
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
-        className="rounded-lg border border-zinc-700 px-3 py-2 disabled:opacity-40"
+        className="min-h-11 rounded-lg border border-zinc-700 px-3 py-2 disabled:opacity-40"
       >
         Previous
       </button>
@@ -584,7 +491,7 @@ function Pagination({
       <button
         disabled={page >= pages}
         onClick={() => onChange(page + 1)}
-        className="rounded-lg border border-zinc-700 px-3 py-2 disabled:opacity-40"
+        className="min-h-11 rounded-lg border border-zinc-700 px-3 py-2 disabled:opacity-40"
       >
         Next
       </button>

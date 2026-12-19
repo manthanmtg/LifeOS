@@ -7,7 +7,8 @@ import {
   Files,
   ListChecks,
   Settings2,
-  WalletCards,
+  Share2,
+  Layers,
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -23,9 +24,9 @@ import ExpenseEntryList from "./ExpenseEntryList";
 import ExpenseSpaceAnalytics from "./ExpenseSpaceAnalytics";
 import ExpenseSpaceSettings from "./ExpenseSpaceSettings";
 import ExpenseSpaceDocuments from "./ExpenseSpaceDocuments";
-import ExpenseSpaceShareManager from "./ExpenseSpaceShareManager";
+import { ShareDialog } from "./ExpenseSpaceShareManager";
 import ExpenseSpaceTabLoadingSkeleton from "./ExpenseSpaceTabLoadingSkeleton";
-import { formatExpenseMoney } from "./ExpenseSpacesOverview";
+import SpaceSummary from "./SpaceSummary";
 
 interface Props {
   space: ExpenseSpaceDetail;
@@ -76,95 +77,67 @@ export default function ExpenseSpaceWorkspace({
 
   const totalSpend = summary?.summary.total_spend ?? 0;
   const thisMonthSpend = summary?.summary.this_month_spend ?? 0;
-  const budget = space.payload.budget;
-  const budgetSpend =
-    budget?.cadence === "monthly" ? thisMonthSpend : totalSpend;
-  const budgetPercent = budget ? (budgetSpend / budget.amount) * 100 : null;
+  const [sharing, setSharing] = useState(false);
 
   return (
-    <div className="space-y-6">
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={onBack}
-        className="h-11 px-2"
-      >
-        <ArrowLeft aria-hidden="true" className="mr-2 h-4 w-4" /> Back to
-        expense spaces
-      </Button>
-
-      <header className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/55 p-5 sm:p-7">
-        <div className="pointer-events-none absolute -right-12 -top-20 h-52 w-52 rounded-full bg-accent/10 blur-3xl" />
-        <div className="relative flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent/20 bg-accent/10 text-accent">
-            <WalletCards aria-hidden="true" className="h-6 w-6" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-black tracking-tight text-zinc-50 sm:text-3xl">
-                {space.payload.name}
-              </h1>
-              {space.payload.status === "archived" && (
-                <span className="inline-flex items-center rounded-full border border-warning/30 bg-warning-muted/20 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-warning">
-                  <Archive aria-hidden="true" className="mr-1 h-3 w-3" />{" "}
-                  Archived
-                </span>
-              )}
-            </div>
-            {space.payload.description && (
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-                {space.payload.description}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <dl className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <SummaryMetric
-            label="Lifetime spend"
-            value={formatExpenseMoney(
-              totalSpend,
-              space.payload.currency,
-              space.payload.number_format,
-            )}
-          />
-          <SummaryMetric
-            label="Expenses"
-            value={space.entry_count.toLocaleString()}
-          />
-          <SummaryMetric
-            label={budget ? `${budget.cadence} budget used` : "Budget"}
-            value={
-              budgetPercent === null
-                ? "Not set"
-                : `${Math.round(budgetPercent)}%`
-            }
-            state={
-              budgetPercent === null
-                ? undefined
-                : budgetPercent > 100
-                  ? "danger"
-                  : budgetPercent > 75
-                    ? "warning"
-                    : "success"
-            }
-          />
-          <SummaryMetric
-            label="Taxonomy"
-            value={`${space.payload.categories.length} categories`}
-          />
-        </dl>
-      </header>
-
-      <details className="group">
-        <summary className="cursor-pointer rounded-xl border border-zinc-800 px-4 py-3 text-sm font-semibold text-zinc-100">
+    <div className="@container/workspace space-y-5">
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onBack}
+          className="h-11 px-1 text-sm normal-case tracking-normal"
+          aria-label="Back to expense spaces"
+        >
+          <ArrowLeft size={17} className="mr-2" /> All spaces
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setSharing(true)}
+          aria-haspopup="dialog"
+          className="h-11 px-3 text-sm normal-case tracking-normal text-accent"
+        >
+          <Share2 size={16} className="mr-2" />
           Share this space
-        </summary>
-        <div className="mt-3">
-          <ExpenseSpaceShareManager spaces={spaces} spaceId={space._id} />
+        </Button>
+      </div>
+      {sharing && (
+        <ShareDialog
+          spaces={spaces}
+          spaceId={space._id}
+          onClose={() => setSharing(false)}
+        />
+      )}
+      <header className="grid items-center gap-4 @2xl/workspace:grid-cols-[0.9fr_1.1fr] @4xl/workspace:gap-8">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="text-3xl font-bold tracking-tight text-zinc-50 @4xl/workspace:text-4xl">
+            {space.payload.name}
+          </h1>
+          {space.payload.description && (
+            <p className="mt-2 text-sm leading-6 text-zinc-400">
+              {space.payload.description}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-300">
+            <Layers size={15} className="text-accent" />
+            {space.payload.categories.length} categories
+            <span aria-hidden="true">·</span>
+            {space.payload.currency}
+            {space.payload.status === "archived" && (
+              <span className="rounded-full bg-warning/10 px-2 py-1 text-warning">
+                Archived
+              </span>
+            )}
+          </div>
         </div>
-      </details>
-
+        <SpaceSummary
+          space={space.payload}
+          total={totalSpend}
+          month={thisMonthSpend}
+          count={space.entry_count}
+        />
+      </header>
       {space.payload.status === "archived" && (
         <div
           role="status"
@@ -176,11 +149,11 @@ export default function ExpenseSpaceWorkspace({
         </div>
       )}
 
-      <div className="overflow-x-auto">
+      <div className="min-w-0">
         <div
           role="tablist"
           aria-label="Expense space sections"
-          className="inline-flex min-w-full gap-1 rounded-xl border border-zinc-800 bg-zinc-900/55 p-1 sm:min-w-0"
+          className="grid grid-cols-4 border-b border-zinc-800 @xl/workspace:flex @xl/workspace:gap-4"
         >
           {TABS.map((item) => (
             <button
@@ -194,10 +167,10 @@ export default function ExpenseSpaceWorkspace({
                 onTabChange(item.id);
               }}
               className={cn(
-                "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 sm:flex-none",
+                "flex min-h-12 flex-col items-center justify-center gap-1.5 border-b-2 pb-2 text-xs font-semibold transition focus-visible:outline-accent @xl/workspace:flex-row @xl/workspace:gap-2 @xl/workspace:px-3 @xl/workspace:pb-0 @xl/workspace:text-sm",
                 activeTab === item.id
-                  ? "bg-zinc-800 text-zinc-50 shadow-sm"
-                  : "text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300",
+                  ? "border-accent text-accent"
+                  : "border-transparent text-zinc-400 hover:text-zinc-100",
               )}
             >
               <item.icon aria-hidden="true" className="h-4 w-4" /> {item.label}
@@ -235,34 +208,6 @@ export default function ExpenseSpaceWorkspace({
           />
         )}
       </div>
-    </div>
-  );
-}
-
-function SummaryMetric({
-  label,
-  value,
-  state,
-}: {
-  label: string;
-  value: string;
-  state?: "success" | "warning" | "danger";
-}) {
-  return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/45 p-4">
-      <dt className="text-xs font-bold uppercase tracking-wider text-zinc-600">
-        {label}
-      </dt>
-      <dd
-        className={cn(
-          "mt-2 text-base font-bold leading-tight tabular-nums text-zinc-50 sm:text-lg",
-          state === "success" && "text-success",
-          state === "warning" && "text-warning",
-          state === "danger" && "text-danger",
-        )}
-      >
-        {value}
-      </dd>
     </div>
   );
 }

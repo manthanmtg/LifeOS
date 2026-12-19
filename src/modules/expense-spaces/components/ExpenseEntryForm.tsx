@@ -718,6 +718,7 @@ export default function ExpenseEntryForm({
           <label className="block text-sm font-medium text-zinc-200">
             Notes
             <textarea
+              aria-describedby="expense-notes-help"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               maxLength={2000}
@@ -725,6 +726,9 @@ export default function ExpenseEntryForm({
               className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-base text-zinc-50 outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
           </label>
+          <p id="expense-notes-help" className="-mt-3 text-xs text-zinc-400">
+            Notes are visible to anyone with an active share link.
+          </p>
           <div className="block text-sm font-medium text-zinc-200">
             <p>Receipts</p>
             {receipts.length > 0 && (

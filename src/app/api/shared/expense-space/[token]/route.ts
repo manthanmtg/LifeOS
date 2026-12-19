@@ -8,7 +8,12 @@ import type {
   ExpenseSpaceDocumentPayload,
   SharedExpenseBreakdownCategory,
 } from "@/modules/expense-spaces/types";
-import { escapeRegex } from "@/lib/expense-spaces/validation";
+import {
+  escapeRegex,
+  ENTRY_SORTS,
+  ExpenseSpaceQueryError,
+  parseExpenseEntryFilters,
+} from "@/lib/expense-spaces/validation";
 
 export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ token: string }> };
@@ -19,9 +24,9 @@ export async function GET(request: Request, { params }: Params) {
     if (!resolved) return unavailable();
     const { db, space } = resolved;
     const query = new URL(request.url).searchParams;
-    const page = Number(query.get("page") ?? "1");
+    const { page, search, dateFrom, dateTo, sort, paymentMethod } =
+      parseExpenseEntryFilters(query);
     const docsPage = Number(query.get("docsPage") ?? "1");
-    const search = (query.get("search") ?? "").trim().slice(0, 100);
     const category = (query.get("category") ?? "").slice(0, 100);
     if (
       !Number.isSafeInteger(page) ||
@@ -40,9 +45,18 @@ export async function GET(request: Request, { params }: Params) {
       module_type: "expense_space_entry",
       "payload.space_key": space.space_key,
     };
-    const scopedFilter = category
-      ? { ...entryFilter, "payload.category_id": category }
-      : entryFilter;
+    const scopedFilter = {
+      ...entryFilter,
+      ...(category && { "payload.category_id": category }),
+      ...(paymentMethod && { "payload.payment_method": paymentMethod }),
+      ...(query.get("notes") === "1" && { "payload.notes": { $regex: "\\S" } }),
+      ...((dateFrom || dateTo) && {
+        "payload.date": {
+          ...(dateFrom && { $gte: dateFrom }),
+          ...(dateTo && { $lte: dateTo }),
+        },
+      }),
+    };
     const filtered = search
       ? {
           ...scopedFilter,
@@ -81,7 +95,7 @@ export async function GET(request: Request, { params }: Params) {
               "payload.receipt.filename": 1,
             },
           })
-          .sort({ "payload.date": -1, _id: -1 })
+          .sort(ENTRY_SORTS[sort])
           .skip((page - 1) * 25)
           .limit(25)
           .toArray(),
@@ -148,6 +162,7 @@ export async function GET(request: Request, { params }: Params) {
       let group = categories.get(key);
       if (!group) {
         group = {
+          categoryId: category?.id,
           category: category?.name ?? "Uncategorized",
           currency,
           amount: 0,
@@ -227,6 +242,11 @@ export async function GET(request: Request, { params }: Params) {
       { headers: shareHeaders },
     );
   } catch (error) {
+    if (error instanceof ExpenseSpaceQueryError)
+      return Response.json(
+        { error: error.message },
+        { status: 400, headers: shareHeaders },
+      );
     console.error("[Expense Spaces] public share read failed", {
       error_type: error instanceof Error ? error.name : "UnknownError",
     });

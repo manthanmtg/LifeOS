@@ -1,4 +1,4 @@
-import { ObjectId, type Sort } from "mongodb";
+import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import {
   ExpenseSpaceEntryInputSchema,
@@ -22,6 +22,7 @@ import {
   requireExpenseSpacesAdmin,
 } from "@/lib/expense-spaces/server";
 import {
+  ENTRY_SORTS,
   escapeRegex,
   ExpenseSpaceQueryError,
   normalizeDisplayName,
@@ -43,14 +44,6 @@ const ENTRY_PROJECTION = {
   updated_at: 1,
   payload: 1,
 } as const;
-
-const SORTS: Record<string, Sort> = {
-  "date-desc": { "payload.date": -1, _id: -1 },
-  "date-asc": { "payload.date": 1, _id: 1 },
-  "amount-desc": { "payload.amount": -1, _id: -1 },
-  "amount-asc": { "payload.amount": 1, _id: 1 },
-  "paid-to-asc": { "payload.paid_to": 1, _id: 1 },
-};
 
 function normalizedExactRegex(value: string) {
   return `^${normalizeDisplayName(value)
@@ -143,6 +136,7 @@ export async function GET(request: Request, { params }: Params) {
         { "payload.description": { $regex: pattern, $options: "i" } },
         { "payload.paid_to": { $regex: pattern, $options: "i" } },
         { "payload.reference": { $regex: pattern, $options: "i" } },
+        { "payload.notes": { $regex: pattern, $options: "i" } },
         { "payload.tags": { $regex: pattern, $options: "i" } },
       ];
     }
@@ -155,7 +149,7 @@ export async function GET(request: Request, { params }: Params) {
       await Promise.all([
         content
           .find(query, { projection: ENTRY_PROJECTION })
-          .sort(SORTS[filters.sort])
+          .sort(ENTRY_SORTS[filters.sort])
           .skip((filters.page - 1) * filters.pageSize)
           .limit(filters.pageSize)
           .toArray(),
