@@ -30,12 +30,18 @@ export default memo(function CompassWidget() {
       signal: ac.signal,
     })
       .then((r) => r.json())
-      .then((d) => setSummary(d.data || null))
-      .catch((error) => {
-        if (error.name !== "AbortError") console.error(error);
-        setHasError(true);
+      .then((d) => {
+        if (!ac.signal.aborted) setSummary(d.data || null);
       })
-      .finally(() => setLoading(false));
+      .catch((error) => {
+        if (!ac.signal.aborted) {
+          console.error(error);
+          setHasError(true);
+        }
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
 
     return () => ac.abort();
   }, []);
