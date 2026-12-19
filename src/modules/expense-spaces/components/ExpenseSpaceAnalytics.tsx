@@ -20,6 +20,9 @@ import type {
 } from "../types";
 import { formatExpenseMoney } from "../format";
 
+const metricGrid =
+  "grid grid-cols-2 gap-3 max-sm:[&>*:first-child]:col-span-2 sm:grid-cols-3";
+
 const ExpenseSpaceCharts = dynamic(() => import("./ExpenseSpaceCharts"), {
   ssr: false,
   loading: () => (
@@ -262,7 +265,7 @@ export default function ExpenseSpaceAnalytics({
         </div>
       ) : analytics ? (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className={metricGrid}>
             {[
               {
                 label: "Total spend",
@@ -277,15 +280,6 @@ export default function ExpenseSpaceAnalytics({
                 label: "Transactions",
                 value: analytics.totals.count.toLocaleString(),
                 icon: ReceiptText,
-              },
-              {
-                label: "Average expense",
-                value: formatExpenseMoney(
-                  analytics.totals.average,
-                  analytics.currency,
-                  numberFormat,
-                ),
-                icon: BarChart3,
               },
               {
                 label: "Months represented",
@@ -440,8 +434,8 @@ function ExpenseSpaceAnalyticsLoadingSkeleton() {
       aria-busy="true"
       className="space-y-4"
     >
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
+      <div className={metricGrid}>
+        {Array.from({ length: 3 }).map((_, index) => (
           <div
             key={index}
             className="rounded-2xl border border-zinc-800 bg-zinc-900/45 p-4"

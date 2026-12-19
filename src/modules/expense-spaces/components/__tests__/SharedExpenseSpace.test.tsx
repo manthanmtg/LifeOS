@@ -79,7 +79,11 @@ describe("shared expense space", () => {
     fireEvent.click(screen.getByRole("button", { name: "Spending breakdown" }));
     expect(tabs[2]).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText("Average expense")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Spending breakdown" }),
+    ).toBeVisible();
+    expect(screen.queryByText("This month")).toBeNull();
+    expect(screen.queryByText("Average expense")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Food" }));
     expect(tabs[1]).toHaveAttribute("aria-selected", "true");
     expect(window.location.hash).toBe("#ledger");

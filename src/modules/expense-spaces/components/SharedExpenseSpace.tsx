@@ -400,41 +400,20 @@ export default function SharedExpenseSpace({ token }: { token: string }) {
             </button>
           )}
           {phone && tab === "analytics" && (
-            <>
-              <dl className="grid grid-cols-2 gap-3">
-                {[
-                  ["This month", money(summary.month)],
-                  [
-                    "Average expense",
-                    summary.count ? money(summary.total / summary.count) : "—",
-                  ],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3.5"
-                  >
-                    <dt className="text-xs text-zinc-400">{label}</dt>
-                    <dd className="mt-2 text-base font-semibold tracking-tight text-zinc-50 tabular-nums [overflow-wrap:anywhere]">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50">
-                <header className="p-4">
-                  <h2
-                    id="spending-breakdown-title"
-                    className="text-lg font-semibold"
-                  >
-                    Spending breakdown
-                  </h2>
-                  <p className="mt-1 text-sm text-zinc-400">
-                    All time · {money(summary.total)}
-                  </p>
-                </header>
-                {breakdown}
-              </section>
-            </>
+            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50">
+              <header className="p-4">
+                <h2
+                  id="spending-breakdown-title"
+                  className="text-lg font-semibold"
+                >
+                  Spending breakdown
+                </h2>
+                <p className="mt-1 text-sm text-zinc-400">
+                  All time · {money(summary.total)}
+                </p>
+              </header>
+              {breakdown}
+            </section>
           )}
           {!phone && (
             <Dialog
