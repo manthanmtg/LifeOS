@@ -231,7 +231,7 @@ export default function GlobalModuleSearch({
               aria-expanded={showResults}
               aria-autocomplete="list"
               className={cn(
-                "min-w-0 flex-1 bg-transparent text-zinc-100 placeholder:text-zinc-600 outline-none transition-all",
+                "min-w-0 flex-1 rounded-sm bg-transparent text-zinc-100 placeholder:text-zinc-600 outline-none transition-all focus-visible:ring-2 focus-visible:ring-accent",
                 isSidebar ? "text-[13px]" : "text-sm sm:text-[15px]",
               )}
               aria-activedescendant={showResults ? selectedResultId : undefined}
