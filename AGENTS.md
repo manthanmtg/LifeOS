@@ -62,7 +62,7 @@ Each module is a self-contained folder under `src/modules/[name]/` with up to th
 
 The `src/registry.ts` maps module slugs to `ModuleConfig` (name, icon, defaultPublic, contentType, description, tags). The `src/lib/schemas.ts` has a `SchemaRegistry` mapping `contentType` strings to Zod schemas for validation.
 
-The dynamic admin route (`src/app/admin/[module]/page.tsx`) imports `@/modules/${moduleName}/AdminView` at runtime, falling back to `_template/AdminView` if not found.
+The dynamic admin route (`src/app/admin/[module]/page.tsx`) rejects unregistered slugs with a 404, then imports `@/modules/${moduleName}/AdminView` at runtime, falling back to `_template/AdminView` if the import fails. Crop history uses a dedicated import so its view receives the server-side sharing flag.
 
 ### Widget Contract
 
