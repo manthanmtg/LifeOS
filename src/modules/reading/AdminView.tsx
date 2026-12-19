@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Plus,
   BookOpen,
   Settings,
-  Sparkles,
+  Ellipsis,
+  ListCollapse,
   RefreshCw,
   ChartColumn,
   X,
 } from "lucide-react";
-import Dialog from "@/components/ui/Dialog";
+import Dialog, { useDialogAccessibility } from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import {
@@ -22,14 +23,15 @@ import {
 import { ReadingMetrics } from "./components/ReadingMetrics";
 import { ReadingSettingsView } from "./components/ReadingSettingsView";
 import { ReadingForm } from "./components/ReadingForm";
-import { ReadingItemCard } from "./components/ReadingItemCard";
+import { ReadingItemCard, menuItem } from "./components/ReadingItemCard";
 import { ReadingFilters } from "./components/ReadingFilters";
-import { PRIORITY_ORDER, parseIsoDate } from "./utils";
-import { AnimatePresence, motion } from "framer-motion";
-import {
-  AdminModuleSkeleton,
-  ContentListSkeleton,
-} from "@/components/ui/Skeletons";
+import { getQueue, initialFilters, recommend, type Filters } from "./queue";
+
+import { useQueuePreferences } from "./useQueuePreferences";
+import ActionMenu from "@/components/ui/ActionMenu";
+import Toast from "@/components/ui/Toast";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 
 export default function ReadingAdminView() {
   const {
@@ -45,10 +47,26 @@ export default function ReadingAdminView() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
 
-  const [statusFilter, setStatusFilter] = useState<string>("unread");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-  const [tagFilter, setTagFilter] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [filters, setFilters] = useState(initialFilters);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{
+    message: string;
+    error?: boolean;
+    undo?: ReadingItem;
+  } | null>(null);
+  const dismiss = useCallback(() => setNotice(null), []);
+  const { compact, toggleCompact, snoozed, snooze } = useQueuePreferences();
+  const list = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia?.("(min-width: 1024px)");
+    if (!media) return;
+    const resize = () => setWide(media.matches);
+    resize();
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
 
   const [editingItem, setEditingItem] = useState<ReadingItem | null>(null);
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
@@ -102,7 +120,7 @@ export default function ReadingAdminView() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           module_type: "reading_item",
-          is_public: false,
+          ...(!id && { is_public: false }),
           payload,
         }),
       });
@@ -112,6 +130,7 @@ export default function ReadingAdminView() {
           data.error || `Failed to ${id ? "update" : "save"} item`,
         );
 
+      setNotice({ message: id ? "Changes saved" : "Link saved" });
       setEditingItem(null);
       setShowForm(false);
       await fetchItems();
@@ -123,13 +142,19 @@ export default function ReadingAdminView() {
     }
   };
 
-  const toggleRead = async (item: ReadingItem) => {
+  const toggleRead = async (item: ReadingItem, restore?: ReadingItem) => {
+    if (isTogglingId || isDeletingId || isSubmitting) return;
+    setNotice(null);
     setIsTogglingId(item._id);
     try {
       const payload = {
         ...item.payload,
-        is_read: !item.payload.is_read,
-        read_at: !item.payload.is_read ? new Date().toISOString() : undefined,
+        is_read: restore ? restore.payload.is_read : !item.payload.is_read,
+        read_at: restore
+          ? restore.payload.read_at
+          : !item.payload.is_read
+            ? new Date().toISOString()
+            : undefined,
       };
 
       const res = await fetch(`/api/content/${item._id}`, {
@@ -140,168 +165,172 @@ export default function ReadingAdminView() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update item");
       await fetchItems();
+      setNotice({
+        message: payload.is_read ? "Marked as read" : "Marked as unread",
+        undo: restore ? undefined : item,
+      });
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Failed to toggle status";
-      alert(message);
+      setNotice({ message, error: true });
     } finally {
       setIsTogglingId(null);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this item?")) return;
+    setNotice(null);
     setIsDeletingId(id);
     try {
       const res = await fetch(`/api/content/${id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Delete failed");
       await fetchItems();
+      setNotice({ message: "Link deleted" });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to delete";
-      alert(message);
+      setNotice({ message, error: true });
     } finally {
       setIsDeletingId(null);
     }
   };
 
-  const filtered = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-
-    return [...items]
-      .filter((item) => {
-        if (statusFilter === "unread" && item.payload.is_read) return false;
-        if (statusFilter === "read" && !item.payload.is_read) return false;
-        if (typeFilter !== "all" && item.payload.type !== typeFilter)
-          return false;
-        if (tagFilter !== "all" && !item.payload.tags?.includes(tagFilter))
-          return false;
-        if (!query) return true;
-
-        const tagsString = (item.payload.tags || []).join(" ");
-        const haystack =
-          `${item.payload.title} ${item.payload.source_domain || ""} ${item.payload.type} ${item.payload.notes || ""} ${tagsString}`.toLowerCase();
-        return haystack.includes(query);
-      })
-      .sort((a, b) => {
-        const prioritySort =
-          (PRIORITY_ORDER[a.payload.priority] ?? 1) -
-          (PRIORITY_ORDER[b.payload.priority] ?? 1);
-        if (prioritySort !== 0) return prioritySort;
-        const aCreated = parseIsoDate(a.created_at);
-        const bCreated = parseIsoDate(b.created_at);
-        if (aCreated === null && bCreated === null) return 0;
-        if (aCreated === null) return 1;
-        if (bCreated === null) return -1;
-        return bCreated - aCreated;
-      });
-  }, [items, statusFilter, typeFilter, searchQuery, tagFilter]);
-
-  const stats = useMemo(() => {
-    const total = items.length;
-    const unread = items.filter((item) => !item.payload.is_read).length;
-    const highPriorityUnread = items.filter(
-      (item) => !item.payload.is_read && item.payload.priority === "high",
-    ).length;
-    const read = items.filter((item) => item.payload.is_read).length;
-    return { total, unread, highPriorityUnread, read };
-  }, [items]);
-
-  if (loading && items.length === 0) {
-    return <AdminModuleSkeleton />;
+  const { rows, counts } = useMemo(
+    () => getQueue(items, filters),
+    [items, filters],
+  );
+  const { next, alternate, ordered } = useMemo(() => {
+    if (filters.status !== "unread" || filters.sort !== "priority")
+      return { ordered: rows, next: undefined, alternate: undefined };
+    return recommend(rows, snoozed, choice);
+  }, [rows, filters, snoozed, choice]);
+  function changeFilters(value: Filters) {
+    setChoice(null);
+    setFilters(value);
+  }
+  function edit(item: ReadingItem | null) {
+    if (isSubmitting || editingItem || isTogglingId || isDeletingId) return;
+    setNotice(null);
+    setEditingItem(item);
+    setFormError("");
+    setShowForm(true);
+  }
+  function closeForm() {
+    if (isSubmitting) return;
+    setShowForm(false);
+    setEditingItem(null);
   }
 
-  const readNext = () => {
-    const unreadHigh = items.filter(
-      (i) => !i.payload.is_read && i.payload.priority === "high",
-    );
-    const source =
-      unreadHigh.length > 0
-        ? unreadHigh
-        : items.filter((i) => !i.payload.is_read);
-
-    if (source.length === 0) {
-      alert("No unread items in your queue!");
-      return;
+  useEffect(() => {
+    function navigate(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.isComposing ||
+        document.querySelector('[aria-modal="true"]')
+      )
+        return;
+      const target = event.target;
+      if (
+        !(target instanceof HTMLElement) ||
+        (target !== document.body && !target.matches("[data-reading-link]"))
+      )
+        return;
+      const links = Array.from(
+        list.current?.querySelectorAll<HTMLAnchorElement>(
+          "[data-reading-link][href]",
+        ) ?? [],
+      );
+      const index = links.findIndex((link) => link === target);
+      if (event.key === "m" && index >= 0 && !event.repeat) {
+        event.preventDefault();
+        target
+          .closest("article")
+          ?.querySelector<HTMLButtonElement>("[data-read-toggle]")
+          ?.click();
+      } else if (links.length && (event.key === "j" || event.key === "k")) {
+        event.preventDefault();
+        const nextIndex =
+          event.key === "j"
+            ? Math.min(index + 1, links.length - 1)
+            : index < 0
+              ? links.length - 1
+              : Math.max(0, index - 1);
+        links[nextIndex].focus();
+      }
     }
+    window.addEventListener("keydown", navigate);
+    return () => window.removeEventListener("keydown", navigate);
+  }, []);
 
-    const random = source[Math.floor(Math.random() * source.length)];
-    window.open(random.payload.url, "_blank");
-  };
+  // Keep the same form mounted when iPad orientation or Split View changes.
+  const panel = wide && !!editingItem;
+  const urlRef = useRef<HTMLInputElement>(null);
+  const editor = useDialogAccessibility({
+    isOpen: showForm && !panel,
+    onClose: closeForm,
+    initialFocusRef: urlRef,
+  });
+  if (loading && !items.length) return <AdminModuleSkeleton />;
 
+  const form = showForm && (
+    <ReadingForm
+      key={editingItem?._id ?? "new"}
+      urlRef={urlRef}
+      initialData={editingItem}
+      allTypes={allTypes}
+      defaultPriority={settings.defaultPriority}
+      defaultType={settings.defaultType}
+      onSubmit={handleFormSubmit}
+      onCancel={closeForm}
+      isSubmitting={isSubmitting}
+      formError={formError}
+    />
+  );
+  const limited =
+    filters.query.trim() || filters.type || filters.priority || filters.tag;
+  const undo = notice?.undo;
   return (
-    <div className="animate-fade-in-up space-y-4 sm:space-y-5">
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-zinc-800 bg-zinc-900 p-3.5 sm:p-5">
-        <div className="pointer-events-none absolute -top-16 right-0 h-44 w-44 rounded-full bg-accent/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-accent/10 blur-3xl" />
-
-        <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-50">
-              Reading Queue
-            </h1>
-            <p className="text-zinc-400 mt-0.5 text-xs sm:text-sm truncate">
-              {stats.total} {stats.total === 1 ? "item" : "items"} ·{" "}
-              {stats.unread} unread
-              {stats.highPriorityUnread > 0
-                ? ` · ${stats.highPriorityUnread} high priority`
-                : ""}{" "}
-              · {stats.read} read
-            </p>
-          </div>
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowInsights(true)}
-              aria-label="Insights"
-              title="Reading insights"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3 py-2 text-xs sm:text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 transition-colors shrink-0"
-            >
-              <ChartColumn className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Insights</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSettings((prev) => !prev)}
-              aria-label="Reading settings"
-              aria-expanded={showSettings}
-              title="Settings"
-              className={cn(
-                "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-3 py-2 text-sm transition-colors shrink-0",
-                showSettings
-                  ? "border-accent/30 bg-accent/15 text-accent"
-                  : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100",
-              )}
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={readNext}
-              className="flex items-center justify-center flex-1 min-w-[110px] sm:flex-none gap-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium px-3.5 py-2 min-h-[44px] rounded-xl text-sm transition-colors border border-zinc-700 whitespace-nowrap"
-              title="Open a random unread item"
-            >
-              <Sparkles className="w-4 h-4 text-accent shrink-0" /> Read Next
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingItem(null);
-                setShowForm(true);
-              }}
-              className="flex items-center justify-center flex-1 min-w-[110px] sm:flex-none gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2 min-h-[44px] rounded-xl text-sm transition-all shadow-lg shadow-accent/20 whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4 shrink-0" /> Add Item
-            </button>
-          </div>
-        </div>
+    <div
+      className={cn(
+        "mx-auto max-sm:-mx-3",
+        panel ? "max-w-6xl" : "max-w-[1060px]",
+      )}
+    >
+      <div className="mb-4 flex items-center gap-1 sm:gap-3">
+        <h1 className="mr-auto text-xl font-bold tracking-tight sm:text-[28px]">
+          Reading Queue
+        </h1>
+        <button
+          onClick={() => edit(null)}
+          disabled={panel || isSubmitting || !!isTogglingId || !!isDeletingId}
+          aria-label="Add link"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-zinc-50 px-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-50 sm:px-4"
+        >
+          <Plus className="size-4" />
+          Add<span className="hidden sm:inline">link</span>
+        </button>
+        <ActionMenu label="Queue options" icon={Ellipsis}>
+          <button className={menuItem} onClick={() => setShowInsights(true)}>
+            <ChartColumn /> Insights
+          </button>
+          <button className={menuItem} onClick={toggleCompact}>
+            <ListCollapse />
+            {compact ? "Comfortable rows" : "Compact rows"}
+          </button>
+          <button className={menuItem} onClick={() => setShowSettings(true)}>
+            <Settings /> Reading settings
+          </button>
+        </ActionMenu>
       </div>
-
       {loadError ? (
         <div
           role="alert"
           aria-labelledby="reading-load-error-message"
-          className="flex flex-col gap-3 rounded-2xl border border-danger/30 bg-danger-muted/20 p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between"
+          className="mb-3 flex flex-col gap-3 rounded-2xl border border-danger/30 bg-danger-muted/20 p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between"
         >
           <span id="reading-load-error-message">{loadError}</span>
           <button
@@ -322,113 +351,189 @@ export default function ReadingAdminView() {
         </div>
       ) : null}
 
-      <AnimatePresence>
-        {showSettings && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden"
-          >
-            <ReadingSettingsView
-              settings={settings}
-              updateSettings={updateSettings}
-              saving={settingsSaving}
-              allTypes={allTypes}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
+      <div className="flex items-start gap-5">
+        <div
+          className={cn(
+            "@container min-w-0 flex-1",
+            (!loadError || items.length > 0) && "surface px-2 pb-2 sm:px-5",
+          )}
+        >
+          {(!loadError || items.length > 0) && (
+            <div className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-20 rounded-t-xl border-b border-zinc-800 bg-[var(--surface)] px-2 py-3 lg:top-0">
+              <ReadingFilters
+                filters={filters}
+                onChange={changeFilters}
+                counts={counts}
+                allTypes={Array.from(
+                  new Set([...allTypes, ...items.map((i) => i.payload.type)]),
+                )}
+                allUniqueTags={allUniqueTags}
+              />
+            </div>
+          )}
+          {ordered.length === 0 ? (
+            !loadError && (
+              <div className="px-4 py-16 text-center text-sm text-zinc-400">
+                <BookOpen className="mx-auto mb-4 size-8 text-zinc-500" />
+                <p className="font-medium text-zinc-200">
+                  {!items.length
+                    ? "Save your first link"
+                    : limited
+                      ? "No links match these filters"
+                      : filters.status === "read"
+                        ? "Read links will appear here"
+                        : "You’re all caught up"}
+                </p>
+                {!items.length ? (
+                  <button
+                    onClick={() => edit(null)}
+                    className="min-h-11 underline underline-offset-4"
+                  >
+                    Add a link
+                  </button>
+                ) : (
+                  <button
+                    className="min-h-11 underline underline-offset-4"
+                    onClick={() =>
+                      changeFilters({ ...initialFilters, status: "all" })
+                    }
+                  >
+                    Show all links
+                  </button>
+                )}
+              </div>
+            )
+          ) : (
+            <div
+              ref={list}
+              className="mt-2 divide-y divide-[var(--hairline)]"
+              aria-label="Saved links"
+            >
+              {ordered.map((item) => (
+                <div
+                  key={item._id}
+                  className={item === next ? "border-none pb-1" : undefined}
+                >
+                  <ReadingItemCard
+                    item={item}
+                    next={item === next}
+                    selected={item._id === editingItem?._id}
+                    locked={
+                      !!editingItem ||
+                      isSubmitting ||
+                      !!isTogglingId ||
+                      !!isDeletingId
+                    }
+                    compact={compact}
+                    snoozed={snoozed.includes(item._id)}
+                    onSuggest={
+                      item === next && alternate
+                        ? () => setChoice(alternate._id)
+                        : undefined
+                    }
+                    onSnooze={
+                      !item.payload.is_read &&
+                      (item === next || snoozed.includes(item._id))
+                        ? () => {
+                            snooze(item._id);
+                            setChoice(null);
+                            setNotice({
+                              message: snoozed.includes(item._id)
+                                ? "Suggestions resumed"
+                                : "Snoozed until tomorrow on this device",
+                            });
+                          }
+                        : undefined
+                    }
+                    onNotify={(message, error) => setNotice({ message, error })}
+                    onToggleRead={toggleRead}
+                    onEdit={edit}
+                    onDelete={setPendingDelete}
+                    isToggling={isTogglingId === item._id}
+                    isDeleting={isDeletingId === item._id}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
         {showForm && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden"
+          <div
+            className={cn(
+              panel
+                ? "sticky top-4 w-[36%] min-w-[310px] max-w-sm"
+                : "fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4",
+              !panel && editingItem && "sm:justify-end",
+            )}
           >
-            <ReadingForm
-              key={editingItem?._id || "new"}
-              initialData={editingItem}
-              allTypes={allTypes}
-              defaultPriority={settings.defaultPriority}
-              defaultType={settings.defaultType}
-              onSubmit={handleFormSubmit}
-              onCancel={() => {
-                setShowForm(false);
-                setEditingItem(null);
-              }}
-              isSubmitting={isSubmitting}
-              formError={formError}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {loadError && items.length === 0 ? null : (
-        <ReadingFilters
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          statusFilter={statusFilter}
-          setStatusFilter={setStatusFilter}
-          typeFilter={typeFilter}
-          setTypeFilter={setTypeFilter}
-          tagFilter={tagFilter}
-          setTagFilter={setTagFilter}
-          allTypes={allTypes}
-          allUniqueTags={allUniqueTags}
-          totalVisible={filtered.length}
-          totalItems={items.length}
-        />
-      )}
-
-      <div className="relative">
-        {loading && items.length > 0 && (
-          <div className="absolute inset-0 bg-zinc-950/20 backdrop-blur-[2px] z-10 flex items-center justify-center rounded-2xl">
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-2xl flex items-center gap-3">
-              <Sparkles className="w-5 h-5 text-accent animate-spin" />
-              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest">
-                Refining Queue
-              </span>
+            {!panel && (
+              <button
+                aria-label="Close dialog"
+                tabIndex={-1}
+                className="absolute inset-0 bg-zinc-950/60 backdrop-blur-sm"
+                onClick={closeForm}
+              />
+            )}
+            <div
+              ref={editor}
+              role={panel ? "complementary" : "dialog"}
+              aria-modal={panel ? undefined : true}
+              aria-label={editingItem ? "Edit link" : "Add link"}
+              className="surface relative max-h-[92dvh] w-full max-w-md overflow-y-auto pb-[env(safe-area-inset-bottom)] max-sm:rounded-b-none"
+            >
+              {form}
             </div>
           </div>
         )}
-
-        {loading && items.length === 0 ? (
-          <ContentListSkeleton length={4} />
-        ) : loadError && items.length === 0 ? null : filtered.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-center text-zinc-500 py-14 border border-zinc-800 rounded-2xl bg-zinc-900/40"
-          >
-            <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-30" />
-            <p>Queue is empty for current filters.</p>
-          </motion.div>
-        ) : (
-          <div className="space-y-2">
-            <AnimatePresence mode="popLayout">
-              {filtered.map((item) => (
-                <ReadingItemCard
-                  key={item._id}
-                  item={item}
-                  onToggleRead={toggleRead}
-                  onEdit={(item) => {
-                    setEditingItem(item);
-                    setShowForm(true);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  onDelete={handleDelete}
-                  isToggling={isTogglingId === item._id}
-                  isDeleting={isDeletingId === item._id}
-                />
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
       </div>
-
+      <Dialog
+        isOpen={showSettings}
+        onClose={() => setShowSettings(false)}
+        aria-label="Reading settings"
+        className="max-h-[88dvh] overflow-auto rounded-2xl"
+      >
+        <button
+          className="absolute right-3 top-3 grid size-11 place-items-center rounded-xl hover:bg-zinc-800"
+          aria-label="Close settings"
+          onClick={() => setShowSettings(false)}
+        >
+          <X className="size-5" />
+        </button>
+        <ReadingSettingsView
+          settings={settings}
+          updateSettings={updateSettings}
+          saving={settingsSaving}
+          allTypes={allTypes}
+        />
+      </Dialog>
+      <ConfirmDialog
+        isOpen={!!pendingDelete}
+        onClose={() => setPendingDelete(null)}
+        title="Delete link?"
+        description="This will permanently remove the saved link and its notes."
+        confirmLabel="Delete"
+        onConfirm={() => {
+          if (pendingDelete) void handleDelete(pendingDelete);
+        }}
+      />
+      <Toast
+        isVisible={!!notice}
+        type={notice?.error ? "error" : "success"}
+        message={notice?.message ?? ""}
+        onClose={dismiss}
+        action={
+          undo
+            ? {
+                label: "Undo",
+                onClick: () => {
+                  const item = items.find((i) => i._id === undo._id);
+                  if (item) void toggleRead(item, undo);
+                },
+              }
+            : undefined
+        }
+        duration={undo ? 6000 : 3000}
+      />
       <Dialog
         isOpen={showInsights}
         onClose={() => setShowInsights(false)}

@@ -1,241 +1,226 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
-import { ReadingType } from "../types";
+import { initialFilters, sortLabels, type Filters } from "../queue";
 
 interface ReadingFiltersProps {
-  searchQuery: string;
-  setSearchQuery: (query: string) => void;
-  statusFilter: string;
-  setStatusFilter: (status: string) => void;
-  typeFilter: string;
-  setTypeFilter: (type: string) => void;
-  tagFilter: string;
-  setTagFilter: (tag: string) => void;
-  allTypes: ReadingType[];
+  filters: Filters;
+  onChange: (filters: Filters) => void;
+  counts: Record<"read" | "unread" | "all", number>;
+  allTypes: string[];
   allUniqueTags: string[];
-  totalVisible?: number;
-  totalItems?: number;
 }
 
-const filterButtonBase =
-  "min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs border transition-all shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950";
-
 export function ReadingFilters({
-  searchQuery,
-  setSearchQuery,
-  statusFilter,
-  setStatusFilter,
-  typeFilter,
-  setTypeFilter,
-  tagFilter,
-  setTagFilter,
+  filters,
+  onChange,
+  counts,
   allTypes,
   allUniqueTags,
-  totalVisible,
-  totalItems,
 }: ReadingFiltersProps) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-
-  const activePickerCount =
-    (typeFilter !== "all" ? 1 : 0) + (tagFilter !== "all" ? 1 : 0);
-
+  const [open, setOpen] = useState(false);
+  const update = (value: Partial<Filters>) =>
+    onChange({ ...filters, ...value });
+  const selectors = [
+    {
+      key: "type",
+      label: "Content type",
+      empty: "All types",
+      values: allTypes,
+    },
+    {
+      key: "priority",
+      label: "Priority",
+      empty: "All priorities",
+      values: ["high", "medium", "low"],
+    },
+    {
+      key: "tag",
+      label: "Tag (" + allUniqueTags.length + ")",
+      empty: "All tags",
+      values: allUniqueTags,
+    },
+  ] as const;
+  const active = selectors.filter((s) => filters[s.key]);
+  const sorted = filters.sort !== "priority";
+  function clear() {
+    onChange({
+      ...initialFilters,
+      status: filters.status,
+      query: filters.query,
+    });
+  }
   return (
-    <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/55 backdrop-blur-sm p-3 sm:p-4 space-y-2.5 shadow-sm shadow-zinc-950/40">
-      <div className="flex flex-col md:flex-row md:items-center gap-2">
-        <div className="relative flex-1 min-w-0">
-          <Search
-            aria-hidden="true"
-            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search title, domain, notes"
-            aria-label="Search reading queue"
-            className="w-full min-h-[44px] md:min-h-[38px] bg-zinc-950/70 border border-zinc-800 rounded-xl pl-10 pr-9 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 hover:border-zinc-700 transition-colors"
-          />
-          {searchQuery && (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm">
+        <div
+          className="flex items-center gap-5"
+          role="group"
+          aria-label="Filter by read status"
+        >
+          {(["unread", "read", "all"] as const).map((status) => (
             <button
+              key={status}
               type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800/70 transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 md:shrink-0">
-          <div
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0"
-            role="group"
-            aria-label="Filter by read status"
-          >
-            {[
-              { key: "unread", label: "Unread" },
-              { key: "read", label: "Read" },
-              { key: "all", label: "All" },
-            ].map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setStatusFilter(item.key)}
-                aria-pressed={statusFilter === item.key}
-                className={cn(
-                  filterButtonBase,
-                  statusFilter === item.key
-                    ? "bg-accent/15 border-accent/35 text-accent font-medium"
-                    : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setPickerOpen((prev) => !prev)}
-              aria-expanded={pickerOpen}
-              aria-controls="reading-filter-picker"
+              aria-pressed={filters.status === status}
+              onClick={() => update({ status })}
               className={cn(
-                filterButtonBase,
-                "inline-flex items-center gap-1.5",
-                pickerOpen || activePickerCount > 0
-                  ? "bg-accent/15 border-accent/35 text-accent font-medium"
-                  : "bg-zinc-900 border-zinc-800 text-zinc-300 hover:text-zinc-100 hover:border-zinc-700",
+                "inline-flex min-h-11 items-center gap-1.5 border-b-2 font-medium transition-colors",
+                filters.status === status
+                  ? "border-accent text-zinc-50"
+                  : "border-transparent text-zinc-400 hover:text-zinc-100",
               )}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-              <span>Filters</span>
-              {activePickerCount > 0 && (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-zinc-50 tabular-nums">
-                  {activePickerCount}
-                </span>
-              )}
+              {status === "unread"
+                ? "Unread"
+                : status === "read"
+                  ? "Read"
+                  : "All"}{" "}
+              <span className="text-xs tabular-nums text-zinc-400">
+                {counts[status]}
+              </span>
             </button>
-
-            {typeof totalVisible === "number" && (
-              <p className="text-xs text-zinc-500 tabular-nums shrink-0">
-                {totalVisible}
-                {typeof totalItems === "number" && totalVisible !== totalItems
-                  ? ` / ${totalItems}`
-                  : ""}
-              </p>
+          ))}
+        </div>
+        <div className="flex w-full min-w-0 items-center gap-2 @min-[38rem]:w-auto">
+          <div className="relative min-w-0 flex-1">
+            <Search className="absolute left-3 top-3.5 size-4 text-zinc-400" />
+            <input
+              value={filters.query}
+              onChange={(e) => update({ query: e.target.value })}
+              aria-label="Search reading queue"
+              placeholder="Search queue"
+              className="h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950/70 pl-9 pr-10 text-base placeholder:text-zinc-400 sm:text-sm @min-[38rem]:w-56"
+            />
+            {filters.query && (
+              <button
+                className="absolute right-0 top-0 grid size-11 place-items-center"
+                aria-label="Clear search"
+                onClick={() => update({ query: "" })}
+              >
+                <X className="size-4" />
+              </button>
             )}
           </div>
+          <button
+            className={cn(
+              "flex min-h-11 min-w-11 justify-center items-center gap-2 rounded-xl border px-3 font-medium hover:bg-zinc-800",
+              active.length || sorted
+                ? "border-accent/40 bg-accent/10"
+                : "border-zinc-800 text-zinc-300",
+            )}
+            onClick={() => setOpen(true)}
+            aria-expanded={open}
+            aria-haspopup="dialog"
+          >
+            <SlidersHorizontal className="size-4" />{" "}
+            <span className="max-[360px]:sr-only">Filters</span>
+          </button>
         </div>
       </div>
-
-      {!pickerOpen && activePickerCount > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          {typeFilter !== "all" && (
+      {(active.length > 0 || sorted) && (
+        <div className="mt-2 flex items-center gap-2 overflow-x-auto text-xs [&_button]:shrink-0">
+          {active.map(({ key }) => (
             <button
-              type="button"
-              onClick={() => setTypeFilter("all")}
-              className="inline-flex items-center gap-1 rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs text-accent hover:bg-accent/15 transition-colors capitalize"
+              key={key}
+              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg bg-accent/10 px-3 capitalize"
+              onClick={() => update({ [key]: "" })}
             >
-              <span>Type: {typeFilter}</span>
-              <X className="w-3 h-3" aria-hidden="true" />
+              <span className="truncate">
+                {key}: {filters[key]}
+              </span>
+              <X className="size-3 shrink-0" />
             </button>
-          )}
-          {tagFilter !== "all" && (
+          ))}
+          {sorted && (
             <button
-              type="button"
-              onClick={() => setTagFilter("all")}
-              className="inline-flex items-center gap-1 rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs text-accent hover:bg-accent/15 transition-colors max-w-full"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent/10 px-3"
+              onClick={() => update({ sort: "priority" })}
             >
-              <span className="truncate">Tag: {tagFilter}</span>
-              <X className="w-3 h-3 shrink-0" aria-hidden="true" />
+              {sortLabels[filters.sort]}
+              <X className="size-3" />
             </button>
           )}
           <button
-            type="button"
-            onClick={() => {
-              setTypeFilter("all");
-              setTagFilter("all");
-            }}
-            className="text-xs text-zinc-400 hover:text-zinc-200 px-1.5 py-1 transition-colors"
+            className="min-h-11 px-2 text-zinc-400 hover:text-zinc-100"
+            onClick={clear}
           >
             Clear filters
           </button>
         </div>
       )}
-
-      {pickerOpen && (
-        <div
-          id="reading-filter-picker"
-          className="pt-2.5 border-t border-zinc-800/60 grid grid-cols-1 sm:grid-cols-2 gap-2.5"
-        >
-          <div className="min-w-0">
-            <label
-              htmlFor="reading-filter-type"
-              className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1"
-            >
-              Content Type
-            </label>
-            <select
-              id="reading-filter-type"
-              value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value)}
-              className="w-full min-h-[44px] sm:min-h-[38px] bg-zinc-950/70 border border-zinc-800 rounded-xl px-3 py-2 text-xs sm:text-sm text-zinc-200 capitalize focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              <option value="all">All Types</option>
-              {allTypes.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="min-w-0">
-            <label
-              htmlFor="reading-filter-tag"
-              className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1"
-            >
-              Tag{allUniqueTags.length > 0 ? ` (${allUniqueTags.length})` : ""}
-            </label>
-            <select
-              id="reading-filter-tag"
-              value={tagFilter}
-              onChange={(event) => setTagFilter(event.target.value)}
-              disabled={allUniqueTags.length === 0}
-              className="w-full min-h-[44px] sm:min-h-[38px] bg-zinc-950/70 border border-zinc-800 rounded-xl px-3 py-2 text-xs sm:text-sm text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
-            >
-              <option value="all">
-                {allUniqueTags.length === 0 ? "No tags yet" : "All Tags"}
-              </option>
-              {allUniqueTags.map((tag) => (
-                <option key={tag} value={tag}>
-                  {tag}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {activePickerCount > 0 && (
-            <div className="sm:col-span-2 flex justify-end">
+      {typeof document !== "undefined" &&
+        createPortal(
+          <Dialog
+            isOpen={open}
+            onClose={() => setOpen(false)}
+            aria-label="Filters and sorting"
+            containerClassName="max-sm:items-end max-sm:p-0"
+            className="max-h-[88dvh] max-w-md overflow-y-auto rounded-2xl bg-[var(--surface)] p-5 max-sm:rounded-b-none"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Filters & sort</h2>
               <button
-                type="button"
-                onClick={() => {
-                  setTypeFilter("all");
-                  setTagFilter("all");
-                }}
-                className="text-xs text-zinc-400 hover:text-zinc-200 px-2 py-1 rounded-lg hover:bg-zinc-800/60 transition-colors"
+                onClick={() => setOpen(false)}
+                aria-label="Close filters"
+                className="grid size-11 place-items-center"
               >
-                Clear type & tag filters
+                <X className="size-5" />
               </button>
             </div>
-          )}
-        </div>
-      )}
-    </div>
+            <div className="grid gap-4 text-sm text-zinc-300 [&_select]:mt-1.5 [&_select]:min-h-11 [&_select]:w-full [&_select]:rounded-lg [&_select]:border [&_select]:border-zinc-800 [&_select]:bg-zinc-950 [&_select]:px-3 [&_select]:text-base">
+              <label>
+                Sort by
+                <select
+                  value={filters.sort}
+                  onChange={(e) =>
+                    update({ sort: e.target.value as Filters["sort"] })
+                  }
+                >
+                  {Object.entries(sortLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {selectors.map(({ key, label, empty, values }) => (
+                <label key={key} className="min-w-0">
+                  {label}
+                  <select
+                    className={key !== "tag" ? "capitalize" : ""}
+                    disabled={!values.length}
+                    value={filters[key]}
+                    onChange={(e) => update({ [key]: e.target.value })}
+                  >
+                    <option value="">{empty}</option>
+                    {values.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+            <div className="mt-6 flex items-center justify-between gap-3 pb-[env(safe-area-inset-bottom)] text-sm font-semibold">
+              <button className="min-h-11 px-2" onClick={clear}>
+                Reset
+              </button>
+              <button
+                className="min-h-11 rounded-xl bg-zinc-50 px-5 text-zinc-950"
+                onClick={() => setOpen(false)}
+              >
+                Done
+              </button>
+            </div>
+          </Dialog>,
+          document.body,
+        )}
+    </>
   );
 }

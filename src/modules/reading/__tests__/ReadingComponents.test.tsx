@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ReadingFilters } from "../components/ReadingFilters";
 import { ReadingItemCard } from "../components/ReadingItemCard";
+import { initialFilters } from "../queue";
 import type { ReadingItem } from "../types";
 
 const sampleItem: ReadingItem = {
@@ -28,32 +29,23 @@ const sampleItem: ReadingItem = {
 describe("ReadingFilters", () => {
   it("groups content types and 30 tags inside a collapsible filter picker", () => {
     const tags = Array.from({ length: 30 }, (_, idx) => `topic-${idx + 1}`);
-    const setSearchQuery = vi.fn();
-    const setStatusFilter = vi.fn();
-    const setTypeFilter = vi.fn();
-    const setTagFilter = vi.fn();
-
+    const change = vi.fn();
     render(
       <ReadingFilters
-        searchQuery=""
-        setSearchQuery={setSearchQuery}
-        statusFilter="unread"
-        setStatusFilter={setStatusFilter}
-        typeFilter="all"
-        setTypeFilter={setTypeFilter}
-        tagFilter="all"
-        setTagFilter={setTagFilter}
+        filters={initialFilters}
+        onChange={change}
+        counts={{ unread: 4, read: 6, all: 10 }}
         allTypes={["article", "video", "paper"]}
         allUniqueTags={tags}
-        totalVisible={4}
-        totalItems={10}
       />,
     );
 
     expect(
       screen.getByRole("textbox", { name: /search reading queue/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText("4 / 10")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Unread 4" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "topic-1" })).toBeNull();
 
     const filtersToggle = screen.getByRole("button", { name: /filters/i });
@@ -64,28 +56,26 @@ describe("ReadingFilters", () => {
     fireEvent.change(screen.getByLabelText(/content type/i), {
       target: { value: "paper" },
     });
-    expect(setTypeFilter).toHaveBeenCalledWith("paper");
+    expect(change).toHaveBeenCalledWith({ ...initialFilters, type: "paper" });
 
     fireEvent.change(screen.getByLabelText(/tag \(30\)/i), {
       target: { value: "topic-15" },
     });
-    expect(setTagFilter).toHaveBeenCalledWith("topic-15");
+    expect(change).toHaveBeenCalledWith({ ...initialFilters, tag: "topic-15" });
   });
 
   it("shows active type and tag chips with a one-click reset when picker is closed", () => {
-    const setTypeFilter = vi.fn();
-    const setTagFilter = vi.fn();
-
+    const change = vi.fn();
     render(
       <ReadingFilters
-        searchQuery="queue"
-        setSearchQuery={vi.fn()}
-        statusFilter="unread"
-        setStatusFilter={vi.fn()}
-        typeFilter="article"
-        setTypeFilter={setTypeFilter}
-        tagFilter="systems"
-        setTagFilter={setTagFilter}
+        filters={{
+          ...initialFilters,
+          type: "article",
+          tag: "systems",
+          query: "queue",
+        }}
+        onChange={change}
+        counts={{ unread: 1, read: 0, all: 1 }}
         allTypes={["article", "video"]}
         allUniqueTags={["systems", "ui"]}
       />,
@@ -99,8 +89,7 @@ describe("ReadingFilters", () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
-    expect(setTypeFilter).toHaveBeenCalledWith("all");
-    expect(setTagFilter).toHaveBeenCalledWith("all");
+    expect(change).toHaveBeenCalledWith({ ...initialFilters, query: "queue" });
   });
 });
 
@@ -113,6 +102,7 @@ describe("ReadingItemCard", () => {
         item={sampleItem}
         onToggleRead={onToggleRead}
         onEdit={vi.fn()}
+        onNotify={vi.fn()}
         onDelete={vi.fn()}
         isToggling={false}
         isDeleting={false}
@@ -130,11 +120,41 @@ describe("ReadingItemCard", () => {
     expect(openLink.className).toContain("min-w-11");
     expect(openLink).toHaveAttribute("href", sampleItem.payload.url);
 
-    expect(screen.getByText("high")).toBeInTheDocument();
+    expect(screen.getByText(/High priority/)).toBeInTheDocument();
     expect(screen.getByText("engineering.example.com")).toBeInTheDocument();
-    expect(screen.getByText("+2")).toBeInTheDocument();
+    expect(screen.getByText("+5")).toBeInTheDocument();
 
     fireEvent.click(completeBtn);
     expect(onToggleRead).toHaveBeenCalledWith(sampleItem);
   });
+});
+
+it("swipes horizontally to toggle or edit without treating scrolling as an action", () => {
+  const toggle = vi.fn(),
+    edit = vi.fn();
+  render(
+    <ReadingItemCard
+      item={sampleItem}
+      onToggleRead={toggle}
+      onEdit={edit}
+      onNotify={vi.fn()}
+      onDelete={vi.fn()}
+      isToggling={false}
+      isDeleting={false}
+    />,
+  );
+  const row = screen.getByRole("article");
+  function swipe(clientX: number, clientY: number) {
+    fireEvent.touchStart(row, { touches: [{ clientX: 140, clientY: 150 }] });
+    fireEvent.touchEnd(row, {
+      touches: [],
+      changedTouches: [{ clientX, clientY }],
+    });
+  }
+  swipe(230, 300);
+  expect(toggle).not.toHaveBeenCalled();
+  swipe(240, 148);
+  expect(toggle).toHaveBeenCalledWith(sampleItem);
+  swipe(20, 158);
+  expect(edit).toHaveBeenCalledWith(sampleItem);
 });

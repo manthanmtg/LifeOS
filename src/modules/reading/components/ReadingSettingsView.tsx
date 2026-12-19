@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
 import { ReadingSettings, ReadingType, Priority } from "../types";
 
 const PRIORITIES: Priority[] = ["high", "medium", "low"];
@@ -48,12 +48,12 @@ export function ReadingSettingsView({
   };
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 animate-fade-in-up space-y-5">
-      <div className="flex items-center justify-between">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-5">
+      <div className="flex items-center justify-between pr-9">
         <h2 className="text-lg font-semibold text-zinc-50">Reading Settings</h2>
         {saving && (
           <span className="text-xs text-accent flex items-center gap-1">
-            <Check className="w-3 h-3" /> Saved
+            Saving…
           </span>
         )}
       </div>
@@ -73,7 +73,7 @@ export function ReadingSettingsView({
                 defaultPriority: event.target.value as Priority,
               })
             }
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
+            className="w-full min-h-11 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
           >
             {PRIORITIES.map((item) => (
               <option key={item} value={item}>
@@ -95,7 +95,7 @@ export function ReadingSettingsView({
             onChange={(event) =>
               updateSettings({ defaultType: event.target.value })
             }
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
+            className="w-full min-h-11 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
           >
             {allTypes.map((item) => (
               <option key={item} value={item}>
@@ -113,16 +113,17 @@ export function ReadingSettingsView({
           {allTypes.map((item) => (
             <span
               key={item}
-              className="flex items-center gap-1 px-2.5 py-1 bg-zinc-800 border border-zinc-700 rounded-lg text-xs text-zinc-300 capitalize"
+              className="flex max-w-full items-center gap-1 pl-3 bg-zinc-800 border border-zinc-700 rounded-lg text-xs text-zinc-300 capitalize"
             >
-              {item}
+              <span className="truncate">{item}</span>
               <button
                 onClick={() =>
                   updateSettings({
                     types: allTypes.filter((typeItem) => typeItem !== item),
                   })
                 }
-                className="text-zinc-500 hover:text-danger ml-0.5"
+                aria-label={`Remove ${item} type`}
+                className="grid size-11 place-items-center text-zinc-400 hover:text-danger"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -144,12 +145,12 @@ export function ReadingSettingsView({
             placeholder="New type"
             aria-label="New content type"
             maxLength={READING_TYPE_MAX_LENGTH}
-            className="flex-1 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
+            className="min-w-0 flex-1 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
           />
           <button
             onClick={handleAddType}
             disabled={!isTypeValid}
-            className="px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-40 text-zinc-50 rounded-lg text-sm font-medium transition-colors"
+            className="min-h-11 px-4 py-2 bg-zinc-50 hover:bg-zinc-200 disabled:opacity-40 text-zinc-950 rounded-lg text-sm font-medium transition-colors"
           >
             Add
           </button>

@@ -6,7 +6,7 @@ import { ReadingItem } from "./types";
 import { ReadingMetrics } from "./components/ReadingMetrics";
 import { ReadingFilters } from "./components/ReadingFilters";
 import { ReadingPublicItemCard } from "./components/ReadingPublicItemCard";
-import { PRIORITY_ORDER, parseIsoDate } from "./utils";
+import { getQueue, initialFilters } from "./queue";
 import { AnimatePresence, motion } from "framer-motion";
 
 export default function ReadingPublicView({
@@ -15,11 +15,7 @@ export default function ReadingPublicView({
   items: Record<string, unknown>[];
 }) {
   const readings = items as unknown as ReadingItem[];
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("unread");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-  const [tagFilter, setTagFilter] = useState<string>("all");
-
+  const [filters, setFilters] = useState(initialFilters);
   const availableTypes = useMemo(() => {
     return [...new Set(readings.map((item) => item.payload.type))].sort(
       (a, b) => a.localeCompare(b),
@@ -34,38 +30,10 @@ export default function ReadingPublicView({
     return Array.from(tags).sort();
   }, [readings]);
 
-  const filtered = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-
-    return [...readings]
-      .filter((item) => {
-        if (statusFilter === "unread" && item.payload.is_read) return false;
-        if (statusFilter === "read" && !item.payload.is_read) return false;
-        if (typeFilter !== "all" && item.payload.type !== typeFilter)
-          return false;
-        if (tagFilter !== "all" && !item.payload.tags?.includes(tagFilter))
-          return false;
-        if (!query) return true;
-
-        const tagsString = (item.payload.tags || []).join(" ");
-        const haystack =
-          `${item.payload.title} ${item.payload.source_domain || ""} ${item.payload.type} ${item.payload.notes || ""} ${tagsString}`.toLowerCase();
-        return haystack.includes(query);
-      })
-      .sort((a, b) => {
-        const prioritySort =
-          (PRIORITY_ORDER[a.payload.priority] ?? 1) -
-          (PRIORITY_ORDER[b.payload.priority] ?? 1);
-        if (prioritySort !== 0) return prioritySort;
-        const aCreated = parseIsoDate(a.created_at);
-        const bCreated = parseIsoDate(b.created_at);
-        if (aCreated === null && bCreated === null) return 0;
-        if (aCreated === null) return 1;
-        if (bCreated === null) return -1;
-        return bCreated - aCreated;
-      });
-  }, [readings, searchQuery, statusFilter, typeFilter, tagFilter]);
-
+  const { rows: filtered, counts } = useMemo(
+    () => getQueue(readings, filters),
+    [readings, filters],
+  );
   if (readings.length === 0) {
     return (
       <div className="text-center text-zinc-500 py-20 animate-fade-in">
@@ -76,7 +44,7 @@ export default function ReadingPublicView({
   }
 
   return (
-    <div className="space-y-6 animate-fade-in-up">
+    <div className="@container space-y-6">
       <div className="relative overflow-hidden rounded-3xl border border-zinc-800/60 bg-zinc-900/60 backdrop-blur-xl p-6 sm:p-8 shadow-2xl shadow-black/20">
         <div className="absolute -top-20 -right-10 h-64 w-64 rounded-full bg-accent/20 blur-[80px] animate-pulse" />
         <div className="absolute -bottom-20 left-1/4 h-60 w-60 rounded-full bg-warning/10 blur-[80px]" />
@@ -94,14 +62,9 @@ export default function ReadingPublicView({
       </div>
 
       <ReadingFilters
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        statusFilter={statusFilter}
-        setStatusFilter={setStatusFilter}
-        typeFilter={typeFilter}
-        setTypeFilter={setTypeFilter}
-        tagFilter={tagFilter}
-        setTagFilter={setTagFilter}
+        filters={filters}
+        onChange={setFilters}
+        counts={counts}
         allTypes={availableTypes}
         allUniqueTags={allUniqueTags}
       />

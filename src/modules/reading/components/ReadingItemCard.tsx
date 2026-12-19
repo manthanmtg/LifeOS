@@ -1,18 +1,28 @@
 "use client";
 
+import { useRef } from "react";
 import {
-  Check,
-  ExternalLink,
-  Pencil,
-  RefreshCw,
-  Trash2,
+  ArrowUpRight,
+  BookOpen,
+  Circle,
+  CircleCheck,
   Copy,
+  Ellipsis,
+  FileText,
+  GraduationCap,
+  Headphones,
+  NotebookPen,
+  RefreshCw,
+  Shuffle,
+  Trash2,
+  Video,
+  Clock3,
+  StickyNote,
 } from "lucide-react";
+import ActionMenu from "@/components/ui/ActionMenu";
 import { cn } from "@/lib/utils";
-import { ReadingItem } from "../types";
-import { PRIORITY_ICONS, PRIORITY_STYLES, formatDate } from "../utils";
-import { motion } from "framer-motion";
-import { useState } from "react";
+import type { ReadingItem } from "../types";
+import { extractDomain, formatDate, parseIsoDate, webLink } from "../utils";
 
 interface ReadingItemCardProps {
   item: ReadingItem;
@@ -21,9 +31,22 @@ interface ReadingItemCardProps {
   onDelete: (id: string) => void;
   isToggling: boolean;
   isDeleting: boolean;
+  locked?: boolean;
+  next?: boolean;
+  compact?: boolean;
+  selected?: boolean;
+  snoozed?: boolean;
+  onSuggest?: () => void;
+  onSnooze?: () => void;
+  onNotify: (text: string, error?: boolean) => void;
 }
 
-const MAX_VISIBLE_TAGS = 4;
+const shortDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+});
+export const menuItem =
+  "flex w-full min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-zinc-800 disabled:opacity-50 [&_svg]:size-4";
 
 export function ReadingItemCard({
   item,
@@ -32,196 +55,222 @@ export function ReadingItemCard({
   onDelete,
   isToggling,
   isDeleting,
+  locked,
+  next,
+  compact,
+  selected,
+  snoozed,
+  onSuggest,
+  onSnooze,
+  onNotify,
 }: ReadingItemCardProps) {
-  const [copied, setCopied] = useState(false);
-  const PriorityIcon = PRIORITY_ICONS[item.payload.priority];
-  const tags = item.payload.tags ?? [];
-  const visibleTags = tags.slice(0, MAX_VISIBLE_TAGS);
-  const remainingTagCount = Math.max(0, tags.length - visibleTags.length);
-
-  const handleCopyUrl = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    navigator.clipboard.writeText(item.payload.url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const actionButtonClass =
-    "inline-flex min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center p-2 lg:p-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
+  const p = item.payload;
+  const Icon =
+    p.type === "video"
+      ? Video
+      : p.type === "podcast"
+        ? Headphones
+        : p.type === "course"
+          ? GraduationCap
+          : p.type === "paper"
+            ? BookOpen
+            : FileText;
+  const link = webLink(p.url);
+  const date = p.is_read && p.read_at ? p.read_at : item.created_at;
+  const stamp = parseIsoDate(date);
+  const tags = p.tags ?? [];
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const pending = isToggling || isDeleting;
+  const busy = locked || pending;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(p.url);
+      onNotify("Link copied");
+    } catch {
+      onNotify("Couldn’t copy the link. Open details to copy the URL.", true);
+    }
+  }
 
   return (
-    <motion.article
-      layout
-      initial={{ opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.98 }}
-      whileHover={{ y: -2 }}
+    <article
+      onTouchStart={(event) => {
+        const touch = event.touches[0];
+        start.current =
+          event.touches.length === 1 &&
+          !(event.target as Element).closest("button")
+            ? { x: touch.clientX, y: touch.clientY }
+            : null;
+      }}
+      onTouchCancel={() => {
+        start.current = null;
+      }}
+      onTouchEnd={(event) => {
+        const origin = start.current;
+        start.current = null;
+        if (!origin || busy || event.touches.length) return;
+        const touch = event.changedTouches[0];
+        const dx = touch.clientX - origin.x;
+        if (Math.abs(dx) < 80 || Math.abs(touch.clientY - origin.y) > 32)
+          return;
+        if (dx > 0) onToggleRead(item);
+        else onEdit(item);
+      }}
       className={cn(
-        "bg-zinc-900/40 backdrop-blur-md border border-zinc-800/50 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 transition-all hover:border-zinc-700/50 hover:shadow-2xl hover:shadow-black/40 group relative overflow-hidden",
-        item.payload.is_read && "opacity-60",
+        "flex items-start gap-x-1 rounded-xl px-0 transition-colors @min-[36rem]:items-center @min-[36rem]:gap-x-3 @min-[36rem]:px-2",
+        compact ? "py-1" : "py-3",
+        selected ? "bg-accent/10" : "hover:bg-zinc-800/35",
+        next &&
+          "border border-accent/25 bg-accent/[0.085] py-4 hover:bg-accent/10",
       )}
     >
-      <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
-        <button
-          type="button"
-          onClick={() => onToggleRead(item)}
-          disabled={isToggling}
-          className="-m-2.5 p-2.5 lg:m-0 lg:p-0 min-h-11 min-w-11 lg:min-h-6 lg:min-w-6 flex items-center justify-center shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
-          aria-label={item.payload.is_read ? "Mark as unread" : "Mark as read"}
-        >
-          <span
-            className={cn(
-              "w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all",
-              item.payload.is_read
-                ? "border-success bg-success/15 text-success"
-                : "border-zinc-600 hover:border-zinc-400",
-            )}
-          >
-            {isToggling ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              item.payload.is_read && <Check className="w-3.5 h-3.5" />
-            )}
-          </span>
-        </button>
-
-        <div className="flex-1 min-w-0 space-y-1">
-          <div className="flex items-start justify-between gap-2 min-w-0">
-            <p
-              className={cn(
-                "text-sm font-medium break-words sm:truncate min-w-0",
-                item.payload.is_read
-                  ? "text-zinc-500 line-through"
-                  : "text-zinc-50",
-              )}
-            >
-              {item.payload.title}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 text-xs text-zinc-500 flex-wrap min-w-0">
-            <span
-              className={cn(
-                "text-xs px-1.5 py-0.5 rounded border font-medium inline-flex items-center gap-1 shrink-0 capitalize",
-                PRIORITY_STYLES[item.payload.priority],
-              )}
-            >
-              <PriorityIcon className="w-3 h-3" aria-hidden="true" />
-              {item.payload.priority}
-            </span>
-            {item.payload.source_domain && (
-              <span className="font-medium text-zinc-300 truncate max-w-full sm:max-w-xs">
-                {item.payload.source_domain}
-              </span>
-            )}
-            <span className="text-xs px-1.5 py-0.5 rounded border border-zinc-700 bg-zinc-800 text-zinc-400 capitalize shrink-0">
-              {item.payload.type}
-            </span>
-            <span className="hidden sm:inline">•</span>
-            <span className="shrink-0">
-              Added {formatDate(item.created_at)}
-            </span>
-            {item.payload.read_at && item.payload.is_read && (
-              <>
-                <span className="hidden sm:inline">•</span>
-                <span className="shrink-0">
-                  Read {formatDate(item.payload.read_at)}
-                </span>
-              </>
-            )}
-          </div>
-
-          {visibleTags.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-              {visibleTags.map((tag) => (
-                <span
-                  key={tag}
-                  className="text-xs px-1.5 py-0.5 rounded border border-accent/20 bg-accent/5 text-accent/80 max-w-full truncate"
-                >
-                  {tag}
-                </span>
-              ))}
-              {remainingTagCount > 0 && (
-                <span
-                  title={tags.slice(MAX_VISIBLE_TAGS).join(", ")}
-                  className="text-xs px-1.5 py-0.5 rounded border border-zinc-800 bg-zinc-900 text-zinc-400 tabular-nums"
-                >
-                  +{remainingTagCount}
-                </span>
-              )}
-            </div>
-          )}
-
-          {item.payload.notes && (
-            <p className="text-xs text-zinc-400 line-clamp-1 italic">
-              &quot;{item.payload.notes}&quot;
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-end gap-1 border-t border-zinc-800/50 pt-2 sm:border-t-0 sm:pt-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity shrink-0">
-        <button
-          type="button"
-          onClick={handleCopyUrl}
-          className={cn(
-            actionButtonClass,
-            "text-zinc-400 hover:text-accent hover:bg-zinc-800 lg:text-zinc-500",
-          )}
-          title={copied ? "Copied!" : "Copy URL"}
-          aria-label={
-            copied
-              ? `Copy link for ${item.payload.title} (copied)`
-              : `Copy link for ${item.payload.title}`
-          }
-        >
-          {copied ? (
-            <Check className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-success" />
-          ) : (
-            <Copy className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => onEdit(item)}
-          className={cn(
-            actionButtonClass,
-            "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 lg:text-zinc-500",
-          )}
-          aria-label={`Edit ${item.payload.title}`}
-        >
-          <Pencil className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
-        </button>
+      <button
+        type="button"
+        data-read-toggle
+        disabled={busy}
+        aria-label={p.is_read ? "Mark as unread" : "Mark as read"}
+        onClick={() => onToggleRead(item)}
+        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-accent/10 hover:text-accent disabled:opacity-50"
+      >
+        {pending ? (
+          <RefreshCw className="size-4 animate-spin" />
+        ) : p.is_read ? (
+          <CircleCheck className="size-5 text-success" />
+        ) : (
+          <Circle className="size-5 stroke-[1.6]" />
+        )}
+      </button>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2 @min-[36rem]:flex-row @min-[36rem]:items-center @min-[36rem]:gap-5">
         <a
-          href={item.payload.url}
+          data-reading-link
+          href={link?.href}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(
-            actionButtonClass,
-            "text-zinc-300 hover:text-accent hover:bg-zinc-800 lg:text-zinc-500",
-          )}
-          aria-label={`Open ${item.payload.title}`}
+          aria-label={"Open " + p.title}
+          className="group flex min-h-11 min-w-11 max-w-full flex-1 scroll-mt-44 flex-col justify-center rounded-md [overflow-wrap:anywhere] @min-[36rem]:min-w-0"
         >
-          <ExternalLink className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+          {next && (
+            <span className="mb-1.5 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-[color-mix(in_srgb,var(--accent)_68%,var(--zinc-50))]">
+              <BookOpen className="size-4" />
+              Up next {p.priority === "high" && " · High priority"}
+            </span>
+          )}
+          <span
+            className={cn(
+              "text-pretty font-semibold leading-snug tracking-[-0.015em] group-hover:underline group-hover:decoration-accent group-hover:underline-offset-4",
+              p.is_read ? "text-zinc-300" : "text-zinc-50",
+              next
+                ? "text-lg @min-[36rem]:text-xl"
+                : compact
+                  ? "text-sm"
+                  : "text-[15px] @min-[36rem]:text-base",
+            )}
+          >
+            {p.title}
+            {!next && link && (
+              <span aria-hidden="true" className="whitespace-nowrap">
+                {"\u2060"}
+                <ArrowUpRight className="ml-1 inline size-3.5 text-zinc-500 group-hover:text-accent" />
+              </span>
+            )}
+          </span>
+          <span className="mt-1 flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-5 text-zinc-400 @min-[36rem]:text-[13px]">
+            <Icon className="size-3.5 shrink-0" />
+            <span className="max-w-[calc(100%-1.5rem)] truncate">
+              {p.source_domain || extractDomain(p.url)}
+            </span>
+            <span aria-hidden>·</span>
+            <span className="capitalize">{p.type.replace(/[-_]/g, " ")}</span>
+            {!next && p.priority === "high" && !p.is_read && (
+              <span className="font-medium text-zinc-200">· High priority</span>
+            )}
+            {snoozed && (
+              <Clock3
+                aria-label="Snoozed until tomorrow"
+                className="size-3.5"
+              />
+            )}
+            {tags.length > 0 && (
+              <>
+                <span aria-hidden className="max-[360px]:hidden">
+                  ·
+                </span>
+                <span className="max-w-32 truncate font-medium text-[color-mix(in_srgb,var(--accent)_68%,var(--zinc-50))]">
+                  {tags[0]}
+                </span>
+                {tags.length > 1 && (
+                  <span title={tags.slice(1).join(", ")}>
+                    +{tags.length - 1}
+                  </span>
+                )}
+              </>
+            )}
+            {p.notes && (
+              <StickyNote className="size-3.5" aria-label="Has notes" />
+            )}
+          </span>
+          {p.notes && !compact && (
+            <span className="mt-1 line-clamp-1 text-sm text-zinc-400">
+              {p.notes}
+            </span>
+          )}
         </a>
-        <button
-          type="button"
-          onClick={() => onDelete(item._id)}
-          disabled={isDeleting}
-          className={cn(
-            actionButtonClass,
-            "text-zinc-400 hover:text-danger hover:bg-zinc-800 disabled:opacity-50 lg:text-zinc-500",
-          )}
-          aria-label={`Delete ${item.payload.title}`}
-        >
-          {isDeleting ? (
-            <RefreshCw className="w-4 h-4 lg:w-3.5 lg:h-3.5 animate-spin" />
-          ) : (
-            <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
-          )}
-        </button>
+        {next && link ? (
+          <a
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-accent/30 bg-[var(--surface)] px-4 text-sm font-semibold text-zinc-100 transition-colors hover:border-accent"
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Read next <ArrowUpRight className="size-4 text-accent" />
+          </a>
+        ) : (
+          stamp !== null && (
+            <time
+              dateTime={date}
+              title={
+                (p.read_at && p.is_read ? "Read " : "Saved ") + formatDate(date)
+              }
+              className="hidden shrink-0 text-[13px] tabular-nums text-zinc-400 @min-[36rem]:block"
+            >
+              {shortDate.format(stamp)}
+            </time>
+          )
+        )}
       </div>
-    </motion.article>
+      <ActionMenu icon={Ellipsis} label={"Actions for " + p.title}>
+        <button
+          onClick={() => onEdit(item)}
+          disabled={busy}
+          className={menuItem}
+        >
+          <NotebookPen />
+          Details & edit
+        </button>
+        <button onClick={copy} className={menuItem}>
+          <Copy />
+          Copy link
+        </button>
+        {onSuggest && (
+          <button onClick={onSuggest} className={menuItem}>
+            <Shuffle />
+            Suggest another
+          </button>
+        )}
+        {onSnooze && (
+          <button onClick={onSnooze} className={menuItem}>
+            <Clock3 />
+            {snoozed ? "Resume suggestions" : "Snooze for today"}
+          </button>
+        )}
+        <button
+          onClick={() => onDelete(item._id)}
+          disabled={busy}
+          className={cn(menuItem, "text-danger")}
+        >
+          <Trash2 />
+          Delete
+        </button>
+      </ActionMenu>
+    </article>
   );
 }

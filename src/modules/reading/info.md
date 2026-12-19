@@ -1,21 +1,12 @@
-# Reading
+# Reading Queue
 
-A reading queue for articles, papers, videos, and other online content you want to consume later.
+Save links, pick something to read and revisit finished items.
 
-## Features
+- **Add link** accepts a web address or a copied rich link. Review the suggested title and open **Details** to add a priority, type, tags or notes.
+- **Up next** suggests an unread link from the current search and filters in priority order. Use its menu to suggest another or snooze it until tomorrow on this device. Snoozed links stay in the list.
+- Open a title in a new tab. Mark it read separately with the circle, or swipe right. Use **Undo** to reverse a change.
+- Swipe left or choose **Details & edit** in the row menu to edit a link.
+- Use **Filters** to sort by date or title and filter by type, priority or tag. Return to **Priority first** in **Unread** to see suggestions.
+- Open **Queue options** for insights, row density and settings.
 
-- Save links with title, URL, and content type (article, paper, video, podcast, etc.)
-- Mark items as unread, in-progress, or completed
-- Tag and categorize items for easy retrieval
-- Filter by status to see your backlog or review what you've read
-- Add personal notes after consuming content
-
-## How to Use
-
-When you come across something worth reading or watching later, add it here with the URL and a brief description. Work through your queue by filtering for unread items. After finishing, mark it complete and optionally add notes capturing key takeaways.
-
-## Tips
-
-- Keep the queue manageable — if something has been unread for months, consider removing it
-- Add notes immediately after reading while insights are fresh
-- Use tags to group related content for deep-dive sessions on a topic
+With the queue focused, use **J** and **K** to move between links, **Enter** to open and **M** to toggle read status.

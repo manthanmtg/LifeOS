@@ -173,8 +173,8 @@ describe("ReadingListAdminView", () => {
     const searchInput = screen.getByRole("textbox", {
       name: /search reading queue/i,
     });
-    const unreadBtn = screen.getByRole("button", { name: "Unread" });
-    const readNextBtn = screen.getByRole("button", { name: /read next/i });
+    const unreadBtn = screen.getByRole("button", { name: "Unread 1" });
+    const readNextBtn = screen.getByRole("link", { name: /read next/i });
 
     expect(readNextBtn).toBeInTheDocument();
     expect(unreadBtn).toHaveAttribute("aria-pressed", "true");
@@ -183,10 +183,9 @@ describe("ReadingListAdminView", () => {
       searchInput.compareDocumentPosition(titleEl) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(
-      screen.getByText(/1 item · 1 unread · 1 high priority · 0 read/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Up next.*high priority/i)).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "Queue options" }));
     fireEvent.click(screen.getByRole("button", { name: "Insights" }));
 
     expect(
@@ -250,5 +249,71 @@ describe("ReadingListAdminView", () => {
 
     expect(screen.getByText("Deep Systems Paper")).toBeInTheDocument();
     expect(screen.queryByText("Unrelated Note")).not.toBeInTheDocument();
+  });
+  it("saves a copied link with its text and inferred type without overwriting custom titles", async () => {
+    render(<ReadingListAdminView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add link" }));
+    const input = screen.getByLabelText("URL");
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: (type: string) =>
+          type === "text/html"
+            ? '<a href="https://example.org/book.pdf">Original title</a>'
+            : "Original title",
+      },
+    });
+    const title = screen.getByLabelText("Title");
+    expect(title).toHaveValue("Original title");
+    fireEvent.change(title, { target: { value: "My title" } });
+    fireEvent.change(input, {
+      target: { value: "https://example.org/new.pdf" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/content",
+        expect.objectContaining({
+          method: "POST",
+          body: expect.stringContaining('"title":"My title"'),
+        }),
+      ),
+    );
+    const post = vi
+      .mocked(fetch)
+      .mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+      is_public: false,
+      payload: {
+        type: "paper",
+        url: "https://example.org/new.pdf",
+        is_read: false,
+      },
+    });
+  });
+
+  it("supports keyboard navigation, marking read and undo without opening the link", async () => {
+    let item = readingItem;
+    const writes: boolean[] = [];
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (init?.method === "PUT") {
+        item = { ...item, payload: JSON.parse(String(init.body)).payload };
+        writes.push(item.payload.is_read);
+      }
+      return new Response(
+        JSON.stringify({ data: url === "/api/system" ? {} : [item] }),
+      );
+    });
+    render(<ReadingListAdminView />);
+    const link = await screen.findByRole("link", {
+      name: "Open Retryable reading item",
+    });
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(link).toHaveFocus();
+    fireEvent.keyDown(link, { key: "m" });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(
+      await screen.findByRole("link", { name: "Read next" }),
+    ).toHaveAttribute("href", readingItem.payload.url);
+    expect(writes).toEqual([true, false]);
   });
 });

@@ -1,17 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { X, RefreshCw, Check, Plus } from "lucide-react";
-import { ReadingItem, ReadingPayload, ReadingType, Priority } from "../types";
-import { extractDomain } from "../utils";
-
-const PRIORITIES: Priority[] = ["high", "medium", "low"];
+import { useState, type RefObject, type ClipboardEvent } from "react";
+import { ChevronDown, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { ReadingItem, ReadingPayload, Priority } from "../types";
+import { extractDomain, suggestLink, webLink, formatDate } from "../utils";
 
 interface ReadingFormProps {
+  urlRef: RefObject<HTMLInputElement | null>;
   initialData?: ReadingItem | null;
-  allTypes: ReadingType[];
+  allTypes: string[];
   defaultPriority: Priority;
-  defaultType: ReadingType;
+  defaultType: string;
   onSubmit: (payload: ReadingPayload, id?: string) => Promise<void>;
   onCancel: () => void;
   isSubmitting: boolean;
@@ -19,6 +19,7 @@ interface ReadingFormProps {
 }
 
 export function ReadingForm({
+  urlRef,
   initialData,
   allTypes,
   defaultPriority,
@@ -28,206 +29,201 @@ export function ReadingForm({
   isSubmitting,
   formError,
 }: ReadingFormProps) {
-  const [url, setUrl] = useState(initialData?.payload.url || "");
-  const [title, setTitle] = useState(initialData?.payload.title || "");
-  const [priority, setPriority] = useState<Priority>(
-    initialData?.payload.priority || defaultPriority,
+  const original = initialData?.payload;
+  const [url, setUrl] = useState(original?.url ?? "");
+  const [title, setTitle] = useState(original?.title);
+  const [type, setType] = useState(original?.type);
+  const [priority, setPriority] = useState(
+    original?.priority ?? defaultPriority,
   );
-  const [type, setType] = useState<ReadingType>(
-    initialData?.payload.type || defaultType,
-  );
-  const [notes, setNotes] = useState(initialData?.payload.notes || "");
-  const [tags, setTags] = useState(initialData?.payload.tags?.join(", ") || "");
+  const [notes, setNotes] = useState(original?.notes ?? "");
+  const [tags, setTags] = useState(original?.tags?.join(", ") ?? "");
+  const [expanded, setExpanded] = useState(!!original);
+  const [pasted, setPasted] = useState("");
+  const suggestion = suggestLink(url, allTypes, defaultType);
+  const suggestedTitle = pasted || suggestion.title;
 
-  const handleUrlChange = (value: string) => {
-    setUrl(value);
-    if (!title.trim() && !initialData) {
-      const domain = extractDomain(value);
-      if (domain) setTitle(domain);
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const payload: ReadingPayload = {
-      url: url.trim(),
-      title: title.trim(),
-      source_domain: extractDomain(url),
-      priority,
-      type,
-      is_read: initialData?.payload.is_read || false,
-      notes: notes.trim() || undefined,
-      tags: tags
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
-    };
-    onSubmit(payload, initialData?._id);
-  };
+  function pasteLink(event: ClipboardEvent<HTMLInputElement>) {
+    const html = event.clipboardData.getData("text/html");
+    if (!html) return;
+    // Template contents stay inert. Only take text and an absolute web URL.
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const links = template.content.querySelectorAll("a[href]");
+    if (links.length !== 1) return;
+    const href = links[0].getAttribute("href")?.trim();
+    if (!href || !webLink(href) || href.length > 2048) return;
+    const plain = event.clipboardData.getData("text/plain").trim();
+    if (webLink(plain) && plain !== href) return;
+    event.preventDefault();
+    setUrl(href);
+    const text = links[0].textContent.trim();
+    setPasted(webLink(text) ? "" : text.slice(0, 500));
+  }
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 animate-fade-in-up">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-zinc-50">
-          {initialData ? "Edit Reading Item" : "Add to Reading Queue"}
-        </h2>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!webLink(url) || isSubmitting) return;
+        void onSubmit(
+          {
+            url: url.trim(),
+            title: title?.trim() || suggestedTitle,
+            source_domain: extractDomain(url),
+            priority,
+            type: type ?? suggestion.type,
+            is_read: original?.is_read ?? false,
+            read_at: original?.read_at,
+            notes: notes.trim() || undefined,
+            tags: tags
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean),
+          },
+          initialData?._id,
+        );
+      }}
+      className="p-5"
+    >
+      <div className="mb-4 flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">
+            {original ? "Link details" : "Add link"}
+          </h2>
+          {initialData && (
+            <p className="text-xs text-zinc-400">
+              Saved {formatDate(initialData.created_at)}
+              {original?.read_at && " · Read " + formatDate(original.read_at)}
+            </p>
+          )}
+        </div>
         <button
+          type="button"
+          disabled={isSubmitting}
           onClick={onCancel}
-          aria-label={
-            initialData ? "Cancel edit reading item" : "Cancel add reading item"
-          }
-          className="text-zinc-500 hover:text-zinc-300 transition-colors"
+          aria-label="Close form"
+          className="grid size-11 place-items-center rounded-xl hover:bg-zinc-800"
         >
-          <X className="w-5 h-5" />
+          <X className="size-5" />
         </button>
       </div>
-      <form
-        onSubmit={handleSubmit}
-        className="grid grid-cols-1 md:grid-cols-2 gap-4"
+      <fieldset
+        disabled={isSubmitting}
+        className="grid min-w-0 gap-4 text-sm text-zinc-300 [&_label]:min-w-0 [&_:is(input,textarea,select)]:mt-1.5 [&_:is(input,textarea,select)]:min-h-11 [&_:is(input,textarea,select)]:w-full [&_:is(input,textarea,select)]:rounded-xl [&_:is(input,textarea,select)]:border [&_:is(input,textarea,select)]:border-zinc-800 [&_:is(input,textarea,select)]:bg-zinc-950 [&_:is(input,textarea,select)]:px-3 [&_:is(input,textarea,select)]:py-2 [&_:is(input,textarea,select)]:text-base [&_:is(input,textarea,select)]:text-zinc-100"
       >
-        <div className="md:col-span-2">
-          <label
-            htmlFor="reading-url"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            URL
-          </label>
+        <label>
+          URL
           <input
+            ref={urlRef}
             id="reading-url"
             type="url"
             value={url}
-            onChange={(e) => handleUrlChange(e.target.value)}
-            placeholder="https://..."
+            onPaste={pasteLink}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setPasted("");
+            }}
+            placeholder="Paste a link"
             maxLength={2048}
-            autoFocus
-            disabled={isSubmitting}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
             required
           />
-        </div>
-        <div>
-          <label
-            htmlFor="reading-title"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Title
-          </label>
+        </label>
+        {url && !webLink(url) && (
+          <p className="text-xs text-danger">
+            Use a link starting with https:// or http://
+          </p>
+        )}
+        <label>
+          Title
           <input
-            id="reading-title"
-            type="text"
-            value={title}
+            value={title ?? suggestedTitle}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Readable title"
+            placeholder={suggestedTitle || "Suggested from the link"}
             maxLength={500}
-            disabled={isSubmitting}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            required
           />
-        </div>
-        <div className="flex gap-3">
-          <div className="flex-1">
-            <label
-              htmlFor="reading-priority"
-              className="block text-xs text-zinc-500 mb-1.5"
-            >
-              Priority
-            </label>
-            <select
-              id="reading-priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as Priority)}
-              disabled={isSubmitting}
-              className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            >
-              {PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {p.charAt(0).toUpperCase() + p.slice(1)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex-1">
-            <label
-              htmlFor="reading-type"
-              className="block text-xs text-zinc-500 mb-1.5"
-            >
-              Type
-            </label>
-            <select
-              id="reading-type"
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              disabled={isSubmitting}
-              className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            >
-              {allTypes.map((t) => (
-                <option key={t} value={t}>
-                  {t.charAt(0).toUpperCase() + t.slice(1)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="md:col-span-2">
-          <label
-            htmlFor="reading-notes"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Notes (optional)
-          </label>
-          <textarea
-            id="reading-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={2}
-            placeholder="Why this matters"
-            disabled={isSubmitting}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
-          />
-        </div>
-        <div className="md:col-span-2">
-          <label
-            htmlFor="reading-tags"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Tags (optional, comma separated)
-          </label>
-          <input
-            id="reading-tags"
-            type="text"
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
-            placeholder="e.g. AI, Development, Research"
-            disabled={isSubmitting}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-          />
-        </div>
-        <div className="md:col-span-2 flex justify-end gap-3">
-          {formError && (
-            <span className="text-danger text-xs self-center">{formError}</span>
-          )}
+        </label>
+        {!original && (
           <button
-            type="submit"
-            disabled={isSubmitting}
-            className="bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-5 py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 flex items-center gap-2"
+            onClick={() => setExpanded(!expanded)}
+            type="button"
+            aria-expanded={expanded}
+            className="flex min-h-11 items-center justify-between text-left font-medium"
           >
-            {isSubmitting ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
-            ) : initialData ? (
-              <Check className="w-4 h-4" />
-            ) : (
-              <Plus className="w-4 h-4" />
-            )}
-            {isSubmitting
-              ? initialData
-                ? "Updating..."
-                : "Adding..."
-              : initialData
-                ? "Update"
-                : "Add"}
+            Details{" "}
+            <span className="ml-auto mr-2 min-w-0 truncate pl-2 capitalize text-zinc-400">
+              {type ?? suggestion.type} · {priority}
+            </span>
+            <ChevronDown className={cn("size-4", expanded && "rotate-180")} />
           </button>
-        </div>
-      </form>
-    </div>
+        )}
+        {expanded && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <label>
+                Type
+                <select
+                  className="capitalize"
+                  value={type ?? suggestion.type}
+                  onChange={(e) => setType(e.target.value)}
+                >
+                  {Array.from(
+                    new Set([...allTypes, type ?? suggestion.type]),
+                  ).map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Priority
+                <select
+                  className="capitalize"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as Priority)}
+                >
+                  {["high", "medium", "low"].map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label>
+              Tags
+              <input
+                placeholder="Separate with commas"
+                value={tags}
+                onChange={(e) => setTags(e.target.value)}
+              />
+            </label>
+            <label>
+              Notes
+              <textarea
+                rows={3}
+                maxLength={5000}
+                placeholder="Why did you save this?"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </label>
+          </>
+        )}
+        {formError && (
+          <p role="alert" className="text-sm text-danger">
+            {formError}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={!webLink(url)}
+          className="min-h-11 rounded-xl bg-zinc-50 px-4 font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-50"
+        >
+          {isSubmitting ? "Saving…" : original ? "Save changes" : "Save link"}
+        </button>
+      </fieldset>
+    </form>
   );
 }

@@ -34,9 +34,9 @@ The Reading widget provides an at-a-glance view of your queue:
 
 ### Queue Management
 
-- **Smart Extraction**: Automatically parses source domains from URLs.
-- **Priority System**: Uses visual indicators (Red/Yellow/Green) to distinguish between critical reads and casual browsing.
-- **Categorization**: Filter by content type and status to manage your backlog effectively.
+- **Quick capture** suggests a title from pasted link text, a readable URL path or the domain. It guesses common content types locally without fetching pages.
+- **Up next** highlights a matching unread link in priority order. The row menu can cycle suggestions or snooze a link until local midnight. Density and snoozes are browser preferences.
+- **Filters** cover status, type, tag and priority. Search also matches the URL, source and notes.
 
 ## Implementation Details
 
