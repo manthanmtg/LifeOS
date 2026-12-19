@@ -69,6 +69,10 @@ export default function LoanDialog({
 
     const date = String(data.get("date"));
     const dueDate = data.get("due");
+    if (typeof dueDate === "string" && dueDate && dueDate < date) {
+      setError("Due date must be on or after the loan date.");
+      return;
+    }
     const note = String(data.get("note") ?? "").trim() || undefined;
     submitting.current = true;
     setSaving(true);
