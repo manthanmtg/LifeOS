@@ -5,6 +5,7 @@ import Image from "next/image";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { DOC_TYPE_CONFIG } from "./constants";
 import { formatDate } from "./helpers";
 import type { HealthPayload, HealthDocument } from "./types";
@@ -14,7 +15,18 @@ const PdfThumbnail = dynamic(
   () => import("@/modules/bills/components/PdfThumbnail"),
   {
     ssr: false,
-    loading: () => <div className="h-full w-full animate-pulse bg-zinc-800" />,
+    loading: () => (
+      <div
+        aria-label="Loading PDF preview"
+        role="status"
+        className="h-[500px] w-[400px] bg-zinc-900 p-8"
+      >
+        <SkeletonBlock className="mb-8 h-8 w-2/3" />
+        <SkeletonBlock className="mb-4 h-4 w-full" />
+        <SkeletonBlock className="mb-4 h-4 w-full" />
+        <SkeletonBlock className="h-4 w-3/4" />
+      </div>
+    ),
   },
 );
 
