@@ -36,15 +36,28 @@ discriminator.
 Profile payloads are validated by `PortfolioProfileSchema` in
 `src/lib/schemas.ts`.
 
-| Field                | Type                  | Notes                                                         |
-| -------------------- | --------------------- | ------------------------------------------------------------- |
-| `full_name`          | `string`              | Required, trimmed, defaults to `Life OS`, max 100 characters. |
-| `hero_title`         | `string`              | Required public headline, 3-200 characters.                   |
-| `sub_headline`       | `string?`             | Optional supporting copy, max 500 characters.                 |
-| `bio`                | `string`              | Trimmed biography text, max 1000 characters.                  |
-| `skills`             | `string[]`            | Up to 100 skill labels, each trimmed and limited to 50 chars. |
-| `social_links`       | `{ platform, url }[]` | Required platform name, max 50 chars, plus a valid URL.       |
-| `available_for_hire` | `boolean`             | Drives hiring status badges and widget variant.               |
+| Field                | Type                  | Notes                                                                   |
+| -------------------- | --------------------- | ----------------------------------------------------------------------- |
+| `full_name`          | `string`              | Required, trimmed, defaults to `Life OS`, max 100 characters.           |
+| `hero_title`         | `string`              | Required public headline, 3-200 characters.                             |
+| `sub_headline`       | `string?`             | Optional nonempty supporting copy, max 500 characters.                  |
+| `bio`                | `string`              | Required trimmed biography, max 1000 characters.                        |
+| `skills`             | `string[]`            | Up to 100 skill labels, each trimmed and limited to 50 chars.           |
+| `social_links`       | `{ platform, url }[]` | Up to 50 links; platform is required and URL uses HTTP(S) or `mailto:`. |
+| `available_for_hire` | `boolean`             | Drives hiring status badges and widget variant.                         |
+
+Studio also accepts optional fields from `engine/content.ts`:
+
+| Field        | Shape and limits                                                                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `photo`      | HTTP(S) URL (up to 2048 characters) or an empty string.                                                                                                                    |
+| `projects`   | Up to 100 entries with `title` and `summary`, plus optional `alt`, `image`, `url`, and Markdown case study `study`. Image and project URLs use HTTP(S) or an empty string. |
+| `experience` | Up to 100 entries with `title`, `period`, and `summary`.                                                                                                                   |
+| `highlights` | Up to 50 entries with `title` and `summary`.                                                                                                                               |
+
+Entry titles are required and limited to 160 characters; summaries and case
+studies are limited to 20,000 characters, project alt text to 240, and
+experience periods to 100.
 
 Resume payloads are validated by `ResumeSchema`.
 
@@ -95,10 +108,13 @@ flowchart LR
 
 ## API Examples
 
-Create the public profile:
+Create the public profile with an authenticated admin session (replace the
+cookie value with a valid `lifeos_token`):
 
 ```bash
-curl -X POST /api/content \
+curl -X POST http://localhost:3091/api/content \
+  -H 'Cookie: lifeos_token=YOUR_TOKEN' \
+  -H 'Origin: http://localhost:3091' \
   -H "Content-Type: application/json" \
   -d '{
     "module_type": "portfolio_profile",
@@ -121,7 +137,7 @@ curl -X POST /api/content \
 Fetch the active resume PDF:
 
 ```bash
-curl -L /api/portfolio/resume --output resume.pdf
+curl -L http://localhost:3091/api/portfolio/resume --output resume.pdf
 ```
 
 ## Implementation Notes
