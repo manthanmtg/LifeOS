@@ -60,7 +60,7 @@ export default function SpaceSummary({
         <p className="mt-2 text-3xl font-bold tracking-tight text-zinc-50 tabular-nums sm:text-4xl">
           {money(total)}
         </p>
-        {budget ? (
+        {budget && (
           <>
             <div className="mt-5 flex flex-wrap justify-between gap-1 text-xs font-medium text-zinc-200">
               <span>{monthly ? "Monthly budget" : "Budget"}</span>
@@ -97,10 +97,6 @@ export default function SpaceSummary({
               </span>
             </div>
           </>
-        ) : (
-          <p className="mt-4 text-sm text-zinc-300">
-            <strong className="text-zinc-100">{money(month)}</strong> this month
-          </p>
         )}
       </div>
     </section>
