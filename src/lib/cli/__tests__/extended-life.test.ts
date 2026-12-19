@@ -64,11 +64,12 @@ describe("extended CLI life & media adapters", () => {
     const result = await adapter.list({
       db,
       query: new URLSearchParams({ search: "accessible design" }),
+      body: null,
     });
     expect(result.data).toHaveLength(1);
-    expect(result.data[0].payload.sub_headline).toBe(
-      "Accessible design advocate",
-    );
+    expect(result.data).toMatchObject([
+      { payload: { sub_headline: "Accessible design advocate" } },
+    ]);
   });
 
   it("tracks analytics events in metrics collection and builds summaries", async () => {

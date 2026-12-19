@@ -65,7 +65,11 @@ describe("Skeletons", () => {
     const widget = container.firstElementChild as HTMLElement;
 
     expect(widget).toHaveStyle({ maxHeight: "280px" });
-    expect(widget).toHaveClass("overflow-hidden", "h-full", "animate-pulse");
+    expect(widget).toHaveClass(
+      "overflow-hidden",
+      "h-full",
+      "motion-safe:animate-pulse",
+    );
   });
 
   it("renders 9 items in DashboardSkeleton", () => {
