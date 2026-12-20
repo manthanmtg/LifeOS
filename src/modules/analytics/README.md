@@ -79,11 +79,17 @@ interface AnalyticsSummary {
 ## Tracking Pipeline
 
 - `src/components/analytics/MetricsTracker.tsx` tracks route entry (`page_view`, `session_start`) and unload (`session_end`) events.
-- `src/lib/analytics.ts` (`trackEvent`) provides a shared `POST /api/metrics` utility for custom actions.
+- `src/lib/analytics.ts` (`trackEvent`) provides a client-side, fire-and-forget `POST /api/metrics` utility for custom actions. It does not report delivery failures to callers.
 - `POST /api/metrics` validates payloads and stores event documents in `metrics`.
-- `GET /api/metrics?days=<1..365>` returns recent raw metrics for admin analysis.
+- `GET /api/metrics?days=<1..365>` returns up to 10,000 recent raw metrics, newest first, for admin analysis. The range defaults to 30 days and is clamped to 1–365 days. A database read failure returns an empty successful result.
 
 ### Common event payload examples
+
+Import the client-side helper before recording an event:
+
+```ts
+import { trackEvent } from "@/lib/analytics";
+```
 
 ```ts
 await trackEvent({
