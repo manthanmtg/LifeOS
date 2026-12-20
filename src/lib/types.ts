@@ -29,21 +29,6 @@ export interface SystemConfig {
   [key: string]: unknown; // Allow for module-specific settings (e.g., expenseSettings)
 }
 
-export interface BlogPostPayload {
-  title: string;
-  slug: string;
-  content: string;
-  status: "draft" | "published" | "archived";
-  published_at?: string;
-  tags?: string[];
-  cover_image_url?: string;
-  cover_image_alt?: string;
-  excerpt?: string;
-  estimated_reading_time?: number;
-  seo_description?: string;
-  description?: string;
-}
-
 export interface ContentDocument<T = unknown> {
   _id?: ObjectId;
   module_type:
