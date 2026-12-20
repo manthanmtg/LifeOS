@@ -212,8 +212,9 @@ import RecurringExpensesPublicView from "@/modules/recurring-expenses/PublicView
 - Fetches only summary data from
   `/api/widgets/summary?module_type=recurring_expense`.
 - Shows one hero metric, the monthly burn, plus one next-renewal highlight.
-- Keeps overdue and due-soon counts in the footer instead of adding interactive
-  controls.
+- Includes overdue and due-soon counts in the next-renewal highlight.
+- Shows “Summary unavailable” and a dash for the metric when the summary
+  request fails.
 
 The summary endpoint shape consumed by the widget is:
 
