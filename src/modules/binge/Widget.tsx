@@ -4,8 +4,7 @@ import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useState, useEffect, memo } from "react";
 import { motion } from "framer-motion";
-import { AlertTriangle, Tv, Star, Play } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { AlertTriangle, Tv, Play } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetStat,
@@ -15,7 +14,6 @@ import {
 interface BingeSummary {
   total: number;
   watchingCount: number;
-  avgRating: number;
   latest: {
     title: string;
     current_season?: number;
@@ -26,7 +24,6 @@ interface BingeSummary {
 const EMPTY_SUMMARY: BingeSummary = {
   total: 0,
   watchingCount: 0,
-  avgRating: 0,
   latest: null,
 };
 
@@ -34,18 +31,6 @@ export default memo(function BingeWidget() {
   const [summary, setSummary] = useState<BingeSummary>(EMPTY_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-
-  const ratingBadgeClass =
-    loadError || summary.avgRating === 0
-      ? "text-zinc-500 bg-zinc-800/60 border-zinc-700/60"
-      : summary.avgRating >= 8
-        ? "text-success bg-success/10 border-success/40"
-        : summary.avgRating >= 6
-          ? "text-warning bg-warning/10 border-warning/40"
-          : "text-danger bg-danger/10 border-danger/40";
-
-  const footerRating =
-    loadError || summary.avgRating === 0 ? "—" : summary.avgRating.toFixed(1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,33 +53,7 @@ export default memo(function BingeWidget() {
   }, []);
 
   return (
-    <WidgetCard
-      title="Binge"
-      icon={Tv}
-      loading={loading}
-      href="/admin/binge"
-      footer={
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700/60 bg-zinc-800/60 px-2 py-1 text-zinc-400">
-            <Tv className="w-3 h-3" /> {summary.total} titles
-          </span>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-1",
-              loadError || summary.avgRating === 0
-                ? "text-zinc-500 bg-zinc-800/60 border-zinc-700/60"
-                : ratingBadgeClass,
-            )}
-          >
-            <Star
-              className="w-3 h-3"
-              fill={footerRating !== "—" ? "currentColor" : "none"}
-            />
-            {footerRating}
-          </span>
-        </div>
-      }
-    >
+    <WidgetCard title="Binge" icon={Tv} loading={loading} href="/admin/binge">
       <motion.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
