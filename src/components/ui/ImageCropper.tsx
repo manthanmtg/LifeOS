@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, Suspense } from "react";
+import { useState, useCallback, useRef } from "react";
 import type { Area } from "react-easy-crop";
 import dynamic from "next/dynamic";
 import { X, Check } from "lucide-react";
@@ -18,7 +18,18 @@ type CropperComponent = typeof import("react-easy-crop").default;
 
 const Cropper = dynamic(
   () => import("react-easy-crop").then((mod) => mod.default),
-  { ssr: false },
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        role="status"
+        aria-label="Loading image cropper"
+        className="absolute inset-0"
+      >
+        <SkeletonBlock className="h-full w-full rounded-none" />
+      </div>
+    ),
+  },
 ) as unknown as CropperComponent;
 
 export default function ImageCropper({
@@ -92,23 +103,17 @@ export default function ImageCropper({
         </div>
 
         <div className="relative w-full h-[min(300px,42dvh)] sm:h-[400px] bg-zinc-950 shrink-0">
-          <Suspense
-            fallback={
-              <SkeletonBlock className="absolute inset-0 rounded-none" />
-            }
-          >
-            <Cropper
-              image={imageSrc}
-              crop={crop}
-              zoom={zoom}
-              aspect={1}
-              cropShape="round"
-              showGrid={false}
-              onCropChange={setCrop}
-              onCropComplete={onCropCompleteHandler}
-              onZoomChange={setZoom}
-            />
-          </Suspense>
+          <Cropper
+            image={imageSrc}
+            crop={crop}
+            zoom={zoom}
+            aspect={1}
+            cropShape="round"
+            showGrid={false}
+            onCropChange={setCrop}
+            onCropComplete={onCropCompleteHandler}
+            onZoomChange={setZoom}
+          />
         </div>
 
         <div className="p-6 space-y-6 shrink-0 bg-zinc-950 border-t border-zinc-900">
