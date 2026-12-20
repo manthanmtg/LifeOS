@@ -88,7 +88,7 @@ export default function AnalyticsWidget() {
             ) : trend !== 0 ? (
               <WidgetHighlight
                 icon={trend > 0 ? ArrowUp : ArrowDown}
-                text={`${Math.abs(trend)} ${trend > 0 ? "more" : "fewer"} than yesterday`}
+                text={`${Math.abs(trend)} ${trend > 0 ? "more" : "fewer"} than this time yesterday (UTC)`}
                 subtext={
                   trend > 0 ? "Engagement is climbing" : "Activity dip detected"
                 }
@@ -98,7 +98,7 @@ export default function AnalyticsWidget() {
               <WidgetHighlight
                 icon={Activity}
                 text="Steady as she goes"
-                subtext="Same activity as yesterday"
+                subtext="Same as this time yesterday (UTC)"
                 variant="default"
               />
             )}

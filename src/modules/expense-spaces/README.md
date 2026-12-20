@@ -188,7 +188,7 @@ The widget (`Widget.tsx`) reads only
 `/api/widgets/summary?module_type=expense_space`. It shows active spaces,
 current-month entries in active spaces, configured budgets, and currencies in
 use. The whole card links to `/admin/expense-spaces`, contains no nested
-controls, and uses the repository's 280px-safe widget primitives.
+controls, and uses the repository's responsive widget primitives.
 
 ## Public sharing
 

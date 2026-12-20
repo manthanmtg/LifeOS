@@ -60,11 +60,11 @@ describe("Skeletons", () => {
     expect(customList.children).toHaveLength(2);
   });
 
-  it("applies widget max-height styling", () => {
+  it("reserves space without clipping a resized tile", () => {
     const { container } = render(<WidgetSkeleton />);
     const widget = container.firstElementChild as HTMLElement;
 
-    expect(widget).toHaveStyle({ maxHeight: "280px" });
+    expect(widget).toHaveClass("min-h-44");
     expect(widget).toHaveClass(
       "overflow-hidden",
       "h-full",
@@ -72,11 +72,11 @@ describe("Skeletons", () => {
     );
   });
 
-  it("renders 9 items in DashboardSkeleton", () => {
+  it("reserves four panels in DashboardSkeleton", () => {
     const { container } = render(<DashboardSkeleton />);
     const grid = container.firstElementChild as HTMLElement;
 
-    expect(grid.children).toHaveLength(9);
+    expect(grid.children).toHaveLength(4);
   });
 
   it("renders and omits header in AdminModuleSkeleton based on withHeader", () => {

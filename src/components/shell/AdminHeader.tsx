@@ -154,6 +154,7 @@ export default function AdminHeader() {
               return (
                 <Link
                   key={mod.slug}
+                  prefetch={false}
                   href={`/admin/${mod.slug}`}
                   aria-label={mod.name}
                   aria-current={isActive ? "page" : undefined}
@@ -181,7 +182,11 @@ export default function AdminHeader() {
       {/* Desktop: Standard header */}
       <header
         data-zen-chrome
-        className="hidden lg:block pb-3 mb-5 border-b border-zinc-800"
+        className={
+          pathname === "/admin"
+            ? "hidden"
+            : "hidden lg:block pb-3 mb-5 border-b border-zinc-800"
+        }
       >
         <div className="flex items-center justify-between gap-4">
           {/* Quick Access Modules */}
@@ -195,6 +200,7 @@ export default function AdminHeader() {
               return (
                 <Link
                   key={mod.slug}
+                  prefetch={false}
                   href={`/admin/${mod.slug}`}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(

@@ -130,6 +130,76 @@ describe("GET /api/widgets/summary", () => {
     expect(response.status).toBe(401);
   });
 
+  it("validates reporting windows before reading content", async () => {
+    for (const params of [
+      "from=2026-02-31",
+      "zone=NotReal",
+      "from=2024-01-01",
+      "to=2027-01-01",
+    ]) {
+      const r = await GET(
+        createRequest(
+          "http://localhost/api/widgets/summary?module_type=briefing&" + params,
+        ),
+      );
+      expect(r.status).toBe(400);
+    }
+    expect(mockFind).not.toHaveBeenCalled();
+  });
+  it("keeps recurring amounts separate and includes muted dates", async () => {
+    const payload = {
+      is_active: true,
+      billing_cycle: "monthly",
+      enable_reminders: false,
+      cost: 500,
+    };
+    mockCollection().toArray.mockResolvedValue([
+      {
+        payload: {
+          ...payload,
+          name: "Earlier",
+          currency: "USD",
+          next_renewal_date: "2026-04-01",
+        },
+      },
+      {
+        payload: {
+          ...payload,
+          name: "Next",
+          currency: "INR",
+          next_renewal_date: "2026-04-24",
+        },
+      },
+    ]);
+    const r = await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=recurring_expense",
+      ),
+    );
+    expect((await r.json()).data).toMatchObject({
+      overdueCount: 1,
+      nextRenewal: { name: "Next" },
+      totalBurn: null,
+      monthly: [
+        { currency: "USD", amount: 500 },
+        { currency: "INR", amount: 500 },
+      ],
+    });
+  });
+  it("compares elapsed UTC time rather than a full prior day", async () => {
+    await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=analytics",
+      ),
+    );
+    expect(mockCountDocuments).toHaveBeenCalledWith({
+      timestamp: {
+        $gte: "2026-04-22T00:00:00.000Z",
+        $lt: "2026-04-22T12:00:00.000Z",
+      },
+    });
+  });
+
   it("returns summary for todo module", async () => {
     const mockTodos = [
       {
@@ -700,6 +770,15 @@ describe("GET /api/widgets/summary", () => {
     const { data } = await response.json();
     // Only the 50 expense counts toward "spent this month" — the 500
     // income entry is not spending.
+    expect(mockFind).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        projection: expect.objectContaining({
+          "payload.type": 1,
+          "payload.currency": 1,
+        }),
+      }),
+    );
     expect(data.totalThisMonth).toBe(50);
     expect(data.topCategory).toEqual(["Food", 50]);
   });

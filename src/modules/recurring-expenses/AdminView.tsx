@@ -192,7 +192,12 @@ export default function RecurringExpensesAdminView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "overdue" | "warning" | "inactive"
-  >("all");
+  >(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("status") === "overdue"
+      ? "overdue"
+      : "all",
+  );
 
   const fetchSubs = useCallback(
     async (showLoading = false) => {

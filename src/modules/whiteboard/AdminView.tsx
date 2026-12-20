@@ -1,4 +1,5 @@
 "use client";
+import { useDashboardItem } from "@/hooks/useDashboardItem";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
@@ -477,6 +478,7 @@ export default function WhiteboardAdminView() {
     setViewMode("editor");
   };
 
+  useDashboardItem(whiteboards, openBoard);
   const goBackToList = async () => {
     if (activeBoard && excalidrawApiRef.current) await saveWhiteboard();
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);

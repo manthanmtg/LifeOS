@@ -21,7 +21,8 @@ import type { RecurringExpenseSettings } from "./types";
 
 interface RecurringSummary {
   activeCount: number;
-  totalBurn: number;
+  totalBurn: number | null;
+  monthly?: { currency: string; amount: number }[];
   overdueCount: number;
   dueSoonCount: number;
   nextRenewal: { name: string; next_renewal_date: string } | null;
@@ -90,31 +91,42 @@ export default function RecurringExpensesWidget() {
         subtext: "Please retry from dashboard",
         variant: "danger" as const,
       }
-    : summary?.nextRenewal
+    : overdueCount > 0
       ? {
-          icon: Timer,
-          text: summary.nextRenewal.name,
-          subtext: `${daysLabel || "upcoming"} · ${overdueCount} overdue · ${dueSoonCount} due soon`,
-          variant:
-            summary.daysUntilNext !== null && summary.daysUntilNext < 3
-              ? ("danger" as const)
-              : overdueCount > 0
-                ? ("warning" as const)
-                : ("default" as const),
+          icon: AlertTriangle,
+          text: overdueCount + " overdue",
+          subtext: summary?.nextRenewal
+            ? "Next · " + summary.nextRenewal.name + " " + daysLabel
+            : "Review past renewal dates",
+          variant: "danger" as const,
         }
-      : {
-          icon: Timer,
-          text: "No upcoming renewals",
-          subtext: `${summary?.activeCount ?? 0} active subscriptions`,
-          variant: "default" as const,
-        };
+      : summary?.nextRenewal
+        ? {
+            icon: Timer,
+            text: summary.nextRenewal.name,
+            subtext: `${daysLabel || "upcoming"} · ${overdueCount} overdue · ${dueSoonCount} due soon`,
+            variant:
+              summary.daysUntilNext !== null && summary.daysUntilNext < 3
+                ? ("danger" as const)
+                : ("default" as const),
+          }
+        : {
+            icon: Timer,
+            text: "No upcoming renewals",
+            subtext: `${summary?.activeCount ?? 0} active subscriptions`,
+            variant: "default" as const,
+          };
 
   return (
     <WidgetCard
-      title="Subscriptions"
+      title="Recurring expenses"
       icon={Sparkles}
       loading={loading}
-      href="/admin/recurring-expenses"
+      href={
+        overdueCount
+          ? "/admin/recurring-expenses?status=overdue"
+          : "/admin/recurring-expenses"
+      }
     >
       <motion.div
         initial={{ opacity: 0, y: 6 }}
@@ -124,7 +136,17 @@ export default function RecurringExpensesWidget() {
       >
         <WidgetStat
           value={
-            summaryError ? "—" : `${sym}${formatNumber(totalBurn, format)}`
+            summaryError
+              ? "—"
+              : summary?.monthly?.length
+                ? summary.monthly
+                    .map(
+                      (m) =>
+                        getRecurringCurrencySymbol(m.currency) +
+                        formatNumber(m.amount, format),
+                    )
+                    .join(" · ")
+                : `${sym}${formatNumber(totalBurn, format)}`
           }
           label={`monthly · ${summaryLabel}`}
         />

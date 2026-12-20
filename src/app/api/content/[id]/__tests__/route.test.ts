@@ -44,6 +44,29 @@ describe("/api/content/[id] route", () => {
     } as any);
   });
 
+  it("removes the completion timestamp on undo without replacing task notes", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    mockFindOne.mockResolvedValue({
+      _id: id,
+      module_type: "todo",
+      payload: {
+        title: "Task",
+        notes: "Keep",
+        completed: true,
+        completed_at: "2026-01-03T00:00:00Z",
+      },
+    });
+    const r = await PATCH(
+      createJsonRequest({ payload: { completed: false } }, "PATCH"),
+      { params: Promise.resolve({ id }) },
+    );
+    expect(r.status).toBe(200);
+    expect(mockUpdateOne.mock.calls[0][1]).toEqual({
+      $set: { "payload.completed": false, updated_at: expect.any(String) },
+      $unset: { "payload.completed_at": "" },
+    });
+  });
+
   it("rejects stale Blog updates and preserves the first publication date", async () => {
     const record = {
       _id: "507f1f77bcf86cd799439011",

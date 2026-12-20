@@ -1,4 +1,5 @@
 "use client";
+import { useDashboardItem } from "@/hooks/useDashboardItem";
 
 import { FileText, RefreshCw, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -52,6 +53,7 @@ export default function BlogAdminView() {
     handleStatusToggle,
     handleMakePublic,
   } = useBlogEditor();
+  useDashboardItem(posts, handleEdit);
 
   if (loading && !loadError) {
     return <AdminModuleSkeleton />;

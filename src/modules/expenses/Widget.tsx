@@ -12,11 +12,13 @@ import {
   WidgetHighlight,
 } from "@/components/dashboard/widget-primitives";
 import { formatCurrency, type NumberFormat } from "@/lib/formatters";
+import { resolveTimeZone } from "./lib/timezone";
 import { currencySymbol } from "./lib/format";
 
 interface ExpenseSummary {
   totalThisMonth: number;
-  trend: number;
+  trend: number | null;
+  currencies?: { currency: string }[];
   topCategory: [string, number] | null;
 }
 
@@ -25,6 +27,8 @@ interface ExpenseSettings {
   numberFormat: NumberFormat;
   monthlyBudget: number;
   trackBudgets?: boolean;
+  monthStartDay?: number;
+  timezone?: string;
   [key: string]: unknown;
 }
 
@@ -37,12 +41,18 @@ export default memo(function ExpensesWidget() {
   const [summary, setSummary] = useState<ExpenseSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const sym = currencySymbol(settings.defaultCurrency);
+  const code = summary?.currencies?.[0]?.currency || settings.defaultCurrency;
+  const sym = currencySymbol(code);
   const format = settings.numberFormat || "western";
 
+  const query = new URLSearchParams({
+    zone: resolveTimeZone({ timezone: settings.timezone || "" }),
+    currency: settings.defaultCurrency,
+    startDay: String(settings.monthStartDay || 1),
+  }).toString();
   useEffect(() => {
     const ac = new AbortController();
-    fetchWidgetSummary("/api/widgets/summary?module_type=expense", {
+    fetchWidgetSummary("/api/widgets/summary?module_type=expense&" + query, {
       signal: ac.signal,
     })
       .then((response) => {
@@ -69,30 +79,34 @@ export default memo(function ExpensesWidget() {
         if (!ac.signal.aborted) setLoading(false);
       });
     return () => ac.abort();
-  }, []);
+  }, [query]);
 
   const totalThisMonth = summary?.totalThisMonth ?? 0;
-  const trend = summary?.trend ?? 0;
+  const trend = summary?.trend;
   const topCategory = summary?.topCategory ?? null;
   const budget =
-    settings.trackBudgets === false ? 0 : settings.monthlyBudget || 0;
+    settings.trackBudgets === false || code !== settings.defaultCurrency
+      ? 0
+      : settings.monthlyBudget || 0;
   const budgetPercent = budget > 0 ? (totalThisMonth / budget) * 100 : 0;
   const remaining = budget - totalThisMonth;
   const topCategoryLabel = topCategory
     ? `${topCategory[0]} (${sym}${formatCurrency(topCategory[1], "", format)})`
     : null;
   const trendLabel =
-    trend === 0
-      ? "Stable vs last month"
-      : `${Math.abs(trend).toFixed(0)}% ${
-          trend > 0 ? "more" : "less"
-        } than last month`;
+    trend == null
+      ? "No comparable baseline"
+      : trend === 0
+        ? "Stable vs same dates last month"
+        : `${Math.abs(trend).toFixed(0)}% ${
+            trend > 0 ? "more" : "less"
+          } than same dates last month`;
   const subtextBits = [
     trendLabel,
     budget > 0
       ? `${remaining >= 0 ? `${sym}${formatCurrency(remaining, "", format)} remaining` : `${sym}${formatCurrency(Math.abs(remaining), "", format)} over budget`}`
       : null,
-    topCategoryLabel ? `Top category: ${topCategoryLabel}` : null,
+    budget > 0 && topCategoryLabel ? `Top category: ${topCategoryLabel}` : null,
   ].filter(Boolean);
   const trendSubtext = subtextBits.join(" · ");
 
@@ -123,7 +137,11 @@ export default memo(function ExpensesWidget() {
           <>
             <WidgetStat
               value={`${sym}${formatCurrency(totalThisMonth, "", format)}`}
-              label="spent this month"
+              label={
+                (summary?.currencies?.length ?? 0) > 1
+                  ? code + " spending · other currencies excluded"
+                  : "spent this month"
+              }
             />
 
             {budget > 0 ? (
@@ -142,7 +160,7 @@ export default memo(function ExpensesWidget() {
             ) : topCategory ? (
               <WidgetHighlight
                 icon={Tag}
-                text={topCategory[0]}
+                text={topCategoryLabel || topCategory[0]}
                 subtext={trendSubtext}
                 variant="accent"
               />

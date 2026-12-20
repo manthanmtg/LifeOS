@@ -1,3 +1,14 @@
+import { monthlyEquivalent } from "@/modules/recurring-expenses/analytics";
+import { getBriefing } from "@/lib/dashboard/briefing";
+import {
+  calendar,
+  distance,
+  period,
+  billingRange,
+  shift,
+} from "@/lib/dashboard/period";
+import { spending } from "@/lib/dashboard/spending";
+import { validateIanaTimezone } from "@/lib/notifications/time";
 import { FITNESS_WORKOUT, FitnessWorkoutSchema } from "@/modules/fitness/model";
 import { fitnessWeek, localFitnessDate } from "@/modules/fitness/history";
 import {
@@ -343,23 +354,92 @@ async function handleSummaryQuery(
 
     if (module_type === "analytics") {
       const now = new Date();
-      const today = now.toISOString().split("T")[0];
-      const yesterday = new Date(Date.now() - 86400000)
-        .toISOString()
-        .split("T")[0];
-
-      const metricsColl = db.collection("metrics");
-      const todayCount = await metricsColl.countDocuments({
-        timestamp: { $gte: today },
-      });
-      const yesterdayCount = await metricsColl.countDocuments({
-        timestamp: { $gte: yesterday, $lt: today },
-      });
-
-      return ApiSuccess({
-        todayCount,
-        yesterdayCount,
-      });
+      const start = new Date(now);
+      start.setUTCHours(0, 0, 0, 0);
+      const metrics = db.collection("metrics");
+      const count = (offset: number) =>
+        metrics.countDocuments({
+          timestamp: {
+            $gte: new Date(start.getTime() - offset).toISOString(),
+            $lt: new Date(now.getTime() - offset).toISOString(),
+          },
+        });
+      const [todayCount, yesterdayCount] = await Promise.all([
+        count(0),
+        count(86400000),
+      ]);
+      return ApiSuccess({ todayCount, yesterdayCount });
+    }
+    if (module_type === "expense" || module_type === "briefing") {
+      const zone = searchParams.get("zone") || "UTC";
+      if (!validateIanaTimezone(zone)) return ApiError("Invalid timezone", 400);
+      const now = new Date(),
+        today = calendar(zone)(now);
+      const isMonth = module_type === "expense" && !searchParams.has("from");
+      const startDay = Number(searchParams.get("startDay") || "1");
+      if (!Number.isInteger(startDay) || startDay < 1 || startDay > 28)
+        return ApiError("Invalid month start", 400);
+      const month = billingRange(
+        today,
+        startDay,
+        searchParams.get("last") === "1",
+      );
+      const from = searchParams.get("from") ?? month.from;
+      const to = searchParams.get("to") ?? (isMonth ? month.to : today);
+      if (
+        !z.iso.date().safeParse(from).success ||
+        !z.iso.date().safeParse(to).success ||
+        from < "1901-01-01" ||
+        from > to ||
+        to > today ||
+        distance(from, to) > 365
+      )
+        return ApiError("Invalid reporting period", 400);
+      const range = period({ from, to }, isMonth);
+      if (module_type === "briefing") {
+        return ApiSuccess(
+          await getBriefing(
+            db,
+            new Set(searchParams.get("modules")?.split(",")),
+            range,
+            zone,
+            now,
+          ),
+        );
+      }
+      const preferred = searchParams.get("currency") || "USD";
+      if (!/^[A-Z]{3}$/.test(preferred))
+        return ApiError("Invalid currency", 400);
+      const rows = await contentColl
+        .find<{
+          payload: {
+            type?: string;
+            amount: number;
+            date: string;
+            currency?: string;
+            category: string;
+          };
+        }>(
+          {
+            module_type,
+            "payload.date": {
+              $gte: shift(range.previous.from, -1),
+              $lt: shift(to, 2),
+            },
+            "payload.type": { $ne: "income" },
+          },
+          {
+            projection: {
+              "payload.date": 1,
+              "payload.amount": 1,
+              "payload.category": 1,
+              "payload.currency": 1,
+              "payload.type": 1,
+            },
+          },
+        )
+        .toArray();
+      return ApiSuccess({ ...spending(rows, range, zone, preferred), isMonth });
     }
 
     if (module_type === "whiteboard_note") {
@@ -477,17 +557,30 @@ async function handleSummaryQuery(
     }
 
     const PROJECTIONS: Record<string, Record<string, number>> = {
+      person: {
+        "payload.name": 1,
+        "payload.birthday": 1,
+        "payload.last_contacted": 1,
+        "payload.interactions.date": 1,
+        "payload.is_favorite": 1,
+      },
+      health_profile: {
+        "payload.name": 1,
+        "payload.type": 1,
+        "payload.medications.status": 1,
+        "payload.medications.refill_date": 1,
+        "payload.vaccinations.next_due": 1,
+        "payload.conditions.status": 1,
+        "payload.visits.date": 1,
+        "payload.visits.type": 1,
+      },
+      emi_loan: { "payload.documents": 0, "payload.payments.receipt_url": 0 },
       deck: {
         "payload.visibility": 1,
         "payload.topic": 1,
         "payload.title": 1,
         "payload.format": 1,
         created_at: 1,
-      },
-      expense: {
-        "payload.date": 1,
-        "payload.amount": 1,
-        "payload.category": 1,
       },
       todo: {
         "payload.completed": 1,
@@ -522,6 +615,7 @@ async function handleSummaryQuery(
         "payload.is_active": 1,
         "payload.cost": 1,
         "payload.billing_cycle": 1,
+        "payload.currency": 1,
         "payload.next_renewal_date": 1,
         "payload.enable_reminders": 1,
         "payload.name": 1,
@@ -589,17 +683,6 @@ async function handleSummaryQuery(
     }
 
     const query: Record<string, unknown> = { module_type };
-
-    if (module_type === "expense") {
-      const now = new Date();
-      const firstDayOfLastMonth = new Date(
-        now.getFullYear(),
-        now.getMonth() - 1,
-        1,
-      );
-      // We only need expenses from last month and this month for the summary calculations
-      query["payload.date"] = { $gte: firstDayOfLastMonth.toISOString() };
-    }
 
     const docs = (await contentColl
       .find(query, { projection: PROJECTIONS[module_type] || {} })
@@ -891,19 +974,19 @@ async function handleSummaryQuery(
           (s) => s.payload.is_active,
         ) as ContentDocument<RecurringExpensePayload>[];
 
-        const monthlyEquivalent = (cost: number, cycle: string) => {
-          if (cycle === "yearly") return cost / 12;
-          if (cycle === "quarterly") return cost / 3;
-          if (cycle === "weekly") return cost * 4.33;
-          if (cycle === "daily") return cost * 30.44;
-          return cost;
-        };
-
-        const totalBurn = act.reduce(
-          (s, sub) =>
-            s + monthlyEquivalent(sub.payload.cost, sub.payload.billing_cycle),
-          0,
-        );
+        const byCurrency = new Map<string, number>();
+        for (const { payload } of act) {
+          const code = payload.currency || "USD";
+          byCurrency.set(
+            code,
+            (byCurrency.get(code) || 0) +
+              monthlyEquivalent(payload.cost, payload.billing_cycle),
+          );
+        }
+        const monthly = Array.from(byCurrency, ([currency, amount]) => ({
+          currency,
+          amount: roundTo(amount, 2),
+        }));
 
         let overdueCount = 0;
         let dueSoonCount = 0;
@@ -920,7 +1003,7 @@ async function handleSummaryQuery(
           if (diffDays < 0) overdueCount++;
           if (diffDays >= 0 && diffDays <= 7) dueSoonCount++;
 
-          if (payload.enable_reminders !== false) {
+          if (diffDays >= 0) {
             if (
               !nextRenewal ||
               new Date(payload.next_renewal_date) <
@@ -943,7 +1026,8 @@ async function handleSummaryQuery(
 
         summary = {
           activeCount: act.length,
-          totalBurn,
+          monthly,
+          totalBurn: monthly.length > 1 ? null : (monthly[0]?.amount ?? 0),
           overdueCount,
           dueSoonCount,
           nextRenewal,
@@ -1195,58 +1279,6 @@ async function handleSummaryQuery(
             ),
           ),
         ) as unknown as Record<string, unknown>;
-        break;
-      }
-
-      case "expense": {
-        const now = new Date(nowRef);
-        // Income entries are never spending — exclude them from totals so
-        // the "spent this month" widget stays meaningful with income on.
-        const spendingDocs = docs.filter(
-          (doc) => doc.payload.type !== "income",
-        );
-        const thisMonth: typeof docs = [];
-        const lastMonth: typeof docs = [];
-
-        for (const doc of spendingDocs) {
-          const d = new Date(doc.payload.date);
-          if (
-            d.getMonth() === now.getMonth() &&
-            d.getFullYear() === now.getFullYear()
-          ) {
-            thisMonth.push(doc);
-          } else {
-            const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-            if (
-              d.getMonth() === lm.getMonth() &&
-              d.getFullYear() === lm.getFullYear()
-            ) {
-              lastMonth.push(doc);
-            }
-          }
-        }
-
-        const ttm = thisMonth.reduce((s, e) => s + (e.payload.amount || 0), 0);
-        const tlm = lastMonth.reduce((s, e) => s + (e.payload.amount || 0), 0);
-        const t = tlm > 0 ? ((ttm - tlm) / tlm) * 100 : 0;
-
-        const categoryTotals = thisMonth.reduce<Record<string, number>>(
-          (acc, e) => {
-            const cat = e.payload.category || "Uncategorized";
-            acc[cat] = (acc[cat] || 0) + (e.payload.amount || 0);
-            return acc;
-          },
-          {},
-        );
-        const tc = Object.entries(categoryTotals).sort(
-          (a, b) => b[1] - a[1],
-        )[0];
-
-        summary = {
-          totalThisMonth: ttm,
-          trend: t,
-          topCategory: tc ? tc : null,
-        };
         break;
       }
 

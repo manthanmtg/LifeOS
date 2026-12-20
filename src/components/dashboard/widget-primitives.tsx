@@ -4,22 +4,8 @@ import { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { memo } from "react";
 
-/**
- * Max height for any widget card (in pixels).
- * The WidgetCard component enforces this as a hard constraint — content
- * that exceeds this height is clipped, and a dev-mode warning appears.
- *
- * Content budget with a footer: ~148px
- * Content budget without a footer: ~192px
- *
- * Recommended layouts (pick ONE per widget):
- *   A) WidgetStat + WidgetHighlight            (~112px)
- *   B) WidgetStat + WidgetMiniStats            (~136px)
- *   C) WidgetStat + WidgetList (max 2 items)   (~142px)
- *   D) WidgetStat alone                        (~60px)
- */
-export const WIDGET_MAX_HEIGHT = 280;
-
+// Single-link module tiles use these compact primitives. Interactive panels
+// live alongside the tiles so controls are never nested inside a link.
 type SemanticColor = "accent" | "warning" | "success" | "danger";
 
 const TEXT_COLOR: Record<SemanticColor, string> = {
@@ -55,10 +41,10 @@ export const WidgetStat = memo(function WidgetStat({
 }) {
   return (
     <div className="min-w-0">
-      <p className="max-w-full overflow-hidden text-ellipsis text-3xl sm:text-4xl font-black text-zinc-50 tracking-tighter tabular-nums leading-none">
+      <p className="max-w-full break-words text-2xl sm:text-3xl font-semibold text-zinc-50 tracking-tighter tabular-nums leading-none">
         {value}
       </p>
-      <p className="text-xs font-bold text-zinc-500 mt-2 uppercase tracking-widest leading-none">
+      <p className="text-sm font-medium text-zinc-400 mt-1 leading-snug">
         {label}
       </p>
     </div>
@@ -89,7 +75,7 @@ export const WidgetHighlight = memo(function WidgetHighlight({
         </p>
       </div>
       {subtext && (
-        <p className="text-xs text-zinc-600 mt-0.5 ml-[22px] line-clamp-1">
+        <p className="text-xs text-zinc-400 mt-0.5 ml-[22px] line-clamp-2">
           {subtext}
         </p>
       )}

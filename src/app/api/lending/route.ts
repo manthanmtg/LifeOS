@@ -57,7 +57,8 @@ function borrowerOptions(docs: ContentDocument[]): Borrower[] {
 }
 
 export async function GET(request: Request) {
-  const personId = new URL(request.url).searchParams.get("person");
+  const params = new URL(request.url).searchParams;
+  const personId = params.get("person");
   const person =
     personId === null ? null : BorrowerIdSchema.safeParse(personId);
   if (person && !person.success) return ApiError("Invalid borrower ID.", 400);
@@ -67,13 +68,15 @@ export async function GET(request: Request) {
     const loans = db.collection<ContentDocument<LendingLoan>>("content");
     const people = db.collection<ContentDocument>("content");
     const [records, borrowers] = await Promise.all([
-      loans
-        .find({
-          module_type: LENDING_TYPE,
-          ...(person && { "payload.borrower_id": person.data }),
-        })
-        .sort({ "payload.lent_on": -1, created_at: -1 })
-        .toArray(),
+      params.get("borrowersOnly") === "1"
+        ? []
+        : loans
+            .find({
+              module_type: LENDING_TYPE,
+              ...(person && { "payload.borrower_id": person.data }),
+            })
+            .sort({ "payload.lent_on": -1, created_at: -1 })
+            .toArray(),
       person
         ? []
         : people

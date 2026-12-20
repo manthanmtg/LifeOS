@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 
-const DASHBOARD_SKELETON_KEYS = [...Array(9).keys()];
+const DASHBOARD_SKELETON_KEYS = [...Array(4).keys()];
 const ADMIN_STATS_KEYS = [...Array(4).keys()];
 const BLOG_SOCIAL_LINK_KEYS = [...Array(4).keys()];
 const BLOG_GRID_KEYS = [...Array(4).keys()];
@@ -38,13 +38,10 @@ export function SkeletonBlock({
   );
 }
 
-/** Skeleton for dashboard widget cards — matches WIDGET_MAX_HEIGHT (280px) */
+/** Skeleton for dashboard widget cards */
 export function WidgetSkeleton() {
   return (
-    <div
-      style={{ maxHeight: 280 }}
-      className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between h-full motion-safe:animate-pulse overflow-hidden"
-    >
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between h-full min-h-44 motion-safe:animate-pulse overflow-hidden">
       <div className="flex items-center justify-between mb-4">
         <SkeletonBlock className="h-3 w-16" />
         <SkeletonBlock className="h-4 w-4 rounded" />
@@ -63,7 +60,7 @@ export function WidgetSkeleton() {
 /** Skeleton for the admin dashboard grid */
 export function DashboardSkeleton() {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 auto-rows-[18rem] gap-4">
       {DASHBOARD_SKELETON_KEYS.map((i) => (
         <WidgetSkeleton key={i} />
       ))}

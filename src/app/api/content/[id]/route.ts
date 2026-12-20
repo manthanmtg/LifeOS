@@ -359,6 +359,10 @@ export async function PATCH(
       }
     }
 
+    const reopenTodo =
+      existing.module_type === "todo" &&
+      updateFields["payload.completed"] === false;
+    if (reopenTodo) delete updateFields["payload.completed_at"];
     const cropHistory = existing.module_type === "crop_history";
     const updated = await writeCropHistory(
       db,
@@ -369,7 +373,12 @@ export async function PATCH(
           cropHistory || blog
             ? conditionFilter(existing)
             : { _id: contentObjectId },
-          { $set: updateFields },
+          {
+            $set: updateFields,
+            ...(reopenTodo
+              ? { $unset: { "payload.completed_at": "" as const } }
+              : {}),
+          },
         ),
     );
     if ((cropHistory || blog) && !updated.matchedCount) {

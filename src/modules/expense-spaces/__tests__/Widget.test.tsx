@@ -54,7 +54,7 @@ describe("Expense Spaces widget", () => {
     expect(screen.queryByText("0")).toBeNull();
   });
 
-  it("uses the whole 280px-safe card as the only interactive target and shows an empty state when no spaces are active", async () => {
+  it("uses the whole responsive card as the only interactive target and shows an empty state when no spaces are active", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: () =>
@@ -82,7 +82,9 @@ describe("Expense Spaces widget", () => {
     });
     expect(link).toHaveAttribute("href", "/admin/expense-spaces");
     expect(link.querySelector("button, input, select, textarea")).toBeNull();
-    expect(link.firstElementChild).toHaveStyle({ maxHeight: "280px" });
+    expect(link.firstElementChild).toHaveClass("h-full");
+    expect(link.firstElementChild).not.toHaveClass("overflow-hidden");
+    expect((link.firstElementChild as HTMLElement).style.maxHeight).toBe("");
   });
 
   it("uses singular active space label when exactly one space is active", async () => {

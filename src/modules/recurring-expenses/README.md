@@ -211,8 +211,8 @@ import RecurringExpensesPublicView from "@/modules/recurring-expenses/PublicView
 - Links the whole tile to `/admin/recurring-expenses`.
 - Fetches only summary data from
   `/api/widgets/summary?module_type=recurring_expense`.
-- Shows one hero metric, the monthly burn, plus one next-renewal highlight.
-- Includes overdue and due-soon counts in the next-renewal highlight.
+- Groups monthly costs by currency and prioritizes overdue renewals.
+- Includes active renewals even when notification reminders are muted.
 - Shows “Summary unavailable” and a dash for the metric when the summary
   request fails.
 
@@ -221,7 +221,8 @@ The summary endpoint shape consumed by the widget is:
 ```ts
 {
   activeCount: number;
-  totalBurn: number;
+  totalBurn: number | null; // null for mixed currencies
+  monthly: Array<{ currency: string; amount: number }>;
   overdueCount: number;
   dueSoonCount: number;
   nextRenewal: { name: string; next_renewal_date: string } | null;

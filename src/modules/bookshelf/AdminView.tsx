@@ -1,4 +1,5 @@
 "use client";
+import { useDashboardItem } from "@/hooks/useDashboardItem";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -203,6 +204,7 @@ export default function BookshelfAdminView() {
     setShowForm(true);
   }, []);
 
+  useDashboardItem(books, handleEdit);
   const handleDelete = useCallback(
     async (id: string) => {
       if (!confirm("Delete this book?")) return;

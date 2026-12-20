@@ -8,6 +8,7 @@ export interface SystemConfig {
   color_mode?: "light" | "dark";
   bio: string;
   moduleRegistry: Record<string, { enabled: boolean; isPublic: boolean }>;
+  dashboardSettings?: import("./dashboard/settings").DashboardSettings;
   widgetRegistry?: Record<string, boolean>;
   moduleOrder?: string[];
   orderingStrategy?: "custom" | "name" | "visits";

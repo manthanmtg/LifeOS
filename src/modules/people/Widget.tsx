@@ -17,6 +17,8 @@ interface PeopleSummary {
   favorites: number;
   upcomingBirthdaysCount: number;
   healthScore: number;
+  nextBirthday?: { name: string; daysUntil: number } | null;
+  stalestPerson?: { name: string; daysSince: number } | null;
 }
 
 const EMPTY_SUMMARY: PeopleSummary = {
@@ -70,7 +72,10 @@ export default function PeopleWidget() {
       href="/admin/people"
     >
       <div className="space-y-3">
-        <WidgetStat value={summary.total} label="people you know" />
+        <WidgetStat
+          value={loadError ? "—" : summary.total}
+          label="people you know"
+        />
         {loadError ? (
           <WidgetHighlight
             icon={AlertTriangle}
@@ -89,14 +94,32 @@ export default function PeopleWidget() {
           <WidgetHighlight
             icon={Clock}
             text={`${summary.staleCount} to catch up with`}
-            subtext="Open People to plan the next check-in"
+            subtext={
+              summary.stalestPerson
+                ? summary.stalestPerson.name +
+                  " · " +
+                  summary.stalestPerson.daysSince +
+                  " days since contact"
+                : "Open People to plan the next check-in"
+            }
             variant="warning"
+          />
+        ) : summary.nextBirthday ? (
+          <WidgetHighlight
+            icon={Clock}
+            text={summary.nextBirthday.name + "’s birthday"}
+            subtext={
+              summary.nextBirthday.daysUntil === 0
+                ? "Today"
+                : "In " + summary.nextBirthday.daysUntil + " days"
+            }
+            variant="accent"
           />
         ) : (
           <WidgetHighlight
             icon={Activity}
             text={`Network health: ${summary.healthScore}%`}
-            subtext={`${summary.recentlyContactedCount} contacts in last 14 days`}
+            subtext={`${summary.recentlyContactedCount} contact${summary.recentlyContactedCount === 1 ? "" : "s"} in last 14 days`}
             variant={
               summary.healthScore >= 85
                 ? "success"

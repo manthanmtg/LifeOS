@@ -15,7 +15,7 @@ describe("IdeasWidget", () => {
     );
     render(<IdeasWidget />);
     expect(await screen.findByText("3")).toBeInTheDocument();
-    expect(screen.getByText("1 ideas need review")).toBeInTheDocument();
+    expect(screen.getByText("1 idea needs review")).toBeInTheDocument();
   });
 
   it("does not report zero ideas when the summary request fails", async () => {

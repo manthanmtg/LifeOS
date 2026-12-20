@@ -1,22 +1,65 @@
 "use client";
 
+import { resolveTimeZone } from "@/modules/expenses/lib/timezone";
 import { fetchSystem } from "@/lib/fetch-system";
 
-import { useState, useEffect, useMemo, ComponentType } from "react";
+import {
+  Fragment,
+  useState,
+  useEffect,
+  useMemo,
+  type ReactNode,
+  type ComponentType,
+} from "react";
 import dynamic from "next/dynamic";
-import { Settings2, X, Check, LayoutGrid, Calendar } from "lucide-react";
-import { motion } from "framer-motion";
-import { moduleRegistry } from "@/registry";
+import {
+  Plus,
+  Settings2,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  CalendarDays,
+} from "lucide-react";
 import {
   WidgetSkeleton,
   DashboardSkeleton,
   SkeletonBlock,
 } from "@/components/ui/Skeletons";
-import { Switch } from "@/components/ui/Switch";
-import { Button } from "@/components/ui/Button";
+import { getOrderedAdminModules } from "@/lib/admin-modules";
+import type { SystemConfig } from "@/lib/types";
+import { calendar, preset, distance, type Range } from "@/lib/dashboard/period";
+import type { Briefing } from "@/lib/dashboard/briefing";
+import type { Spending } from "@/lib/dashboard/spending";
 import { cn } from "@/lib/utils";
+import {
+  defaults,
+  label,
+  ordered,
+  panels,
+  size,
+  spans,
+} from "@/components/dashboard/views";
+import { Editor, control } from "@/components/dashboard/Editor";
+import Sky from "@/components/dashboard/Sky";
+import {
+  Queue,
+  Recent,
+  Review,
+  Spend,
+  Panel,
+} from "@/components/dashboard/Panels";
+import { useSummary } from "@/components/dashboard/useSummary";
+import GlobalModuleSearch from "@/components/shell/GlobalModuleSearch";
+const Capture = dynamic(() => import("@/components/dashboard/Capture"), {
+  ssr: false,
+  loading: () => <SkeletonBlock className="h-32" />,
+});
 
 const widgetImports: Record<string, ComponentType> = {
+  binge: dynamic(() => import("@/modules/binge/Widget"), {
+    ssr: false,
+    loading: () => <WidgetSkeleton />,
+  }),
   expenses: dynamic(() => import("@/modules/expenses/Widget"), {
     ssr: false,
     loading: () => <WidgetSkeleton />,
@@ -134,266 +177,546 @@ const widgetImports: Record<string, ComponentType> = {
   }),
 };
 
-interface ModuleVisibility {
-  enabled: boolean;
-  isPublic: boolean;
+function LazyTile({ children }: { children: ReactNode }) {
+  const [node, attach] = useState<HTMLDivElement | null>(null);
+  const [visible, show] = useState(false);
+  useEffect(() => {
+    if (!node || visible || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          show(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node, visible]);
+  return (
+    <div ref={attach} className="h-full min-h-44">
+      {visible || typeof IntersectionObserver === "undefined" ? (
+        children
+      ) : (
+        <WidgetSkeleton />
+      )}
+    </div>
+  );
 }
 
+type Config = SystemConfig & {
+  expenseSettings?: {
+    timezone?: string;
+    monthStartDay?: number;
+    defaultCurrency?: string;
+    monthlyBudget?: number;
+    trackBudgets?: boolean;
+  };
+};
+const icon = cn(control, "w-11 h-11 px-0 shrink-0");
+const periods = [
+  "Today",
+  "This week",
+  "Last week",
+  "This month",
+  "Last month",
+  "This year",
+  "Custom",
+];
 export default function AdminDashboard() {
-  const [enabledModules, setEnabledModules] = useState<string[]>([]);
-  const [widgetRegistry, setWidgetRegistry] = useState<Record<string, boolean>>(
-    {},
-  );
-  const [isSettingsMode, setIsSettingsMode] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-
+  const [config, configure] = useState<Config>(),
+    [failed, fail] = useState(false),
+    [attempt, retry] = useState(0);
+  const [index, select] = useState(0),
+    [editing, edit] = useState(false),
+    [mobile, phone] = useState(false);
+  const [masked, mask] = useState(false),
+    [capture, add] = useState(false),
+    [busy, saving] = useState(false);
+  const [now, tick] = useState<Date>(),
+    [rangeName, choose] = useState("This month"),
+    [custom, change] = useState<Range>();
+  const [revision, refresh] = useState(0),
+    [message, notify] = useState(""),
+    [undo, setUndo] = useState("");
   useEffect(() => {
+    let alive = true;
+    const media = window.matchMedia?.("(max-width: 767px)");
+    const sync = () => phone(!!media?.matches);
+    sync();
+    media?.addEventListener?.("change", sync);
+    try {
+      mask(localStorage.getItem("dashboard.private") === "1");
+    } catch {
+      /* optional */
+    }
+    tick(new Date());
+    const timer = setInterval(() => tick(new Date()), 60000);
     fetchSystem()
-      .then((r) => r.json())
-      .then((d) => {
-        const registry: Record<string, ModuleVisibility> =
-          d.data?.moduleRegistry || {};
-        const widgets: Record<string, boolean> = d.data?.widgetRegistry || {};
-        const order: string[] = d.data?.moduleOrder || [];
-        const strategy: string = d.data?.orderingStrategy || "custom";
-        const pageVisits: Record<string, number> = d.data?.pageVisits || {};
-
-        setWidgetRegistry(widgets);
-
-        const enabled = Object.keys(moduleRegistry).filter((key) => {
-          const vis = registry[key];
-          return vis ? vis.enabled : true;
-        });
-
-        // Sort by strategy
-        if (strategy === "name") {
-          enabled.sort((a, b) => {
-            const nameA = moduleRegistry[a]?.name || "";
-            const nameB = moduleRegistry[b]?.name || "";
-            return nameA.localeCompare(nameB);
-          });
-        } else if (strategy === "visits") {
-          enabled.sort((a, b) => {
-            const va = pageVisits[a] || 0;
-            const vb = pageVisits[b] || 0;
-            return vb - va;
-          });
-        } else if (order.length > 0) {
-          enabled.sort((a, b) => {
-            const ia = order.indexOf(a);
-            const ib = order.indexOf(b);
-            if (ia === -1 && ib === -1) return 0;
-            if (ia === -1) return 1;
-            if (ib === -1) return -1;
-            return ia - ib;
-          });
+      .then(async (r) => {
+        const { data } = await r.json();
+        if (r.ok === false || !data) throw Error();
+        if (alive) {
+          configure(data);
+          fail(false);
         }
-
-        setEnabledModules(enabled);
       })
       .catch(() => {
-        setEnabledModules(Object.keys(moduleRegistry));
-      })
-      .finally(() => setLoaded(true));
-  }, []);
-
-  const saveWidgetSettings = async () => {
-    setIsSaving(true);
-    try {
-      await fetch("/api/system", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ widgetRegistry }),
+        if (alive) fail(true);
       });
-      setIsSettingsMode(false);
-    } catch (error) {
-      console.error("Failed to save widget settings", error);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const toggleWidget = (key: string) => {
-    setWidgetRegistry((prev) => ({
-      ...prev,
-      [key]: prev[key] === false ? true : false,
-    }));
-  };
-
-  const visibleWidgets = useMemo(
-    () => enabledModules.filter((key) => widgetRegistry[key] !== false),
-    [enabledModules, widgetRegistry],
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      media?.removeEventListener?.("change", sync);
+    };
+  }, [attempt]);
+  const modules = useMemo(
+    () =>
+      getOrderedAdminModules(config)
+        .map((m) => m.key)
+        .filter((k) => Object.hasOwn(widgetImports, k)),
+    [config],
   );
-
-  const greeting = useMemo(() => {
-    const h = new Date().getHours();
-    if (h < 12) return "Good morning";
-    if (h < 17) return "Good afternoon";
-    return "Good evening";
-  }, []);
-
-  const todayStr = useMemo(() => {
-    return new Date().toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-  }, []);
-
-  return (
-    <div className="animate-fade-in-up">
-      <header className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl lg:text-4xl font-semibold tracking-tight text-zinc-50 mb-2">
-            Command Center
-          </h1>
-          {/* The server and browser may use different locales and time zones. */}
-          {loaded ? (
-            <div className="flex items-center gap-3 text-sm">
-              <p className="text-zinc-400">{greeting}.</p>
-              <span className="inline-flex items-center gap-2 pl-3 border-l border-zinc-700 text-zinc-400 font-medium">
-                <Calendar className="w-3 h-3" />
-                {todayStr}
-              </span>
-            </div>
-          ) : (
-            <SkeletonBlock className="h-5 w-52" />
-          )}
+  const flags = config?.widgetRegistry || {};
+  const settings = useMemo(
+    () => config?.dashboardSettings ?? defaults(modules),
+    [config, modules],
+  );
+  const view = settings.views[index] || settings.views[0];
+  const enabled = modules.filter((k) => flags[k] !== false);
+  const available = ordered(view, mobile).filter((k) =>
+    k === "spending"
+      ? enabled.includes("expenses")
+      : Object.hasOwn(panels, k) || enabled.includes(k),
+  );
+  const canAdd =
+    enabled.some((k) => ["todo", "ideas", "expenses"].includes(k)) ||
+    (enabled.includes("lending") && enabled.includes("people"));
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const today = now ? calendar(zone)(now) : "";
+  const range = today
+    ? rangeName === "Custom" && custom
+      ? custom
+      : preset(rangeName, today)
+    : undefined;
+  const valid =
+    range &&
+    range.from >= "1901-01-01" &&
+    range.from <= range.to &&
+    range.to <= today &&
+    distance(range.from, range.to) <= 365;
+  const params = today
+    ? new URLSearchParams({
+        ...(valid ? range : preset("This month", today)),
+        zone,
+      }).toString()
+    : "";
+  const money = config?.expenseSettings,
+    preferred = money?.defaultCurrency || "USD";
+  const expenseZone = resolveTimeZone({ timezone: money?.timezone || "" });
+  const month = rangeName === "This month" || rangeName === "Last month";
+  const expenseParams = month
+    ? new URLSearchParams({
+        zone: expenseZone,
+        last: rangeName === "Last month" ? "1" : "0",
+        startDay: String(money?.monthStartDay || 1),
+      }).toString()
+    : params;
+  const showData = config && !masked && params;
+  const showBrief = available.some((k) =>
+    ["attention", "agenda", "recent", "review"].includes(k),
+  );
+  const brief = useSummary<Briefing>(
+    showData && showBrief
+      ? params + "&module_type=briefing&modules=" + enabled.join(",")
+      : null,
+    revision,
+  );
+  const spend = useSummary<Spending>(
+    showData && available.includes("spending")
+      ? expenseParams +
+          "&module_type=expense&currency=" +
+          encodeURIComponent(preferred)
+      : null,
+    revision,
+  );
+  const data = brief?.data;
+  function privacy() {
+    const next = !masked;
+    mask(next);
+    add(false);
+    notify("");
+    setUndo("");
+    edit(false);
+    try {
+      localStorage.setItem("dashboard.private", next ? "1" : "0");
+    } catch {
+      /* optional */
+    }
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        !e.altKey ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.repeat ||
+        editing ||
+        capture ||
+        (e.target instanceof HTMLElement &&
+          e.target.matches("input,textarea,select,[contenteditable]"))
+      )
+        return;
+      if (e.code === "KeyP") {
+        e.preventDefault();
+        privacy();
+      }
+      if (e.code === "KeyN" && canAdd && !masked) {
+        e.preventDefault();
+        add(true);
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  function reload() {
+    refresh((v) => v + 1);
+  }
+  async function complete(id: string, done = true) {
+    saving(true);
+    notify("");
+    try {
+      const r = await fetch("/api/content/" + id, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          payload: done
+            ? { completed: true, completed_at: new Date().toISOString() }
+            : { completed: false },
+        }),
+      });
+      if (!r.ok) throw Error();
+      setUndo(done ? id : "");
+      notify(done ? "Task completed" : "Task restored");
+      reload();
+    } catch {
+      notify("Task update failed. Please try again.");
+    } finally {
+      saving(false);
+    }
+  }
+  const customize = (
+    <button
+      className={icon}
+      aria-label="Customize dashboard"
+      title="Customize dashboard"
+      onClick={() => edit(true)}
+    >
+      <Settings2 size={18} />
+    </button>
+  );
+  if (failed)
+    return (
+      <Panel title="Dashboard unavailable">
+        <button
+          className={control}
+          onClick={() => {
+            fail(false);
+            retry((n) => n + 1);
+          }}
+        >
+          Retry loading settings
+        </button>
+      </Panel>
+    );
+  if (!config || !now || !range)
+    return (
+      <div className="space-y-5">
+        <div className="flex gap-3">
+          <SkeletonBlock className="h-12 flex-1" />
+          {customize}
         </div>
-        <div className="flex items-center gap-2">
-          {isSettingsMode ? (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsSettingsMode(false)}
-                className="h-9 px-4 border-zinc-800 text-zinc-400 hover:text-zinc-300"
-              >
-                <X className="w-4 h-4 mr-2" /> Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={saveWidgetSettings}
-                disabled={isSaving}
-                className="h-9 px-4 bg-zinc-50 text-zinc-950 hover:bg-zinc-200"
-              >
-                {isSaving ? (
-                  "Saving..."
-                ) : (
-                  <>
-                    <Check className="w-4 h-4 mr-2" /> Save Layout
-                  </>
-                )}
-              </Button>
-            </>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsSettingsMode(true)}
-              className="h-9 px-4 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:text-zinc-50 hover:bg-zinc-800 transition-all"
+        <SkeletonBlock className="h-48 rounded-2xl" />
+        <DashboardSkeleton />
+      </div>
+    );
+  if (editing)
+    return (
+      <Editor
+        initial={settings}
+        visibility={flags}
+        modules={modules}
+        start={index}
+        cancel={() => edit(false)}
+        save={async (dashboardSettings, widgetRegistry, next) => {
+          const patch = { dashboardSettings, widgetRegistry };
+          const res = await fetch("/api/system", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(patch),
+          });
+          if (!res.ok) throw Error();
+          configure({ ...config, ...patch });
+          select(next);
+          edit(false);
+        }}
+      />
+    );
+  const hour = now.getHours(),
+    name = settings.name || config.site_title?.match(/^(.+?)[’']s Life$/i)?.[1];
+  const facts = data
+    ? [
+        data.overdue && data.overdue + " overdue",
+        data.pending &&
+          data.pending + " pending " + (data.pending === 1 ? "task" : "tasks"),
+        data.reviews &&
+          data.reviews +
+            (data.reviews === 1 ? " idea" : " ideas") +
+            " to review",
+      ]
+        .filter(Boolean)
+        .join("  ·  ")
+    : "";
+  const hasPeriod = available.some((k) => ["review", "spending"].includes(k));
+  function panel(k: string) {
+    if (masked)
+      return (
+        <Panel title={label(k)}>
+          <p className="text-sm text-zinc-400 flex gap-2 py-4">
+            <EyeOff size={17} />
+            Hidden for privacy
+          </p>
+        </Panel>
+      );
+    if (!panels[k]) {
+      const Tile = widgetImports[k];
+      return (
+        <LazyTile key={revision}>
+          <Tile />
+        </LazyTile>
+      );
+    }
+    if (!valid && (k === "spending" || k === "review"))
+      return <Panel title={label(k)}>Select a valid period.</Panel>;
+    if ((k === "spending" ? spend : brief)?.error)
+      return (
+        <Panel title={label(k)}>
+          <p className="text-sm text-zinc-400 mb-3">Summary unavailable</p>
+          <button className={control} onClick={reload}>
+            Try again
+          </button>
+        </Panel>
+      );
+    if (k === "spending")
+      return spend?.data ? (
+        <Spend
+          data={spend.data}
+          preferred={preferred}
+          budget={money?.trackBudgets === false ? 0 : money?.monthlyBudget || 0}
+        />
+      ) : (
+        <WidgetSkeleton />
+      );
+    if (!data) return <WidgetSkeleton />;
+    if (k === "recent") return <Recent data={data} />;
+    if (k === "review") return <Review data={data} modules={enabled} />;
+    return (
+      <Queue
+        data={data}
+        upcoming={k === "agenda"}
+        busy={busy}
+        complete={complete}
+      />
+    );
+  }
+  return (
+    <div className="space-y-5 pb-6">
+      <div className="flex gap-2 items-center">
+        <div className="hidden lg:block mr-auto">
+          <GlobalModuleSearch variant="header" />
+        </div>
+        <span className="lg:hidden mr-auto font-semibold text-sm">
+          Command Center
+        </span>
+        <button
+          className={icon}
+          aria-label="Refresh dashboard"
+          title="Refresh dashboard"
+          onClick={reload}
+        >
+          <RefreshCw size={16} />
+        </button>
+        <button
+          className={icon}
+          aria-pressed={masked}
+          aria-label="Privacy mode"
+          title="Privacy mode (Alt+P)"
+          onClick={privacy}
+        >
+          {masked ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+        {!masked && customize}
+      </div>
+      <header
+        className="relative isolate overflow-hidden rounded-3xl px-5 py-5 sm:px-8 sm:py-6"
+        style={{ color: "#fafaff" }}
+      >
+        <Sky hour={hour} />
+        <div className="relative">
+          <p className="text-sm font-medium opacity-90">
+            {now.toLocaleDateString(undefined, {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
+          </p>
+          <h1 className="max-w-[72%] sm:max-w-full text-2xl sm:text-4xl tracking-tight font-semibold mt-1.5 mb-2 break-words">
+            Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}
+            {!masked && name ? ", " + name : ""}.
+          </h1>
+          <p className="text-sm font-medium min-h-5 max-w-[68%]">
+            {masked
+              ? "Privacy mode is on"
+              : facts ||
+                (data
+                  ? "No outstanding tasks, overdue items or ideas to review."
+                  : view.name)}
+          </p>
+          {!masked && canAdd && (
+            <button
+              className="inline-flex items-center gap-1.5 rounded-xl px-4 h-11 mt-5 text-sm font-semibold hover:opacity-90"
+              style={{ color: "#191d3e", background: "#fafaff" }}
+              onClick={() => add(true)}
+              title="Quick add (Alt+N)"
             >
-              <Settings2 className="w-4 h-4 mr-2" /> Customize Dashboard
-            </Button>
+              <Plus size={17} /> Quick add
+            </button>
           )}
         </div>
       </header>
-
-      {!loaded ? (
-        <DashboardSkeleton />
-      ) : isSettingsMode ? (
-        <section
-          aria-labelledby="dashboard-widgets-heading"
-          className="space-y-6"
+      {capture && !masked && canAdd && (
+        <Capture
+          modules={enabled}
+          today={today}
+          currency={preferred}
+          onClose={() => add(false)}
+          saved={(m) => {
+            add(false);
+            setUndo("");
+            notify(m);
+            reload();
+          }}
+        />
+      )}
+      {message && !masked && (
+        <div
+          role="status"
+          className="surface px-4 py-2 flex items-center gap-4 text-sm"
         >
-          <div className="p-4 rounded-xl border border-zinc-800 bg-zinc-900/50 flex items-start gap-4">
-            <div className="p-2 bg-accent/10 rounded-lg">
-              <LayoutGrid className="w-5 h-5 text-accent" />
-            </div>
-            <div>
-              <h2
-                id="dashboard-widgets-heading"
-                className="text-sm font-bold text-zinc-200 uppercase tracking-widest"
-              >
-                Layout Configuration
-              </h2>
-              <p className="text-xs text-zinc-500 mt-1">
-                Enable or disable widgets to personalize your dashboard flow.
-              </p>
-            </div>
-          </div>
-
-          <div
-            aria-label="Dashboard widgets"
-            role="list"
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+          <span>{message}</span>
+          {undo && (
+            <button
+              disabled={busy}
+              className="text-accent"
+              onClick={() => complete(undo, false)}
+            >
+              Undo
+            </button>
+          )}
+          <button
+            className="ml-auto py-2"
+            onClick={() => {
+              notify("");
+              setUndo("");
+            }}
           >
-            {enabledModules.map((key) => {
-              const config = moduleRegistry[key];
-              const isEnabled = widgetRegistry[key] !== false;
-              return (
-                <div
-                  key={key}
-                  role="listitem"
-                  className={cn(
-                    "p-4 rounded-xl border transition-all duration-300 flex items-center justify-between group",
-                    isEnabled
-                      ? "bg-zinc-900 border-zinc-700 shadow-xl shadow-accent/5"
-                      : "bg-zinc-950/50 border-zinc-800 opacity-60",
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={cn(
-                        "w-10 h-10 rounded-lg flex items-center justify-center border transition-colors",
-                        isEnabled
-                          ? "bg-accent/10 border-accent/20 text-accent"
-                          : "bg-zinc-900 border-zinc-800 text-zinc-600",
-                      )}
-                    >
-                      <LayoutGrid className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-zinc-200 uppercase tracking-[0.1em]">
-                        {config.name}
-                      </p>
-                      <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest mt-0.5">
-                        Widget Protocol
-                      </p>
-                    </div>
-                  </div>
-                  <Switch
-                    aria-label={`Show ${config.name} widget`}
-                    checked={isEnabled}
-                    onCheckedChange={() => toggleWidget(key)}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {visibleWidgets.map((key, i) => {
-            const Widget = widgetImports[key];
-            if (!Widget) return null;
-            return (
-              <motion.div
-                key={key}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  delay: Math.min(i * 0.05, 0.5),
-                  duration: 0.35,
-                  ease: "easeOut",
-                }}
-              >
-                <Widget />
-              </motion.div>
-            );
-          })}
+            Dismiss
+          </button>
         </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav
+          className="flex gap-1 max-w-full overflow-x-auto no-scrollbar"
+          aria-label="Dashboard views"
+        >
+          {settings.views.map((v, i) => (
+            <button
+              key={i}
+              className={cn(
+                "text-sm font-medium rounded-xl px-3 min-h-11 text-zinc-400 hover:bg-zinc-800 whitespace-nowrap",
+                index === i && "text-zinc-50 bg-zinc-800",
+              )}
+              aria-pressed={i === index}
+              onClick={() => select(i)}
+            >
+              {masked ? "View " + (i + 1) : v.name}
+            </button>
+          ))}
+        </nav>
+        {hasPeriod && !masked && (
+          <label className={control}>
+            <CalendarDays size={16} />
+            <select
+              className="bg-transparent"
+              aria-label="Spending and activity period"
+              value={rangeName}
+              onChange={(e) => choose(e.target.value)}
+            >
+              {periods.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {hasPeriod && rangeName === "Custom" && !masked && (
+        <div className="flex flex-wrap gap-2 items-center text-sm">
+          {(["from", "to"] as const).map((which) => (
+            <label key={which}>
+              {which}{" "}
+              <input
+                className={control}
+                type="date"
+                min="1901-01-01"
+                max={today}
+                value={range[which]}
+                onChange={(e) => change({ ...range, [which]: e.target.value })}
+              />
+            </label>
+          ))}
+          {!valid && (
+            <p role="alert">Choose up to 366 days ending today or earlier.</p>
+          )}
+        </div>
+      )}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+        {available.map((k) => (
+          <Fragment key={k}>
+            {!masked && view.headings[k] && (
+              <h2 className="col-span-full text-xl font-semibold mt-3">
+                {view.headings[k]}
+              </h2>
+            )}
+            <div className={cn("min-w-0", spans[size(view, k)])}>
+              {panel(k)}
+            </div>
+          </Fragment>
+        ))}
+      </div>
+      {!available.length && (
+        <p className="text-zinc-400">Customize this view to add widgets.</p>
+      )}
+      {data && !masked && (
+        <p className="text-xs text-zinc-400">
+          Updated{" "}
+          {new Date(data.asOf).toLocaleTimeString(undefined, {
+            hour: "numeric",
+            minute: "2-digit",
+          })}{" "}
+          · {zone} · Dates apply to spending and activity. Reminders stay
+          current.
+        </p>
       )}
     </div>
   );

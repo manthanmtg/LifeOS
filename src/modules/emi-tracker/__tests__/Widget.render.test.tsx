@@ -89,7 +89,7 @@ describe("EMITrackerWidget render", () => {
     expect(screen.getByText("Open EMI Tracker to retry")).toBeInTheDocument();
   });
 
-  it("uses the 280px-safe card link as the sole interactive target", async () => {
+  it("uses the responsive card link as the sole interactive target", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: () =>
@@ -109,6 +109,8 @@ describe("EMITrackerWidget render", () => {
     });
     expect(link).toHaveAttribute("href", "/admin/emi-tracker");
     expect(link.querySelector("button, input, select, textarea")).toBeNull();
-    expect(link.firstElementChild).toHaveStyle({ maxHeight: "280px" });
+    expect(link.firstElementChild).toHaveClass("h-full");
+    expect(link.firstElementChild).not.toHaveClass("overflow-hidden");
+    expect((link.firstElementChild as HTMLElement).style.maxHeight).toBe("");
   });
 });

@@ -1,4 +1,5 @@
 "use client";
+import { useDashboardItem } from "@/hooks/useDashboardItem";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -135,6 +136,7 @@ export default function BillsAdminView() {
     [fetchFullBill],
   );
 
+  useDashboardItem(bills, handleOpenBill);
   const getDetailOpener = useCallback(() => {
     const openerId = detailOpenerIdRef.current;
     if (!openerId) return null;

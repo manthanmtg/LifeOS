@@ -1,3 +1,4 @@
+import { DashboardSettingsSchema } from "./dashboard/settings";
 import { additions } from "@/modules/portfolio/engine/content";
 import {
   FITNESS_BCA,
@@ -1754,6 +1755,7 @@ export const SystemUpdateSchema = z
         z.object({ enabled: z.boolean(), isPublic: z.boolean() }),
       )
       .optional(),
+    dashboardSettings: DashboardSettingsSchema.optional(),
     widgetRegistry: z.record(z.string(), z.boolean()).optional(),
     moduleOrder: z
       .array(z.string().trim().min(1, "Module slug is required").max(100))

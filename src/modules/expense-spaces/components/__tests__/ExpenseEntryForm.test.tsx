@@ -99,7 +99,14 @@ describe("ExpenseEntryForm", () => {
     );
 
     expect(screen.queryByLabelText(/receipt url/i)).toBeNull();
-    expect(screen.getByLabelText(/upload receipt/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /upload receipts/i }),
+    ).toBeVisible();
+    expect(
+      screen.getByLabelText(/upload receipt/i, {
+        selector: 'input[type="file"]',
+      }),
+    ).toBeEnabled();
   });
 
   it("shows every existing receipt and keeps the upload control available", () => {
@@ -151,7 +158,14 @@ describe("ExpenseEntryForm", () => {
 
     expect(screen.getByText("invoice.pdf")).toBeInTheDocument();
     expect(screen.getByText("delivery-note.pdf")).toBeInTheDocument();
-    expect(screen.getByLabelText(/upload receipt/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /upload receipts/i }),
+    ).toBeVisible();
+    expect(
+      screen.getByLabelText(/upload receipt/i, {
+        selector: 'input[type="file"]',
+      }),
+    ).toBeEnabled();
   });
 
   it("keeps keyboard focus in the expense editor and closes with Escape", () => {

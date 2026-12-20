@@ -6,14 +6,13 @@ This directory contains the shared UI architecture of LifeOS. The components are
 
 ### `/dashboard` (The Widget Contract)
 
-These components are the building blocks for all modules' `Widget.tsx` exports on the dashboard. They enforce strict visual and structural constraints.
+The Command Center at `/admin` combines two types of content.
 
-- **`WidgetCard.tsx`**: The mandatory wrapper for all dashboard widgets. It enforces the `WIDGET_MAX_HEIGHT` (280px). In development mode, it uses a ResizeObserver to warn if content overflows the contract bounds. It also handles the interactive hover state and routing.
-- **`widget-primitives.tsx`**: The Lego bricks of the dashboard. Widgets must be built exclusively from these:
-  - `WidgetStat`: The hero number. Every widget must have one.
-  - `WidgetHighlight`: A spotlight row for one key detail.
-  - `WidgetMiniStats`: A row of up to 3 compact stats.
-  - `WidgetList`: A compact list hard-capped at 2 items to prevent overflow.
+- **Module tiles** use `WidgetCard` with a single link and compact primitives such as `WidgetStat`, `WidgetHighlight`, `WidgetMiniStats`, or `WidgetList`. Keep one primary message and avoid nested controls. The card grows with enlarged text.
+- **Dashboard panels** in `Panels.tsx` can combine modules. Provide a focused purpose, explicit destinations, accessible controls, and a bounded list or chart. Never wrap panel buttons in a link.
+- `views.ts` defines built-in views and a responsive 12-column grid. The editor stores views, headings, desktop and phone order, and widths in `dashboardSettings` via `/api/system`. Module visibility remains in `widgetRegistry`. The first view opens by default. Reset changes remain drafts until saved.
+- Fetch compact results through `fetchWidgetSummary`. The authenticated `briefing` query uses projected fields and returns at most 20 queue entries, 20 upcoming dates plus the next EMI, and five recent items. The `expense` query separates currencies and excludes income. The date selector affects spending and activity only. Monthly spending honors the expense timezone and cycle start.
+- Mount module tiles near the viewport. Preserve skeletons, error states and keyboard access. Privacy mode (Alt+P) hides panel content on this device. Alt+N opens Quick add. Snoozing and dismissing use local storage and leave underlying records unchanged.
 
 ### `/shell` (The Application Frame)
 

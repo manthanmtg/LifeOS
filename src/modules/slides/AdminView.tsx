@@ -1,4 +1,5 @@
 "use client";
+import { useDashboardItem } from "@/hooks/useDashboardItem";
 
 import { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import {
@@ -73,6 +74,7 @@ export default function SlidesAdminView() {
 
   const [viewingDeck, setViewingDeck] = useState<DeckItem | null>(null);
 
+  useDashboardItem(items, setViewingDeck);
   const fetchItems = useCallback(async () => {
     try {
       const res = await fetch("/api/content?module_type=deck");

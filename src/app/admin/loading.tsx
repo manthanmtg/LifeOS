@@ -11,7 +11,7 @@ export default function AdminDashboardLoading() {
     >
       <header className="mb-8">
         <SkeletonBlock className="h-8 w-56 mb-2" />
-        <SkeletonBlock className="h-4 w-80" />
+        <SkeletonBlock className="h-48 rounded-3xl" />
       </header>
       <DashboardSkeleton />
     </div>

@@ -59,7 +59,9 @@ export default function IdeasWidget() {
   const detailText = loadError
     ? "Idea metrics unavailable"
     : hasIdeas && reviewCount > 0
-      ? `${reviewCount} ideas need review`
+      ? reviewCount === 1
+        ? "1 idea needs review"
+        : `${reviewCount} ideas need review`
       : hasIdeas
         ? exploringCount > 0
           ? `${exploringCount} ideas are exploring`
@@ -106,10 +108,8 @@ export default function IdeasWidget() {
         />
         <WidgetHighlight
           icon={detailIcon}
-          text={
-            loadError ? detailText : detailText || "Preparing your idea board"
-          }
-          subtext={loadError ? detailSubtext : detailSubtext}
+          text={detailText}
+          subtext={detailSubtext}
           variant={detailVariant}
         />
       </motion.div>

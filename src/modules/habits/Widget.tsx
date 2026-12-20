@@ -23,6 +23,7 @@ const EMPTY_SUMMARY: HabitMetricsData = {
 
 export default function HabitsWidget() {
   const [summary, setSummary] = useState<HabitMetricsData>(EMPTY_SUMMARY);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -30,13 +31,24 @@ export default function HabitsWidget() {
     fetchWidgetSummary("/api/widgets/summary?module_type=habit", {
       signal: controller.signal,
     })
-      .then((r) => r.json())
+      .then((r) => {
+        if (r.ok === false) throw Error();
+        return r.json();
+      })
       .then((d) => setSummary(d.data || EMPTY_SUMMARY))
-      .catch(() => {})
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      })
       .finally(() => setLoading(false));
     return () => controller.abort();
   }, []);
 
+  if (failed)
+    return (
+      <WidgetCard title="Habits" icon={Target} href="/admin/habits">
+        <p>Habit summary unavailable</p>
+      </WidgetCard>
+    );
   const streakText =
     summary.bestCurrentStreak > 0
       ? `${summary.bestCurrentStreak}d current streak`
@@ -80,6 +92,26 @@ export default function HabitsWidget() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: "easeOut" }}
       >
+        {!!summary.totalHabits && (
+          <div
+            className="flex gap-1.5"
+            role="img"
+            aria-label={
+              "Last seven days · " + (summary.last7Days || []).join(", ")
+            }
+          >
+            {summary.last7Days?.map((n, i) => (
+              <span
+                key={i}
+                className="h-3 flex-1 bg-accent rounded-sm"
+                style={{
+                  opacity:
+                    0.15 + (0.85 * n) / Math.max(1, ...summary.last7Days),
+                }}
+              />
+            ))}
+          </div>
+        )}
         <WidgetStat value={heroValue} label={heroLabel} />
         <WidgetHighlight
           icon={summary.bestCurrentStreak > 0 ? Flame : TrendingUp}

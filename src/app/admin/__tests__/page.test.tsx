@@ -102,4 +102,41 @@ describe("AdminDashboard", () => {
       expect(screen.getByTestId("widget-shopping-list")).toBeInTheDocument(),
     );
   });
+
+  it("discards canceled visibility changes and preserves the draft on a failed save", async () => {
+    render(<AdminDashboard />);
+    const customize = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: /customize dashboard/i }),
+      );
+    const toggle = () =>
+      screen.findByRole("switch", { name: "Show Expenses widget" });
+    customize();
+    fireEvent.click(await toggle());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    customize();
+    expect(await toggle()).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(await toggle());
+    vi.mocked(global.fetch).mockResolvedValueOnce(
+      new Response("failed", { status: 500 }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save layout" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "could not be saved",
+    );
+    expect(await toggle()).toHaveAttribute("aria-checked", "false");
+  });
+  it("hides loaded tiles and quick capture during screen sharing", async () => {
+    render(<AdminDashboard />);
+    await screen.findByTestId("widget-shopping-list");
+    fireEvent.click(screen.getByRole("button", { name: "Privacy mode" }));
+    expect(
+      screen.queryByTestId("widget-shopping-list"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quick add" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Privacy mode" }));
+    expect(
+      await screen.findByTestId("widget-shopping-list"),
+    ).toBeInTheDocument();
+  });
 });
