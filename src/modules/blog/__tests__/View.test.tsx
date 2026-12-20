@@ -11,6 +11,9 @@ describe("BlogView", () => {
       "aria-current",
       "page",
     );
+    expect(screen.getByRole("link", { name: "All topics" })).toHaveClass(
+      "text-accent",
+    );
     rerender(
       <BlogView initialPosts={[]} topics={["Design", "Code"]} tag="design" />,
     );
@@ -21,6 +24,9 @@ describe("BlogView", () => {
     expect(
       screen.getByRole("link", { name: "All topics" }),
     ).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "All topics" })).toHaveClass(
+      "text-zinc-400",
+    );
   });
 
   it("renders server-provided posts without a client fetch", () => {

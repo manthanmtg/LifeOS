@@ -78,7 +78,9 @@ export default function BlogView({
             <Link
               href={urlFor(query, "", 1)}
               aria-current={!tag ? "page" : undefined}
-              className="text-zinc-400 hover:text-accent"
+              className={
+                !tag ? "text-accent" : "text-zinc-400 hover:text-accent"
+              }
             >
               All topics
             </Link>
