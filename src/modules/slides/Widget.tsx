@@ -3,7 +3,7 @@
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { memo, useState, useEffect } from "react";
-import { Presentation } from "lucide-react";
+import { AlertTriangle, Presentation } from "lucide-react";
 import { motion } from "framer-motion";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
@@ -28,16 +28,27 @@ interface DeckSummary {
 const SlidesWidget = memo(function SlidesWidget() {
   const [summary, setSummary] = useState<DeckSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
     const ac = new AbortController();
     fetchWidgetSummary("/api/widgets/summary?module_type=deck", {
       signal: ac.signal,
     })
-      .then((res) => res.json())
-      .then((data) => setSummary(data.data || null))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (!res.ok) throw new Error("Summary request failed");
+        return res.json();
+      })
+      .then((data) => {
+        if (!data.data) throw new Error("Missing deck summary");
+        if (!ac.signal.aborted) setSummary(data.data);
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setHasError(true);
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
     return () => ac.abort();
   }, []);
 
@@ -54,8 +65,18 @@ const SlidesWidget = memo(function SlidesWidget() {
         transition={{ duration: 0.25, ease: "easeOut" }}
         className="space-y-3"
       >
-        <WidgetStat value={summary?.total ?? 0} label="decks uploaded" />
-        {summary?.latest ? (
+        <WidgetStat
+          value={hasError ? "—" : (summary?.total ?? 0)}
+          label={hasError ? "deck summary unavailable" : "decks uploaded"}
+        />
+        {hasError ? (
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Unable to load decks"
+            subtext="Open Slides to retry"
+            variant="warning"
+          />
+        ) : summary?.latest ? (
           <WidgetHighlight
             icon={Presentation}
             text={summary.latest.payload.title}
