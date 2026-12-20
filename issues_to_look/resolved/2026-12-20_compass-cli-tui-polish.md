@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-20
 - **Source:** `prompts/cli_beautifier.md` (target module: `compass`)
-- **Status:** Open (deferred — Python build/test tooling unavailable in this environment)
+- **Status:** Resolved (fixed in `cli/src/lifeos/ui/screens/human.py`, covered by `cli/tests/test_compass.py`, released as CLI `1.19.1`)
 
 ## Findings in `cli/src/lifeos/ui/screens/human.py`
 

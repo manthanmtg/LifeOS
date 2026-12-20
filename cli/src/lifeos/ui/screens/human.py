@@ -47,6 +47,7 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "estimated_reading_time": "Read time",
     "source_domain": "Source",
     "seo_description": "SEO description",
+    "category_tags": "Tags",
     "color_label": "Color",
     "service_type": "Service",
     "frequency_months": "Every",
@@ -522,6 +523,16 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         meta_parts.append(f"{float(source['skeletal_muscle_mass_kg']):g} kg SMM")
     if isinstance(source.get("due_date"), str) and source["due_date"].strip():
         meta_parts.append(f"Due {human_date(source['due_date'])}")
+    if isinstance(source.get("target_date"), str) and source["target_date"].strip():
+        meta_parts.append(f"Target {human_date(source['target_date'])}")
+    checklist = source.get("checklist")
+    if isinstance(checklist, list) and checklist:
+        checklist_items = [item for item in checklist if isinstance(item, dict)]
+        if checklist_items:
+            done_count = sum(
+                1 for item in checklist_items if item.get("completed") is True
+            )
+            meta_parts.append(f"{done_count}/{len(checklist_items)} done")
     if (
         source.get("completed") is True
         and isinstance(source.get("completed_at"), str)
@@ -773,7 +784,7 @@ def _entry_summary(item: dict[str, Any]) -> str:
     a lab result): name/title first, then the labeled scalar fields with
     humanized dates. Ids and blobs never appear."""
     parts: list[str] = []
-    for key in ("name", "title", "label", "description", "summary", "name_snapshot", "type"):
+    for key in ("name", "title", "label", "text", "description", "summary", "name_snapshot", "type"):
         value = item.get(key)
         if isinstance(value, str) and value.strip():
             parts.append(value.strip())
@@ -787,6 +798,7 @@ def _entry_summary(item: dict[str, Any]) -> str:
             "name",
             "title",
             "label",
+            "text",
             "description",
             "summary",
             "name_snapshot",
@@ -801,9 +813,7 @@ def _entry_summary(item: dict[str, Any]) -> str:
             parts.append(f"{float(value):g} kHz")
         elif isinstance(value, bool):
             parts.append(f"{human_label(key)}: {'Yes' if value else 'No'}")
-        elif isinstance(value, str) and (
-            key.lower().startswith("date") or key.lower().endswith("_date")
-        ):
+        elif isinstance(value, str) and is_dateish_key(key):
             parts.append(human_date(value))
         elif isinstance(value, (str, int, float)) and str(value).strip():
             text = str(value)

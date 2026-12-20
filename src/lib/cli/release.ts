@@ -19,7 +19,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 /** Mirrors `cli/pyproject.toml` `project.version`. */
-export const CLI_CLIENT_VERSION = "1.19.0";
+export const CLI_CLIENT_VERSION = "1.19.1";
 
 /** Static asset directory (relative to the server origin). */
 const CLI_ASSET_DIR = "/cli";

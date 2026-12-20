@@ -12,6 +12,7 @@ from lifeos.http import CliHttpClient
 from lifeos.ui.app import LifeosApp
 from lifeos.ui.context import AppContext
 from lifeos.ui.screens.form import FormScreen
+from lifeos.ui.screens.human import detail_rows, record_hero, table_header_label
 from lifeos.ui.screens.records import _generic_cells
 
 
@@ -118,3 +119,51 @@ async def test_tui_form_renders_typed_fields_for_compass() -> None:
         screen.query_one("#field-priority").value = "p2"
         body = screen._build_body()
         assert body["input"] == {"priority": "p2"}
+
+
+def test_compass_human_labels_hero_and_nested_entries() -> None:
+    assert table_header_label("payload.category_tags") == "Tags"
+
+    long_checklist_text = "Verify optimistic concurrency checks and stale-version conflict errors across endpoints"
+    long_comment_text = "Confirmed with backend team that target dates normalize to UTC midnight when omitted"
+    record = {
+        "id": "c1",
+        "updated_at": "2026-12-05T10:15:00.000Z",
+        "payload": {
+            "title": "Ship v2 API",
+            "status": "in_progress",
+            "priority": "p1",
+            "target_date": "2026-12-20T00:00:00.000Z",
+            "category_tags": ["cli", "backend"],
+            "checklist": [
+                {
+                    "id": "11111111-1111-4111-8111-111111111111",
+                    "text": long_checklist_text,
+                    "completed": True,
+                    "description": "Extra details",
+                },
+                {
+                    "id": "22222222-2222-4222-8222-222222222222",
+                    "text": "Update docs",
+                    "completed": False,
+                },
+            ],
+            "comments": [
+                {
+                    "text": long_comment_text,
+                    "created_at": "2026-12-19T14:30:00.000Z",
+                }
+            ],
+        },
+    }
+
+    hero = record_hero("compass", record).plain
+    assert "Target 20 Dec 2026" in hero
+    assert "1/2 done" in hero
+
+    rows = dict(detail_rows(record))
+    assert rows["payload.checklist_1"].startswith(f"{long_checklist_text} · ")
+    assert "Completed: Yes" in rows["payload.checklist_1"]
+    assert rows["payload.checklist_2"] == "Update docs · Completed: No"
+    assert rows["payload.comments_1"] == f"{long_comment_text} · 19 Dec 2026, 14:30"
+    assert "2026-12-19T14:30:00.000Z" not in rows["payload.comments_1"]
