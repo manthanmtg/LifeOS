@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useId } from "react";
+import { memo, useState, useId } from "react";
 import {
   Bookmark,
   CircleCheck,
@@ -45,7 +45,7 @@ const statusIcons = {
   dropped: CircleMinus,
 };
 
-export default function BingeCard({
+function BingeCard({
   item,
   viewMode,
   onSelect,
@@ -251,3 +251,5 @@ export default function BingeCard({
     </article>
   );
 }
+
+export default memo(BingeCard);
