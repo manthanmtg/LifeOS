@@ -53,7 +53,17 @@ export default function LendingWidget() {
           />
           <WidgetHighlight
             icon={HandCoins}
-            text={`${summary.openCount} open ${summary.openCount === 1 ? "loan" : "loans"}`}
+            text={
+              summary.openCount === 0
+                ? "No open loans"
+                : `${summary.openCount} open ${summary.openCount === 1 ? "loan" : "loans"}`
+            }
+            subtext={
+              summary.openCount === 0
+                ? "Open Lending to record or review loans"
+                : undefined
+            }
+            variant={summary.openCount > 0 ? "accent" : "default"}
           />
         </div>
       ) : (
