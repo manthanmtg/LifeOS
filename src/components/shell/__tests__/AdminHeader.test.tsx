@@ -93,6 +93,10 @@ describe("AdminHeader", () => {
     activeLinks.forEach((link) => {
       expect(link).toHaveAttribute("aria-current", "page");
     });
+
+    const mobileActiveIndicator = activeLinks[0].querySelector("span");
+    expect(mobileActiveIndicator).toHaveClass("bottom-1");
+    expect(mobileActiveIndicator).not.toHaveClass("-bottom-0.5");
   });
 
   it("hides disabled modules from quick access while preserving order for remaining modules", async () => {
