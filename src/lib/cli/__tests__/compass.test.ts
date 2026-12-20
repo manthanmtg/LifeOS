@@ -33,6 +33,7 @@ describe("compass adapter", () => {
           target_date: "2026-12-20",
           description: "Polish compass adapter",
           category_tags: ["CLI", "Q4"],
+          checklist: [{ text: "Verify cursor parity", completed: false }],
         },
       },
     });
@@ -76,10 +77,28 @@ describe("compass adapter", () => {
     });
     expect(bySearch.data).toHaveLength(1);
 
+    const byChecklist = await adapter.list({
+      db,
+      query: new URLSearchParams({ search: "cursor parity" }),
+      body: null,
+    });
+    expect(byChecklist.data).toHaveLength(1);
+    expect((byChecklist.data[0].payload as any).title).toBe("Ship CLI polish");
+
     await expect(
       adapter.list({
         db,
         query: new URLSearchParams({ status: "archived" }),
+        body: null,
+      }),
+    ).rejects.toMatchObject({
+      failure: { status: 400, code: "INVALID_INPUT" },
+    });
+
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams({ priority: "p9" }),
         body: null,
       }),
     ).rejects.toMatchObject({

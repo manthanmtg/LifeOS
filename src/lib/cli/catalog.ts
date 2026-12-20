@@ -2438,7 +2438,7 @@ export const cliResources: CliResourceDescriptor[] = [
           {
             name: "search",
             description:
-              "Case-insensitive search across title, description, and category tags",
+              "Case-insensitive search across title, description, category tags, and checklist items",
             type: "string",
           },
         ],

@@ -125,8 +125,16 @@ export function createCompassAdapter() {
           ? payload.category_tags
           : [];
         if (!hasMatchingTag(tags, filters.tag)) return false;
+        const checklistTexts = Array.isArray(payload.checklist)
+          ? payload.checklist
+              .filter(
+                (item): item is Record<string, unknown> =>
+                  Boolean(item) && typeof item === "object",
+              )
+              .map((item) => item.text)
+          : [];
         return matchesSearchFields(
-          [payload.title, payload.description, ...tags],
+          [payload.title, payload.description, ...tags, ...checklistTexts],
           filters.search,
         );
       });
