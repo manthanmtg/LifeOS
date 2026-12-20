@@ -67,7 +67,7 @@ Valid new drafts autosave after 1.2 seconds and continue saving using the return
 `View.tsx` renders the server-loaded `/blog` archive. Search, tag, and page
 parameters work without JavaScript. Only posts that are both published and
 public appear in the archive, article pages, and anonymous content reads.
-The article and private editor preview share the Markdown renderer.
+The article and private editor preview share the Markdown renderer. The editor loads it on demand for Preview and Split. Archive entries without a usable cover image use a local SVG illustration selected by slug.
 
 ## API Quickstart
 
@@ -141,4 +141,4 @@ db.content.createIndex(
 );
 ```
 
-Restore rejects duplicate Blog slugs before deleting data. Keep the index and the published-and-public visibility rule during a rollback. A slug change breaks old links. Published edits are stored locally until **Update live post** is selected; if another writer changed the post, copy the local Markdown and reload the latest version before reconciling it.
+Restore rejects duplicate Blog slugs before deleting data. Keep the index and the published-and-public visibility rule during a rollback. A slug change breaks old links. Changes to published posts stay local until you select **Save changes**. If another writer changed the post, copy the local Markdown and reload the latest version before reconciling it.

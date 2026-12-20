@@ -18,12 +18,16 @@ export default async function BlogPostPage({
   if (!post) notFound();
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div id="top" className="min-h-dvh flex flex-col">
       <PublicHeader
         initialUserName={site.userName}
         publicModules={site.publicModules}
       />
-      <PostReader post={post} relatedPosts={relatedPosts} />
+      <PostReader
+        author={site.userName}
+        post={post}
+        relatedPosts={relatedPosts}
+      />
       <PublicFooter socialLinks={site.socialLinks} />
     </div>
   );

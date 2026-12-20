@@ -1,15 +1,14 @@
 "use client";
-
 import {
-  Clock3,
-  Edit3,
-  Eye,
-  EyeOff,
-  FileText,
-  RefreshCw,
+  Archive,
+  ArchiveRestore,
+  ArrowUpRight,
+  Send,
+  PenLine,
   Trash2,
+  RefreshCw,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import StoryCover from "./StoryCover";
 import { memo } from "react";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
@@ -63,143 +62,133 @@ function BlogPostGrid({
     );
   }
 
-  if (posts.length === 0) {
-    return (
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 py-12 text-center text-zinc-500">
-        <FileText className="mx-auto mb-3 h-10 w-10 opacity-30" />
-        <p>No posts match the current filters.</p>
-      </div>
-    );
-  }
-
+  const actionClass =
+    "inline-flex size-10 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50";
   return (
-    <motion.div
-      layout
-      className="space-y-2"
-      transition={{ staggerChildren: 0.03 }}
-    >
-      {posts.map((post) => (
-        <motion.article
-          key={post._id}
-          layout
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="group rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 transition-colors hover:border-zinc-700"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate text-sm font-medium text-zinc-100">
-                  {post.payload.title}
+    <div className="divide-y divide-zinc-800">
+      {posts.map((post) => {
+        const { payload: p, _id: id } = post;
+        const live = p.status === "published" && post.is_public === true;
+        const privatePost =
+          p.status === "published" && post.is_public === false;
+        const busy = isDeletingId === id || isTogglingStatusId === id;
+        const [Action, label] =
+          p.status === "draft"
+            ? ([Send, "Publish post"] as const)
+            : p.status === "published"
+              ? ([Archive, "Archive post"] as const)
+              : ([ArchiveRestore, "Restore to draft"] as const);
+        return (
+          <article
+            key={id}
+            aria-label={p.title}
+            className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 transition-colors hover:bg-zinc-900/60 sm:px-5 lg:flex-nowrap"
+          >
+            <button
+              disabled={busy}
+              onClick={() => onEdit(post)}
+              className="flex w-full min-w-0 items-center gap-4 text-left lg:flex-1"
+            >
+              <StoryCover
+                post={p}
+                className="h-14 w-20 shrink-0 rounded-lg sm:h-16 sm:w-24"
+              />
+              <div className="min-w-0">
+                <h2 className="line-clamp-2 text-base font-semibold leading-snug tracking-tight text-zinc-100 [overflow-wrap:anywhere] hover:text-accent">
+                  {p.title}
+                </h2>
+                <p className="mt-1 truncate text-xs text-zinc-400">
+                  {p.tags.length ? p.tags.join(" · ") : "/" + p.slug}
                 </p>
+              </div>
+            </button>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400 lg:flex-none">
+              <div className="flex flex-col items-start gap-1 lg:w-24">
                 <span
                   className={cn(
-                    "rounded px-1.5 py-0.5 text-xs font-medium",
-                    STATUS_STYLES[post.payload.status],
+                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium capitalize",
+                    privatePost
+                      ? STATUS_STYLES.archived
+                      : STATUS_STYLES[p.status],
                   )}
                 >
-                  {post.payload.status}
+                  <span className="size-1.5 rounded-full bg-current" />
+                  <span className="text-zinc-200">
+                    {privatePost ? "Private" : p.status}
+                  </span>
                 </span>
-              </div>
-
-              {post.payload.status === "published" &&
-                post.is_public === false && (
-                  <div className="mt-2 flex items-center gap-2 text-xs text-warning">
-                    <span>Private</span>
-                    <button
-                      type="button"
-                      onClick={() => onMakePublic(post)}
-                      className="underline"
-                    >
-                      Make public
-                    </button>
-                  </div>
+                {privatePost && (
+                  <button
+                    className="text-zinc-200 underline"
+                    disabled={busy}
+                    onClick={() => onMakePublic(post)}
+                  >
+                    Make public
+                  </button>
                 )}
-              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-500">
-                <span className="font-mono">/{post.payload.slug}</span>
-                <span className="inline-flex items-center gap-1">
-                  <Clock3 className="h-3.5 w-3.5" />
-                  {post.payload.estimated_reading_time ||
-                    estimateReadingTime(post.payload.content)}{" "}
-                  min
-                </span>
-                <span>
-                  Changed {formatPostDate(post.updated_at || post.created_at)}
-                </span>
               </div>
-
-              {post.payload.tags.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {post.payload.tags.slice(0, 4).map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-xs text-zinc-400"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
+              <div className="hidden text-xs sm:block lg:w-40">
+                <p>
+                  Edited {formatPostDate(post.updated_at || post.created_at)}
+                </p>
+                <p className="mt-1">
+                  {p.estimated_reading_time || estimateReadingTime(p.content)}{" "}
+                  min read
+                </p>
+              </div>
             </div>
-
-            <div className="flex shrink-0 items-center gap-1 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+            <div className="flex items-center justify-end lg:w-40">
+              {live && (
+                <a
+                  aria-label="View published post"
+                  title="View published post"
+                  className={actionClass}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={`/blog/${p.slug}`}
+                >
+                  <ArrowUpRight size={18} />
+                </a>
+              )}
               <button
-                onClick={() => onToggleStatus(post)}
-                disabled={isTogglingStatusId === post._id}
-                aria-label={
-                  post.payload.status === "published"
-                    ? "Archive post"
-                    : post.payload.status === "archived"
-                      ? "Restore to draft"
-                      : "Publish post"
-                }
-                title={
-                  post.payload.status === "published"
-                    ? "Archive post"
-                    : post.payload.status === "archived"
-                      ? "Restore to draft"
-                      : "Publish post"
-                }
-                className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 disabled:opacity-50"
-              >
-                {isTogglingStatusId === post._id ? (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                ) : post.payload.status === "published" ? (
-                  <EyeOff className="h-3.5 w-3.5" />
-                ) : (
-                  <Eye className="h-3.5 w-3.5" />
-                )}
-              </button>
-              <button
-                onClick={() => onEdit(post)}
-                disabled={
-                  isDeletingId === post._id || isTogglingStatusId === post._id
-                }
                 aria-label="Edit post"
                 title="Edit post"
-                className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 disabled:opacity-50"
+                disabled={busy}
+                onClick={() => onEdit(post)}
+                className={actionClass}
               >
-                <Edit3 className="h-3.5 w-3.5" />
+                <PenLine size={16} />
               </button>
               <button
-                onClick={() => onDelete(post._id)}
-                disabled={isDeletingId === post._id}
-                aria-label="Delete post"
-                title="Delete post"
-                className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-danger disabled:opacity-50"
+                aria-label={label}
+                title={label}
+                disabled={busy}
+                onClick={() => onToggleStatus(post)}
+                className={actionClass}
               >
-                {isDeletingId === post._id ? (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                {isTogglingStatusId === id ? (
+                  <RefreshCw size={16} className="animate-spin" />
                 ) : (
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Action size={16} />
                 )}
               </button>
+              <button
+                aria-label="Delete post"
+                title="Delete post"
+                disabled={busy}
+                onClick={() => onDelete(id)}
+                className={cn(
+                  actionClass,
+                  "hover:bg-danger/10 hover:text-danger",
+                )}
+              >
+                <Trash2 size={16} />
+              </button>
             </div>
-          </div>
-        </motion.article>
-      ))}
-    </motion.div>
+          </article>
+        );
+      })}
+    </div>
   );
 }
-
 export default memo(BlogPostGrid);

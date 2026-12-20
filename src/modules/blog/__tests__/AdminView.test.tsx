@@ -252,7 +252,7 @@ describe("BlogAdminView", () => {
       expect(screen.getByText("First Post")).toBeInTheDocument();
     });
 
-    const draftFilter = screen.getByRole("button", { name: /^draft$/i });
+    const draftFilter = screen.getByRole("button", { name: /^drafts/i });
     fireEvent.click(draftFilter);
 
     expect(screen.queryByText("First Post")).not.toBeInTheDocument();
@@ -269,14 +269,23 @@ describe("BlogAdminView", () => {
     fireEvent.click(newPostButton);
 
     const saveButton = screen.getByRole("button", {
-      name: /Publish new post/i,
+      name: /Save draft/i,
     });
     fireEvent.click(saveButton);
 
-    // Title is required error should show up
+    expect(global.fetch).toHaveBeenCalledTimes(1);
     await waitFor(() => {
       expect(screen.getByText(/Title is required/i)).toBeInTheDocument();
     });
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "A title" },
+    });
+    expect(screen.queryByText(/Title is required/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Content is required.")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "New post body" },
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("saves a new draft successfully", async () => {
@@ -305,7 +314,7 @@ describe("BlogAdminView", () => {
     );
 
     const saveButton = screen.getByRole("button", {
-      name: /Publish new post/i,
+      name: /Save draft/i,
     });
     fireEvent.click(saveButton);
 
@@ -463,7 +472,7 @@ describe("BlogAdminView", () => {
     fireEvent.change(screen.getByLabelText("Post content"), {
       target: { value: "Unsaved text" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save post changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await screen.findByText(/has no version/i);
     expect(request).toHaveBeenCalledTimes(1);
     expect(
@@ -576,7 +585,7 @@ describe("BlogAdminView", () => {
     expect(
       window.localStorage.getItem("lifeos-blog-editor-draft-v1:new"),
     ).toContain('"ambiguousCreate":true');
-    fireEvent.click(screen.getByRole("button", { name: "Publish new post" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() =>
       expect(
         request.mock.calls.filter(([, init]) => init?.method === "POST"),
@@ -628,7 +637,7 @@ describe("BlogAdminView", () => {
       await Promise.resolve();
     });
     expect(
-      screen.queryByRole("button", { name: "Save post changes" }),
+      screen.queryByRole("button", { name: "Save draft" }),
     ).not.toBeInTheDocument();
   });
   it("does not retry an uncertain create when the slug now exists on the server", async () => {
@@ -670,7 +679,7 @@ describe("BlogAdminView", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1300);
     });
-    fireEvent.click(screen.getByRole("button", { name: "Publish new post" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await screen.findByText(/A post with this slug already exists/i);
     expect(
       request.mock.calls.filter(([, init]) => init?.method === "POST"),
@@ -783,7 +792,7 @@ describe("BlogAdminView", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Status" }), {
       target: { value: "draft" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save post changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore draft" }));
     await waitFor(() =>
       expect(
         request.mock.calls.some(([, init]) => init?.method === "PUT"),
@@ -822,5 +831,52 @@ describe("BlogAdminView", () => {
     expect(
       window.localStorage.getItem("lifeos-blog-editor-draft-v1"),
     ).toBeNull();
+  });
+
+  it("makes draft and publication actions distinct and offers no public link for private posts", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: [{ ...mockPosts[0], is_public: false }, mockPosts[1]],
+      }),
+    } as Response);
+    render(<BlogAdminView />);
+    await screen.findByText("First Post");
+    expect(screen.getByRole("button", { name: "Make public" })).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "View published post" }),
+    ).toBeNull();
+    fireEvent.change(screen.getByLabelText("Sort posts"), {
+      target: { value: "title" },
+    });
+    expect(screen.getAllByRole("article")[0]).toHaveAccessibleName(
+      "Draft Post",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Create new post" }));
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Status"), {
+      target: { value: "published" },
+    });
+    expect(screen.getByRole("button", { name: "Publish" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
+  });
+
+  it("keeps recovery for an existing post out of new draft recovery", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: [mockPosts[0]] }),
+    } as Response);
+    render(<BlogAdminView />);
+    await screen.findByText("First Post");
+    fireEvent.click(screen.getByRole("button", { name: "Edit post" }));
+    fireEvent.change(screen.getByLabelText("Post content"), {
+      target: { value: "Local revision" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close editor" }));
+    expect(
+      screen.queryByRole("button", { name: "Restore previous local draft" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit post" }));
+    expect(screen.getByLabelText("Post content")).toHaveValue("Local revision");
   });
 });

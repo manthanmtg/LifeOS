@@ -7,13 +7,18 @@ export default function BlogCover({
   src,
   alt,
   className,
+  fallback,
+  loading,
 }: {
   src: string;
   alt: string;
   className: string;
+  fallback?: React.ReactNode;
+  loading?: "eager" | "lazy";
 }) {
   const [failedSource, setFailedSource] = useState<string | null>(null);
   if (failedSource === src) {
+    if (fallback) return fallback;
     return (
       <div
         className={className}
@@ -29,6 +34,7 @@ export default function BlogCover({
     <img
       src={src}
       alt={alt}
+      loading={loading}
       className={className}
       onError={() => setFailedSource(src)}
     />

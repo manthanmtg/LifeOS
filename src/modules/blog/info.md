@@ -1,15 +1,19 @@
 # Blog
 
-Write Markdown posts, preview them privately, and publish them to the public archive.
+Use **New post** to start a draft. Enter a title and write in Markdown. Press Enter in the title to move to the body. Valid drafts save automatically. Use **Save draft** to save immediately.
 
-## Writing and publishing
+Open **Details** to edit the generated slug, tags, excerpt, cover image, image description and search description. Changing the slug breaks existing links. If you leave the cover blank, the archive uses the illustration shown in Details.
 
-Create a post and add a title, slug, and body. Valid drafts save automatically; local recovery retains unsaved text. Use Write, Preview, or Split on desktop while editing. Add tags, an optional excerpt, cover URL and description, and a search description in the publishing panel.
+Switch between **Write** and **Preview** on any screen. On wide screens, **Split** shows both side by side.
 
-The publication queue moves posts from draft to published, published to archived, and archived back to draft. A post appears publicly only when it is both published and public. A published post marked Private can be made public from the queue. Changes to a live post stay local until you choose **Update live post**. Changing a slug breaks its old links.
+## Publishing
+
+Select **Published** and choose **Publish**. Changes to a live post stay local until you choose **Save changes**. A published post marked Private stays hidden until you choose **Make public** in the post list.
+
+Use **Archive post** to remove a post from public view. **Restore to draft** returns it to the draft list and keeps the original publication date.
 
 ## Recovery
 
-If another writer changes a post, background saves pause. Copy your local Markdown before choosing **Reload latest** to replace the editor with the server copy. If the response to a new draft is lost, check the queue for its slug before retrying; the editor checks again before an explicit retry.
+Use **Restore previous local draft** to recover a new post. Reopen an existing post to recover its unsaved edits. If another writer changes the post, copy your local Markdown before choosing **Reload latest**.
 
-The public archive supports search, topics, and pagination. Related posts are selected by shared tags and recency.
+If a new draft loses its connection while saving, check the post list for its slug before retrying. The editor checks again before an explicit retry.

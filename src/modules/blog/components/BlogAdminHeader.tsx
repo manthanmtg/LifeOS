@@ -1,22 +1,49 @@
 "use client";
+import { ArrowUpRight, PenLine, RotateCcw } from "lucide-react";
+import Link from "next/link";
 
-import { BlogAdminStats } from "@/modules/blog/types";
-
-export default function BlogAdminHeader({ stats }: { stats: BlogAdminStats }) {
+export default function BlogAdminHeader({
+  onCreatePost,
+  onRestoreLocalDraft,
+  hasLocalDraft,
+}: {
+  onCreatePost: () => void;
+  onRestoreLocalDraft: () => void;
+  hasLocalDraft: boolean;
+}) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-800 pb-5">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.18em] text-accent">
-          Writing
-        </p>
-        <h1 className="mt-2 font-serif text-3xl text-zinc-50">
-          Publication queue
-        </h1>
-      </div>
-      <p className="text-sm text-zinc-500">
-        {stats.published} published · {stats.drafts} drafts · {stats.archived}{" "}
-        archived
-      </p>
-    </header>
+    <>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <h1 className="text-3xl font-semibold text-zinc-50 sm:text-4xl">
+            Blog
+          </h1>
+          <Link
+            href="/blog"
+            target="_blank"
+            className="inline-flex min-h-11 items-center gap-1 text-sm text-zinc-400 hover:text-accent"
+          >
+            View blog <ArrowUpRight size={15} />
+          </Link>
+        </div>
+        <button
+          onClick={onCreatePost}
+          aria-label="Create new post"
+          className="flex min-h-11 items-center gap-2 rounded-xl bg-zinc-50 px-4 text-sm font-semibold text-zinc-950 transition-opacity hover:opacity-85"
+        >
+          <PenLine size={16} />
+          New post
+        </button>
+      </header>
+      {hasLocalDraft && (
+        <button
+          className="flex min-h-11 items-center gap-2 rounded-xl bg-warning-muted/25 px-4 py-2 text-sm font-medium text-zinc-200 hover:underline"
+          onClick={onRestoreLocalDraft}
+        >
+          <RotateCcw size={16} />
+          Restore previous local draft
+        </button>
+      )}
+    </>
   );
 }

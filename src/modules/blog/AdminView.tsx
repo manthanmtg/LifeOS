@@ -1,7 +1,9 @@
 "use client";
 import { useDashboardItem } from "@/hooks/useDashboardItem";
 
-import { FileText, RefreshCw, Sparkles } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { PostSort } from "./components/BlogAdminToolbar";
+import { FileText, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import BlogAdminHeader from "@/modules/blog/components/BlogAdminHeader";
@@ -55,6 +57,22 @@ export default function BlogAdminView() {
   } = useBlogEditor();
   useDashboardItem(posts, handleEdit);
 
+  const [sort, setSort] = useState<PostSort>("updated");
+  const sorted = useMemo(
+    () =>
+      [...filteredPosts].sort((a, b) => {
+        if (sort === "title")
+          return a.payload.title.localeCompare(b.payload.title);
+        const date = (post: typeof a) =>
+          sort === "updated"
+            ? post.updated_at || post.created_at
+            : post.created_at;
+        return date(b).localeCompare(date(a));
+      }),
+    [filteredPosts, sort],
+  );
+  const current = posts.find((post) => post._id === editingId);
+
   if (loading && !loadError) {
     return <AdminModuleSkeleton />;
   }
@@ -62,13 +80,10 @@ export default function BlogAdminView() {
   return (
     <div className="animate-fade-in-up space-y-6">
       <BlogAdminHeader
-        stats={{
-          published: stats.published,
-          drafts: stats.drafts,
-          archived: stats.archived,
-        }}
+        hasLocalDraft={hasLocalDraft}
+        onCreatePost={openNewPost}
+        onRestoreLocalDraft={restoreLocalDraft}
       />
-
       {loadError ? (
         <div
           role="alert"
@@ -92,76 +107,81 @@ export default function BlogAdminView() {
         </div>
       ) : null}
 
-      <BlogAdminToolbar
-        hasLocalDraft={hasLocalDraft}
-        filteredCount={filteredPosts.length}
-        search={search}
-        showEditor={showEditor}
-        statusFilter={statusFilter}
-        onStatusChange={setStatusFilter}
-        onCreatePost={openNewPost}
-        onRestoreLocalDraft={restoreLocalDraft}
-        onSearchChange={setSearch}
-      />
-
-      <BlogEditor
-        autoSaveMessage={autoSaveMessage}
-        autoSaveTone={autoSaveTone}
-        draft={draft}
-        editingId={editingId}
-        savedStatus={
-          posts.find((post) => post._id === editingId)?.payload.status ||
-          "draft"
-        }
-        conflict={hasConflict}
-        onCopyLocal={copyLocalMarkdown}
-        onReloadLatest={reloadLatest}
-        formError={formError}
-        lastSavedAt={lastSavedAt}
-        manualSaving={manualSaving}
-        showEditor={showEditor}
-        slugConflict={slugConflict}
-        slugManual={slugManual}
-        textareaRef={textareaRef}
-        toolbarItems={toolbarItems}
-        viewMode={viewMode}
-        onClose={closeEditor}
-        onSave={handleManualSave}
-        onSetDraft={setDraft}
-        onSetSlugManual={setSlugManual}
-        onSetViewMode={setViewMode}
-      />
-
-      {loadError && posts.length === 0 ? null : (
-        <>
-          <BlogPostGrid
-            posts={filteredPosts}
-            loading={loading}
-            isDeletingId={isDeletingId}
-            isTogglingStatusId={isTogglingStatusId}
-            onDelete={handleDelete}
-            onEdit={handleEdit}
-            onToggleStatus={handleStatusToggle}
-            onMakePublic={handleMakePublic}
+      {showEditor && (
+        <BlogEditor
+          autoSaveMessage={autoSaveMessage}
+          autoSaveTone={autoSaveTone}
+          draft={draft}
+          editingId={editingId}
+          savedStatus={current?.payload.status || "draft"}
+          conflict={hasConflict}
+          onCopyLocal={copyLocalMarkdown}
+          onReloadLatest={reloadLatest}
+          formError={formError}
+          lastSavedAt={lastSavedAt}
+          manualSaving={manualSaving}
+          isPrivate={current?.is_public === false}
+          slugConflict={slugConflict}
+          slugManual={slugManual}
+          textareaRef={textareaRef}
+          toolbarItems={toolbarItems}
+          viewMode={viewMode}
+          onClose={closeEditor}
+          onSave={handleManualSave}
+          onSetDraft={setDraft}
+          onSetSlugManual={setSlugManual}
+          onSetViewMode={setViewMode}
+        />
+      )}
+      {!showEditor && formError && (
+        <p role="alert" className="text-danger">
+          {formError}
+        </p>
+      )}
+      {(!loadError || posts.length > 0) && (
+        <section aria-label="Posts" className="surface min-w-0">
+          <BlogAdminToolbar
+            stats={stats}
+            sort={sort}
+            onSort={setSort}
+            search={search}
+            statusFilter={statusFilter}
+            onStatusChange={setStatusFilter}
+            onSearchChange={setSearch}
           />
-        </>
-      )}
-
-      {!showEditor && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 text-sm text-zinc-400">
-          <p className="inline-flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-accent" />
-            Valid drafts autosave to the server, with local recovery for unsaved
-            changes.
-          </p>
-        </div>
-      )}
-
-      {!showEditor && !loadError && posts.length === 0 && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-8 text-center text-zinc-500">
-          <FileText className="mx-auto mb-3 h-10 w-10 opacity-30" />
-          <p>Start with a draft and build your first post here.</p>
-        </div>
+          {sorted.length || loading ? (
+            <BlogPostGrid
+              posts={sorted}
+              loading={loading}
+              isDeletingId={isDeletingId}
+              isTogglingStatusId={isTogglingStatusId}
+              onDelete={handleDelete}
+              onEdit={handleEdit}
+              onToggleStatus={handleStatusToggle}
+              onMakePublic={handleMakePublic}
+            />
+          ) : (
+            <div className="py-16 text-center text-sm text-zinc-400">
+              <FileText className="mx-auto mb-3 size-8" />
+              {search || statusFilter !== "all" ? (
+                <>
+                  <p>No posts match the current filters.</p>
+                  <button
+                    className="mt-2 text-accent"
+                    onClick={() => {
+                      setSearch("");
+                      setStatusFilter("all");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </>
+              ) : (
+                <p>Start with a draft and build your first post here.</p>
+              )}
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

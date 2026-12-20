@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 
 const DASHBOARD_SKELETON_KEYS = [...Array(4).keys()];
 const ADMIN_STATS_KEYS = [...Array(4).keys()];
-const BLOG_SOCIAL_LINK_KEYS = [...Array(4).keys()];
-const BLOG_GRID_KEYS = [...Array(4).keys()];
+const BLOG_TOPIC_KEYS = [...Array(4).keys()];
+const BLOG_GRID_KEYS = [...Array(3).keys()];
 const BLOG_POST_DETAIL_WIDTHS = [95, 100, 88, 100, 92, 85, 100, 78];
 const BLOG_POST_META_WIDTHS = [100, 90, 82, 100, 75, 95];
 const PUBLIC_MODULE_KEYS = [...Array(6).keys()];
@@ -131,95 +131,61 @@ export function AdminModuleSkeleton({
 /** Skeleton for blog post list page */
 export function BlogListSkeleton() {
   return (
-    <div className="flex-1 px-6 py-14 md:py-16">
-      <div className="max-w-6xl mx-auto">
-        {/* Hero section */}
-        <div className="border border-zinc-800 rounded-3xl bg-zinc-900/70 p-6 md:p-8 mb-8 motion-safe:animate-pulse">
-          <SkeletonBlock className="h-3 w-20 mb-3" />
-          <SkeletonBlock className="h-10 w-3/4 mb-3" />
-          <SkeletonBlock className="h-4 w-1/2 mb-6" />
-          <div className="grid grid-cols-3 gap-3 max-w-xl">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div
-                key={i}
-                className="rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2.5"
-              >
-                <SkeletonBlock className="h-6 w-8 mb-1" />
-                <SkeletonBlock className="h-3 w-16" />
-              </div>
-            ))}
-          </div>
+    <div className="mx-auto w-full max-w-6xl flex-1 px-5 pt-9 pb-20 sm:px-8 md:pt-14">
+      <div className="flex flex-wrap items-end justify-between gap-6 pb-7">
+        <SkeletonBlock className="h-16 w-60 md:h-24" />
+        <SkeletonBlock className="h-11 w-full rounded-full sm:w-72" />
+      </div>
+      <div className="flex gap-6 border-y border-zinc-800 py-4">
+        {BLOG_TOPIC_KEYS.map((i) => (
+          <SkeletonBlock key={i} className="h-4 w-16 rounded-full" />
+        ))}
+      </div>
+      <div className="my-9 grid items-center gap-6 md:mb-14 md:grid-cols-[1.25fr_1fr] md:gap-10">
+        <SkeletonBlock className="aspect-[5/3] w-full rounded-2xl md:aspect-[3/2]" />
+        <div className="space-y-5">
+          <SkeletonBlock className="h-4 w-24" />
+          <SkeletonBlock className="h-20 w-full" />
+          <SkeletonBlock className="h-12 w-5/6" />
+          <SkeletonBlock className="h-4 w-28" />
         </div>
-
-        {/* Search */}
-        <SkeletonBlock className="h-10 w-full rounded-xl mb-3" />
-        <div className="flex flex-wrap gap-2 mb-6">
-          {BLOG_SOCIAL_LINK_KEYS.map((i) => (
-            <SkeletonBlock key={i} className="h-7 w-16 rounded-full" />
-          ))}
-        </div>
-
-        {/* Featured post */}
-        <div className="border border-zinc-800 rounded-3xl bg-zinc-900/60 p-6 md:p-8 mb-6 motion-safe:animate-pulse">
-          <SkeletonBlock className="h-3 w-16 mb-3" />
-          <SkeletonBlock className="h-8 w-3/4 mb-3" />
-          <SkeletonBlock className="h-4 w-full mb-2" />
-          <SkeletonBlock className="h-4 w-2/3 mb-5" />
-          <div className="flex gap-4">
-            <SkeletonBlock className="h-3 w-20" />
-            <SkeletonBlock className="h-3 w-16" />
-            <SkeletonBlock className="h-5 w-14 rounded-full" />
-          </div>
-        </div>
-
-        {/* Grid of posts */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {BLOG_GRID_KEYS.map((i) => (
-            <div
-              key={i}
-              className="border border-zinc-800 rounded-2xl bg-zinc-900/40 p-5 motion-safe:animate-pulse"
-            >
-              <SkeletonBlock className="h-5 w-3/4 mb-2" />
-              <SkeletonBlock className="h-3 w-full mb-1" />
-              <SkeletonBlock className="h-3 w-2/3 mb-4" />
-              <div className="flex justify-between">
-                <SkeletonBlock className="h-3 w-20" />
-                <SkeletonBlock className="h-3 w-12" />
-              </div>
-            </div>
-          ))}
-        </div>
+      </div>
+      <SkeletonBlock className="mb-7 h-8 w-44" />
+      <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+        {BLOG_GRID_KEYS.map((i) => (
+          <SkeletonBlock key={i} className="aspect-video w-full rounded-2xl" />
+        ))}
       </div>
     </div>
   );
 }
 
-/** Skeleton for a single blog post page */
 export function BlogPostSkeleton() {
   return (
-    <div className="flex-1 px-6 py-14 md:py-16">
-      <div className="max-w-3xl mx-auto">
-        <SkeletonBlock className="h-3 w-24 mb-6" />
-        <SkeletonBlock className="h-10 w-full mb-3" />
-        <SkeletonBlock className="h-10 w-2/3 mb-6" />
-        <div className="flex gap-4 mb-8">
-          <SkeletonBlock className="h-4 w-24" />
-          <SkeletonBlock className="h-4 w-20" />
-          <SkeletonBlock className="h-5 w-14 rounded-full" />
-        </div>
-        <div className="space-y-4">
-          {BLOG_POST_DETAIL_WIDTHS.map((w, i) => (
-            <SkeletonBlock key={i} className="h-4" style={{ width: `${w}%` }} />
-          ))}
-          <SkeletonBlock className="h-48 w-full rounded-xl" />
-          {BLOG_POST_META_WIDTHS.map((w, i) => (
-            <SkeletonBlock
-              key={`b-${i}`}
-              className="h-4"
-              style={{ width: `${w}%` }}
-            />
-          ))}
-        </div>
+    <div className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 sm:px-8">
+      <div className="flex justify-between border-b border-zinc-800 py-4">
+        <SkeletonBlock className="h-4 w-24" />
+        <SkeletonBlock className="h-4 w-24" />
+      </div>
+      <div className="mx-auto my-14 flex max-w-3xl flex-col items-center gap-6">
+        <SkeletonBlock className="h-4 w-36" />
+        <SkeletonBlock className="h-14 w-full" />
+        <SkeletonBlock className="h-14 w-2/3" />
+        <SkeletonBlock className="h-12 w-5/6" />
+        <SkeletonBlock className="h-4 w-64" />
+      </div>
+      <div className="mx-auto max-w-[40rem] space-y-4">
+        {BLOG_POST_DETAIL_WIDTHS.map((w, i) => (
+          <SkeletonBlock key={i} className="h-4" style={{ width: `${w}%` }} />
+        ))}
+        <SkeletonBlock className="h-48 w-full rounded-xl" />
+        {BLOG_POST_META_WIDTHS.map((w, i) => (
+          <SkeletonBlock
+            key={`b-${i}`}
+            className="h-4"
+            style={{ width: `${w}%` }}
+          />
+        ))}
       </div>
     </div>
   );

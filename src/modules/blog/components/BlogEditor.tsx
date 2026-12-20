@@ -1,12 +1,42 @@
 "use client";
-
-import { RefObject, useMemo, useState, useSyncExternalStore } from "react";
-import { Bold, RefreshCw, Save, X } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
+import {
+  RefObject,
+  useRef,
+  useDeferredValue,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  memo,
+} from "react";
+import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
+import {
+  Bold,
+  ArrowLeft,
+  SlidersHorizontal,
+  Check,
+  Columns2,
+  Eye,
+  PenLine,
+} from "lucide-react";
+import { useDialogAccessibility } from "@/components/ui/Dialog";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
-import MarkdownPreview from "@/modules/blog/MarkdownPreview";
-import { EditorDraft, PostStatus, ViewMode } from "@/modules/blog/types";
-import { estimateReadingTime, wordCount } from "@/modules/blog/utils";
+import type { EditorDraft, PostStatus, ViewMode } from "../types";
+import { wordCount } from "../utils";
+import PostSettings from "./PostSettings";
+import StoryCover from "./StoryCover";
+
+const MarkdownPreview = memo(
+  dynamic<{ content: string }>(() => import("../MarkdownPreview"), {
+    loading: () => (
+      <div className="animate-pulse space-y-4">
+        <SkeletonBlock className="h-7 w-2/3" />
+        <SkeletonBlock className="h-24 w-full" />
+      </div>
+    ),
+  }),
+);
 
 interface ToolbarItem {
   label: string;
@@ -26,7 +56,7 @@ interface BlogEditorProps {
   formError: string;
   lastSavedAt: string | null;
   manualSaving: boolean;
-  showEditor: boolean;
+  isPrivate: boolean;
   slugConflict: boolean;
   slugManual: boolean;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -70,7 +100,7 @@ export default function BlogEditor({
   formError,
   lastSavedAt,
   manualSaving,
-  showEditor,
+  isPrivate,
   slugConflict,
   slugManual,
   textareaRef,
@@ -87,419 +117,276 @@ export default function BlogEditor({
     getSettingsViewport,
     () => false,
   );
-  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
-  const words = wordCount(draft.content);
-  const readTime = estimateReadingTime(draft.content);
-  const lastSavedLabel = useMemo(() => {
-    if (!lastSavedAt) return "";
-    return new Date(lastSavedAt).toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }, [lastSavedAt]);
-
-  return (
-    <AnimatePresence initial={false}>
-      {showEditor && (
-        <motion.section
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 8 }}
-          className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 md:p-6"
+  const [details, setDetails] = useState<boolean>();
+  const settingsOpen = details ?? desktopSettings;
+  const mobileDetails = settingsOpen && !desktopSettings;
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const dialog = useDialogAccessibility({
+    isOpen: true,
+    onClose: () => (mobileDetails ? setDetails(false) : onClose()),
+    initialFocusRef: titleRef,
+  });
+  const mode = !desktopSettings && viewMode === "split" ? "write" : viewMode;
+  const words = useMemo(() => wordCount(draft.content), [draft.content]);
+  const preview = useDeferredValue(draft);
+  function change(updates: Partial<EditorDraft>) {
+    onSetDraft((previous) => ({ ...previous, ...updates }));
+  }
+  const saveLabel =
+    draft.status !== savedStatus
+      ? draft.status === "published"
+        ? "Publish"
+        : draft.status === "archived"
+          ? "Archive"
+          : "Restore draft"
+      : draft.status === "draft"
+        ? "Save draft"
+        : "Save changes";
+  const statusMessage =
+    autoSaveMessage === "Idle"
+      ? savedStatus === "draft" && draft.status === "draft"
+        ? "Drafts autosave"
+        : "Save to apply changes"
+      : autoSaveMessage;
+  return createPortal(
+    <div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Post editor"
+      className="fixed inset-0 z-[100] flex h-dvh flex-col bg-[var(--surface)] text-zinc-100"
+    >
+      <header className="flex shrink-0 items-center gap-1 border-b border-zinc-800 px-2 py-2 sm:gap-3 sm:px-5 sm:py-3">
+        <button
+          aria-label="Close editor"
+          onClick={onClose}
+          className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-zinc-900"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-100">
-                {editingId ? "Edit Post" : "Compose Post"}
-              </h2>
-              <p className="mt-1 text-xs text-zinc-500">
-                {words} words • {readTime} min read
-                {lastSavedLabel ? ` • Last saved ${lastSavedLabel}` : ""}
-              </p>
+          <ArrowLeft size={19} />
+          <span className="hidden sm:inline">Posts</span>
+        </button>
+        <span className="mr-auto hidden border-l border-zinc-700 pl-4 text-sm text-zinc-400 md:block">
+          {editingId ? "Edit post" : "New post"}
+        </span>
+        <button
+          onClick={() => setDetails(!settingsOpen)}
+          aria-pressed={settingsOpen}
+          aria-label="Post details"
+          className={cn(
+            "ml-auto flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-zinc-800",
+            settingsOpen && "bg-zinc-900 text-accent",
+          )}
+        >
+          <SlidersHorizontal size={17} />
+          <span className="hidden sm:inline">Details</span>
+        </button>
+        <select
+          aria-label="Status"
+          value={draft.status}
+          className="min-h-11 min-w-0 rounded-lg border border-zinc-700 bg-[var(--surface)] px-1 text-sm sm:px-3"
+          onChange={(e) => change({ status: e.target.value as PostStatus })}
+        >
+          {savedStatus !== "published" && <option value="draft">Draft</option>}
+          {savedStatus !== "archived" && (
+            <option value="published">Published</option>
+          )}
+          {savedStatus !== "draft" && (
+            <option value="archived">Archived</option>
+          )}
+        </select>
+        <button
+          onClick={onSave}
+          disabled={manualSaving || conflict}
+          title="Save (⌘/Ctrl + S)"
+          className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-zinc-50 px-3 text-sm font-semibold text-zinc-950 hover:opacity-85 disabled:opacity-50 sm:px-5"
+        >
+          <Check size={16} className="hidden sm:block" />
+          {manualSaving ? "Saving…" : saveLabel}
+        </button>
+      </header>
+      {isPrivate && draft.status === "published" && (
+        <p className="bg-warning-muted/20 p-2 text-center text-sm">
+          This post stays private until you choose Make public in Posts.
+        </p>
+      )}
+      {conflict && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-center gap-3 bg-warning-muted/20 p-3 text-sm"
+        >
+          <span>Copy your local Markdown before reloading.</span>
+          <button onClick={onCopyLocal} className="underline">
+            Copy local Markdown
+          </button>
+          <button onClick={onReloadLatest} className="underline">
+            Reload latest
+          </button>
+        </div>
+      )}
+      {formError && (
+        <p
+          role="alert"
+          className="bg-danger/10 p-2 text-center text-sm text-danger"
+        >
+          {formError}
+        </p>
+      )}
+      <div className="flex min-h-0 flex-1">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col",
+            mobileDetails && "hidden",
+          )}
+        >
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-zinc-800 px-3 py-2 sm:px-6">
+            <div className="flex rounded-lg bg-zinc-900 p-1">
+              {(
+                [
+                  ["write", "Write", PenLine],
+                  ["split", "Split", Columns2],
+                  ["preview", "Preview", Eye],
+                ] as const
+              ).map(([key, name, Icon]) =>
+                key === "split" && !desktopSettings ? null : (
+                  <button
+                    key={key}
+                    aria-pressed={mode === key}
+                    onClick={() => onSetViewMode(key)}
+                    className={cn(
+                      "flex min-h-9 items-center gap-2 rounded-md px-3 text-sm font-medium",
+                      mode === key
+                        ? "bg-[var(--surface)] text-zinc-100 shadow-sm"
+                        : "text-zinc-400 hover:text-zinc-100",
+                    )}
+                  >
+                    <Icon size={15} />
+                    {name}
+                  </button>
+                ),
+              )}
             </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            {mode !== "preview" && (
               <div
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs",
-                  autoSaveTone === "success" &&
-                    "border-success/30 bg-success/10 text-success",
-                  autoSaveTone === "danger" &&
-                    "border-danger/30 bg-danger/10 text-danger",
-                  autoSaveTone === "muted" &&
-                    "border-zinc-700 bg-zinc-800 text-zinc-400",
-                )}
+                role="group"
+                aria-label="Markdown formatting"
+                className="flex max-w-full overflow-x-auto"
               >
-                <span aria-live="polite">{autoSaveMessage}</span>
+                {toolbarItems.map(({ label, icon: Icon, action }) => (
+                  <button
+                    key={label}
+                    title={label}
+                    aria-label={label}
+                    onClick={action}
+                    className="grid size-10 shrink-0 place-items-center rounded-lg text-zinc-300 hover:bg-zinc-900 hover:text-accent"
+                  >
+                    <Icon size={17} />
+                  </button>
+                ))}
               </div>
-
-              <button
-                onClick={onClose}
-                aria-label="Close editor"
-                title="Close editor"
-                className="rounded-lg p-2 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
-
-              <button
-                onClick={onSave}
-                disabled={manualSaving || slugConflict}
-                aria-label={
-                  editingId ? "Save post changes" : "Publish new post"
-                }
-                className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-zinc-50 transition-colors hover:bg-accent-hover disabled:opacity-50"
-              >
-                {manualSaving ? (
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                {manualSaving
-                  ? "Saving..."
-                  : draft.status === "published" && editingId
-                    ? "Update live post"
-                    : "Save Post"}
-              </button>
-            </div>
+            )}
           </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label
-                htmlFor="post-title"
-                className="mb-1.5 block text-xs text-zinc-500"
-              >
-                Title
-              </label>
-              <input
-                id="post-title"
-                type="text"
-                value={draft.title}
-                onChange={(event) =>
-                  onSetDraft((previous) => ({
-                    ...previous,
-                    title: event.target.value,
-                  }))
-                }
-                placeholder="A clear, specific title..."
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                autoFocus
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs text-zinc-500">Slug</label>
-              <input
-                type="text"
-                value={draft.slug}
-                aria-label="Post slug"
-                onChange={(event) => {
-                  onSetDraft((previous) => ({
-                    ...previous,
-                    slug: event.target.value,
-                  }));
-                  onSetSlugManual(true);
-                }}
-                className={cn(
-                  "w-full rounded-lg border bg-zinc-800 px-4 py-2.5 font-mono text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40",
-                  slugConflict ? "border-danger/50" : "border-zinc-700",
-                )}
-              />
-              {editingId && (
-                <p className="mt-1 text-xs text-warning">
-                  Changing this slug breaks existing links.
-                </p>
-              )}
-              {slugConflict && (
-                <p className="mt-1 text-xs text-danger">Slug already exists.</p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {(["split", "write", "preview"] as ViewMode[]).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => onSetViewMode(mode)}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors",
-                  mode === "split" && "hidden lg:inline-flex",
-                  viewMode === mode
-                    ? "bg-accent/15 text-accent"
-                    : "bg-zinc-800 text-zinc-500 hover:text-zinc-300",
-                )}
-              >
-                {mode}
-              </button>
-            ))}
-            <span className="ml-auto text-xs text-zinc-500">
-              Shortcut: Ctrl/Cmd + S to save
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {toolbarItems.map((item) => (
-              <button
-                key={item.label}
-                onClick={item.action}
-                disabled={viewMode === "preview"}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs text-zinc-300 transition-colors hover:text-zinc-100 disabled:opacity-40"
-              >
-                <item.icon className="h-3.5 w-3.5" />
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-h-0 flex-1">
             <div
               className={cn(
-                "space-y-4",
-                viewMode === "split" &&
-                  "lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0",
+                "min-w-0 flex-1 overflow-auto px-5 sm:px-9",
+                mode === "preview" && "hidden",
               )}
             >
-              {viewMode !== "preview" && (
+              <div className="mx-auto flex h-full max-w-3xl flex-col gap-6 py-8 sm:py-12">
                 <textarea
-                  ref={textareaRef}
-                  aria-label="Post content"
-                  value={draft.content}
-                  onChange={(event) =>
-                    onSetDraft((previous) => ({
-                      ...previous,
-                      content: event.target.value,
-                    }))
+                  ref={titleRef}
+                  rows={1}
+                  aria-label="Title"
+                  placeholder="A clear, specific title..."
+                  maxLength={200}
+                  value={draft.title}
+                  onChange={(e) =>
+                    change({ title: e.target.value.replace(/[\r\n]+/g, " ") })
                   }
-                  rows={16}
-                  placeholder="Write your post in Markdown..."
-                  className="w-full resize-y rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3 font-mono text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      textareaRef.current?.focus();
+                    }
+                  }}
+                  className="max-h-48 w-full shrink-0 resize-none bg-transparent font-serif text-4xl leading-tight tracking-tight text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/40 [field-sizing:content] sm:text-5xl"
                 />
-              )}
-
-              {viewMode !== "write" && (
-                <div className="min-h-[22rem] rounded-xl border border-zinc-800 bg-zinc-950/40 p-5">
-                  {draft.content.trim() ? (
-                    <MarkdownPreview content={draft.content} />
-                  ) : (
-                    <p className="text-sm text-zinc-500">
-                      Live preview appears here as you write.
+                <textarea
+                  aria-label="Post content"
+                  ref={textareaRef}
+                  placeholder="Write your post in Markdown..."
+                  value={draft.content}
+                  onChange={(e) => change({ content: e.target.value })}
+                  className="min-h-48 w-full flex-1 resize-none bg-transparent font-mono text-[15px] leading-7 text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/40"
+                />
+              </div>
+            </div>
+            {mode !== "write" && (
+              <div
+                aria-label="Post preview"
+                role="region"
+                className={cn(
+                  "min-w-0 flex-1 overflow-y-auto px-5 py-10 [overflow-wrap:anywhere] sm:px-9",
+                  mode === "split" && "border-l border-zinc-800",
+                )}
+              >
+                <div className="mx-auto max-w-[40rem]">
+                  <h1 className="mb-5 text-center font-serif text-4xl tracking-tight sm:text-5xl">
+                    {preview.title || "Untitled"}
+                  </h1>
+                  {(preview.excerpt || preview.seoDesc) && (
+                    <p className="mb-7 text-center text-lg text-zinc-300">
+                      {preview.excerpt || preview.seoDesc}
                     </p>
                   )}
-                </div>
-              )}
-            </div>
-
-            <details
-              className="space-y-4"
-              open={desktopSettings || mobileSettingsOpen}
-              onToggle={(event) => {
-                if (!desktopSettings)
-                  setMobileSettingsOpen(event.currentTarget.open);
-              }}
-            >
-              <summary className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent xl:hidden">
-                Publishing settings
-              </summary>
-              <div className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-                <p className="text-xs uppercase tracking-wide text-zinc-500">
-                  Publishing
-                </p>
-
-                <div>
-                  <label
-                    htmlFor="post-status"
-                    className="mb-1.5 block text-xs text-zinc-500"
-                  >
-                    Status
-                  </label>
-                  <select
-                    id="post-status"
-                    value={draft.status}
-                    onChange={(event) =>
-                      onSetDraft((previous) => ({
-                        ...previous,
-                        status: event.target.value as PostStatus,
-                      }))
-                    }
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                  >
-                    {(savedStatus === "draft" ||
-                      savedStatus === "archived") && (
-                      <option value="draft">Draft</option>
-                    )}
-                    {(savedStatus === "draft" ||
-                      savedStatus === "published") && (
-                      <option value="published">Published</option>
-                    )}
-                    {(savedStatus === "published" ||
-                      savedStatus === "archived") && (
-                      <option value="archived">Archived</option>
-                    )}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="post-tags"
-                    className="mb-1.5 block text-xs text-zinc-500"
-                  >
-                    Tags (comma-separated)
-                  </label>
-                  <input
-                    id="post-tags"
-                    type="text"
-                    value={draft.tagsInput}
-                    onChange={(event) =>
-                      onSetDraft((previous) => ({
-                        ...previous,
-                        tagsInput: event.target.value,
-                      }))
-                    }
-                    placeholder="react, nextjs, ux"
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 flex items-center justify-between text-xs text-zinc-500">
-                    <span>SEO description</span>
-                    <span
-                      className={
-                        draft.seoDesc.length > 160 ? "text-danger" : ""
-                      }
-                    >
-                      {draft.seoDesc.length}/160
-                    </span>
-                  </label>
-                  <textarea
-                    value={draft.seoDesc}
-                    onChange={(event) =>
-                      onSetDraft((previous) => ({
-                        ...previous,
-                        seoDesc: event.target.value,
-                      }))
-                    }
-                    rows={3}
-                    placeholder="Search snippet for this post..."
-                    className="w-full resize-none rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="post-excerpt"
-                    className="mb-1.5 block text-xs text-zinc-500"
-                  >
-                    Excerpt
-                  </label>
-                  <textarea
-                    id="post-excerpt"
-                    maxLength={280}
-                    value={draft.excerpt || ""}
-                    onChange={(event) =>
-                      onSetDraft((previous) => ({
-                        ...previous,
-                        excerpt: event.target.value,
-                      }))
-                    }
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-50"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="post-cover-alt"
-                    className="mb-1.5 block text-xs text-zinc-500"
-                  >
-                    Cover description
-                  </label>
-                  <input
-                    id="post-cover-alt"
-                    maxLength={200}
-                    value={draft.coverImageAlt || ""}
-                    onChange={(event) =>
-                      onSetDraft((previous) => ({
-                        ...previous,
-                        coverImageAlt: event.target.value,
-                      }))
-                    }
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-50"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs text-zinc-500">
-                    Cover image URL
-                  </label>
-                  <input
-                    type="url"
-                    value={draft.coverImageUrl}
-                    onChange={(event) =>
-                      onSetDraft((previous) => ({
-                        ...previous,
-                        coverImageUrl: event.target.value,
-                      }))
-                    }
-                    placeholder="https://..."
-                    maxLength={2048}
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                  />
+                  {/^https?:\/\//i.test(preview.coverImageUrl) && (
+                    <StoryCover
+                      post={{
+                        slug: preview.slug,
+                        cover_image_url: preview.coverImageUrl,
+                        cover_image_alt: preview.coverImageAlt,
+                      }}
+                      className="mb-8 aspect-[2/1] rounded-lg"
+                    />
+                  )}
+                  <MarkdownPreview content={preview.content} />
                 </div>
               </div>
-
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-                <p className="mb-2 text-xs uppercase tracking-wide text-zinc-500">
-                  Readability
-                </p>
-                <div className="space-y-1.5 text-sm">
-                  <p className="flex items-center justify-between text-zinc-300">
-                    <span>Word count</span>
-                    <span className="font-medium text-zinc-100">{words}</span>
-                  </p>
-                  <p className="flex items-center justify-between text-zinc-300">
-                    <span>Estimated read</span>
-                    <span className="font-medium text-zinc-100">
-                      {readTime} min
-                    </span>
-                  </p>
-                  <p className="flex items-center justify-between text-zinc-300">
-                    <span>Auto slug</span>
-                    <span className="font-medium text-zinc-100">
-                      {slugManual ? "Manual" : "Enabled"}
-                    </span>
-                  </p>
-                </div>
-              </div>
-            </details>
+            )}
           </div>
-
-          {conflict && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/30 bg-warning-muted/20 p-3 text-sm text-warning"
-            >
-              <span>
-                This post changed elsewhere. Copy your local Markdown before
-                reloading.
-              </span>
-              <button type="button" onClick={onCopyLocal} className="underline">
-                Copy local Markdown
-              </button>
-              <button
-                type="button"
-                onClick={onReloadLatest}
-                className="underline"
-              >
-                Reload latest
-              </button>
-            </div>
-          )}
-          {formError && (
-            <div className="rounded-xl border border-danger/25 bg-danger/10 px-3 py-2 text-sm text-danger">
-              {formError}
-            </div>
-          )}
-        </motion.section>
-      )}
-    </AnimatePresence>
+        </div>
+        {settingsOpen && (
+          <PostSettings
+            draft={draft}
+            change={change}
+            slugConflict={slugConflict}
+            slugManual={slugManual}
+            setManual={onSetSlugManual}
+            editing={!!editingId}
+            onClose={() => setDetails(false)}
+          />
+        )}
+      </div>
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 px-4 py-3 text-xs text-zinc-400 sm:px-7">
+        <span>
+          {words} {words === 1 ? "word" : "words"} ·{" "}
+          {Math.max(1, Math.ceil(words / 200))} min read
+        </span>
+        <span
+          role="status"
+          className={cn(autoSaveTone === "danger" && "text-danger")}
+        >
+          {statusMessage}
+          {autoSaveTone === "success" && lastSavedAt
+            ? " · " +
+              new Date(lastSavedAt).toLocaleTimeString(undefined, {
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : ""}
+        </span>
+      </footer>
+    </div>,
+    document.body,
   );
 }

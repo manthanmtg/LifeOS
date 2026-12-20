@@ -1,5 +1,7 @@
-import Link from "next/link";
-import BlogCover from "./components/BlogCover";
+import Link from "./components/BlogLink";
+import { ArrowRight, Search, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import StoryCover from "./components/StoryCover";
 import type { BlogPost } from "./types";
 import {
   estimateReadingTime,
@@ -38,150 +40,198 @@ export default function BlogView({
   const posts = sortPostsByNewest(initialPosts);
   const tags = topics ?? getUniqueBlogTags(posts);
   const lead = !query && !tag && page === 1 ? posts[0] : undefined;
-  const hasLeadCover = /^https?:\/\//i.test(
-    lead?.payload.cover_image_url || "",
-  );
   const rest = lead ? posts.slice(1) : posts;
-  const excerpt = (post: BlogPost) =>
-    post.payload.excerpt ||
-    post.payload.seo_description ||
-    getExcerpt(post.payload.content);
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 md:py-20">
-      <header className="border-b border-zinc-800 pb-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-          The archive
-        </p>
-        <h1 className="mt-3 font-serif text-5xl text-zinc-100 md:text-7xl">
-          Writing
-        </h1>
-        <form action="/blog" className="mt-8 flex max-w-xl gap-2" role="search">
-          <input
-            type="search"
-            name="q"
-            aria-label="Search posts"
-            defaultValue={query}
-            placeholder="Search writing"
-            maxLength={120}
-            className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 text-zinc-100"
-          />
-          {tag && <input type="hidden" name="tag" value={tag} />}
-          <button className="rounded-lg bg-accent px-5 text-sm font-medium text-zinc-50">
-            Search
-          </button>
-        </form>
+    <div className="mx-auto max-w-6xl px-5 pb-20 pt-9 sm:px-8 md:pt-14">
+      <header>
+        <div className="flex flex-wrap items-end justify-between gap-6 pb-7">
+          <h1 className="font-serif text-6xl tracking-[-0.055em] text-zinc-100 md:text-8xl">
+            Writing<span className="text-accent">.</span>
+          </h1>
+          <form
+            key={query}
+            action="/blog"
+            className="flex w-full items-center rounded-full border border-zinc-700 bg-[var(--surface)] pl-5 focus-within:ring-2 focus-within:ring-accent sm:mb-1 sm:w-72"
+            role="search"
+          >
+            <input
+              type="search"
+              name="q"
+              aria-label="Search posts"
+              defaultValue={query}
+              placeholder="Search writing"
+              maxLength={120}
+              className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none"
+            />
+            {tag && <input type="hidden" name="tag" value={tag} />}
+            <button
+              aria-label="Search"
+              className="rounded-full p-3 text-zinc-300 hover:text-accent"
+            >
+              <Search size={18} />
+            </button>
+          </form>
+        </div>
         {tags.length > 0 && (
           <nav
             aria-label="Topics"
-            className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm"
+            className="flex gap-7 overflow-x-auto [scrollbar-width:none] border-y border-zinc-700 text-sm font-medium"
           >
-            <Link
-              href={urlFor(query, "", 1)}
-              aria-current={!tag ? "page" : undefined}
-              className={
-                !tag ? "text-accent" : "text-zinc-400 hover:text-accent"
-              }
-            >
-              All topics
-            </Link>
-            {tags.map((topic) => (
-              <Link
-                key={topic}
-                href={urlFor(query, topic, 1)}
-                aria-current={
-                  topic.toLowerCase() === tag.toLowerCase() ? "page" : undefined
-                }
-                className={
-                  topic.toLowerCase() === tag.toLowerCase()
-                    ? "text-accent"
-                    : "text-zinc-400 hover:text-accent"
-                }
-              >
-                {topic}
-              </Link>
-            ))}
+            {["", ...tags].map((topic) => {
+              const active = topic.toLowerCase() === tag.toLowerCase();
+              return (
+                <Link
+                  key={topic}
+                  href={urlFor(query, topic, 1)}
+                  prefetch={false}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "shrink-0 border-b-2 py-3.5",
+                    active
+                      ? "border-accent text-accent"
+                      : "border-transparent text-zinc-400 hover:text-accent",
+                  )}
+                >
+                  {topic || "All topics"}
+                </Link>
+              );
+            })}
           </nav>
         )}
       </header>
-      {lead && (
-        <article className="grid gap-8 border-b border-zinc-800 py-10 md:grid-cols-2 md:items-center">
-          {hasLeadCover && (
-            <BlogCover
-              src={lead.payload.cover_image_url!}
-              alt={lead.payload.cover_image_alt || ""}
-              className="aspect-[5/4] w-full rounded-lg bg-zinc-900 object-cover"
-            />
-          )}
-          <div className={!hasLeadCover ? "md:col-span-2" : ""}>
-            <p className="text-sm text-zinc-500">
-              {formatPostDate(lead.payload.published_at || lead.created_at)} ·{" "}
-              {lead.payload.estimated_reading_time ||
-                estimateReadingTime(lead.payload.content)}{" "}
-              min read
-            </p>
-            <h2 className="mt-4 font-serif text-4xl leading-tight text-zinc-100 md:text-5xl">
-              <Link
-                href={`/blog/${lead.payload.slug}`}
-                className="hover:text-accent"
-              >
-                {lead.payload.title}
-              </Link>
-            </h2>
-            <p className="mt-4 max-w-2xl text-lg leading-8 text-zinc-400">
-              {excerpt(lead)}
-            </p>
-          </div>
-        </article>
-      )}
-      {posts.length === 0 && (
-        <p className="py-12 text-zinc-400">
-          No posts found.{" "}
-          <Link href="/blog" className="text-accent underline">
+      {lead && <Story post={lead} featured />}
+      {(query || tag) && (
+        <div className="mt-8 flex items-center justify-between gap-4">
+          <h2 className="text-xl font-semibold [overflow-wrap:anywhere]">
+            {query ? `Results for “${query}”` : tag}
+          </h2>
+          <Link
+            className="flex shrink-0 items-center gap-1 text-sm text-zinc-300 hover:text-accent"
+            href="/blog"
+          >
+            <X size={16} />
             Clear filters
           </Link>
+        </div>
+      )}
+      {posts.length === 0 && (
+        <p className="py-20 text-center text-zinc-400">
+          {query || tag
+            ? "No posts found. Try another topic or search."
+            : "No posts published yet."}
         </p>
       )}
-      {rest.map((post) => (
-        <article
-          key={post._id}
-          className="grid gap-2 border-b border-zinc-800 py-7 md:grid-cols-[11rem_1fr_7rem] md:gap-6"
-        >
-          <p className="text-sm text-zinc-500">
-            {formatPostDate(post.payload.published_at || post.created_at)}
-          </p>
-          <div>
-            <h2 className="font-serif text-2xl text-zinc-100">
-              <Link
-                href={`/blog/${post.payload.slug}`}
-                className="hover:text-accent"
-              >
-                {post.payload.title}
-              </Link>
-            </h2>
-            <p className="mt-2 text-zinc-400">{excerpt(post)}</p>
+      {rest.length > 0 && (
+        <>
+          {lead && (
+            <div className="flex items-center gap-5">
+              <h2 className="font-serif text-3xl tracking-tight">
+                More writing
+              </h2>
+              <div className="h-px flex-1 bg-zinc-700" />
+            </div>
+          )}
+          <div className="mt-7 grid gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {rest.map((post) => (
+              <Story key={post._id} post={post} />
+            ))}
           </div>
-          <p className="text-sm text-zinc-500">
-            {post.payload.estimated_reading_time ||
-              estimateReadingTime(post.payload.content)}{" "}
-            min read
-          </p>
-        </article>
-      ))}
+        </>
+      )}
       {totalPages > 1 && (
         <nav
           aria-label="Archive pages"
-          className="mt-8 flex justify-between text-sm text-accent"
+          className="mt-12 flex justify-between border-t border-zinc-800 pt-6 text-sm text-accent"
         >
           {page > 1 ? (
             <Link href={urlFor(query, tag, page - 1)}>← More recent</Link>
           ) : (
             <span />
           )}
-          {page < totalPages && (
+          <span className="text-zinc-400">
+            {page} / {totalPages}
+          </span>
+          {page < totalPages ? (
             <Link href={urlFor(query, tag, page + 1)}>Older posts →</Link>
+          ) : (
+            <span />
           )}
         </nav>
       )}
     </div>
+  );
+}
+
+function Story({
+  post,
+  featured = false,
+}: {
+  post: BlogPost;
+  featured?: boolean;
+}) {
+  const { payload: p } = post;
+  return (
+    <article
+      className={cn(
+        "group relative min-w-0 [overflow-wrap:anywhere]",
+        featured &&
+          "my-9 grid items-center gap-6 md:mb-14 md:grid-cols-[1.25fr_1fr] md:gap-10 lg:gap-14",
+      )}
+    >
+      <StoryCover
+        post={p}
+        eager={featured}
+        className={cn(
+          "w-full rounded-xl",
+          featured ? "aspect-[5/3] md:aspect-[3/2]" : "mb-5 aspect-[16/9]",
+        )}
+      />
+      <div>
+        {featured && (
+          <div className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+            <span className="h-px w-7 bg-current" />
+            Latest post
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-400">
+          {p.tags[0] && (
+            <span className="mr-1 font-semibold text-zinc-200">
+              {p.tags[0]}
+            </span>
+          )}
+          {formatPostDate(p.published_at || post.created_at)} <span>·</span>{" "}
+          {p.estimated_reading_time || estimateReadingTime(p.content)} min read
+        </div>
+        <h2
+          className={cn(
+            "mt-3 text-balance font-serif leading-[1.08] tracking-[-0.035em] text-zinc-100 transition-colors group-hover:text-accent",
+            featured ? "text-4xl lg:text-5xl" : "text-[1.8rem]",
+          )}
+        >
+          <Link
+            href={`/blog/${p.slug}`}
+            prefetch={featured ? null : false}
+            className="after:absolute after:inset-0"
+          >
+            {p.title}
+          </Link>
+        </h2>
+        <p
+          className={cn(
+            "mt-3 text-zinc-400",
+            featured
+              ? "line-clamp-4 leading-7 lg:text-lg"
+              : "line-clamp-3 text-[15px] leading-6",
+          )}
+        >
+          {p.excerpt || p.seo_description || getExcerpt(p.content)}
+        </p>
+        {featured && (
+          <span className="mt-6 inline-flex items-center gap-3 border-b border-current pb-1 text-sm font-semibold text-zinc-200 group-hover:text-accent">
+            Read article <ArrowRight size={16} />
+          </span>
+        )}
+      </div>
+    </article>
   );
 }

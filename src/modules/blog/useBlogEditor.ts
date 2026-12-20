@@ -60,7 +60,7 @@ export function useBlogEditor() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EditorDraft>(EMPTY_EDITOR_DRAFT);
   const [slugManual, setSlugManual] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>("split");
+  const [viewMode, setViewMode] = useState<ViewMode>("write");
 
   const [manualSaving, setManualSaving] = useState(false);
   const [autoSaveMessage, setAutoSaveMessage] = useState("Idle");
@@ -69,6 +69,7 @@ export function useBlogEditor() {
   >("muted");
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [formError, setFormError] = useState("");
+  const [showValidation, setShowValidation] = useState(false);
   const [hasConflict, setHasConflict] = useState(false);
   const [hasLocalDraft, setHasLocalDraft] = useState(false);
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
@@ -145,8 +146,10 @@ export function useBlogEditor() {
       setEditingId(nextId);
       setSlugManual(manualSlug);
       setShowEditor(true);
-      setViewMode("split");
+      setViewMode("write");
+      setLastSavedAt(null);
       setFormError("");
+      setShowValidation(false);
       setAutoSaveMessage("Idle");
       setAutoSaveTone("muted");
       baselineSnapshotRef.current = JSON.stringify(nextDraft);
@@ -353,7 +356,15 @@ export function useBlogEditor() {
   const validateDraft = useCallback(
     (strict: boolean): string | null => {
       if (!draft.title.trim()) return "Title is required.";
-      if (!draft.slug.trim()) return "Slug is required.";
+      if (draft.title.trim().length < 3)
+        return "Enter at least 3 characters for the title.";
+      if (!draft.slug.trim())
+        return "Slug is required. Enter one in post details.";
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(draft.slug.trim()))
+        return "Slug must use lowercase letters, numbers and single hyphens.";
+      const tags = parseTagInput(draft.tagsInput);
+      if (tags.length > 20 || tags.some((tag) => tag.length > 50))
+        return "Use up to 20 tags with at most 50 characters each.";
       if (isSlugTaken(draft.slug)) return "Slug already exists.";
       if (strict && !draft.content.trim()) return "Content is required.";
       if (draft.seoDesc.length > 160) {
@@ -393,9 +404,9 @@ export function useBlogEditor() {
           savedAt: new Date().toISOString(),
         }),
       );
-      setHasLocalDraft(true);
+      if (!editingId) setHasLocalDraft(true);
     } catch {
-      setHasLocalDraft(false);
+      if (!editingId) setHasLocalDraft(false);
     }
   }, [editingId, slugManual, recoveryKey]);
 
@@ -403,17 +414,15 @@ export function useBlogEditor() {
     if (typeof window === "undefined") return;
     try {
       window.localStorage.removeItem(recoveryKey);
-      setHasLocalDraft(false);
+      if (!editingId) setHasLocalDraft(false);
     } catch {}
-  }, [recoveryKey]);
+  }, [editingId, recoveryKey]);
 
   const handleManualSave = useCallback(async () => {
     setFormError("");
     const validation = validateDraft(true);
-    if (validation) {
-      setFormError(validation);
-      return;
-    }
+    setShowValidation(Boolean(validation));
+    if (validation) return;
 
     if (!editingId && ambiguousCreateRef.current) {
       try {
@@ -563,6 +572,7 @@ export function useBlogEditor() {
               }),
             );
             window.localStorage.removeItem(`${LOCAL_DRAFT_KEY}:new`);
+            setHasLocalDraft(false);
           } catch {
             /* The current editor buffer remains available. */
           }
@@ -571,6 +581,7 @@ export function useBlogEditor() {
         setSlugManual(true);
         baselineSnapshotRef.current = JSON.stringify(normalizedDraft);
         setLastSavedAt(result.savedAt);
+        setShowValidation(false);
         updateAutoSaveStatus("Auto-saved", "success");
       } catch {
         if (session !== sessionRef.current) return;
@@ -831,7 +842,12 @@ export function useBlogEditor() {
           sortPostsByNewest(
             previous.map((item) =>
               item._id === post._id
-                ? { ...item, payload, version: data.data?.version }
+                ? {
+                    ...item,
+                    payload,
+                    updated_at: new Date().toISOString(),
+                    version: data.data?.version,
+                  }
                 : item,
             ),
           ),
@@ -992,7 +1008,9 @@ export function useBlogEditor() {
     autoSaveMessage,
     autoSaveTone,
     lastSavedAt,
-    formError,
+    formError:
+      formError ||
+      (showEditor && showValidation ? validateDraft(true) || "" : ""),
     hasConflict,
     hasLocalDraft,
     isDeletingId,

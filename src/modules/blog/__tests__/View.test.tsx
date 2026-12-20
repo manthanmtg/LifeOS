@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import BlogView from "../View";
+
+vi.unmock("next/link");
 
 describe("BlogView", () => {
   it("identifies the current topic for assistive technology", () => {
@@ -57,7 +59,7 @@ describe("BlogView", () => {
     ).toBeVisible();
   });
 
-  it("gives legacy non-HTTP covers the text-only lead layout", () => {
+  it("keeps legacy non-HTTP covers out of the lead story", () => {
     render(
       <BlogView
         initialPosts={[
@@ -77,8 +79,50 @@ describe("BlogView", () => {
       />,
     );
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Legacy cover" }).parentElement,
-    ).toHaveClass("md:col-span-2");
+    expect(screen.getByRole("link", { name: "Legacy cover" })).toHaveAttribute(
+      "href",
+      "/blog/legacy-cover",
+    );
+  });
+
+  it("keeps searches across topics and pages and replaces broken article artwork", () => {
+    const post = {
+      _id: "story",
+      created_at: "2026-08-20T00:00:00.000Z",
+      payload: {
+        title: "Island notes",
+        slug: "island-notes",
+        content: "A trip",
+        status: "published" as const,
+        tags: ["Field notes"],
+        cover_image_url: "https://example.org/story.jpg",
+        cover_image_alt: "Sunset",
+      },
+    };
+    render(
+      <BlogView
+        initialPosts={[post]}
+        query="island"
+        tag="Field notes"
+        totalPages={3}
+        page={2}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "All topics" })).toHaveAttribute(
+      "href",
+      "/blog?q=island",
+    );
+    expect(screen.getByRole("link", { name: /Older posts/ })).toHaveAttribute(
+      "href",
+      "/blog?q=island&tag=Field+notes&page=3",
+    );
+    const cover = screen.getByRole("img", { name: "Sunset" });
+    expect(cover).toHaveAttribute("loading", "lazy");
+    fireEvent.error(cover);
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByRole("link", { name: "Island notes" })).toHaveAttribute(
+      "href",
+      "/blog/island-notes",
+    );
   });
 });
