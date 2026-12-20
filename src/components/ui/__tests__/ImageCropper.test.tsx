@@ -31,4 +31,12 @@ describe("ImageCropper", () => {
 
     expect(focusRingCount).toBeGreaterThanOrEqual(4);
   });
+
+  it("provides a skeleton loading fallback on the dynamic cropper import", () => {
+    expect(source).toContain("loading: () => (");
+    expect(source).toContain('role="status"');
+    expect(source).toContain('aria-label="Loading image cropper"');
+    expect(source).toContain("<SkeletonBlock");
+    expect(source).not.toContain("<Suspense");
+  });
 });
