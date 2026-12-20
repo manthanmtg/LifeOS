@@ -47,7 +47,8 @@ describe("EMITrackerWidget render", () => {
     expect(screen.getByText("balance left · 2 active")).toBeInTheDocument();
     expect(screen.getByText("Home Loan")).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(
-      "/api/widgets/summary?module_type=emi_loan&decimals=2&currency=INR",
+      "/api/widgets/summary?module_type=emi_loan&decimals=2&currency=INR&zone=" +
+        encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });

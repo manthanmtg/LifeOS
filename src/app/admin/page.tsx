@@ -43,6 +43,7 @@ import { Editor, control } from "@/components/dashboard/Editor";
 import Sky from "@/components/dashboard/Sky";
 import {
   Queue,
+  useQueueVisibility,
   Recent,
   Review,
   Spend,
@@ -253,6 +254,13 @@ export default function AdminDashboard() {
     }
     tick(new Date());
     const timer = setInterval(() => tick(new Date()), 60000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        tick(new Date());
+        refresh((v) => v + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
     fetchSystem()
       .then(async (r) => {
         const { data } = await r.json();
@@ -268,6 +276,7 @@ export default function AdminDashboard() {
     return () => {
       alive = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
       media?.removeEventListener?.("change", sync);
     };
   }, [attempt]);
@@ -329,7 +338,11 @@ export default function AdminDashboard() {
   );
   const brief = useSummary<Briefing>(
     showData && showBrief
-      ? params + "&module_type=briefing&modules=" + enabled.join(",")
+      ? params +
+          "&module_type=briefing&modules=" +
+          enabled.join(",") +
+          "&day=" +
+          today
       : null,
     revision,
   );
@@ -342,6 +355,8 @@ export default function AdminDashboard() {
     revision,
   );
   const data = brief?.data;
+  const attention = useQueueVisibility(data, false);
+  const agenda = useQueueVisibility(data, true);
   function privacy() {
     const next = !masked;
     mask(next);
@@ -465,19 +480,20 @@ export default function AdminDashboard() {
     );
   const hour = now.getHours(),
     name = settings.name || config.site_title?.match(/^(.+?)[’']s Life$/i)?.[1];
-  const facts = data
-    ? [
-        data.overdue && data.overdue + " overdue",
-        data.pending &&
-          data.pending + " pending " + (data.pending === 1 ? "task" : "tasks"),
-        data.reviews &&
-          data.reviews +
-            (data.reviews === 1 ? " idea" : " ideas") +
-            " to review",
-      ]
-        .filter(Boolean)
-        .join("  ·  ")
-    : "";
+  const totals = { overdue: 0, today: 0, other: 0 };
+  for (const item of attention.visible) {
+    if (item.date && item.date < today) totals.overdue += item.count;
+    else if (item.date === today) totals.today += item.count;
+    else totals.other += item.count;
+  }
+  const facts = [
+    totals.overdue && totals.overdue + " overdue",
+    totals.today && totals.today + " today",
+    totals.other && totals.other + " to review",
+    attention.hiddenCount && attention.hiddenCount + " hidden",
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
   const hasPeriod = available.some((k) => ["review", "spending"].includes(k));
   function panel(k: string) {
     if (masked)
@@ -525,6 +541,7 @@ export default function AdminDashboard() {
       <Queue
         data={data}
         upcoming={k === "agenda"}
+        visibility={k === "agenda" ? agenda : attention}
         busy={busy}
         complete={complete}
       />
@@ -575,12 +592,14 @@ export default function AdminDashboard() {
             Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}
             {!masked && name ? ", " + name : ""}.
           </h1>
-          <p className="text-sm font-medium min-h-5 max-w-[68%]">
+          <p className="text-sm font-medium min-h-5 max-w-[68%] break-words line-clamp-3">
             {masked
               ? "Privacy mode is on"
               : facts ||
                 (data
-                  ? "No outstanding tasks, overdue items or ideas to review."
+                  ? agenda.visible.length
+                    ? "Next up · " + agenda.visible[0].title
+                    : "Nothing needs attention right now."
                   : view.name)}
           </p>
           {!masked && canAdd && (

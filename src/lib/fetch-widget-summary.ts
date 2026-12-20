@@ -62,6 +62,18 @@ export function fetchWidgetSummary(
   url: string,
   init?: RequestInit,
 ): Promise<Response> {
+  if (
+    /module_type=(health_profile|maintenance_task|warranty_item|vehicle|person|emi_loan|habit|recurring_expense)(&|$)/.test(
+      url,
+    ) &&
+    !url.includes("&zone=")
+  ) {
+    url +=
+      "&zone=" +
+      encodeURIComponent(
+        Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      );
+  }
   return new Promise((resolve, reject) => {
     if (init?.signal?.aborted) return reject(abortError());
     queue.push({ url, init, resolve, reject });

@@ -407,10 +407,17 @@ describe("RecurringExpensesAdminView", () => {
     );
   });
 
-  it("separates currencies, filters by category and keeps muted overdue dates visible", async () => {
+  it("separates currencies, filters by category and shows muted dates without renewal alerts", async () => {
     const data = [
       ["Premium", "Insurance", "INR", 1200, "quarterly", "2020-01-01"],
-      ["Rent", "Housing", "INR", 600, "monthly", "2099-01-01"],
+      [
+        "Rent",
+        "Housing",
+        "INR",
+        600,
+        "monthly",
+        new Date(Date.now() + 86400000).toISOString(),
+      ],
       ["Streaming", "Media", "USD", 30, "monthly", "2099-01-02"],
     ].map(
       (
@@ -443,16 +450,24 @@ describe("RecurringExpensesAdminView", () => {
     );
     expect(await summary.findByText("₹1,000")).toBeInTheDocument();
     const premium = within(screen.getByRole("article", { name: "Premium" }));
-    expect(premium.getByText("Overdue")).toBeInTheDocument();
+    expect(premium.queryByText("Overdue")).toBeNull();
+    expect(premium.getByText("1 Jan 2020")).not.toHaveClass("bg-danger/15");
     expect(premium.getByLabelText("Reminders off")).toBeInTheDocument();
     expect(premium.getByText("₹400")).toBeInTheDocument();
     expect(
       within(
         screen.getByRole("region", { name: "Upcoming payments" }),
-      ).queryByText("Premium"),
+      ).queryByText("Rent"),
     ).toBeNull();
     fireEvent.click(summary.getByRole("button", { name: "Yearly" }));
     expect(premium.getByText("₹4,800")).toBeInTheDocument();
+    const overdue = screen.getByRole("button", { name: "Overdue" });
+    expect(overdue).toHaveTextContent(/^Overdue$/);
+    fireEvent.click(overdue);
+    expect(screen.queryByRole("article")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Due ≤ 7d" }));
+    expect(screen.queryByRole("article")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
     fireEvent.click(
       summary.getByRole("button", { name: /Filter by Insurance/ }),
     );

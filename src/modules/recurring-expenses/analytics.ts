@@ -131,6 +131,23 @@ export function daysUntil(date: string, now: number): number | null {
   return Math.ceil((timestamp - now) / DAY_MS);
 }
 
+export function renewalRemindersEnabled(payload: {
+  notifications?: { enabled?: boolean };
+  enable_reminders?: boolean;
+}): boolean {
+  return payload.notifications?.enabled ?? payload.enable_reminders ?? true;
+}
+
+// A muted schedule still contributes to costs, but has no actionable due date.
+export function renewalReminderDays(
+  payload: RecurringExpense["payload"],
+  now: number,
+): number | null {
+  return payload.is_active && renewalRemindersEnabled(payload)
+    ? daysUntil(payload.next_renewal_date, now)
+    : null;
+}
+
 function createRenewalBuckets(): RecurringAnalytics["renewalHorizon"] {
   return [
     { key: "overdue", label: "Overdue", count: 0, amount: 0 },
@@ -206,10 +223,7 @@ export function buildRecurringAnalytics(
     cycle.count += 1;
     cycleMap.set(expense.payload.billing_cycle, cycle);
 
-    const renewalDays = daysUntil(
-      expense.payload.next_renewal_date,
-      options.now,
-    );
+    const renewalDays = renewalReminderDays(expense.payload, options.now);
     if (renewalDays === null) return;
 
     const bucket = renewalBucketMap.get(renewalBucketKey(renewalDays));

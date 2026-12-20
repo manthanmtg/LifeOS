@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { vaccinationDay, healthWindow } from "@/lib/dashboard/reminders";
 import { dueBadge } from "./DueBadge";
 import { formatDate, getDueStatus } from "./helpers";
 import { getVaccinationGroups } from "./selectors";
@@ -40,7 +41,10 @@ function VaccineRow({
   onDelete: (id: string) => void;
   deletingId?: string | null;
 }) {
-  const dueStatus = getDueStatus(vaccination.next_due);
+  const dueStatus = getDueStatus(
+    vaccinationDay(vaccination),
+    healthWindow(vaccination.reminder_offsets_days),
+  );
   const iconClass =
     dueStatus === "overdue"
       ? "bg-danger/10 text-danger"
@@ -86,8 +90,16 @@ function VaccineRow({
             {vaccination.provider ? ` · ${vaccination.provider}` : ""}
           </p>
           <div className="mt-2">
-            {vaccination.next_due ? (
-              dueBadge(vaccination.next_due, "Next due")
+            {vaccination.next_due && vaccination.reminder_enabled === false ? (
+              <span className="text-xs text-zinc-400">
+                {formatDate(vaccination.next_due)} · Reminders off
+              </span>
+            ) : vaccinationDay(vaccination) ? (
+              dueBadge(
+                vaccination.next_due,
+                "Next due",
+                healthWindow(vaccination.reminder_offsets_days),
+              )
             ) : (
               <span className="text-xs text-zinc-500">No repeat scheduled</span>
             )}
@@ -172,7 +184,7 @@ export default function VaccinationsTab({
   const sections = [
     {
       title: "Needs attention",
-      description: "Overdue or due within 30 days",
+      description: "Overdue, within 30 days or inside the reminder window",
       vaccinations: groups.needsAttention,
     },
     {
@@ -182,7 +194,7 @@ export default function VaccinationsTab({
     },
     {
       title: "History",
-      description: "Completed doses without a scheduled repeat",
+      description: "Recorded doses without an active reminder",
       vaccinations: groups.history,
     },
   ].filter((section) => section.vaccinations.length > 0);

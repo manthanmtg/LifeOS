@@ -157,7 +157,11 @@ export default function MaintenanceAdminView() {
     for (const t of enrichedTasks) {
       const p = t.payload;
       if (p.status === "overdue") overdue++;
-      else if (p.status === "upcoming" && p.next_due) {
+      else if (
+        p.status === "upcoming" &&
+        p.next_due &&
+        p.reminder_enabled !== false
+      ) {
         const due = new Date(p.next_due);
         if (due <= thirtyDays) dueSoon++;
       }

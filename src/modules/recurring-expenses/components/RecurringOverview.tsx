@@ -5,7 +5,7 @@ import { CalendarDays } from "lucide-react";
 import { formatCurrency, type NumberFormat } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
-  daysUntil,
+  renewalReminderDays,
   buildRecurringAnalytics,
   getActiveCurrencies,
   selectInitialAnalyticsCurrency,
@@ -159,9 +159,7 @@ export default function RecurringOverview({
   const upcoming = expenses
     .filter(
       ({ payload: p }) =>
-        p.is_active &&
-        p.currency === currency &&
-        (daysUntil(p.next_renewal_date, now) ?? -1) >= 0,
+        p.currency === currency && (renewalReminderDays(p, now) ?? -1) >= 0,
     )
     .sort(
       (a, b) =>
@@ -248,7 +246,7 @@ export default function RecurringOverview({
         </div>
         {!upcoming.length && (
           <p className="py-6 text-sm text-zinc-400">
-            No upcoming payments scheduled.
+            No upcoming payment reminders.
           </p>
         )}
         <div

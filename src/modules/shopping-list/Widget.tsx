@@ -13,6 +13,7 @@ import {
 
 interface ShoppingListWidgetSummary {
   total: number;
+  remaining?: number;
 }
 
 export default function ShoppingListWidget() {
@@ -78,7 +79,15 @@ export default function ShoppingListWidget() {
             />
             <WidgetHighlight
               icon={ListChecks}
-              text={totalLists > 0 ? "Ready for the next trip" : "No lists yet"}
+              text={
+                !totalLists
+                  ? "No lists yet"
+                  : summary?.remaining === undefined
+                    ? "Ready for the next trip"
+                    : summary.remaining === 0
+                      ? "Nothing left to buy"
+                      : summary.remaining + " left to buy"
+              }
               subtext={
                 totalLists > 0
                   ? "Open to add items or mark purchases"

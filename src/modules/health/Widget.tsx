@@ -139,7 +139,13 @@ export default memo(function HealthWidget() {
         >
           <WidgetStat
             value={summary.alertCount}
-            label={summary.alertCount > 0 ? "need attention" : "all clear"}
+            label={
+              summary.alertCount > 0
+                ? "need attention"
+                : summary.total
+                  ? "no reminders due"
+                  : "no profiles"
+            }
           />
           <WidgetHighlight
             icon={attentionProfile ? HeartPulse : Pill}

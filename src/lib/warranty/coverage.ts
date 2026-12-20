@@ -11,6 +11,8 @@ export interface WarrantyCoverageLike {
   start_date?: string;
   end_date?: string;
   archived?: boolean;
+  reminder_enabled?: boolean;
+  reminder_offsets_days?: number[];
 }
 
 export interface WarrantyItemLike {
@@ -102,7 +104,13 @@ export function buildWarrantySummary(
   for (const item of eligibleItems) {
     let itemIsExpiring = false;
     for (const coverage of item.payload.coverages ?? []) {
-      if (coverage.archived || !coverage.id || !coverage.end_date) continue;
+      if (
+        coverage.archived ||
+        coverage.reminder_enabled === false ||
+        !coverage.id ||
+        !coverage.end_date
+      )
+        continue;
       const status = getCoverageStatus(coverage, today);
       if (status.status === "expiring") itemIsExpiring = true;
       if (status.status === "active" || status.status === "expiring") {

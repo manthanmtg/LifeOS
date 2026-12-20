@@ -42,7 +42,7 @@ Maintenance records are stored in the shared `content` collection with
 - Search by task name, description, or tag.
 - Filter by category, priority, and status.
 - Sort open work with overdue tasks first, then upcoming tasks by due date.
-- Compute display status on load so past `next_due` dates appear overdue.
+- Only open tasks with reminders enabled contribute to overdue and upcoming alerts. Muted tasks retain their dates.
 - Log completions with date, cost, vendor, and notes.
 - Seed history when a new task is created with an initial `last_completed` date.
 - Show maintenance cycle progress for recurring tasks with both completion and due dates.

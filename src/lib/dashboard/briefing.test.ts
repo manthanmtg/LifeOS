@@ -58,7 +58,24 @@ it("prioritizes overdue renewals and keeps future and completed tasks out of the
   expect(result.activity).toMatchObject({ tasks: 1, ideas: 1 });
   expect(result.bins[0]).toBe(1);
 });
-it("bounds queues and excludes out-of-period workouts and habits", () => {
+it("omits muted past and upcoming renewals from the briefing", () => {
+  const result = run(
+    ["2026-04-10", "2026-04-20", "2026-04-21"].flatMap((next_renewal_date) =>
+      [
+        { enable_reminders: false },
+        { enable_reminders: true, notifications: { enabled: false } },
+      ].map((prefs) => ({
+        ...base,
+        module_type: "recurring_expense" as const,
+        payload: { is_active: true, next_renewal_date, ...prefs },
+      })),
+    ),
+  );
+  expect(result.overdue).toBe(0);
+  expect(result.queue).toEqual([]);
+  expect(result.agenda).toEqual([]);
+});
+it("preserves every pending task and excludes out-of-period workouts and habits", () => {
   const result = run([
     ...Array.from({ length: 30 }, (_, i) => ({
       ...base,
@@ -88,7 +105,7 @@ it("bounds queues and excludes out-of-period workouts and habits", () => {
     },
   ]);
   expect(result.pending).toBe(30);
-  expect(result.queue).toHaveLength(20);
+  expect(result.queue).toHaveLength(30);
   expect(result.activity).toMatchObject({
     workouts: 1,
     minutes: 30,

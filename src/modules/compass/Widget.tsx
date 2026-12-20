@@ -80,10 +80,7 @@ export default memo(function CompassWidget() {
           transition={{ duration: 0.25 }}
           className="space-y-3"
         >
-          <WidgetStat
-            value={inProgressCount}
-            label={inProgressCount === 0 ? "no active tasks" : "in progress"}
-          />
+          <WidgetStat value={inProgressCount} label={"in progress"} />
           <WidgetMiniStats
             stats={[
               {

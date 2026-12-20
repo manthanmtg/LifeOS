@@ -51,7 +51,11 @@ import {
   normalizeNotificationOffsetsDays,
   resolveRecurringExpenseNotificationPreferences,
 } from "@/lib/notifications/recurring-preferences";
-import { daysUntil, monthlyEquivalent, shiftRenewalDate } from "./analytics";
+import {
+  renewalReminderDays,
+  monthlyEquivalent,
+  shiftRenewalDate,
+} from "./analytics";
 import {
   BILLING_CYCLES,
   RECURRING_EXPENSE_CURRENCIES,
@@ -601,20 +605,16 @@ export default function RecurringExpensesAdminView() {
       )
         return false;
       if (statusFilter === "inactive" && sub.payload.is_active) return false;
-      if (
-        statusFilter !== "inactive" &&
-        !sub.payload.is_active &&
-        statusFilter !== "all"
-      )
-        return false;
-
-      const days = daysUntil(sub.payload.next_renewal_date, now) ?? Infinity;
-      if (statusFilter === "overdue" && days >= 0) return false;
-      if (
-        statusFilter === "warning" &&
-        (days < 0 || days > settings.renewalWarningDays)
-      )
-        return false;
+      if (statusFilter === "overdue" || statusFilter === "warning") {
+        const days = renewalReminderDays(sub.payload, now);
+        if (days === null) return false;
+        if (
+          statusFilter === "overdue"
+            ? days >= 0
+            : days < 0 || days > settings.renewalWarningDays
+        )
+          return false;
+      }
 
       if (!query) return true;
       const haystack =
@@ -631,8 +631,7 @@ export default function RecurringExpensesAdminView() {
   ]);
 
   const overdueCount = subs.filter(
-    ({ payload: p }) =>
-      p.is_active && (daysUntil(p.next_renewal_date, now) ?? 0) < 0,
+    ({ payload: p }) => (renewalReminderDays(p, now) ?? 0) < 0,
   ).length;
   if (loading && subs.length === 0) return <AdminModuleSkeleton />;
 
@@ -1278,7 +1277,7 @@ export default function RecurringExpensesAdminView() {
                   onDelete={handleDelete}
                   reordering={reordering}
                   busy={isProcessingId === s._id}
-                  days={daysUntil(s.payload.next_renewal_date, now) ?? Infinity}
+                  days={renewalReminderDays(s.payload, now)}
                 />
               ))}
             </section>

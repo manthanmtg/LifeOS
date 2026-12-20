@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useDashboardItem } from "@/hooks/useDashboardItem";
 import ProfileHeader from "./components/ProfileHeader";
 import { HeartPulse, Plus, X, Trash2, FileText, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -113,6 +114,15 @@ export default function HealthAdminView() {
     null,
   );
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  useDashboardItem(profiles, (profile) => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    setSelectedProfile(profile);
+    setActiveTab(
+      tab === "vaccinations" || tab === "medications" || tab === "visits"
+        ? tab
+        : "overview",
+    );
+  });
   const [listFilter, setListFilter] = useState<HealthListFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const deferredSearchQuery = useDeferredValue(searchQuery);

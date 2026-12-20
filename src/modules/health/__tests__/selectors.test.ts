@@ -559,3 +559,19 @@ describe("health selectors", () => {
     vi.useRealTimers();
   });
 });
+
+it("keeps muted vaccinations in history without raising an alert or timeline item", () => {
+  const profile = makeProfile();
+  profile.payload.vaccinations.push({
+    id: "v",
+    name: "Example",
+    date_administered: "2025-01-01",
+    next_due: "2025-02-01",
+    reminder_enabled: false,
+  });
+  expect(getHealthAlerts([profile])).toEqual([]);
+  expect(getNextTimelineItem(profile)).toBeNull();
+  expect(
+    getVaccinationGroups(profile.payload.vaccinations).history,
+  ).toHaveLength(1);
+});

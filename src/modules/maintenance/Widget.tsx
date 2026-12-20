@@ -38,7 +38,7 @@ export default memo(function MaintenanceWidget() {
           }
         : {
             value: summary.total,
-            label: summary.total > 0 ? "active tasks" : "maintenance tasks",
+            label: "maintenance tasks",
             tone: "success" as const,
           }
     : {

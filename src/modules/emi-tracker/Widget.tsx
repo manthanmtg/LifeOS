@@ -1,5 +1,6 @@
 "use client";
 
+import { calendar, distance } from "@/lib/dashboard/period";
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useState, useEffect } from "react";
@@ -93,9 +94,11 @@ export default function EMITrackerWidget() {
   const amount = primary ? primary.amount : 0;
 
   const rawNearestDays = summary?.nearest
-    ? Math.ceil(
-        (new Date(summary.nearest.due).getTime() - nowMs) /
-          (1000 * 60 * 60 * 24),
+    ? distance(
+        calendar(Intl.DateTimeFormat().resolvedOptions().timeZone)(
+          new Date(nowMs),
+        ),
+        summary.nearest.due.slice(0, 10),
       )
     : null;
   const nearestDays =

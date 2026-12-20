@@ -35,7 +35,7 @@ Date fields are stored as ISO date-time strings. Currency defaults to `INR` for 
 ## Features
 
 - **Multi-Profile Support**: Separate, isolated tracking for humans and pets.
-- **Smart Alerts**: Flags active medication refills and vaccination due dates as overdue or due soon. The admin view uses the shared 30-day due window, while the Bento Grid widget highlights urgent seven-day alerts.
+- **Smart Alerts**: Flags active medication refills and vaccination due dates as overdue or due soon. Health, the widget and the dashboard use a 30-day window, extended for longer vaccination reminder offsets. Muted doses stay in history. The dashboard links to the profile and tab, and lists dated visits from today onward.
 - **Trend Tracking**: Shows weight trend bars from measurements and grouped lab result mini-trends by test name. For the matching self profile, Body Stats also displays Fitness weight readings; those readings are managed in Fitness.
 - **Document Management**: Centralized digital vault for medical paperwork linked directly to specific health events or profiles.
 - **Timeline Insights**: Contextual dashboard showing the next follow-up, latest visit, and most recent lab results at a glance.

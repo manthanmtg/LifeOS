@@ -45,7 +45,10 @@ export const TaskCard = memo(function TaskCard({
 }: TaskCardProps) {
   const p = task.payload;
   const CatIcon = CATEGORY_ICONS[p.category];
-  const days = daysUntilDue(p.next_due, now);
+  const days =
+    p.status === "upcoming" && p.reminder_enabled !== false
+      ? daysUntilDue(p.next_due, now)
+      : null;
   const progress = dueProgressPercent(p.last_completed, p.next_due, now);
 
   return (
@@ -149,7 +152,9 @@ export const TaskCard = memo(function TaskCard({
         </div>
         {p.status !== "overdue" && (
           <div className="flex items-center justify-between text-zinc-500">
-            <span>Next due</span>
+            <span>
+              {p.reminder_enabled === false ? "Reminders off" : "Next due"}
+            </span>
             <span
               className={cn(
                 "font-bold",
@@ -181,6 +186,7 @@ export const TaskCard = memo(function TaskCard({
       {/* Progress bar */}
       {p.is_recurring &&
         p.last_completed &&
+        p.reminder_enabled !== false &&
         p.next_due &&
         p.status !== "overdue" && (
           <div className="space-y-1 mt-0.5">

@@ -4,8 +4,8 @@ import { AlertTriangle, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getDueStatus, daysUntil } from "./helpers";
 
-export function dueBadge(dateStr?: string, label?: string) {
-  const status = getDueStatus(dateStr);
+export function dueBadge(dateStr?: string, label?: string, windowDays = 30) {
+  const status = getDueStatus(dateStr, windowDays);
   if (status === "none") return null;
   const days = daysUntil(dateStr)!;
   const config = {
@@ -17,14 +17,14 @@ export function dueBadge(dateStr?: string, label?: string) {
       ring: "ring-danger/25",
     },
     warning: {
-      text: `${label ? label + ": " : ""}${days}d left`,
+      text: `${label ? label + ": " : ""}${days === 0 ? "Today" : days + "d left"}`,
       bg: "bg-warning/10",
       border: "border-warning/20",
       color: "text-warning",
       ring: "ring-warning/25",
     },
     ok: {
-      text: `${label ? label + ": " : ""}${days}d left`,
+      text: `${label ? label + ": " : ""}${days === 0 ? "Today" : days + "d left"}`,
       bg: "bg-success/10",
       border: "border-success/20",
       color: "text-success",

@@ -66,7 +66,8 @@ uses `recurringExpenseSettings.defaultNotificationOffsetsDays` or `[1]`.
 - Shows monthly and yearly equivalents per currency alongside upcoming payments.
   Select a chart segment or use the center selector to filter by category.
 - The list and grid share expandable expense details and a renewal action.
-  Muting reminders leaves the due date and overdue status visible.
+  Muted expenses show the scheduled date and a crossed-out bell. They stay out
+  of overdue and due-soon filters, upcoming reminders and dashboard alerts.
 - Sorting and layout preferences are saved in module settings. Only dragging
   changes the custom order.
 - Converts daily, weekly, quarterly, and yearly billing cycles into monthly and
@@ -101,7 +102,7 @@ Derived analytics live in [`analytics.ts`](analytics.ts):
   most five named categories plus a single `Other` row.
 - Billing cadence groups monthly impact by daily, weekly, monthly, quarterly,
   and yearly cycles.
-- Renewal horizon buckets the next scheduled charge into overdue, 0-7 days,
+- Renewal horizon groups active expenses with reminders enabled into overdue, 0-7 days,
   8-30 days, 31-90 days, and 91+ days.
 - Largest cost drivers are ranked by normalized monthly equivalent.
 
@@ -212,7 +213,8 @@ import RecurringExpensesPublicView from "@/modules/recurring-expenses/PublicView
 - Fetches only summary data from
   `/api/widgets/summary?module_type=recurring_expense`.
 - Groups monthly costs by currency and prioritizes overdue renewals.
-- Includes active renewals even when notification reminders are muted.
+- Counts all active costs. Only expenses with reminders enabled contribute to
+  overdue, due-soon and next-renewal summaries.
 - Shows “Summary unavailable” and a dash for the metric when the summary
   request fails.
 

@@ -5,6 +5,7 @@ import { GET } from "../route";
 import { getDb } from "@/lib/mongodb";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
+import { MockCollection } from "@/lib/cli/__tests__/mongo-mock";
 
 vi.mock("@/lib/mongodb", () => ({
   getDb: vi.fn(),
@@ -146,7 +147,45 @@ describe("GET /api/widgets/summary", () => {
     }
     expect(mockFind).not.toHaveBeenCalled();
   });
-  it("keeps recurring amounts separate and includes muted dates", async () => {
+  it("filters Binge to Watching before selecting recent items for Continue", async () => {
+    const statuses = [
+      "completed",
+      "dropped",
+      "to_watch",
+      "completed",
+      "completed",
+      "watching",
+    ];
+    mockCollection.mockReturnValue(
+      new MockCollection([
+        ...statuses.map((status, i) => ({
+          _id: String(i),
+          module_type: "binge_item",
+          payload: { title: "Show " + i, status },
+          updated_at: new Date(Date.now() - i * 1000).toISOString(),
+        })),
+        {
+          _id: "deck",
+          module_type: "deck",
+          payload: { title: "Slides" },
+          updated_at: "2026-04-22T00:00:00.000Z",
+        },
+      ]),
+    );
+
+    const response = await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=briefing&modules=binge,slides",
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.recent).toEqual([
+      expect.objectContaining({ module: "binge", title: "Show 5" }),
+      expect.objectContaining({ module: "slides", title: "Slides" }),
+    ]);
+  });
+
+  it("keeps muted recurring costs in totals but omits their renewal alerts", async () => {
     const payload = {
       is_active: true,
       billing_cycle: "monthly",
@@ -165,9 +204,20 @@ describe("GET /api/widgets/summary", () => {
       {
         payload: {
           ...payload,
+          name: "Muted tomorrow",
+          currency: "INR",
+          enable_reminders: true,
+          notifications: { enabled: false, rules: [] },
+          next_renewal_date: "2026-04-24",
+        },
+      },
+      {
+        payload: {
+          ...payload,
           name: "Next",
           currency: "INR",
-          next_renewal_date: "2026-04-24",
+          notifications: { enabled: true, rules: [] },
+          next_renewal_date: "2026-04-25",
         },
       },
     ]);
@@ -177,12 +227,15 @@ describe("GET /api/widgets/summary", () => {
       ),
     );
     expect((await r.json()).data).toMatchObject({
-      overdueCount: 1,
+      activeCount: 3,
+      overdueCount: 0,
+      dueSoonCount: 1,
+      daysUntilNext: 2,
       nextRenewal: { name: "Next" },
       totalBurn: null,
       monthly: [
         { currency: "USD", amount: 500 },
-        { currency: "INR", amount: 500 },
+        { currency: "INR", amount: 1000 },
       ],
     });
   });
@@ -249,11 +302,84 @@ describe("GET /api/widgets/summary", () => {
     expect(data).toEqual({
       total: 4,
       inProgressCount: 2,
-      criticalCount: 1,
+      criticalCount: 2,
       reviewCount: 1,
     });
   });
 
+  it("matches health alerts across the local date boundary without exposing medical details", async () => {
+    mockCollection().toArray.mockResolvedValue([
+      {
+        payload: {
+          name: "Test",
+          type: "family",
+          vaccinations: [
+            { next_due: "2026-04-22", reminder_enabled: false },
+            { next_due: "2026-05-24", name: "Private vaccine" },
+          ],
+          medications: [
+            {
+              status: "active",
+              refill_date: "2026-04-24",
+              name: "Private drug",
+            },
+            { status: "completed", refill_date: "2026-04-23" },
+          ],
+          visits: [
+            { date: "2026-05-01", type: "follow_up" },
+            { date: "2026-04-01", type: "checkup" },
+          ],
+        },
+      },
+    ]);
+    const url =
+      "http://localhost/api/widgets/summary?module_type=health_profile&zone=";
+    const local = await (
+      await GET(createRequest(url + "Pacific%2FAuckland"))
+    ).json();
+    expect(local.data).toMatchObject({
+      alertCount: 2,
+      upcomingVacCount: 1,
+      latestVisit: { type: "checkup" },
+      profiles: [{ name: "Test", alertCount: 2 }],
+    });
+    expect(JSON.stringify(local.data)).not.toContain("Private");
+    const utc = await (await GET(createRequest(url + "UTC"))).json();
+    expect(utc.data.alertCount).toBe(1);
+  });
+  it("excludes muted maintenance and treats today as upcoming rather than overdue", async () => {
+    mockCollection().toArray.mockResolvedValue([
+      { payload: { next_due: "2026-04-23" } },
+      { payload: { next_due: "2026-04-21", reminder_enabled: false } },
+      { payload: { next_due: "2026-04-24", reminder_enabled: false } },
+    ]);
+    const response = await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=maintenance_task",
+      ),
+    );
+    expect((await response.json()).data).toMatchObject({
+      overdue: 0,
+      upcoming: 1,
+      total: 3,
+    });
+  });
+  it("excludes checked items and completed shopping lists", async () => {
+    mockCollection().toArray.mockResolvedValue([
+      { payload: { items: [{ purchased: true }, { purchased: false }] } },
+      { payload: { is_completed: true, items: [{ purchased: false }] } },
+    ]);
+    const response = await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=shopping_list",
+      ),
+    );
+    expect((await response.json()).data).toEqual({
+      total: 2,
+      openCount: 1,
+      remaining: 1,
+    });
+  });
   it("returns summary for maintenance_task module", async () => {
     mockCollection().toArray.mockResolvedValue([
       {

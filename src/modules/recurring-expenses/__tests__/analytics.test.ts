@@ -31,6 +31,27 @@ function expense(
 }
 
 describe("recurring expense analytics", () => {
+  it("counts muted costs without overdue or upcoming renewal pressure", () => {
+    const result = buildRecurringAnalytics(
+      [
+        expense("past", {
+          next_renewal_date: new Date(NOW - DAY).toISOString(),
+          notifications: { enabled: false, rules: [] },
+        }),
+        expense("future", { enable_reminders: false }),
+        expense("enabled", {}),
+      ],
+      { currency: "INR", now: NOW },
+    );
+    expect(result.monthlyBurn).toBe(300);
+    expect(result.activeCount).toBe(3);
+    expect(result.dueWithin30Days).toEqual({
+      count: 1,
+      amount: 100,
+      overdueCount: 0,
+    });
+    expect(result.renewalHorizon.map((b) => b.count)).toEqual([0, 1, 0, 0, 0]);
+  });
   it("preserves the current monthly-equivalent factors", () => {
     expect(monthlyEquivalent(1200, "yearly")).toBe(100);
     expect(monthlyEquivalent(300, "quarterly")).toBe(100);

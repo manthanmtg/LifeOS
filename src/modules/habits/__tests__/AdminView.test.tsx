@@ -437,7 +437,8 @@ describe("HabitsWidget", () => {
     });
     await waitFor(() =>
       expect(global.fetch).toHaveBeenCalledWith(
-        "/api/widgets/summary?module_type=habit",
+        "/api/widgets/summary?module_type=habit&zone=" +
+          encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),
         expect.any(Object),
       ),
     );

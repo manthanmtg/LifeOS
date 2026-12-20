@@ -424,7 +424,7 @@ function RenewalHorizon({
   return (
     <ChartPanel
       title="Next renewal horizon"
-      subtitle="Bars count active items; labels show raw next-charge amount."
+      subtitle="Bars count active reminders. Labels show the next charge."
       ariaLabel="Next renewal horizon"
     >
       <div className="h-56 min-w-0">
@@ -853,8 +853,8 @@ export default function RecurringExpenseAnalyticsModal({
 
                   <p className="flex items-center gap-2 text-xs leading-5 text-zinc-500">
                     <CalendarClock className="h-3.5 w-3.5" />
-                    Renewal horizon uses the next scheduled charge for each
-                    active item.
+                    Muted expenses count toward spending totals but stay out of
+                    the renewal horizon.
                   </p>
                 </div>
               )}

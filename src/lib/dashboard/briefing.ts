@@ -1,60 +1,56 @@
 import type { Db } from "mongodb";
-import { getBirthdayDetails } from "@/modules/people/insights";
+import { renewalRemindersEnabled } from "@/modules/recurring-expenses/analytics";
+import { contactDates, loadPeopleSettings } from "./people";
+import {
+  dueDay,
+  healthDates,
+  vehicleDates,
+  type HealthDates,
+  type VehicleDates,
+} from "./reminders";
+import { nextInstallment } from "./emi";
+import { sources, recentSources, continueStatus } from "./contracts";
+import type { PersonPayload } from "@/modules/people/types";
 import {
   getCoverageStatus,
   type WarrantyCoverageLike,
 } from "@/lib/warranty/coverage";
-import { calculateQuickStats } from "@/modules/emi-tracker/lib/emi-utils";
+
 import type { EmiLoan } from "@/modules/emi-tracker/types";
 import { calendar, distance, shift, type Period } from "./period";
 
-const sources = {
-  todo: "todo",
-  idea: "ideas",
-  maintenance_task: "maintenance",
-  recurring_expense: "recurring-expenses",
-  health_profile: "health",
-  person: "people",
-  vehicle: "vehicle",
-  warranty_item: "warranty",
-  fitness_workout: "fitness",
-  habit: "habits",
-  lending_loan: "lending",
-} as const;
-const recentSources = {
-  deck: "slides",
-  bill: "bills",
-  whiteboard_note: "whiteboard",
-  blog_post: "blog",
-  book: "bookshelf",
-  binge_item: "binge",
-} as const;
-type Fields = {
-  name?: string;
-  title?: string;
-  completed?: boolean;
-  completed_at?: string;
-  due_date?: string;
-  status?: string;
-  next_due?: string;
-  next_renewal_date?: string;
-  is_active?: boolean;
-  birthday?: string;
-  medications?: { status: string; refill_date?: string }[];
-  vaccinations?: { next_due?: string }[];
-  next_service_due?: string;
-  insurance_expiry?: string;
-  pollution_certificate_expiry?: string;
-  archived?: boolean;
-  ownership_status?: string;
-  coverages?: WarrantyCoverageLike[];
-  date?: string;
-  duration_minutes?: number;
-  completions?: { date: string; count: number }[];
-  due_on?: string;
-  principal?: number;
-  repayments?: { amount: number }[];
-};
+type Fields = HealthDates &
+  VehicleDates & {
+    is_read?: boolean;
+    target_date?: string;
+    priority?: string;
+    reminder_enabled?: boolean;
+    borrower_name?: string;
+    relationship?: PersonPayload["relationship"];
+    interactions?: { date: string }[];
+    last_contacted?: string;
+    name?: string;
+    title?: string;
+    completed?: boolean;
+    completed_at?: string;
+    due_date?: string;
+    status?: string;
+    next_due?: string;
+    next_renewal_date?: string;
+    enable_reminders?: boolean;
+    notifications?: { enabled?: boolean };
+    is_active?: boolean;
+    birthday?: string;
+    archived?: boolean;
+    ownership_status?: string;
+    coverages?: WarrantyCoverageLike[];
+    date?: string;
+    duration_minutes?: number;
+    completions?: { date: string; count: number }[];
+    due_on?: string;
+    principal?: number;
+    repayments?: { amount: number }[];
+  };
 type RecordRow = {
   _id: string;
   module_type: keyof typeof sources;
@@ -68,6 +64,8 @@ export type Signal = {
   detail: string;
   date?: string;
   task?: string;
+  href?: string;
+  priority?: boolean;
   count: number;
 };
 const projection = Object.fromEntries(
@@ -80,8 +78,42 @@ const projection = Object.fromEntries(
     "status",
     "next_due",
     "next_renewal_date",
+    "enable_reminders",
+    "notifications.enabled",
     "is_active",
     "birthday",
+    "is_read",
+    "target_date",
+    "priority",
+    "reminder_enabled",
+    "borrower_name",
+    "relationship",
+    "last_contacted",
+    "interactions.date",
+    "notifications.rules.event",
+    "notifications.rules.cadence_days",
+    "notifications.rules.offsets_days",
+    "notifications.disabled_events",
+    "medications.id",
+    "medications.name",
+    "medications.end_date",
+    "vaccinations.id",
+    "vaccinations.name",
+    "vaccinations.dose_label",
+    "vaccinations.reminder_enabled",
+    "vaccinations.reminder_offsets_days",
+    "visits.id",
+    "visits.type",
+    "visits.date",
+    "odometer_reading",
+    "next_service_odometer",
+    "documents.id",
+    "documents.title",
+    "documents.type",
+    "documents.expiry_date",
+    "coverages.id",
+    "coverages.reminder_enabled",
+    "coverages.reminder_offsets_days",
     "medications.status",
     "medications.refill_date",
     "vaccinations.next_due",
@@ -108,6 +140,8 @@ export function summarize(
   today: string,
   range: Period,
   zone: string,
+  peopleSettings?: Awaited<ReturnType<typeof loadPeopleSettings>>,
+  loans: EmiLoan[] = [],
 ) {
   const day = calendar(zone);
   const queue: Signal[] = [],
@@ -122,35 +156,35 @@ export function summarize(
     bins[Math.floor(distance(range.from, key) / step)] += count;
     return true;
   }
-  let reviews = 0,
-    pending = 0;
-  const grouped = new Map<string, Signal>();
+  const reviewIds: string[] = [];
+  let pending = 0;
+  const renewals: Signal[] = [];
   for (const { _id, module_type: type, payload: p, created_at } of rows) {
     const slug = sources[type],
       id = String(_id);
     const name = p.name || p.title;
-    function schedule(raw: string | undefined, title: string, detail: string) {
-      if (!raw || !Number.isFinite(Date.parse(raw))) return;
-      const date = day(raw);
-      const item = {
-        id: id + detail + date,
+    function schedule(
+      raw: string | undefined,
+      title: string,
+      detail: string,
+      key = detail,
+      options: { attention?: boolean; href?: string; priority?: boolean } = {},
+    ) {
+      const date = dueDay(raw);
+      if (!date) return;
+      const item: Signal = {
+        id: [slug, id, key, date].join(":"),
         module: slug,
         date,
         title,
         detail,
         count: 1,
+        href: options.href,
+        priority: options.priority,
       };
-      if (date >= today) {
-        agenda.push(item);
-        return;
-      }
-      const key = slug + detail;
-      const group = grouped.get(key);
-      if (!group) grouped.set(key, item);
-      else {
-        group.count++;
-        if (date < group.date!) group.date = date;
-      }
+      if (slug === "recurring-expenses" && date < today) renewals.push(item);
+      else if (date <= today || options.attention) queue.push(item);
+      else agenda.push(item);
     }
     switch (type) {
       case "todo": {
@@ -159,9 +193,14 @@ export function summarize(
           break;
         }
         pending++;
-        const date = p.due_date ? day(p.due_date) : undefined;
+        const date =
+          dueDay(p.due_date) && p.due_date
+            ? p.due_date.endsWith("T00:00:00.000Z")
+              ? p.due_date.slice(0, 10)
+              : day(p.due_date)
+            : undefined;
         const task = {
-          id,
+          id: "todo:" + id + ":" + (date ?? ""),
           module: slug,
           title: name || "Task",
           detail: "Pending task",
@@ -173,16 +212,56 @@ export function summarize(
         else queue.push(task);
         break;
       }
+      case "compass_task": {
+        if (p.status === "done") break;
+        const review = p.status === "review",
+          critical = p.priority === "p1";
+        const detail = review
+          ? "Compass review"
+          : critical
+            ? "Compass · P1"
+            : "Compass deadline";
+        const date = dueDay(p.target_date);
+        if (date)
+          schedule(date, name || "Compass task", detail, "target", {
+            attention: review || critical,
+            priority: critical,
+          });
+        else if (review || critical)
+          queue.push({
+            id: slug + ":" + id + ":" + p.status,
+            module: slug,
+            title: name || "Compass task",
+            detail,
+            priority: critical,
+            count: 1,
+          });
+        break;
+      }
+      case "reading_item":
+        if (!p.is_read && p.priority === "high")
+          queue.push({
+            id: slug + ":" + id,
+            module: slug,
+            title: name || "Reading",
+            detail: "High priority · Unread",
+            count: 1,
+          });
+        break;
       case "idea":
-        if (p.status === "raw" || p.status === "exploring") reviews++;
+        if (p.status === "raw" || p.status === "exploring") reviewIds.push(id);
         if (track(created_at)) activity.ideas++;
         break;
       case "maintenance_task":
-        if (p.status !== "completed" && p.status !== "skipped")
+        if (
+          p.reminder_enabled !== false &&
+          p.status !== "completed" &&
+          p.status !== "skipped"
+        )
           schedule(p.next_due, name || "Maintenance", "Maintenance");
         break;
       case "recurring_expense":
-        if (p.is_active)
+        if (p.is_active && renewalRemindersEnabled(p))
           schedule(p.next_renewal_date, name || "Renewal", "Renewal");
         break;
       case "lending_loan":
@@ -190,50 +269,76 @@ export function summarize(
           (p.principal || 0) >
           (p.repayments || []).reduce((a, b) => a + b.amount, 0)
         )
-          schedule(p.due_on, "Loan repayment", "Lending");
+          schedule(
+            p.due_on,
+            p.borrower_name || "Loan repayment",
+            "Loan repayment",
+          );
         break;
       case "health_profile":
-        p.medications?.forEach((m) => {
-          if (m.status === "active")
-            schedule(m.refill_date, "Medication refill", "Refill");
-        });
-        p.vaccinations?.forEach((v) =>
-          schedule(v.next_due, "Vaccination due", "Vaccination"),
-        );
+        for (const event of healthDates(p, today)) {
+          schedule(
+            event.date,
+            event.title,
+            event.detail + " · " + (name || "Health"),
+            event.key,
+            {
+              href:
+                "/admin/health?id=" +
+                encodeURIComponent(id) +
+                "&tab=" +
+                event.tab,
+              attention: event.attention,
+              priority: event.attention,
+            },
+          );
+        }
         break;
       case "person": {
-        const birthday = getBirthdayDetails(
-          p.birthday,
-          new Date(today + "T12:00:00"),
-        );
-        if (birthday?.isUpcoming)
-          schedule(
-            shift(today, birthday.daysUntil),
-            name || "Contact",
-            "Birthday",
-          );
+        const dates = contactDates(p, today, peopleSettings);
+        schedule(dates.birthday, name || "Contact", "Birthday");
+        schedule(dates.contact, name || "Contact", "Check in");
         break;
       }
       case "vehicle":
-        schedule(p.next_service_due, "Vehicle service", "Service");
-        schedule(p.insurance_expiry, "Vehicle insurance", "Insurance");
-        schedule(
-          p.pollution_certificate_expiry,
-          "Emissions certificate",
-          "Certificate",
-        );
+        for (const event of vehicleDates(p, today)) {
+          if (event.date)
+            schedule(event.date, name || "Vehicle", event.detail, event.key);
+          else
+            queue.push({
+              id: slug + ":" + id + ":" + event.key,
+              module: slug,
+              title: name || "Vehicle",
+              detail: event.detail,
+              count: 1,
+              priority: true,
+            });
+        }
         break;
       case "warranty_item":
         if (
           !p.archived &&
           (!p.ownership_status || p.ownership_status === "owned")
         )
-          p.coverages?.forEach((c) => {
+          p.coverages?.forEach((c, index) => {
             if (
-              !c.archived &&
-              getCoverageStatus(c, today).status === "expiring"
+              c.archived ||
+              c.reminder_enabled === false ||
+              !dueDay(c.end_date)
             )
-              schedule(c.end_date, name || c.label, "Warranty expires");
+              return;
+            const status = getCoverageStatus(c, today);
+            if (
+              status.status === "expiring" ||
+              status.status === "active" ||
+              status.status === "upcoming"
+            )
+              schedule(
+                c.end_date,
+                name || "Warranty",
+                "Warranty expires · " + c.label,
+                c.id || String(index),
+              );
           });
         break;
       case "fitness_workout":
@@ -249,21 +354,38 @@ export function summarize(
         break;
     }
   }
-  for (const item of grouped.values()) {
-    const label =
-      item.module === "recurring-expenses"
-        ? "renewals"
-        : item.detail.toLowerCase() + " items";
-    queue.push({
-      ...item,
-      id: item.module + item.detail + item.date + item.count,
-      title: item.count > 1 ? "Review " + item.count + " " + label : item.title,
-      detail: item.count > 1 ? "Oldest scheduled date" : item.detail,
+  if (renewals.length) {
+    renewals.sort((a, b) => a.id.localeCompare(b.id));
+    const first = renewals.reduce((a, b) => (a.date! <= b.date! ? a : b));
+    queue.push(
+      renewals.length === 1
+        ? first
+        : {
+            ...first,
+            id: "renewals:" + renewals.map((i) => i.id).join("|"),
+            count: renewals.length,
+            title: "Review " + renewals.length + " renewals",
+            detail: "Oldest scheduled date",
+          },
+    );
+  }
+  for (const loan of loans) {
+    const due = nextInstallment(loan, today);
+    if (!due) continue;
+    const date = due.due_date.slice(0, 10);
+    (date === today ? queue : agenda).push({
+      module: "emi-tracker",
+      title: loan.payload.title,
+      date,
+      id: "emi:" + loan._id + ":" + date,
+      count: 1,
+      detail: "Scheduled EMI",
     });
   }
+  const reviews = reviewIds.length;
   if (reviews)
     queue.push({
-      id: "ideas" + reviews,
+      id: "ideas:" + reviewIds.sort().join("|"),
       module: "ideas",
       title: "Review " + reviews + (reviews === 1 ? " idea" : " ideas"),
       detail: "Raw and exploring",
@@ -272,15 +394,18 @@ export function summarize(
   const order = (a: Signal, b: Signal) =>
     (a.date || "9999").localeCompare(b.date || "9999") ||
     Number(!!b.task) - Number(!!a.task) ||
-    a.title.localeCompare(b.title);
+    a.title.localeCompare(b.title) ||
+    a.id.localeCompare(b.id);
+  const rank = (s: Signal) =>
+    s.date && s.date <= today ? (s.priority ? 0 : 1) : s.priority ? 2 : 3;
   return {
     pending,
     reviews,
     overdue: queue
       .filter((i) => i.date && i.date < today)
       .reduce((n, i) => n + i.count, 0),
-    queue: queue.sort(order).slice(0, 20),
-    agenda: agenda.sort(order).slice(0, 20),
+    queue: queue.sort((a, b) => rank(a) - rank(b) || order(a, b)),
+    agenda: agenda.sort(order),
     activity,
     bins,
     step,
@@ -301,15 +426,24 @@ export async function getBriefing(
     .map(([type]) => type);
   const recent = Object.entries(recentSources)
     .filter(([, slug]) => modules.has(slug))
-    .map(([type]) => type);
-  const [rows, latest, loans] = await Promise.all([
+    .map(([type]) => type as keyof typeof recentSources);
+  const [rows, latest, loans, peopleSettings] = await Promise.all([
     types.length
       ? coll
           .find<RecordRow>(
             {
               module_type: { $in: types },
               $or: [
-                { module_type: { $nin: ["todo", "fitness_workout"] } },
+                {
+                  module_type: {
+                    $nin: ["todo", "fitness_workout", "reading_item"],
+                  },
+                },
+                {
+                  module_type: "reading_item",
+                  "payload.priority": "high",
+                  "payload.is_read": { $ne: true },
+                },
                 { module_type: "todo", "payload.completed": { $ne: true } },
                 {
                   module_type: "todo",
@@ -336,7 +470,14 @@ export async function getBriefing(
             payload: { title?: string; name?: string };
             updated_at: string;
           }>(
-            { module_type: { $in: recent } },
+            {
+              $or: recent.map((type) => ({
+                module_type: type,
+                ...(continueStatus[type]
+                  ? { "payload.status": continueStatus[type] }
+                  : {}),
+              })),
+            },
             {
               projection: {
                 module_type: 1,
@@ -347,7 +488,7 @@ export async function getBriefing(
             },
           )
           .sort({ updated_at: -1 })
-          .limit(5)
+          .limit(3)
           .toArray()
       : [],
     modules.has("emi-tracker")
@@ -363,20 +504,9 @@ export async function getBriefing(
           )
           .toArray()
       : [],
+    modules.has("people") ? loadPeopleSettings(db) : undefined,
   ]);
-  const summary = summarize(rows, today, range, zone);
-  const next = calculateQuickStats(loans, now, 2).nearestDue;
-  if (next) {
-    summary.agenda.push({
-      module: "emi-tracker",
-      title: next.loan.payload.title,
-      date: next.row.due_date.slice(0, 10),
-      id: String(next.loan._id),
-      count: 1,
-      detail: "EMI payment",
-    });
-    summary.agenda.sort((a, b) => a.date!.localeCompare(b.date!));
-  }
+  const summary = summarize(rows, today, range, zone, peopleSettings, loans);
   return {
     ...summary,
     asOf: now.toISOString(),

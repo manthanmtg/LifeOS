@@ -1,4 +1,11 @@
-import { monthlyEquivalent } from "@/modules/recurring-expenses/analytics";
+import {
+  monthlyEquivalent,
+  renewalReminderDays,
+  daysUntil,
+} from "@/modules/recurring-expenses/analytics";
+import { dueDay, healthDates, vehicleDates } from "@/lib/dashboard/reminders";
+import { contactDates, loadPeopleSettings } from "@/lib/dashboard/people";
+import { nextInstallment } from "@/lib/dashboard/emi";
 import { getBriefing } from "@/lib/dashboard/briefing";
 import {
   calendar,
@@ -127,6 +134,14 @@ async function handleSummaryQuery(
     if (!module_type) return ApiError("module_type is required", 400);
 
     const db = await resolveDb();
+    const localDay = () => {
+      const requested = searchParams.get("zone") || "UTC";
+      return calendar(
+        requested === "UTC" || validateIanaTimezone(requested)
+          ? requested
+          : "UTC",
+      )(new Date());
+    };
     const contentColl = db.collection<ContentDocument>("content");
 
     if (module_type === FITNESS_WORKOUT) {
@@ -337,6 +352,7 @@ async function handleSummaryQuery(
               "payload.coverages.start_date": 1,
               "payload.coverages.end_date": 1,
               "payload.coverages.archived": 1,
+              "payload.coverages.reminder_enabled": 1,
             },
           },
         )
@@ -347,7 +363,7 @@ async function handleSummaryQuery(
             _id: String(item._id),
             payload: item.payload,
           })),
-          new Date().toISOString().slice(0, 10),
+          localDay(),
         ),
       );
     }
@@ -560,6 +576,12 @@ async function handleSummaryQuery(
       person: {
         "payload.name": 1,
         "payload.birthday": 1,
+        "payload.relationship": 1,
+        "payload.notifications.enabled": 1,
+        "payload.notifications.rules.event": 1,
+        "payload.notifications.rules.offsets_days": 1,
+        "payload.notifications.rules.cadence_days": 1,
+        "payload.notifications.disabled_events": 1,
         "payload.last_contacted": 1,
         "payload.interactions.date": 1,
         "payload.is_favorite": 1,
@@ -570,6 +592,9 @@ async function handleSummaryQuery(
         "payload.medications.status": 1,
         "payload.medications.refill_date": 1,
         "payload.vaccinations.next_due": 1,
+        "payload.vaccinations.reminder_enabled": 1,
+        "payload.vaccinations.reminder_offsets_days": 1,
+        "payload.medications.end_date": 1,
         "payload.conditions.status": 1,
         "payload.visits.date": 1,
         "payload.visits.type": 1,
@@ -588,6 +613,15 @@ async function handleSummaryQuery(
         "payload.completed_at": 1,
         created_at: 1,
         updated_at: 1,
+      },
+      shopping_list: {
+        "payload.is_completed": 1,
+        "payload.items.purchased": 1,
+      },
+      habit: {
+        "payload.target_count": 1,
+        "payload.completions.date": 1,
+        "payload.completions.count": 1,
       },
       reading_item: {
         "payload.type": 1,
@@ -609,6 +643,7 @@ async function handleSummaryQuery(
       maintenance_task: {
         "payload.status": 1,
         "payload.next_due": 1,
+        "payload.reminder_enabled": 1,
         "payload.history": 1,
       },
       recurring_expense: {
@@ -618,6 +653,7 @@ async function handleSummaryQuery(
         "payload.currency": 1,
         "payload.next_renewal_date": 1,
         "payload.enable_reminders": 1,
+        "payload.notifications.enabled": 1,
         "payload.name": 1,
       },
       book: {
@@ -640,6 +676,10 @@ async function handleSummaryQuery(
         "payload.insurance_expiry": 1,
         "payload.pollution_certificate_expiry": 1,
         "payload.next_service_due": 1,
+        "payload.odometer_reading": 1,
+        "payload.next_service_odometer": 1,
+        "payload.documents.expiry_date": 1,
+        "payload.documents.type": 1,
         "payload.service_records": 1,
         "payload.fuel_logs": 1,
       },
@@ -738,26 +778,12 @@ async function handleSummaryQuery(
           1,
         ).toISOString();
 
-        const getExpiryStatus = (dateStr?: string) => {
-          if (!dateStr) return "none";
-          const expiry = new Date(dateStr);
-          if (expiry < now) return "expired";
-          const diffDays = Math.ceil(
-            (expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-          );
-          if (diffDays <= 30) return "warning";
-          return "ok";
-        };
-
+        const today = localDay();
         for (const v of docs) {
           const p = v.payload;
-          const ins = getExpiryStatus(p.insurance_expiry);
-          const pol = getExpiryStatus(p.pollution_certificate_expiry);
-          const svc = getExpiryStatus(p.next_service_due);
-          if (ins === "expired" || ins === "warning") alertCount++;
-          if (pol === "expired" || pol === "warning") alertCount++;
-          if (svc === "expired" || svc === "warning") alertCount++;
-
+          alertCount += vehicleDates(p, today).filter(
+            (item) => !item.date || distance(today, item.date) <= 30,
+          ).length;
           for (const sr of p.service_records || []) {
             if (!latestService || sr.date > latestService.date)
               latestService = sr;
@@ -784,15 +810,7 @@ async function handleSummaryQuery(
         let activeConditionCount = 0;
         let upcomingVacCount = 0;
 
-        const isWithinDays = (dateStr?: string, days = 7) => {
-          if (!dateStr) return false;
-          const target = new Date(dateStr);
-          const diffDays = Math.ceil(
-            (target.getTime() - nowRef) / (1000 * 60 * 60 * 24),
-          );
-          return diffDays <= days;
-        };
-
+        const today = localDay();
         const profiles: Array<{
           name: string;
           type: string;
@@ -801,31 +819,24 @@ async function handleSummaryQuery(
 
         for (const p of docs) {
           const payload = p.payload;
-          let profileAlerts = 0;
-
-          for (const med of payload.medications || []) {
-            if (med.status === "active") {
-              activeMedCount++;
-              if (isWithinDays(med.refill_date, 7)) {
-                alertCount++;
-                profileAlerts++;
-              }
-            }
-          }
-          for (const vac of payload.vaccinations || []) {
-            if (isWithinDays(vac.next_due, 30)) {
-              upcomingVacCount++;
-              if (isWithinDays(vac.next_due, 7)) {
-                alertCount++;
-                profileAlerts++;
-              }
-            }
-          }
+          const alerts = healthDates(payload, today).filter((e) => e.attention);
+          const profileAlerts = alerts.length;
+          alertCount += profileAlerts;
+          upcomingVacCount += alerts.filter(
+            (e) => e.tab === "vaccinations",
+          ).length;
+          for (const med of payload.medications || [])
+            if (med.status === "active") activeMedCount++;
           for (const cond of payload.conditions || []) {
             if (cond.status === "active") activeConditionCount++;
           }
           for (const v of payload.visits || []) {
-            if (!latestVisit || v.date > latestVisit.date) latestVisit = v;
+            if (
+              dueDay(v.date) &&
+              v.date.slice(0, 10) <= today &&
+              (!latestVisit || v.date > latestVisit.date)
+            )
+              latestVisit = v;
           }
 
           profiles.push({
@@ -897,9 +908,9 @@ async function handleSummaryQuery(
         for (const task of docs) {
           const { status, priority } = task.payload;
 
+          if (status !== "done" && priority === "p1") criticalCount++;
           if (status === "in_progress") {
             inProgressCount++;
-            if (priority === "p1") criticalCount++;
           } else if (status === "review") {
             reviewCount++;
           }
@@ -915,8 +926,8 @@ async function handleSummaryQuery(
       }
 
       case "maintenance_task": {
-        const now = nowRef;
-        const thirtyDaysFromNow = now + 30 * 24 * 60 * 60 * 1000;
+        const today = localDay();
+        const thirtyDaysFromNow = shift(today, 30);
         const monthStart = new Date();
         monthStart.setUTCDate(1);
         monthStart.setUTCHours(0, 0, 0, 0);
@@ -928,22 +939,14 @@ async function handleSummaryQuery(
         for (const doc of docs) {
           const payload = doc.payload;
           const status = payload.status;
-          const isOpen = status !== "completed" && status !== "skipped";
-          const nextDueTime = payload.next_due
-            ? new Date(payload.next_due).getTime()
-            : null;
-
-          if (isOpen && nextDueTime !== null && nextDueTime < now) {
-            overdue++;
-          }
-
-          if (
-            isOpen &&
-            nextDueTime !== null &&
-            nextDueTime >= now &&
-            nextDueTime <= thirtyDaysFromNow
-          ) {
-            upcoming++;
+          const open =
+            status !== "completed" &&
+            status !== "skipped" &&
+            payload.reminder_enabled !== false;
+          const next = dueDay(payload.next_due);
+          if (open && next) {
+            if (next < today) overdue++;
+            else if (next <= thirtyDaysFromNow) upcoming++;
           }
 
           for (const entry of payload.history || []) {
@@ -988,6 +991,7 @@ async function handleSummaryQuery(
           amount: roundTo(amount, 2),
         }));
 
+        const reminderNow = Date.parse(localDay());
         let overdueCount = 0;
         let dueSoonCount = 0;
         let nextRenewal: { name: string; next_renewal_date: string } | null =
@@ -995,10 +999,8 @@ async function handleSummaryQuery(
 
         for (const s of act) {
           const payload = s.payload;
-          const diffDays = Math.ceil(
-            (new Date(payload.next_renewal_date).getTime() - nowRef) /
-              (1000 * 60 * 60 * 24),
-          );
+          const diffDays = renewalReminderDays(payload, reminderNow);
+          if (diffDays === null) continue;
 
           if (diffDays < 0) overdueCount++;
           if (diffDays >= 0 && diffDays <= 7) dueSoonCount++;
@@ -1018,10 +1020,7 @@ async function handleSummaryQuery(
         }
 
         const daysUntilNext = nextRenewal
-          ? Math.ceil(
-              (new Date(nextRenewal.next_renewal_date).getTime() - nowRef) /
-                (1000 * 60 * 60 * 24),
-            )
+          ? daysUntil(nextRenewal.next_renewal_date, reminderNow)
           : null;
 
         summary = {
@@ -1053,7 +1052,8 @@ async function handleSummaryQuery(
       }
 
       case "emi_loan": {
-        const nowAsDate = new Date(nowRef);
+        const today = localDay();
+        const nowAsDate = new Date(today + "T00:00:00.000Z");
         const decimals = parseInt(searchParams.get("decimals") || "2", 10);
         const stats = calculateQuickStats(
           docs as unknown as EmiLoan[],
@@ -1061,15 +1061,16 @@ async function handleSummaryQuery(
           decimals,
         );
 
+        let nearest: { title: string; due: string } | null = null;
+        for (const loan of docs as unknown as EmiLoan[]) {
+          const row = nextInstallment(loan, today, decimals);
+          if (row && (!nearest || row.due_date < nearest.due))
+            nearest = { title: loan.payload.title, due: row.due_date };
+        }
         summary = {
           activeCount: stats.activeCount,
           outstandingByCurrency: stats.outstandingByCurrency,
-          nearest: stats.nearestDue
-            ? {
-                title: stats.nearestDue.loan.payload.title,
-                due: stats.nearestDue.row.due_date,
-              }
-            : null,
+          nearest,
         };
         break;
       }
@@ -1137,9 +1138,23 @@ async function handleSummaryQuery(
         break;
       }
 
+      case "shopping_list": {
+        const open = docs.filter((d) => !d.payload.is_completed);
+        const remaining = open.reduce(
+          (n, d) =>
+            n +
+            (d.payload.items ?? []).filter(
+              (item: { purchased?: boolean }) => !item.purchased,
+            ).length,
+          0,
+        );
+        summary = { total: docs.length, openCount: open.length, remaining };
+        break;
+      }
       case "habit": {
         summary = computeMetrics(
           docs as unknown as Habit[],
+          localDay(),
         ) as unknown as Record<string, unknown>;
         break;
       }
@@ -1270,15 +1285,34 @@ async function handleSummaryQuery(
       }
 
       case "person": {
-        summary = getPeopleSummary(
-          docs.map((doc) =>
-            toPersonDocument(
-              doc as unknown as ContentDocument<PersonPayload> & {
-                _id: string;
-              },
-            ),
-          ),
-        ) as unknown as Record<string, unknown>;
+        const settings = await loadPeopleSettings(db);
+        const today = localDay();
+        const dueContacts: { id: string; name: string; daysSince: number }[] =
+          [];
+        const people = docs.map((doc) => {
+          const payload = doc.payload as PersonPayload;
+          const dates = contactDates(payload, today, settings);
+          if (dates.contact && dates.contact <= today && dates.last)
+            dueContacts.push({
+              id: String(doc._id),
+              name: payload.name,
+              daysSince: distance(dates.last, today),
+            });
+          return toPersonDocument({
+            ...doc,
+            _id: doc._id!,
+            payload: {
+              ...payload,
+              birthday: dates.birthday ? payload.birthday : undefined,
+            },
+          });
+        });
+        summary = {
+          ...getPeopleSummary(people, new Date(today + "T12:00:00")),
+          staleCount: dueContacts.length,
+          stalestPerson:
+            dueContacts.sort((a, b) => b.daysSince - a.daysSince)[0] ?? null,
+        };
         break;
       }
 

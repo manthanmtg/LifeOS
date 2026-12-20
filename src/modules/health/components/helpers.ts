@@ -1,5 +1,7 @@
 // Shared helper functions for health module components
 
+import { dueDay } from "@/lib/dashboard/reminders";
+import { distance } from "@/lib/dashboard/period";
 import type { Vaccination } from "./types";
 
 function daysInMonth(year: number, monthIndex: number) {
@@ -51,7 +53,10 @@ export function formatDateInput(d?: string): string {
 }
 
 export function getTodayDateInput(): string {
-  return new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
 }
 
 export function toISODate(d: string): string {
@@ -61,23 +66,19 @@ export function toISODate(d: string): string {
 }
 
 export function daysUntil(dateStr?: string): number | null {
-  if (!dateStr) return null;
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const target = new Date(dateStr);
-  if (Number.isNaN(target.getTime())) return null;
-  target.setHours(0, 0, 0, 0);
-  return Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  const day = dueDay(dateStr);
+  return day ? distance(getTodayDateInput(), day) : null;
 }
 
 export function getDueStatus(
   dateStr?: string,
+  windowDays = 30,
 ): "overdue" | "warning" | "ok" | "none" {
   if (!dateStr) return "none";
   const days = daysUntil(dateStr);
   if (days === null) return "none";
   if (days < 0) return "overdue";
-  if (days <= 30) return "warning";
+  if (days <= windowDays) return "warning";
   return "ok";
 }
 

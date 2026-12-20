@@ -104,7 +104,10 @@ export default function RecurringExpensesWidget() {
         ? {
             icon: Timer,
             text: summary.nextRenewal.name,
-            subtext: `${daysLabel || "upcoming"} · ${overdueCount} overdue · ${dueSoonCount} due soon`,
+            subtext:
+              dueSoonCount > 1
+                ? `${daysLabel} · ${dueSoonCount} due soon`
+                : daysLabel,
             variant:
               summary.daysUntilNext !== null && summary.daysUntilNext < 3
                 ? ("danger" as const)
@@ -112,7 +115,7 @@ export default function RecurringExpensesWidget() {
           }
         : {
             icon: Timer,
-            text: "No upcoming renewals",
+            text: "No upcoming renewal reminders",
             subtext: `${summary?.activeCount ?? 0} active subscriptions`,
             variant: "default" as const,
           };

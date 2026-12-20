@@ -38,7 +38,7 @@ import {
 import ActionMenu from "@/components/ui/ActionMenu";
 import { cn } from "@/lib/utils";
 import { formatCurrency, type NumberFormat } from "@/lib/formatters";
-import { monthlyEquivalent } from "../analytics";
+import { monthlyEquivalent, renewalRemindersEnabled } from "../analytics";
 import { getRecurringCurrencySymbol } from "../config";
 import type { RecurringExpense, RecurringSortMode } from "../types";
 
@@ -122,7 +122,7 @@ export function LedgerHead({
 interface Props {
   expense: RecurringExpense;
   numberFormat: NumberFormat;
-  days: number;
+  days: number | null;
   warningDays: number;
   grid: boolean;
   yearly: boolean;
@@ -175,16 +175,19 @@ export default memo(function ExpenseRow({
     dateStyle: "medium",
     timeZone: "UTC",
   });
-  const muted = !(p.notifications?.enabled ?? p.enable_reminders ?? true);
+  const muted = !renewalRemindersEnabled(p);
+  const highlight = days !== null && days <= warningDays;
   const due = !p.is_active
     ? "Inactive"
-    : days < 0
-      ? "Overdue"
-      : days === 0
-        ? "Today"
-        : days === 1
-          ? "Tomorrow"
-          : date;
+    : days === null
+      ? date
+      : days < 0
+        ? "Overdue"
+        : days === 0
+          ? "Today"
+          : days === 1
+            ? "Tomorrow"
+            : date;
   return (
     <article
       ref={setNodeRef}
@@ -283,12 +286,9 @@ export default memo(function ExpenseRow({
             title={date}
             dateTime={p.next_renewal_date}
             className={cn(
-              p.is_active &&
-                days <= warningDays &&
+              highlight &&
                 "rounded-md px-2 py-1 text-xs font-semibold text-zinc-100",
-              p.is_active && days < 0
-                ? "bg-danger/15"
-                : p.is_active && days <= warningDays && "bg-warning/15",
+              highlight && (days < 0 ? "bg-danger/15" : "bg-warning/15"),
             )}
           >
             {due}

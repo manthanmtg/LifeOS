@@ -31,6 +31,7 @@ export function formatDate(iso?: string): string {
 export function computeStatus(task: MaintenancePayload, now: Date): Status {
   if (task.status === "completed" || task.status === "skipped")
     return task.status;
+  if (task.reminder_enabled === false) return "upcoming";
   const dueTime = parsedTime(task.next_due);
   if (dueTime === null) return "upcoming";
   const today = new Date(now);

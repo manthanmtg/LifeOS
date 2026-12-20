@@ -1,4 +1,10 @@
-import { getDueStatus } from "./helpers";
+import {
+  refillDay,
+  vaccinationDay,
+  healthWindow,
+  dueDay,
+} from "@/lib/dashboard/reminders";
+import { getDueStatus, getTodayDateInput } from "./helpers";
 import type {
   HealthProfile,
   ProfileType,
@@ -75,10 +81,13 @@ export function getVaccinationGroups(
   };
 
   for (const vaccination of vaccinations) {
-    const status = getDueStatus(vaccination.next_due);
+    const status = getDueStatus(
+      vaccinationDay(vaccination),
+      healthWindow(vaccination.reminder_offsets_days),
+    );
     if (status === "overdue" || status === "warning") {
       groups.needsAttention.push(vaccination);
-    } else if (vaccination.next_due) {
+    } else if (vaccinationDay(vaccination)) {
       groups.upcoming.push(vaccination);
     } else {
       groups.history.push(vaccination);
@@ -160,7 +169,8 @@ export function getProfileAlerts(profile: HealthProfile): HealthAlert[] {
   const payload = profile.payload;
 
   for (const medication of payload.medications || []) {
-    if (medication.status !== "active" || !medication.refill_date) continue;
+    if (!medication.refill_date || !refillDay(medication, getTodayDateInput()))
+      continue;
     const status = getDueStatus(medication.refill_date);
     if (status === "overdue" || status === "warning") {
       alerts.push({
@@ -176,8 +186,11 @@ export function getProfileAlerts(profile: HealthProfile): HealthAlert[] {
   }
 
   for (const vaccination of payload.vaccinations || []) {
-    if (!vaccination.next_due) continue;
-    const status = getDueStatus(vaccination.next_due);
+    if (!vaccination.next_due || !vaccinationDay(vaccination)) continue;
+    const status = getDueStatus(
+      vaccinationDay(vaccination),
+      healthWindow(vaccination.reminder_offsets_days),
+    );
     if (status === "overdue" || status === "warning") {
       alerts.push({
         profileId: profile._id,
@@ -266,7 +279,8 @@ export function getNextTimelineItem(
   const upcoming: HealthTimelineItem[] = [];
 
   for (const medication of profile.payload.medications || []) {
-    if (medication.status !== "active" || !medication.refill_date) continue;
+    if (!medication.refill_date || !refillDay(medication, getTodayDateInput()))
+      continue;
     const status = getDueStatus(medication.refill_date);
     if (status === "none") continue;
     upcoming.push({
@@ -278,8 +292,11 @@ export function getNextTimelineItem(
   }
 
   for (const vaccination of profile.payload.vaccinations || []) {
-    if (!vaccination.next_due) continue;
-    const status = getDueStatus(vaccination.next_due);
+    if (!vaccination.next_due || !vaccinationDay(vaccination)) continue;
+    const status = getDueStatus(
+      vaccinationDay(vaccination),
+      healthWindow(vaccination.reminder_offsets_days),
+    );
     if (status === "none") continue;
     upcoming.push({
       kind: "vaccination",
@@ -317,7 +334,10 @@ export function getProfileOverviewSnapshot(
       }
       return sum;
     }, 0),
-    latestVisit: byNewestVisit(payload.visits)[0] ?? null,
+    latestVisit:
+      byNewestVisit(payload.visits).find(
+        (v) => dueDay(v.date) && v.date.slice(0, 10) <= getTodayDateInput(),
+      ) ?? null,
     latestMeasurement: byNewestMeasurement(payload.measurements)[0] ?? null,
     latestLabResult: byNewestDate(payload.lab_results)[0] ?? null,
     latestDocument: byNewestDocument(payload.documents)[0] ?? null,

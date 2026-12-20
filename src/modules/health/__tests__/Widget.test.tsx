@@ -51,7 +51,7 @@ describe("HealthWidget", () => {
 
     render(React.createElement(HealthWidget));
 
-    expect(await screen.findByText("all clear")).toBeInTheDocument();
+    expect(await screen.findByText("no profiles")).toBeInTheDocument();
     expect(screen.getByText("0 meds · 0 conditions")).toBeInTheDocument();
     expect(screen.getByText("0 profiles tracked")).toBeInTheDocument();
     expect(

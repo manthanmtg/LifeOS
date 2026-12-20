@@ -91,18 +91,10 @@ function Glyph({
     </span>
   );
 }
-export function Queue({
-  data,
-  upcoming,
-  complete,
-  busy,
-}: {
-  data: Briefing;
-  upcoming: boolean;
-  complete: (key: string) => void;
-  busy: boolean;
-}) {
-  const [expanded, expand] = useState(false);
+export function useQueueVisibility(
+  data: Briefing | undefined,
+  upcoming: boolean,
+) {
   const storageKey = upcoming
     ? "dashboard.snoozed.agenda"
     : "dashboard.snoozed.attention";
@@ -113,24 +105,78 @@ export function Queue({
       return {};
     }
   });
-  const all = upcoming ? data.agenda : data.queue;
-  const visible = all.filter((i) => !hidden[i.id] || hidden[i.id] < data.today);
+  const today = data?.today ?? "";
+  const all = (upcoming ? data?.agenda : data?.queue) ?? [];
+  const visible = all.filter((i) => !hidden[i.id] || hidden[i.id] < today);
   function change(value: Record<string, string>) {
-    hide(value);
+    const current = Object.fromEntries(
+      Object.entries(value).filter(([, until]) => until >= today),
+    );
+    hide(current);
     try {
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify(
-          Object.fromEntries(
-            Object.entries(value).filter(([, v]) => v >= data.today),
-          ),
-        ),
-      );
+      localStorage.setItem(storageKey, JSON.stringify(current));
     } catch {
       /* Session only */
     }
   }
+  return {
+    visible,
+    hiddenCount: all.length - visible.length,
+    snooze: (id: string, until: string) => change({ ...hidden, [id]: until }),
+    restore: () => {
+      const restored = { ...hidden };
+      for (const item of all) delete restored[item.id];
+      change(restored);
+    },
+  };
+}
+
+export function Queue({
+  data,
+  upcoming,
+  visibility,
+  complete,
+  busy,
+}: {
+  data: Briefing;
+  upcoming: boolean;
+  visibility: ReturnType<typeof useQueueVisibility>;
+  complete: (key: string) => void;
+  busy: boolean;
+}) {
+  const { visible, hiddenCount, snooze, restore } = visibility;
+  const [expanded, expand] = useState(false);
   const [options, pick] = useState<Signal | null>(null);
+  const [filter, setFilter] = useState("all");
+  const choices = new Map<string, number>();
+  for (const item of visible) {
+    const key =
+      item.date && item.date < data.today
+        ? "overdue"
+        : item.date === data.today
+          ? "today"
+          : null;
+    if (key) choices.set(key, (choices.get(key) ?? 0) + item.count);
+    choices.set(item.module, (choices.get(item.module) ?? 0) + item.count);
+  }
+  const selected = choices.has(filter) && visible.length > 3 ? filter : "all";
+  const matching =
+    selected === "all"
+      ? visible
+      : visible.filter((item) =>
+          selected === "overdue"
+            ? item.date && item.date < data.today
+            : selected === "today"
+              ? item.date === data.today
+              : item.module === selected,
+        );
+  const count = matching.reduce((n, s) => n + s.count, 0);
+  const showingAll = expanded || selected !== "all";
+  function reset() {
+    expand(false);
+    setFilter("all");
+    pick(null);
+  }
   return (
     <Panel
       title={upcoming ? "Coming up" : "Needs attention"}
@@ -138,35 +184,100 @@ export function Queue({
         visible.length > 3 ? (
           <button
             className="text-sm font-medium text-accent min-h-10"
-            onClick={() => expand(!expanded)}
+            aria-expanded={showingAll}
+            onClick={() => (showingAll ? reset() : expand(true))}
           >
-            {expanded ? "Show less" : "Show all (" + visible.length + ")"}
+            {showingAll ? "Show less" : "Show all (" + count + ")"}
           </button>
         ) : null
       }
     >
+      {visible.length > 3 && choices.size > 1 && (
+        <div className="mt-1 flex flex-wrap gap-2 items-center text-xs">
+          {!upcoming &&
+            ["overdue", "today"].map((key) =>
+              choices.has(key) ? (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={selected === key}
+                  className={cn(
+                    "rounded-lg border min-h-9 px-2 font-medium",
+                    selected === key
+                      ? "border-accent bg-accent/10 text-zinc-100"
+                      : "border-zinc-800 text-zinc-300 hover:bg-zinc-800",
+                  )}
+                  onClick={() => {
+                    if (selected === key) reset();
+                    else {
+                      pick(null);
+                      setFilter(key);
+                    }
+                  }}
+                >
+                  {key === "today" ? "Today" : "Overdue"} · {choices.get(key)}
+                </button>
+              ) : null,
+            )}
+          <select
+            className="min-h-9 px-2 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 min-w-0 max-w-full"
+            aria-label={
+              upcoming
+                ? "Filter upcoming by module"
+                : "Filter attention by module"
+            }
+            value={
+              selected === "overdue" || selected === "today" ? "all" : selected
+            }
+            onChange={(e) => {
+              pick(null);
+              setFilter(e.target.value);
+              expand(true);
+            }}
+          >
+            <option value="all">All modules</option>
+            {Array.from(choices)
+              .filter(([key]) => key !== "today" && key !== "overdue")
+              .sort(([a], [b]) => label(a).localeCompare(label(b)))
+              .map(([key, n]) => (
+                <option key={key} value={key}>
+                  {label(key)} ({n})
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
       {!visible.length && (
         <Empty>
-          {upcoming
-            ? "No scheduled items ahead."
-            : "Nothing waiting for review."}
+          {hiddenCount
+            ? "All items are hidden."
+            : upcoming
+              ? "No scheduled items ahead."
+              : "Nothing waiting for review."}
         </Empty>
       )}
-      <div className="divide-y divide-zinc-800 [&>div>div:first-child]:min-h-20">
-        {visible.slice(0, expanded ? visible.length : 3).map((item, i) => {
+      <div
+        key={selected}
+        className={cn(
+          "divide-y divide-zinc-800 [&>div>div:first-child]:min-h-20",
+          showingAll && "max-h-[32rem] overflow-y-auto pr-1",
+        )}
+      >
+        {matching.slice(0, showingAll ? matching.length : 3).map((item) => {
           const delta = item.date ? distance(data.today, item.date) : null;
           const urgent = delta !== null && delta < 0;
           return (
-            <div key={item.id + i}>
+            <div key={item.id}>
               <div className="flex items-center">
                 <Link
                   prefetch={false}
                   href={
+                    item.href ??
                     "/admin/" +
-                    item.module +
-                    (urgent && item.module === "recurring-expenses"
-                      ? "?status=overdue"
-                      : "")
+                      item.module +
+                      (urgent && item.module === "recurring-expenses"
+                        ? "?status=overdue"
+                        : "")
                   }
                   className={link}
                 >
@@ -193,7 +304,11 @@ export function Queue({
                     <span
                       className={cn(
                         "text-xs font-medium shrink-0",
-                        urgent ? "text-danger" : "text-zinc-400",
+                        urgent
+                          ? "text-danger"
+                          : delta === 0
+                            ? "bg-warning/15 rounded-md px-2 py-1 text-zinc-100 font-semibold"
+                            : "text-zinc-400",
                       )}
                     >
                       {urgent
@@ -234,14 +349,10 @@ export function Queue({
                         className={action}
                         key={text}
                         onClick={() => {
-                          change({
-                            ...hidden,
-                            [item.id]: [
-                              data.today,
-                              shift(data.today, 6),
-                              "9999-12-31",
-                            ][n],
-                          });
+                          snooze(
+                            item.id,
+                            [data.today, shift(data.today, 6), "9999-12-31"][n],
+                          );
                           pick(null);
                         }}
                       >
@@ -255,20 +366,9 @@ export function Queue({
           );
         })}
       </div>
-      {all.length > visible.length && (
-        <button
-          className="text-xs text-accent min-h-10"
-          onClick={() =>
-            change(
-              Object.fromEntries(
-                Object.entries(hidden).filter(
-                  ([k]) => !all.some((i) => i.id === k),
-                ),
-              ),
-            )
-          }
-        >
-          Restore {all.length - visible.length} hidden
+      {hiddenCount > 0 && (
+        <button className="text-xs text-accent min-h-10" onClick={restore}>
+          Restore {hiddenCount} hidden
         </button>
       )}
     </Panel>

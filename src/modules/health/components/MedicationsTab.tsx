@@ -4,6 +4,8 @@ import { Plus, Pill, Edit3, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { MEDICATION_STATUS_CONFIG } from "./constants";
+import { refillDay } from "@/lib/dashboard/reminders";
+import { getTodayDateInput } from "./helpers";
 import { dueBadge } from "./DueBadge";
 import type { HealthPayload, Medication, MedicationStatus } from "./types";
 
@@ -108,7 +110,7 @@ export default function MedicationsTab({
                             </span>
                           )}
                         </div>
-                        {med.refill_date && med.status === "active" && (
+                        {refillDay(med, getTodayDateInput()) && (
                           <div className="mt-1.5">
                             {dueBadge(med.refill_date, "Refill")}
                           </div>

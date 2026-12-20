@@ -63,6 +63,7 @@ describe("RecurringExpensesWidget", () => {
 
     expect(await screen.findByText("₹500")).toBeInTheDocument();
     expect(screen.queryByText("$500")).toBeNull();
+    expect(screen.queryByText(/overdue/i)).toBeNull();
 
     resolveSystem(
       new Response(
