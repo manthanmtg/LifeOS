@@ -81,10 +81,6 @@ export default function BingeAdminView() {
   const detailId = params.get("id");
   const detailItem = items.find((item) => item._id === detailId);
   const [showInsights, setShowInsights] = useState(false);
-  function openDetail(item: BingeItem) {
-    setActionError(null);
-    navigate("id", item._id);
-  }
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -162,6 +158,11 @@ export default function BingeAdminView() {
     const intervalId = window.setInterval(updateCurrentTime, 60 * 60 * 1000);
 
     return () => window.clearInterval(intervalId);
+  }, []);
+
+  const openDetail = useCallback((item: BingeItem) => {
+    setActionError(null);
+    navigate("id", item._id);
   }, []);
 
   const handleEdit = useCallback((item: BingeItem) => {
