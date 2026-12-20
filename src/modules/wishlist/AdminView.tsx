@@ -423,7 +423,12 @@ export default function WishlistAdminView() {
             type="button"
             onClick={() => setShowSettings((prev) => !prev)}
             aria-expanded={showSettings}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 transition-colors"
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
+              showSettings
+                ? "border-accent/30 bg-accent/15 text-accent"
+                : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800",
+            )}
           >
             <Settings className="w-3.5 h-3.5" aria-hidden="true" />
             Settings
