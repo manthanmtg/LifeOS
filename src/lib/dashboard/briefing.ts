@@ -214,6 +214,7 @@ export function summarize(
       }
       case "compass_task": {
         if (p.status === "done") break;
+        const href = "/admin/compass?id=" + encodeURIComponent(id);
         const review = p.status === "review",
           critical = p.priority === "p1";
         const detail = review
@@ -224,12 +225,14 @@ export function summarize(
         const date = dueDay(p.target_date);
         if (date)
           schedule(date, name || "Compass task", detail, "target", {
+            href,
             attention: review || critical,
             priority: critical,
           });
         else if (review || critical)
           queue.push({
             id: slug + ":" + id + ":" + p.status,
+            href,
             module: slug,
             title: name || "Compass task",
             detail,
@@ -387,6 +390,7 @@ export function summarize(
     queue.push({
       id: "ideas:" + reviewIds.sort().join("|"),
       module: "ideas",
+      href: "/admin/ideas?view=review",
       title: "Review " + reviews + (reviews === 1 ? " idea" : " ideas"),
       detail: "Raw and exploring",
       count: reviews,

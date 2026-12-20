@@ -1,441 +1,460 @@
 "use client";
-
-import { useState } from "react";
-import { X, RefreshCw, Check, Upload, Link as LinkIcon } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { FileText, Link2, Presentation, Upload, X } from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
+import { cn } from "@/lib/utils";
 import {
-  DeckItem,
   FORMATS,
-  VISIBILITIES,
   FORMAT_LABELS,
+  VISIBILITIES,
   VISIBILITY_LABELS,
+  type DeckItem,
 } from "./types";
+import {
+  button,
+  field,
+  label,
+  pair,
+  primary,
+  size,
+  visibility,
+} from "./library";
 
-interface DeckFormProps {
+interface Props {
   editingDeck: DeckItem | null;
+  folders: string[];
   onCancel: () => void;
-  onSaved: () => void;
+  onSaved: (item: DeckItem) => void;
 }
-
-const ALLOWED_UPLOAD_EXTENSIONS = ["pdf", "ppt", "pptx", "html", "htm"];
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-
-export function DeckForm({ editingDeck, onCancel, onSaved }: DeckFormProps) {
-  const [title, setTitle] = useState(editingDeck?.payload.title ?? "");
-  const [description, setDescription] = useState(
-    editingDeck?.payload.description ?? "",
-  );
-  const [format, setFormat] = useState<string>(
-    editingDeck?.payload.format ?? "url",
-  );
-  const [visibility, setVisibility] = useState<string>(
-    editingDeck?.payload.visibility ?? "private",
-  );
-  const [tagsInput, setTagsInput] = useState(
-    (editingDeck?.payload.tags ?? []).join(", "),
-  );
-  const [author, setAuthor] = useState(editingDeck?.payload.author ?? "");
-  const [topic, setTopic] = useState(editingDeck?.payload.topic ?? "");
-  const [folder, setFolder] = useState(editingDeck?.payload.folder ?? "");
-  const [embedEnabled, setEmbedEnabled] = useState(
-    editingDeck?.payload.embed_enabled ?? false,
-  );
-  const [deckUrl, setDeckUrl] = useState(editingDeck?.payload.deck_url ?? "");
-  const [thumbnailUrl, setThumbnailUrl] = useState(
-    editingDeck?.payload.thumbnail_url ?? "",
-  );
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState("");
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const ext = file.name.split(".").pop()?.toLowerCase();
-
-    if (!ext || !ALLOWED_UPLOAD_EXTENSIONS.includes(ext)) {
-      setFormError("Please upload a PDF, PowerPoint, or HTML file");
-      e.target.value = "";
-      return;
-    }
-
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setFormError("File too large (max 10MB)");
-      e.target.value = "";
-      return;
-    }
-
-    setUploadedFile(file);
-
-    if (ext === "pdf") setFormat("pdf");
-    else if (ext === "pptx" || ext === "ppt") setFormat("pptx");
-    else if (ext === "html" || ext === "htm") setFormat("html");
-
+type Format = DeckItem["payload"]["format"];
+const uploads: Record<string, Format> = {
+  pdf: "pdf",
+  html: "html",
+  htm: "html",
+  ppt: "pptx",
+  pptx: "pptx",
+};
+function readFile(file: File) {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      const base64 = reader.result as string;
-      setDeckUrl(base64);
-    };
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () =>
+      reject(new Error("Unable to read this file. Choose it again."));
     reader.readAsDataURL(file);
-  };
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setFormError("");
-
-    if (!title.trim()) {
-      setFormError("Title is required");
-      return;
-    }
-
-    if (!deckUrl.trim()) {
-      setFormError("Please provide a URL or upload a file");
-      return;
-    }
-
-    const tags = tagsInput
+  });
+}
+export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
+  const p = editingDeck?.payload;
+  const original = p?.deck_url?.startsWith("data:") ? p.deck_url : "";
+  const [source, choose] = useState<"link" | "file">(
+    original ? "file" : "link",
+  );
+  const uploading = source === "file";
+  const [title, setTitle] = useState(p?.title ?? "");
+  const [link, setLink] = useState(original ? "" : (p?.deck_url ?? ""));
+  const [format, setFormat] = useState<Format>(
+    original ? "url" : (p?.format ?? "url"),
+  );
+  const [access, setAccess] = useState<DeckItem["payload"]["visibility"]>(
+    editingDeck ? visibility(editingDeck) : "private",
+  );
+  const [file, setFile] = useState<File>();
+  const [dragging, drag] = useState(false);
+  const [saving, save] = useState(false);
+  const [error, fail] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const uploadFormat = file
+    ? uploads[file.name.split(".").pop()!.toLowerCase()]
+    : p?.format;
+  function selectFile(f?: File) {
+    if (!f) return;
+    const extension = f.name.split(".").pop()!.toLowerCase();
+    if (!f.name.includes(".") || !Object.hasOwn(uploads, extension))
+      return fail("Choose a PDF, PowerPoint or HTML file.");
+    if (!f.size || f.size > 10 * 1024 * 1024)
+      return fail("Choose a non-empty file up to 10 MB.");
+    if (f.name.length > 255)
+      return fail("Keep the filename under 256 characters.");
+    setFile(f);
+    fail("");
+    if (!title.trim())
+      setTitle(
+        f.name
+          .slice(0, f.name.lastIndexOf("."))
+          .replaceAll("_", " ")
+          .slice(0, 200),
+      );
+  }
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (saving) return;
+    const form = new FormData(e.currentTarget);
+    const text = (key: string) =>
+      String(form.get(key) ?? "").trim() || undefined;
+    const tags = (text("tags") ?? "")
       .split(",")
-      .map((t) => t.trim())
+      .map((tag) => tag.trim())
       .filter(Boolean);
-
-    if (tags.length > 20) {
-      setFormError("Use 20 tags or fewer.");
-      return;
-    }
-
-    if (tags.some((tag) => tag.length > 50)) {
-      setFormError("Keep each tag to 50 characters or fewer.");
-      return;
-    }
-
-    const finalDeckUrl = deckUrl.trim();
-    const fileName = uploadedFile?.name;
-    const fileSize = uploadedFile?.size;
-
-    const payload: Record<string, unknown> = {
-      title: title.trim(),
-      description: description.trim() || undefined,
-      format,
-      visibility,
-      tags,
-      author: author.trim() || undefined,
-      topic: topic.trim() || undefined,
-      folder: folder.trim() || undefined,
-      deck_url: finalDeckUrl || undefined,
-      file_name: fileName || undefined,
-      file_size: fileSize || undefined,
-      thumbnail_url: thumbnailUrl.trim() || undefined,
-      embed_enabled: embedEnabled,
-    };
-
-    setIsSubmitting(true);
+    if (!title.trim()) return fail("Title is required.");
+    if (tags.length > 20) return fail("Use 20 tags or fewer.");
+    if (tags.some((tag) => tag.length > 50))
+      return fail("Keep each tag to 50 characters or fewer.");
+    if (uploading && !file && !original)
+      return fail("Select a file to upload.");
+    if (!uploading && !/^https?:\/\//i.test(link.trim()))
+      return fail("Use an http or https deck URL.");
+    const thumbnail = text("thumbnail");
+    if (thumbnail && !/^https?:\/\//i.test(thumbnail))
+      return fail("Use an http or https thumbnail URL.");
+    save(true);
+    fail("");
     try {
-      const res = editingDeck
-        ? await fetch(`/api/content/${editingDeck._id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              is_public: visibility === "public",
-              payload,
-            }),
-          })
-        : await fetch("/api/content", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              module_type: "deck",
-              is_public: visibility === "public",
-              payload,
-            }),
-          });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to save");
-
-      onSaved();
-    } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : "Failed to save");
-    } finally {
-      setIsSubmitting(false);
+      const payload: DeckItem["payload"] = {
+        title: title.trim(),
+        description: text("description"),
+        tags,
+        folder: text("folder"),
+        author: text("author"),
+        topic: text("topic"),
+        thumbnail_url: thumbnail,
+        format: uploading ? (uploadFormat ?? "html") : format,
+        visibility: access,
+        embed_enabled: form.has("embed"),
+        deck_url: uploading
+          ? file
+            ? await readFile(file)
+            : original
+          : link.trim(),
+        file_name: uploading ? (file?.name ?? p?.file_name) : undefined,
+        file_size: uploading ? (file?.size ?? p?.file_size) : undefined,
+      };
+      const body = { payload, is_public: access === "public" };
+      const response = await fetch(
+        editingDeck ? "/api/content/" + editingDeck._id : "/api/content",
+        {
+          method: editingDeck ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            editingDeck ? body : { module_type: "deck", ...body },
+          ),
+        },
+      );
+      const result = await response.json();
+      if (
+        !response.ok ||
+        !(editingDeck ? result.data?.success : result.data?._id)
+      )
+        throw new Error(result.error || "Unable to save this deck.");
+      onSaved(
+        editingDeck
+          ? { ...editingDeck, ...body, updated_at: new Date().toISOString() }
+          : result.data,
+      );
+    } catch (cause) {
+      fail(
+        cause instanceof Error
+          ? cause.message
+          : "Couldn’t save this deck. Please retry.",
+      );
+      save(false);
     }
-  };
-
+  }
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 animate-fade-in-up space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-zinc-50">
-          {editingDeck ? "Edit" : "Create"} Deck
-        </h2>
-        <button
-          onClick={onCancel}
-          className="text-zinc-500 hover:text-zinc-300"
-          aria-label="Close form"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
+    <Dialog
+      isOpen
+      initialFocusRef={input}
+      aria-labelledby="deck-form-title"
+      closeOnBackdrop={false}
+      onClose={() => {
+        if (!saving) onCancel();
+      }}
+      className="max-w-xl rounded-2xl bg-(--surface) text-zinc-50"
+    >
       <form
-        onSubmit={handleSubmit}
-        className="grid grid-cols-1 md:grid-cols-2 gap-4"
+        onSubmit={submit}
+        className="flex max-h-[calc(100dvh-3rem)] flex-col"
       >
-        <div className="md:col-span-2">
-          <label
-            htmlFor="deck-title"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Title <span className="text-danger">*</span>
-          </label>
-          <input
-            id="deck-title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="My Presentation"
-            maxLength={200}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            autoFocus
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div className="md:col-span-2">
-          <label
-            htmlFor="deck-desc"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Description
-          </label>
-          <textarea
-            id="deck-desc"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={2}
-            placeholder="Brief description..."
-            maxLength={1000}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="deck-format"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Format
-          </label>
-          <select
-            id="deck-format"
-            value={format}
-            onChange={(e) => setFormat(e.target.value)}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            disabled={isSubmitting}
-          >
-            {FORMATS.map((f) => (
-              <option key={f} value={f}>
-                {FORMAT_LABELS[f]}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label
-            htmlFor="deck-visibility"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Visibility
-          </label>
-          <select
-            id="deck-visibility"
-            value={visibility}
-            onChange={(e) => setVisibility(e.target.value)}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            disabled={isSubmitting}
-          >
-            {VISIBILITIES.map((v) => (
-              <option key={v} value={v}>
-                {VISIBILITY_LABELS[v]}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="md:col-span-2">
-          <label
-            htmlFor="deck-url"
-            className="block text-xs text-zinc-500 mb-1.5 flex items-center gap-1.5"
-          >
-            <LinkIcon className="w-3 h-3" /> Deck URL
-          </label>
-          <input
-            id="deck-url"
-            type="url"
-            value={deckUrl}
-            onChange={(e) => setDeckUrl(e.target.value)}
-            placeholder="https://docs.google.com/presentation/..."
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div className="md:col-span-2">
-          <label
-            htmlFor="deck-file"
-            className="block text-xs text-zinc-500 mb-1.5 flex items-center gap-1.5"
-          >
-            <Upload className="w-3 h-3" /> Or Upload File
-          </label>
-          <input
-            id="deck-file"
-            type="file"
-            accept=".pdf,.ppt,.pptx,.html,.htm"
-            onChange={handleFileChange}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 file:mr-4 file:py-1 file:px-3 file:rounded file:border-0 file:text-xs file:bg-accent file:text-zinc-50 hover:file:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-accent/40"
-            disabled={isSubmitting}
-          />
-          {uploadedFile && (
-            <p className="text-xs text-zinc-400 mt-1.5">
-              Selected: {uploadedFile.name} (
-              {(uploadedFile.size / 1024).toFixed(2)} KB)
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor="deck-author"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Author
-          </label>
-          <input
-            id="deck-author"
-            type="text"
-            value={author}
-            onChange={(e) => setAuthor(e.target.value)}
-            placeholder="Author name"
-            maxLength={100}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="deck-topic"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Topic
-          </label>
-          <input
-            id="deck-topic"
-            type="text"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="e.g. JavaScript, Design"
-            maxLength={100}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="deck-folder"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Folder
-          </label>
-          <input
-            id="deck-folder"
-            type="text"
-            value={folder}
-            onChange={(e) => setFolder(e.target.value)}
-            placeholder="e.g. Work, Courses"
-            maxLength={100}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="deck-tags"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Tags (comma-separated)
-          </label>
-          <input
-            id="deck-tags"
-            type="text"
-            value={tagsInput}
-            onChange={(e) => setTagsInput(e.target.value)}
-            placeholder="react, design, tutorial"
-            maxLength={1038}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="deck-thumb-url"
-            className="block text-xs text-zinc-500 mb-1.5"
-          >
-            Thumbnail URL
-          </label>
-          <input
-            id="deck-thumb-url"
-            type="url"
-            value={thumbnailUrl}
-            onChange={(e) => setThumbnailUrl(e.target.value)}
-            placeholder="https://..."
-            maxLength={500}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={embedEnabled}
-              onChange={(e) => setEmbedEnabled(e.target.checked)}
-              disabled={isSubmitting}
-              className="w-4 h-4 rounded accent-accent"
-            />
-            <span className="text-sm text-zinc-300">Enable embedding</span>
-          </label>
-        </div>
-
-        <div className="md:col-span-2 flex justify-end gap-3">
-          {formError && (
-            <span className="text-danger text-xs self-center">{formError}</span>
-          )}
+        <header className="flex shrink-0 items-center gap-3 bg-(--ink-panel) px-4 py-3 text-(--ink-text) sm:px-6">
+          <Presentation className="size-5 text-(--ink-chart)" />
+          <h2 id="deck-form-title" className="flex-1 text-lg font-semibold">
+            {editingDeck ? "Edit deck" : "New deck"}
+          </h2>
           <button
             type="button"
+            aria-label="Close form"
+            disabled={saving}
             onClick={onCancel}
-            className="px-4 py-2.5 rounded-lg text-sm text-zinc-400 hover:text-zinc-200 transition-colors"
-            disabled={isSubmitting}
+            className="grid size-11 place-items-center rounded-xl hover:bg-(--ink-text)/10"
           >
-            Cancel
+            <X className="size-5" />
           </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-5 py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 flex items-center gap-2"
-          >
-            {isSubmitting ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
+        </header>
+        <div className="space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
+          <label className={label}>
+            Title
+            <input
+              className={field}
+              ref={input}
+              required
+              maxLength={200}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Presentation title"
+            />
+          </label>
+          <div className="space-y-3">
+            <div
+              role="group"
+              aria-label="Deck source"
+              className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-800/60 p-1"
+            >
+              {(["link", "file"] as const).map((v) => (
+                <button
+                  type="button"
+                  key={v}
+                  aria-pressed={source === v}
+                  onClick={() => {
+                    choose(v);
+                    fail("");
+                  }}
+                  className={cn(
+                    button,
+                    source === v &&
+                      "bg-(--surface) shadow-sm hover:bg-(--surface)",
+                  )}
+                >
+                  {v === "file" ? (
+                    <>
+                      <Upload className="size-4" />
+                      Upload file
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="size-4" />
+                      Link
+                    </>
+                  )}
+                </button>
+              ))}
+            </div>
+            {uploading ? (
+              <label
+                className={cn(
+                  "relative flex min-h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-3 py-4 text-center text-sm focus-within:ring-2 focus-within:ring-accent",
+                  dragging
+                    ? "border-accent bg-accent/10"
+                    : "border-zinc-600 bg-accent/5",
+                )}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  drag(true);
+                }}
+                onDragLeave={() => drag(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  drag(false);
+                  selectFile(e.dataTransfer.files[0]);
+                }}
+              >
+                <input
+                  className="absolute inset-0 size-full cursor-pointer opacity-0"
+                  aria-label="Choose deck file"
+                  type="file"
+                  accept=".pdf,.pptx,.ppt,.html,.htm"
+                  onChange={(e) => {
+                    selectFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                {file || original ? (
+                  <>
+                    <FileText className="size-6 text-accent" />
+                    <strong className="max-w-full truncate">
+                      {file?.name || p?.file_name || "Uploaded deck"}
+                    </strong>
+                    <span className="text-xs text-zinc-400">
+                      {file
+                        ? size(file.size)
+                        : p?.file_size
+                          ? size(p.file_size)
+                          : FORMAT_LABELS[p!.format]}{" "}
+                      · Choose a replacement
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="size-6 text-accent" />
+                    <strong>Drop a deck here or browse</strong>
+                    <span className="text-xs text-zinc-400">
+                      PDF, PowerPoint or HTML · Up to 10 MB
+                    </span>
+                  </>
+                )}
+              </label>
             ) : (
-              <Check className="w-4 h-4" />
+              <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+                <label className={label}>
+                  Deck URL
+                  <input
+                    className={field}
+                    type="url"
+                    required
+                    value={link}
+                    onChange={(e) => setLink(e.target.value)}
+                    placeholder="https://…"
+                  />
+                </label>
+                <label className={label}>
+                  Format
+                  <select
+                    className={field}
+                    value={format}
+                    onChange={(e) => setFormat(e.target.value as Format)}
+                  >
+                    {FORMATS.map((f) => (
+                      <option key={f} value={f}>
+                        {FORMAT_LABELS[f]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             )}
-            {isSubmitting ? "Saving..." : editingDeck ? "Update" : "Create"}
-          </button>
+          </div>
+          <div className={pair}>
+            <label className={label}>
+              Folder
+              <input
+                name="folder"
+                list="deck-folders"
+                defaultValue={p?.folder}
+                maxLength={100}
+                placeholder="Choose or create"
+                className={field}
+              />
+            </label>
+            <datalist id="deck-folders">
+              {folders.map((f) => (
+                <option value={f} key={f} />
+              ))}
+            </datalist>
+            <label className={label}>
+              Visibility
+              <select
+                value={access}
+                className={field}
+                onChange={(e) => setAccess(e.target.value as typeof access)}
+              >
+                {VISIBILITIES.map((v) => (
+                  <option key={v} value={v}>
+                    {VISIBILITY_LABELS[v]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {access !== "private" && (
+            <p className="text-xs text-zinc-300">
+              {access === "public"
+                ? "Anyone can access this deck once saved."
+                : "Unlisted. LifeOS still requires admin access to open this deck."}
+            </p>
+          )}
+          <label className={label}>
+            Tags
+            <input
+              name="tags"
+              className={field}
+              defaultValue={p?.tags.join(", ")}
+              placeholder="Separate tags with commas"
+            />
+          </label>
+          <details className="border-t border-zinc-800">
+            <summary className="cursor-pointer py-3 text-sm font-semibold">
+              Description, author, cover & embedding
+            </summary>
+            <div className="space-y-3">
+              <label className={label}>
+                Description
+                <textarea
+                  name="description"
+                  rows={3}
+                  className={cn(field, "py-2")}
+                  maxLength={1000}
+                  defaultValue={p?.description}
+                />
+              </label>
+              <div className={pair}>
+                <label className={label}>
+                  Author
+                  <input
+                    name="author"
+                    className={field}
+                    maxLength={100}
+                    defaultValue={p?.author}
+                  />
+                </label>
+                <label className={label}>
+                  Topic
+                  <input
+                    name="topic"
+                    className={field}
+                    maxLength={100}
+                    defaultValue={p?.topic}
+                  />
+                </label>
+              </div>
+              <label className={label}>
+                Thumbnail URL
+                <input
+                  type="url"
+                  name="thumbnail"
+                  className={field}
+                  maxLength={500}
+                  defaultValue={p?.thumbnail_url}
+                  placeholder="https://…"
+                />
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-accent"
+                  name="embed"
+                  defaultChecked={p?.embed_enabled}
+                />
+                Enable embed code when public
+              </label>
+            </div>
+          </details>
         </div>
+        <footer className="shrink-0 border-t border-zinc-800 px-4 py-3 sm:px-6">
+          {error && (
+            <p
+              role="alert"
+              className="mb-2 rounded-xl bg-danger/10 p-2 text-sm"
+            >
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              className={button}
+              disabled={saving}
+              onClick={onCancel}
+            >
+              Cancel
+            </button>
+            <button type="submit" className={primary} disabled={saving}>
+              {saving
+                ? "Saving…"
+                : editingDeck
+                  ? "Save changes"
+                  : "Create deck"}
+            </button>
+          </div>
+        </footer>
       </form>
-    </div>
+    </Dialog>
   );
 }

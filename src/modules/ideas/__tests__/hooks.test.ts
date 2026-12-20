@@ -56,6 +56,66 @@ describe("useIdeaBoard", () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 
+  it("only writes changed positions in affected columns", async () => {
+    const a = makeIdea("a"),
+      b = makeIdea("b", { order: 1 }),
+      c = makeIdea("c", { status: "archived", order: 9 });
+    const api = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [a, b, c] }),
+      })
+      .mockResolvedValue({ ok: true });
+    global.fetch = api;
+    const { result } = renderHook(() => useIdeaBoard({ showToast: vi.fn() }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const before = result.current.ideas;
+    await act(async () => {
+      await result.current.handleReorder(
+        [makeIdea("b"), makeIdea("a", { order: 1 }), before[2]],
+        before,
+      );
+    });
+    expect(
+      api.mock.calls.slice(1).map(([url, options]) => [url, options.method]),
+    ).toEqual([
+      ["/api/content/b", "PATCH"],
+      ["/api/content/a", "PATCH"],
+    ]);
+    expect(result.current.getIdea("c")?.payload.order).toBe(9);
+  });
+
+  it("persists consecutive deletions independently and restores only failed deletes", async () => {
+    const api = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: [makeIdea("a"), makeIdea("b", { order: 1 })],
+        }),
+      })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: false });
+    global.fetch = api;
+    const { result } = renderHook(() => useIdeaBoard({ showToast: vi.fn() }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    vi.useFakeTimers();
+    act(() => result.current.handleDelete("a"));
+    act(() => result.current.handleDelete("b"));
+    expect(result.current.ideas).toHaveLength(0);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5100);
+    });
+    expect(
+      api.mock.calls.slice(1).map(([url, options]) => [url, options.method]),
+    ).toEqual([
+      ["/api/content/a", "DELETE"],
+      ["/api/content/b", "DELETE"],
+    ]);
+    expect(result.current.ideas.map((i) => i._id)).toEqual(["b"]);
+  });
+
   it("supports soft delete with undo before the timer fires", async () => {
     const showToast = vi.fn();
     const ideaA = makeIdea("a", { order: 0 });
@@ -98,7 +158,7 @@ describe("useIdeaBoard", () => {
     );
   });
 
-  it("promotes an idea to archived and refreshes board", async () => {
+  it("promotes an idea to archived without refetching the board", async () => {
     const showToast = vi.fn();
     const ideaA = makeIdea("a", { status: "exploring" });
 
@@ -116,10 +176,10 @@ describe("useIdeaBoard", () => {
 
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/content/a",
-      expect.objectContaining({ method: "PUT" }),
+      expect.objectContaining({ method: "PATCH" }),
     );
     expect(showToast).toHaveBeenCalledWith(
-      "Idea promoted to portfolio",
+      "Marked for portfolio and archived",
       "success",
     );
   });
@@ -131,20 +191,21 @@ describe("useIdeaForm", () => {
   });
 
   it("validates required title and creates a new idea", async () => {
-    const fetchIdeas = vi.fn().mockResolvedValue(undefined);
+    const onSaved = vi.fn();
     const showToast = vi.fn();
 
     global.fetch = vi.fn().mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ data: {} }),
+      json: async () => ({ data: { _id: "new", success: true } }),
     } as Response);
 
     const { result } = renderHook(() =>
       useIdeaForm({
-        ideas: [],
+        getIdea: () => undefined,
         defaultStatus: "raw",
         defaultPriority: "medium",
-        fetchIdeas,
+        onSaved,
+        nextOrder: () => 0,
         showToast,
       }),
     );
@@ -170,7 +231,9 @@ describe("useIdeaForm", () => {
       "/api/content",
       expect.objectContaining({ method: "POST" }),
     );
-    expect(fetchIdeas).toHaveBeenCalledTimes(1);
+    expect(onSaved).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: "new" }),
+    );
     expect(showToast).toHaveBeenCalledWith("Idea added", "success");
     expect(result.current.showForm).toBe(false);
   });
@@ -178,23 +241,25 @@ describe("useIdeaForm", () => {
   it("populates form fields on edit and submits PUT", async () => {
     const existing = makeIdea("idea-1", {
       title: "Original",
+      promoted_at: "2026-01-01T00:00:00.000Z",
       promoted_to_portfolio: true,
       tags: ["one", "two"],
     });
-    const fetchIdeas = vi.fn().mockResolvedValue(undefined);
+    const onSaved = vi.fn();
     const showToast = vi.fn();
 
     global.fetch = vi.fn().mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ data: {} }),
+      json: async () => ({ data: { _id: "new", success: true } }),
     } as Response);
 
     const { result } = renderHook(() =>
       useIdeaForm({
-        ideas: [existing],
+        getIdea: () => existing,
         defaultStatus: "raw",
         defaultPriority: "medium",
-        fetchIdeas,
+        onSaved,
+        nextOrder: () => 0,
         showToast,
       }),
     );
@@ -221,6 +286,13 @@ describe("useIdeaForm", () => {
       expect.objectContaining({
         method: "PUT",
         body: expect.stringContaining('"promoted_to_portfolio":true'),
+      }),
+    );
+    expect(onSaved).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          promoted_at: existing.payload.promoted_at,
+        }),
       }),
     );
     expect(showToast).toHaveBeenCalledWith("Idea updated", "success");

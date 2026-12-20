@@ -50,7 +50,54 @@ describe("IdeasAdminView", () => {
       { timeout: 2000 },
     );
 
-    expect(screen.getByText(/idea dump/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Ideas" }),
+    ).toBeInTheDocument();
+  });
+
+  it("retries a failed board request and adds a private quick capture without refetching", async () => {
+    const api = vi.fn().mockImplementation(async (url, options) => {
+      if (url === "/api/system")
+        return { ok: true, json: async () => ({ data: {} }) };
+      if (options?.method === "POST")
+        return {
+          ok: true,
+          json: async () => ({
+            data: {
+              ...adminIdeas[0],
+              payload: JSON.parse(options.body).payload,
+            },
+          }),
+        };
+      return { ok: true, json: async () => ({ data: [] }) };
+    });
+    let first = true;
+    global.fetch = async (url, options) => {
+      if (first && url === "/api/content?module_type=idea") {
+        first = false;
+        return new Response(null, { status: 503 });
+      }
+      return api(url, options);
+    };
+    render(<IdeasAdminView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    const input = await screen.findByLabelText("Quick capture");
+    fireEvent.change(input, { target: { value: "Seed library" } });
+    fireEvent.submit(input.closest("form")!);
+    expect(await screen.findByText("Seed library")).toBeInTheDocument();
+    expect(
+      api.mock.calls.filter(([url]) => url === "/api/content?module_type=idea"),
+    ).toHaveLength(1);
+    expect(api).toHaveBeenCalledWith(
+      "/api/content",
+      expect.objectContaining({
+        method: "POST",
+        body: expect.stringContaining('"is_public":false'),
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit Seed library" }));
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeVisible();
+    expect(screen.queryByText("Idea added")).not.toBeVisible();
   });
 
   it("opens modal details from an admin idea card and closes on backdrop click", async () => {

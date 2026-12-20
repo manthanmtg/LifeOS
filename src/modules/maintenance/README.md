@@ -39,14 +39,17 @@ Maintenance records are stored in the shared `content` collection with
 ## Admin Features
 
 - Create, edit, and delete maintenance tasks through `/api/content`.
-- Search by task name, description, or tag.
+- Search by task name, description, category, notes or tag. The service log also searches vendor names and service notes.
 - Filter by category, priority, and status.
 - Sort open work with overdue tasks first, then upcoming tasks by due date.
 - Only open tasks with reminders enabled contribute to overdue and upcoming alerts. Muted tasks retain their dates.
 - Log completions with date, cost, vendor, and notes.
 - Seed history when a new task is created with an initial `last_completed` date.
 - Show maintenance cycle progress for recurring tasks with both completion and due dates.
-- View per-task completion history in a dedicated modal.
+- Select a day in the weekly calendar to filter the task list. Due now includes overdue tasks and work due today. Next 30 days includes today through day 30.
+- Open a task to view its service history, edit, reopen or delete it. The service log lists completions across tasks in reverse chronological order.
+- The form starts with a quarterly schedule. Choose a preset, a custom interval in months or a one-time task. A manual next date overrides the calculated date until the next service.
+- Failed writes keep the dialog open for correction and retry. Successful changes update the list without another collection fetch.
 
 ## Widget Summary
 

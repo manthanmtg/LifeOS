@@ -3,6 +3,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import MaintenanceAdminView from "../AdminView";
 
+// Keep the dialog mounted across save attempts so native form state is realistic.
+vi.unmock("framer-motion");
+
 describe("MaintenanceAdminView", () => {
   const sampleTask = {
     _id: "task-1",
@@ -123,5 +126,56 @@ describe("MaintenanceAdminView", () => {
     );
 
     expect(await screen.findByText("Replace AC filter")).toBeInTheDocument();
+  });
+  it("retains a failed service draft and retries without duplicating history or reloading the collection", async () => {
+    let writes = 0;
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        writes++;
+        return writes === 1
+          ? { ok: false, json: async () => ({ error: "Try again later" }) }
+          : { ok: true, json: async () => ({ data: { success: true } }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              ...sampleTask,
+              payload: {
+                ...sampleTask.payload,
+                last_completed: undefined,
+                is_recurring: false,
+              },
+            },
+          ],
+        }),
+      };
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<MaintenanceAdminView />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Log completion for Replace AC filter",
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Vendor"), {
+      target: { value: "Northwind" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save service" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Try again later",
+    );
+    expect(screen.getByLabelText("Vendor")).toHaveValue("Northwind");
+    fireEvent.click(screen.getByRole("button", { name: "Save service" }));
+    expect(await screen.findByText("Service logged")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Log completion for Replace AC filter",
+      }),
+    ).not.toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByRole("button", { name: "Service log" }));
+    expect(screen.getAllByText("Northwind")).toHaveLength(1);
   });
 });

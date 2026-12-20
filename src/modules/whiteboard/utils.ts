@@ -34,19 +34,9 @@ export const COLOR_LABELS: { value: ColorLabel; dot: string; label: string }[] =
     { value: "blue", dot: "bg-accent", label: "Blue" },
     { value: "green", dot: "bg-success", label: "Green" },
     { value: "yellow", dot: "bg-warning", label: "Yellow" },
-    { value: "purple", dot: "bg-zinc-500", label: "Purple" },
-    { value: "orange", dot: "bg-zinc-400", label: "Orange" },
+    { value: "purple", dot: "bg-(--series-fourth)", label: "Purple" },
+    { value: "orange", dot: "bg-(--series-third)", label: "Orange" },
   ];
-
-export const COLOR_BORDER: Record<string, string> = {
-  none: "",
-  red: "border-l-danger/60",
-  blue: "border-l-accent/60",
-  green: "border-l-success/60",
-  yellow: "border-l-warning/60",
-  purple: "border-l-zinc-500/60",
-  orange: "border-l-zinc-400/60",
-};
 
 export function relativeTime(dateStr: string, now: number): string {
   const then = new Date(dateStr).getTime();

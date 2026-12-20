@@ -63,6 +63,59 @@ describe("/api/content route", () => {
   });
 
   describe("GET", () => {
+    it("only sends bounded geometry for the whiteboard library and keeps anonymous reads public", async () => {
+      mockFindChain.toArray.mockResolvedValueOnce([
+        {
+          _id: "test",
+          preview: [
+            {
+              type: "line",
+              points: Array(2000).fill([1, 2]),
+              customData: "omitted",
+              text: "x".repeat(500),
+            },
+          ],
+        },
+      ]);
+      const url = "http://localhost/api/content?module_type=whiteboard_note";
+      const { data } = await (
+        await GET(new Request(url + "&view=library"))
+      ).json();
+      const [query, opts] = mockCollection.find.mock.calls[0];
+      expect(query).toMatchObject({
+        module_type: "whiteboard_note",
+        is_public: true,
+      });
+      expect(opts.projection.preview.$slice[1]).toBe(96);
+      expect(opts.projection).not.toHaveProperty("payload.files");
+      expect(opts.projection).not.toHaveProperty("payload.elements");
+      expect(data[0].preview[0].points).toHaveLength(101);
+      expect(data[0].preview[0].text).toHaveLength(120);
+      expect(data[0].preview[0]).not.toHaveProperty("customData");
+      await GET(new Request(url));
+      expect(mockCollection.find).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          module_type: "whiteboard_note",
+          is_public: true,
+        }),
+      );
+    });
+    it("omits inline files only for deck library requests without changing public access", async () => {
+      await GET(
+        new Request(
+          "http://localhost/api/content?module_type=deck&view=library",
+        ),
+      );
+      expect(mockCollection.find).toHaveBeenCalledWith(
+        expect.objectContaining({ module_type: "deck", is_public: true }),
+        { projection: { "payload.deck_url": 0 } },
+      );
+      mockCollection.find.mockClear();
+      await GET(new Request("http://localhost/api/content?module_type=deck"));
+      expect(mockCollection.find).toHaveBeenCalledWith(
+        expect.objectContaining({ module_type: "deck", is_public: true }),
+      );
+    });
     it("blocks explicit anonymous crop history", async () => {
       expect(
         (

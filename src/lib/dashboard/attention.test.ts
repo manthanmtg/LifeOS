@@ -174,6 +174,16 @@ it("keeps dates actionable today and honors closed, archived, paid and muted sta
     ],
     ["maintenance", "lending", "compass", "vehicle", "warranty"],
   );
+  expect(
+    out.queue
+      .filter((s) => s.module === "compass")
+      .map((s) => s.href)
+      .sort(),
+  ).toEqual([
+    "/admin/compass?id=d",
+    "/admin/compass?id=one",
+    "/admin/compass?id=r",
+  ]);
   expect(out.overdue).toBe(2);
   expect(out.queue.map((s) => s.title).sort()).toEqual(
     [
@@ -402,4 +412,18 @@ it("keeps the next installment after a fully recorded due-day payment, but parti
     title: "Loan 400",
     date: "2026-05-21",
   });
+});
+
+it("links the dashboard count to all active ideas without archived work", async () => {
+  const result = await brief(
+    [
+      row("idea", { status: "raw" }, "a"),
+      row("idea", { status: "exploring" }, "b"),
+      row("idea", { status: "archived" }, "c"),
+    ],
+    ["ideas"],
+  );
+  expect(result.queue).toMatchObject([
+    { count: 2, href: "/admin/ideas?view=review" },
+  ]);
 });

@@ -1,267 +1,309 @@
 "use client";
-
-import { memo } from "react";
 import {
-  AlertTriangle,
+  BellOff,
   Check,
-  CheckCircle2,
-  Edit3,
+  ChevronRight,
   History,
+  Pencil,
   Trash2,
 } from "lucide-react";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import type { MaintenanceTask } from "../types";
+import { CATEGORY_ICONS, PRIORITY_DOT } from "../constants";
+import { capitalize, dueProgressPercent } from "../helpers";
 import {
-  CATEGORY_COLORS,
-  CATEGORY_ICONS,
-  CURR_SYM,
-  PRIORITY_DOT,
-  STATUS_STYLES,
-} from "../constants";
-import {
-  daysUntilDue,
-  dueProgressPercent,
-  formatDate,
-  formatFrequency,
-} from "../helpers";
+  cadence,
+  categoryName,
+  dateLabel,
+  money,
+  statuses,
+  type Open,
+  type Row,
+} from "../schedule";
+import type { HistoryEntry, MaintenanceTask } from "../types";
+import { button, iconButton, primary } from "./MaintenanceUI";
 
-interface TaskCardProps {
-  task: MaintenanceTask;
-  now: Date;
-  onEdit: (task: MaintenanceTask) => void;
-  onMarkComplete: (task: MaintenanceTask) => void;
-  onDelete: (id: string) => void;
-  onShowHistory: (task: MaintenanceTask) => void;
-}
-
-export const TaskCard = memo(function TaskCard({
-  task,
-  now,
-  onEdit,
-  onMarkComplete,
-  onDelete,
-  onShowHistory,
-}: TaskCardProps) {
+export const columns =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-3 py-3 @4xl:grid-cols-[minmax(0,2.1fr)_1fr_1.2fr_8rem] @4xl:gap-4 @4xl:px-5";
+function Identity({ task }: { task: MaintenanceTask }) {
   const p = task.payload;
-  const CatIcon = CATEGORY_ICONS[p.category];
-  const days =
-    p.status === "upcoming" && p.reminder_enabled !== false
-      ? daysUntilDue(p.next_due, now)
-      : null;
-  const progress = dueProgressPercent(p.last_completed, p.next_due, now);
-
+  const Icon = CATEGORY_ICONS[p.category];
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col gap-3 group hover:border-zinc-700 transition-all shadow-sm hover:shadow-md"
-    >
-      {/* Top row: name + priority */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-start gap-3 min-w-0">
-          <div
-            className={cn(
-              "w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-transform group-hover:scale-105",
-              CATEGORY_COLORS[p.category],
-            )}
-          >
-            <CatIcon className="w-4.5 h-4.5" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-sm font-bold text-zinc-100 truncate leading-none mb-1">
-              {p.name}
-            </h3>
-            {p.description && (
-              <p className="text-xs text-zinc-500 line-clamp-1 leading-relaxed">
-                {p.description}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-          <span
-            className={cn(
-              "w-2 h-2 rounded-full shadow-sm",
-              PRIORITY_DOT[p.priority],
-            )}
-            title={`${p.priority} priority`}
-          />
-        </div>
-      </div>
-
-      {/* Badges */}
-      <div className="flex flex-wrap gap-1.5">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold uppercase tracking-wider rounded-md border",
-            CATEGORY_COLORS[p.category],
-          )}
-        >
-          <CatIcon className="w-3 h-3" />
-          {p.category}
+    <span className="flex min-w-0 items-center gap-3 text-left">
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
+        <Icon className="size-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]">
+          {p.name}
         </span>
-        <span
-          className={cn(
-            "px-2 py-0.5 text-xs font-bold uppercase tracking-wider rounded-md border",
-            STATUS_STYLES[p.status],
-          )}
-        >
-          {p.status}
+        <span className="mt-1 block truncate text-xs text-zinc-400">
+          {categoryName(p.category)} · {cadence(p)}
         </span>
-        <span
-          className={cn(
-            "px-2 py-0.5 text-xs font-bold uppercase tracking-wider rounded-md border",
-            p.service_type === "managed"
-              ? "bg-accent/15 text-accent border-accent/20"
-              : "bg-zinc-500/10 text-zinc-400 border-zinc-700",
-          )}
-        >
-          {p.service_type || "self"}
-        </span>
-        {p.is_recurring && p.frequency_months && (
-          <span className="px-2 py-0.5 text-xs font-medium text-zinc-500 bg-zinc-800/50 rounded-md border border-zinc-800">
-            {formatFrequency(p.frequency_months)}
-          </span>
-        )}
-      </div>
-
-      {/* Overdue banner with Log Completion */}
-      {p.status === "overdue" && (
-        <button
-          onClick={() => onMarkComplete(task)}
-          className="w-full flex items-center gap-2 p-2.5 rounded-xl border border-danger/20 bg-danger/10 text-danger text-xs font-bold hover:bg-danger/15 transition-all active:scale-[0.98]"
-        >
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          <span className="flex-1 text-left">
-            {days !== null ? `${Math.abs(days)}d overdue` : "Overdue"} — Log now
-          </span>
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-        </button>
-      )}
-
-      {/* Dates & Cost */}
-      <div className="space-y-1 text-xs">
-        <div className="flex items-center justify-between text-zinc-500">
-          <span>Last completed</span>
-          <span className="text-zinc-300 font-medium">
-            {formatDate(p.last_completed)}
-          </span>
-        </div>
-        {p.status !== "overdue" && (
-          <div className="flex items-center justify-between text-zinc-500">
-            <span>
-              {p.reminder_enabled === false ? "Reminders off" : "Next due"}
-            </span>
-            <span
-              className={cn(
-                "font-bold",
-                days !== null && days <= 30 ? "text-warning" : "text-zinc-200",
-              )}
-            >
-              {formatDate(p.next_due)}
-              {days !== null && (
-                <span className="ml-1 text-xs font-normal opacity-70">
-                  ({days === 0 ? "today" : `in ${days}d`})
-                </span>
-              )}
-            </span>
-          </div>
-        )}
-        {p.service_type === "managed" &&
-          p.estimated_cost !== undefined &&
-          p.estimated_cost > 0 && (
-            <div className="flex items-center justify-between text-zinc-500">
-              <span>Est. cost</span>
-              <span className="text-zinc-300 font-medium">
-                {CURR_SYM[p.currency] || p.currency}{" "}
-                {p.estimated_cost.toLocaleString("en-IN")}
-              </span>
-            </div>
-          )}
-      </div>
-
-      {/* Progress bar */}
-      {p.is_recurring &&
-        p.last_completed &&
-        p.reminder_enabled !== false &&
-        p.next_due &&
-        p.status !== "overdue" && (
-          <div className="space-y-1 mt-0.5">
-            <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-              <div
-                className={cn(
-                  "h-full rounded-full transition-all duration-700 ease-out",
-                  progress >= 100
-                    ? "bg-danger"
-                    : progress >= 75
-                      ? "bg-warning"
-                      : "bg-success",
-                )}
-                style={{ width: `${Math.min(progress, 100)}%` }}
-              />
-            </div>
-            <div className="flex justify-between items-center text-xs font-bold uppercase tracking-tighter text-zinc-600">
-              <span>Progress</span>
-              <span>{Math.round(progress)}% of cycle</span>
-            </div>
-          </div>
-        )}
-
-      {/* Tags */}
-      {p.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1 pt-0.5">
-          {p.tags.map((tag) => (
-            <span
-              key={tag}
-              className="px-1.5 py-0.5 text-xs font-medium text-zinc-500 bg-zinc-800/30 rounded border border-zinc-800/50"
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Actions */}
-      <div className="flex items-center gap-1.5 pt-2 border-t border-zinc-800/50 mt-auto">
-        {p.status !== "completed" && p.status !== "overdue" && (
-          <button
-            onClick={() => onMarkComplete(task)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-success/10 text-success hover:bg-success/20 border border-success/20 transition-all active:scale-95"
-          >
-            <Check className="w-3.5 h-3.5" /> Log
-          </button>
-        )}
-        {p.history.length > 0 && (
-          <button
-            onClick={() => onShowHistory(task)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-700/50 transition-all"
-            title="View History"
-          >
-            <History className="w-3.5 h-3.5" />
-            <span className="tabular-nums">{p.history.length}</span>
-          </button>
-        )}
-        <div className="flex-1" />
-        <button
-          onClick={() => onEdit(task)}
-          className="p-2 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
-          title="Edit"
-          aria-label="Edit task"
-        >
-          <Edit3 className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => onDelete(task._id)}
-          className="p-2 rounded-lg text-zinc-500 hover:text-danger hover:bg-danger/10 transition-colors"
-          title="Delete"
-          aria-label="Delete task"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
-      </div>
-    </motion.div>
+      </span>
+    </span>
   );
-});
+}
+export function TaskCard({ row, open }: { row: Row; open: Open }) {
+  const { task, status, closed, remaining, day } = row;
+  const p = task.payload;
+  const when =
+    status === "overdue"
+      ? Math.abs(remaining!) + "d overdue"
+      : status === "upcoming"
+        ? remaining === 1
+          ? "Tomorrow"
+          : "In " + remaining + " days"
+        : statuses[status];
+  const details = () => open({ kind: "details", task });
+  return (
+    <li className={cn(columns, "transition-colors hover:bg-zinc-800/20")}>
+      <button
+        className="col-span-full min-w-0 rounded-lg hover:underline @4xl:col-span-1"
+        onClick={details}
+        aria-label={"Details for " + p.name}
+      >
+        <Identity task={task} />
+      </button>
+      <div className="hidden text-sm @4xl:block">
+        <div className="flex items-center gap-1.5">
+          <span
+            className={cn("size-1.5 rounded-full", PRIORITY_DOT[p.priority])}
+          />
+          {capitalize(p.priority)}
+        </div>
+        <p className="mt-1 text-xs text-zinc-400">
+          {p.service_type === "managed"
+            ? p.estimated_cost != null
+              ? money(p.estimated_cost, p.currency)
+              : "Managed"
+            : "Self-service"}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 text-xs @4xl:flex-col @4xl:items-start">
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium",
+            status === "overdue"
+              ? "bg-danger/10"
+              : status === "today"
+                ? "bg-warning/15"
+                : status === "completed"
+                  ? "bg-success/10"
+                  : status === "upcoming"
+                    ? "bg-accent/10"
+                    : "bg-zinc-800/60",
+          )}
+        >
+          {status === "muted" && <BellOff className="size-3.5" />}
+          {when}
+        </span>
+        {(closed ? p.last_completed : day) && (
+          <span className="text-zinc-400">
+            {dateLabel(closed ? p.last_completed : day)}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center justify-end gap-0.5">
+        {!closed && (
+          <button
+            className={cn(
+              button,
+              "border border-zinc-800 bg-(--surface) px-2.5",
+            )}
+            onClick={() => open({ kind: "complete", task })}
+            aria-label={"Log completion for " + p.name}
+          >
+            <Check className="size-4 text-success" />
+            Log
+          </button>
+        )}
+        <button
+          className={iconButton}
+          aria-label={"View history and actions for " + p.name}
+          onClick={details}
+        >
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+    </li>
+  );
+}
+function Service({
+  entry,
+  currency,
+}: {
+  entry: HistoryEntry;
+  currency: string;
+}) {
+  return (
+    <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
+        <span>{dateLabel(entry.completed_at)}</span>
+        {entry.cost != null && <span>{money(entry.cost, currency)}</span>}
+      </div>
+      {entry.vendor && <p className="mt-1 text-zinc-300">{entry.vendor}</p>}
+      {entry.notes && (
+        <p className="mt-1 whitespace-pre-wrap text-zinc-400">{entry.notes}</p>
+      )}
+    </div>
+  );
+}
+export function ServiceLog({
+  rows,
+  query,
+  open,
+}: {
+  rows: Row[];
+  query: string;
+  open: Open;
+}) {
+  const term = query.toLowerCase().trim();
+  const entries = rows
+    .flatMap(({ task, search }) =>
+      task.payload.history
+        .filter(
+          (e) =>
+            search.includes(term) ||
+            [e.notes, e.vendor].join(" ").toLowerCase().includes(term),
+        )
+        .map((entry) => ({ task, entry })),
+    )
+    .sort(
+      (a, b) =>
+        Date.parse(b.entry.completed_at) - Date.parse(a.entry.completed_at),
+    );
+  if (!entries.length)
+    return (
+      <p className="p-10 text-center text-sm text-zinc-400">
+        No matching service records
+      </p>
+    );
+  return (
+    <ul className="divide-y divide-zinc-800">
+      {entries.map(({ task, entry }) => (
+        <li
+          key={task._id + entry.id}
+          className="grid items-center gap-3 p-4 @2xl:grid-cols-[1fr_1.3fr]"
+        >
+          <button
+            className="min-w-0 rounded-lg hover:underline"
+            onClick={() => open({ kind: "details", task })}
+          >
+            <Identity task={task} />
+          </button>
+          <Service entry={entry} currency={task.payload.currency} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+export function Details({ task }: { task: MaintenanceTask }) {
+  const p = task.payload;
+  const history = [...p.history].sort(
+    (a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at),
+  );
+  const progress = dueProgressPercent(p.last_completed, p.next_due, new Date());
+  const closed = p.status === "completed" || p.status === "skipped";
+  return (
+    <>
+      <Identity task={task} />
+      {p.description && (
+        <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {p.description}
+        </p>
+      )}
+      <dl className="grid grid-cols-2 gap-4 rounded-xl border border-zinc-800 p-4 text-sm">
+        {[
+          ["Priority", capitalize(p.priority)],
+          ["Service", p.service_type === "self" ? "Self-service" : "Managed"],
+          ["Last completed", dateLabel(p.last_completed)],
+          closed
+            ? ["Status", capitalize(p.status)]
+            : ["Next due", dateLabel(p.next_due)],
+          ["Reminders", closed || p.reminder_enabled === false ? "Off" : "On"],
+          [
+            "Estimate",
+            p.estimated_cost != null
+              ? money(p.estimated_cost, p.currency)
+              : "—",
+          ],
+        ].map(([title, value]) => (
+          <div key={title}>
+            <dt className="mb-1 text-xs text-zinc-400">{title}</dt>
+            <dd className="font-medium">{value}</dd>
+          </div>
+        ))}
+        {!closed && p.is_recurring && p.last_completed && p.next_due && (
+          <div className="col-span-full">
+            <dt className="text-xs text-zinc-400">
+              {Math.round(progress)}% of cycle elapsed
+            </dt>
+            <dd className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+              <div
+                className="h-full bg-(--series-secondary)"
+                style={{ width: progress + "%" }}
+              />
+            </dd>
+          </div>
+        )}
+      </dl>
+      {p.notes && (
+        <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {p.notes}
+        </p>
+      )}
+      {!!p.tags.length && (
+        <p className="text-sm text-zinc-400 [overflow-wrap:anywhere]">
+          {p.tags.map((tag) => "#" + tag).join(" ")}
+        </p>
+      )}
+      <h3 className="flex items-center gap-2 font-semibold">
+        <History className="size-4 text-accent" />
+        Service history · {history.length}
+      </h3>
+      {history.length ? (
+        <ul className="divide-y divide-zinc-800">
+          {history.map((entry) => (
+            <li key={entry.id} className="py-3">
+              <Service entry={entry} currency={p.currency} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-zinc-400">No services logged yet.</p>
+      )}
+    </>
+  );
+}
+export function Actions({ task, open }: { task: MaintenanceTask; open: Open }) {
+  return (
+    <>
+      <button
+        type="button"
+        className={cn(iconButton, "mr-auto text-danger")}
+        onClick={() => open({ kind: "delete", task })}
+        aria-label="Delete task"
+      >
+        <Trash2 className="size-4" />
+      </button>
+      <button
+        type="button"
+        className={button}
+        onClick={() => open({ kind: "edit", task })}
+      >
+        <Pencil className="size-4" />
+        Edit task
+      </button>
+      {task.payload.status !== "completed" &&
+        task.payload.status !== "skipped" && (
+          <button
+            type="button"
+            className={primary}
+            onClick={() => open({ kind: "complete", task })}
+          >
+            Log service
+          </button>
+        )}
+    </>
+  );
+}

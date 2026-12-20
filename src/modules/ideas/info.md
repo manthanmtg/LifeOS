@@ -1,21 +1,11 @@
 # Ideas
 
-A quick-capture brainstorming board for ideas, shower thoughts, and inspiration.
+Type a title in Quick capture and press Enter to save a private idea. Choose New idea to keep typing in the full editor. Adjust the default status, priority and categories in Idea settings.
 
-## Features
+## Organize and review
 
-- Quickly jot down ideas with a title and description
-- Tag ideas by category (project, business, creative, etc.)
-- Mark ideas with priority or status (raw, exploring, in-progress, parked)
-- Search and filter through your idea archive
-- No structure required — just dump and go
-
-## How to Use
-
-Whenever an idea strikes, open this module and capture it before it fades. A short title and a few sentences is enough. Come back later to flesh out promising ones, tag them, or link them to projects in the Compass module. The goal is zero friction for capture.
-
-## Tips
-
-- Don't self-censor when capturing — write everything down, filter later
-- Review your ideas list monthly to spot patterns or revisit forgotten gems
-- Move actionable ideas to Compass or Todo when you're ready to execute
+- Use Board to move cards between Raw, Exploring and Archived. Drag the handle or choose a status directly on the card.
+- Use List to search titles, descriptions, notes, categories and tags.
+- Open Review for all Raw and Exploring ideas, highest priority first. Archive an idea to clear it from the queue.
+- Open an idea for notes, editing and deletion. You have five seconds to undo a deletion.
+- Mark for portfolio archives the idea and records the date. It stays unpublished until you create a portfolio entry separately.

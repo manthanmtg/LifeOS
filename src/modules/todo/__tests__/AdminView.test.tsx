@@ -51,14 +51,12 @@ describe("TodoAdminView", () => {
     );
 
     // Quick Add and empty/active task region render immediately without metrics stacked above
-    expect(
-      screen.getByPlaceholderText(/What objective will you conquer/i),
-    ).toBeDefined();
-    expect(screen.queryByText(/Focus Score/i)).toBeNull();
+    expect(screen.getByPlaceholderText(/Add a task/i)).toBeDefined();
+    expect(screen.queryByText(/Completion rate/i)).toBeNull();
     expect(
       screen.getByRole("region", { name: /search, sort, and filter tasks/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Clean Slate/i)).toBeDefined();
+    expect(screen.getByText(/No active tasks/i)).toBeDefined();
 
     // Performance metrics are accessible on demand via Insights
     fireEvent.click(screen.getByRole("button", { name: /insights/i }));
@@ -67,10 +65,12 @@ describe("TodoAdminView", () => {
     });
     expect(insightsDialog).toBeInTheDocument();
     expect(
-      within(insightsDialog).getByText(/Focus Score/i),
+      within(insightsDialog).getByText(/Completion rate/i),
     ).toBeInTheDocument();
-    expect(within(insightsDialog).getByText(/Velocity/i)).toBeInTheDocument();
-    expect(within(insightsDialog).getByText(/Pressure/i)).toBeInTheDocument();
+    expect(
+      within(insightsDialog).getByText(/Completed in 7 days/i),
+    ).toBeInTheDocument();
+    expect(within(insightsDialog).getByText(/Overdue/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /close insights/i }));
     await waitFor(() => {
@@ -96,13 +96,13 @@ describe("TodoAdminView", () => {
 
     expect(
       await screen.findByRole("alert", {
-        name: /couldn't load your objectives/i,
+        name: /couldn’t load your tasks/i,
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Clean Slate/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No active tasks/i)).not.toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole("button", { name: /retry loading objectives/i }),
+      screen.getByRole("button", { name: /retry loading tasks/i }),
     );
 
     expect(await screen.findByText(mockTodo.payload.title)).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe("TodoAdminView", () => {
     render(<TodoAdminView />);
 
     await screen.findByRole("alert", {
-      name: /couldn't load your objectives/i,
+      name: /couldn’t load your tasks/i,
     });
 
     fireEvent.change(screen.getByRole("textbox", { name: "Task title" }), {
@@ -134,33 +134,59 @@ describe("TodoAdminView", () => {
     expect(await screen.findByText(mockTodo.payload.title)).toBeInTheDocument();
   });
 
-  it("keeps loaded objectives available when a recovery refresh fails", async () => {
-    global.fetch = vi
+  it("keeps a task active when the server rejects completion", async () => {
+    const fetcher = vi
       .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({ data: [mockTodo] }),
       })
-      .mockResolvedValueOnce({ ok: false })
-      .mockResolvedValueOnce({
-        ok: false,
-        json: async () => ({ error: "Service unavailable" }),
-      });
-
+      .mockResolvedValueOnce({ ok: false });
+    vi.stubGlobal("fetch", fetcher);
     render(<TodoAdminView />);
-
     fireEvent.click(
       await screen.findByRole("button", { name: "Mark as complete" }),
     );
-
-    expect(
-      await screen.findByRole("alert", {
-        name: /couldn't load your objectives/i,
-      }),
-    ).toBeInTheDocument();
-
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t update",
+    );
+    expect(screen.getByText(mockTodo.payload.title)).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole("button", { name: /done filter/i }));
+    expect(screen.queryByText(mockTodo.payload.title)).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByText(mockTodo.payload.title)).toBeInTheDocument();
+  it("keeps the edited row when PUT returns only an acknowledgement", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [mockTodo] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: { success: true } }),
+      });
+    vi.stubGlobal("fetch", fetcher);
+    render(<TodoAdminView />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Edit " + mockTodo.payload.title,
+      }),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Task title"), {
+      target: { value: "Updated title" },
+    });
+    fireEvent.change(dialog.getByLabelText("Priority"), {
+      target: { value: "high" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Updated title")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /High priority filter/ }),
+    );
+    expect(screen.getByText("Updated title")).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 });

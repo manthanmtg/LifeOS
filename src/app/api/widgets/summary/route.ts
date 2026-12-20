@@ -503,6 +503,7 @@ async function handleSummaryQuery(
         publicCount,
         latest: latest
           ? {
+              id: String(latest._id),
               name: latest.payload.name,
               is_favorite: latest.payload.is_favorite,
               updated_at: latest.updated_at,
@@ -573,6 +574,14 @@ async function handleSummaryQuery(
     }
 
     const PROJECTIONS: Record<string, Record<string, number>> = {
+      idea: {
+        "payload.title": 1,
+        "payload.priority": 1,
+        "payload.status": 1,
+        "payload.promoted_to_portfolio": 1,
+        created_at: 1,
+        updated_at: 1,
+      },
       person: {
         "payload.name": 1,
         "payload.birthday": 1,
@@ -680,8 +689,11 @@ async function handleSummaryQuery(
         "payload.next_service_odometer": 1,
         "payload.documents.expiry_date": 1,
         "payload.documents.type": 1,
-        "payload.service_records": 1,
-        "payload.fuel_logs": 1,
+        "payload.service_records.date": 1,
+        "payload.service_records.description": 1,
+        "payload.fuel_logs.date": 1,
+        "payload.fuel_logs.cost": 1,
+        "payload.fuel_logs.currency": 1,
       },
       // Attachment metadata only — never project the base64 `data` blobs.
       bill: {
@@ -770,15 +782,9 @@ async function handleSummaryQuery(
         let alertCount = 0;
         let latestService: VehiclePayload["service_records"][number] | null =
           null;
-        let fuelCostThisMonth = 0;
-        const now = new Date();
-        const monthStart = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          1,
-        ).toISOString();
-
+        const fuelTotals = new Map<string, number>();
         const today = localDay();
+        const month = today.slice(0, 7);
         for (const v of docs) {
           const p = v.payload;
           alertCount += vehicleDates(p, today).filter(
@@ -790,7 +796,10 @@ async function handleSummaryQuery(
           }
 
           for (const fl of p.fuel_logs || []) {
-            if (fl.date >= monthStart) fuelCostThisMonth += fl.cost;
+            const date = dueDay(fl.date);
+            if (!date || date > today || !date.startsWith(month)) continue;
+            const currency = fl.currency || "INR";
+            fuelTotals.set(currency, (fuelTotals.get(currency) ?? 0) + fl.cost);
           }
         }
 
@@ -798,7 +807,9 @@ async function handleSummaryQuery(
           total: docs.length,
           alertCount,
           latestService,
-          fuelCostThisMonth,
+          fuelCostThisMonth:
+            fuelTotals.size === 1 ? fuelTotals.values().next().value : 0,
+          fuelByCurrency: Object.fromEntries(fuelTotals),
         };
         break;
       }

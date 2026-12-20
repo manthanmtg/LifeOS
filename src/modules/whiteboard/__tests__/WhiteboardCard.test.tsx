@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import WhiteboardCard from "../WhiteboardCard";
-import type { ContentDoc } from "../utils";
+import type { Board } from "../library";
 
-const board: ContentDoc = {
+const board: Board = {
+  preview: [],
+  count: 0,
   _id: "board-1",
   module_type: "whiteboard_note",
   is_public: false,
@@ -15,9 +17,6 @@ const board: ContentDoc = {
     tags: ["planning"],
     is_favorite: false,
     color_label: "none",
-    elements: [],
-    app_state: {},
-    files: {},
   },
 };
 
@@ -26,18 +25,17 @@ function renderCard(
 ) {
   const props: React.ComponentProps<typeof WhiteboardCard> = {
     board,
-    isRenaming: false,
-    renameValue: "",
-    setRenameValue: vi.fn(),
-    handleRename: vi.fn(),
-    setRenamingId: vi.fn(),
+    now: Date.now(),
     openBoard: vi.fn(),
-    toggleFavorite: vi.fn(),
-    toggleVisibility: vi.fn(),
-    duplicateBoard: vi.fn(),
-    setColorLabel: vi.fn(),
-    setDeleteTarget: vi.fn(),
-    updatedMeta: { title: "January 2", relative: "1d ago" },
+    actions: {
+      busy: false,
+      edit: vi.fn(),
+      favorite: vi.fn(),
+      color: vi.fn(),
+      duplicate: vi.fn(),
+      visibility: vi.fn(),
+      remove: vi.fn(),
+    },
     ...overrides,
   };
 
@@ -74,19 +72,17 @@ describe("WhiteboardCard", () => {
     ).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.click(screen.getByRole("radio", { name: "Blue" }));
-    expect(props.setColorLabel).toHaveBeenCalledWith(board, "blue");
+    expect(props.actions?.color).toHaveBeenCalledWith(board, "blue");
     expect(
       screen.getByRole("button", { name: /color label/i }),
     ).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("keeps actions available on touch layouts and reveals them on keyboard focus", () => {
-    renderCard();
-
-    expect(screen.getByLabelText("Board actions")).toHaveClass(
-      "opacity-100",
-      "md:opacity-0",
-      "md:group-focus-within:opacity-100",
-    );
+  it("always exposes board actions and opens the edit dialog from the menu", () => {
+    const props = renderCard();
+    expect(screen.getByLabelText("Board actions")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /more actions/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    expect(props.actions?.edit).toHaveBeenCalledWith(board);
   });
 });

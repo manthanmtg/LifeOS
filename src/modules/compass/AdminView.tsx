@@ -1,444 +1,603 @@
 "use client";
-
-import { useMemo, useEffect, useState } from "react";
-import { Plus, Trash2, CheckCircle, Filter } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
+import {
+  Columns3,
+  List,
+  Plus,
+  Scan,
+  SlidersHorizontal,
+  Trash2,
+  X,
+  Search,
+  CircleDashed,
+  CircleDot,
+  Eye,
+  CircleCheck,
+} from "lucide-react";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { cn } from "@/lib/utils";
-import { CompassTask } from "./types";
-import WorkspaceModal from "./WorkspaceModal";
+import { trackEvent } from "@/lib/analytics";
+import { useDashboardItem } from "@/hooks/useDashboardItem";
+import type { CompassTask } from "./types";
+import {
+  columns,
+  initialFilters,
+  priorities,
+  selectTasks,
+  todayKey,
+  updateTask,
+  button,
+  field,
+  panel,
+  primary,
+  type Scope,
+  type Status,
+} from "./board";
 import CompassMetrics from "./CompassMetrics";
 import CompassTaskCard from "./CompassTaskCard";
-import { SkeletonBlock } from "@/components/ui/Skeletons";
 
-const COLUMNS = [
-  { id: "backlog", title: "Backlog", dotColor: "bg-zinc-500" },
-  { id: "in_progress", title: "In Progress", dotColor: "bg-accent" },
-  { id: "review", title: "Review", dotColor: "bg-warning" },
-  { id: "done", title: "Done", dotColor: "bg-success" },
-] as const;
-
-const PRIORITY_FILTERS = [
-  { value: null, label: "All" },
-  { value: "p1", label: "P1" },
-  { value: "p2", label: "P2" },
-  { value: "p3", label: "P3" },
-  { value: "p4", label: "P4" },
-  { value: "p5", label: "P5" },
-] as const;
-
-function KanbanSkeleton() {
+const WorkspaceModal = dynamic(() => import("./WorkspaceModal"), {
+  loading: () => (
+    <div className="fixed inset-0 z-[100] grid place-items-center bg-(--ink-panel)/40 p-4">
+      <div
+        role="status"
+        aria-label="Opening task"
+        className={cn(panel, "w-full max-w-3xl space-y-5 p-6")}
+      >
+        <SkeletonBlock className="h-9 w-2/3" />
+        <SkeletonBlock className="h-44 w-full" />
+        <SkeletonBlock className="h-20 w-full" />
+      </div>
+    </div>
+  ),
+});
+const icons = {
+  backlog: CircleDashed,
+  in_progress: CircleDot,
+  review: Eye,
+  done: CircleCheck,
+};
+const scopeNames = {
+  all: "All tasks",
+  today: "Due today",
+  overdue: "Overdue",
+  attention: "Attention",
+  focus: "In progress",
+};
+function Loading() {
   return (
-    <div className="flex h-full gap-6 min-w-max animate-pulse">
-      {COLUMNS.map((col) => (
-        <div key={col.id} className="w-80 flex flex-col gap-3">
-          <div className="flex items-center justify-between px-1 mb-1">
-            <SkeletonBlock className="h-4 w-24 rounded" />
-            <SkeletonBlock className="h-4 w-6 rounded-full" />
+    <div className="space-y-5" role="status" aria-label="Loading board">
+      <SkeletonBlock className="h-10 w-48" />
+      <SkeletonBlock className="h-36 w-full rounded-2xl" />
+      <SkeletonBlock className="h-14 w-full" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {columns.map((c) => (
+          <div key={c.id} className="space-y-3">
+            <SkeletonBlock className="h-6 w-1/2" />
+            <SkeletonBlock className="h-32 w-full" />
+            <SkeletonBlock className="h-24 w-full" />
           </div>
-          {[
-            ...Array(
-              col.id === "backlog" ? 3 : col.id === "in_progress" ? 2 : 1,
-            ),
-          ].map((_, i) => (
-            <SkeletonBlock key={i} className="h-24 w-full rounded-xl" />
-          ))}
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
 
 export default function CompassAdminView() {
   const [tasks, setTasks] = useState<CompassTask[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [quickAddTitle, setQuickAddTitle] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-  const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
-  const [isUpdatingId, setIsUpdatingId] = useState<string | null>(null);
-  const [filterPriority, setFilterPriority] = useState<string | null>(null);
-  const [showFilters, setShowFilters] = useState(false);
-
-  // Drag state
-  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
-  const [draggedOverCol, setDraggedOverCol] = useState<string | null>(null);
-
-  // Modal state
-  const [selectedTask, setSelectedTask] = useState<CompassTask | null>(null);
-
-  // View state
-  const [focusMode, setFocusMode] = useState(false);
-
+  const [loading, load] = useState(true);
+  const [failed, fail] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [error, report] = useState("");
+  const [today, setToday] = useState(todayKey);
+  const [workspace, open] = useState<CompassTask | null>(null);
+  const [scope, setScope] = useState<Scope>("all");
+  const [list, setList] = useState(false);
+  const [filters, filter] = useState(initialFilters);
+  const [expanded, expand] = useState(false);
+  const [title, setTitle] = useState("");
+  const [status, setStatus] = useState<Status>("backlog");
+  const [saving, save] = useState(false);
+  const [pending, setPending] = useState<string[]>([]);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, hover] = useState<string | null>(null);
+  const [deleting, confirm] = useState<CompassTask | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  useDashboardItem(tasks, open);
   useEffect(() => {
-    fetchTasks();
+    const timer = setInterval(() => setToday(todayKey()), 60000);
+    return () => clearInterval(timer);
   }, []);
-
-  const fetchTasks = async () => {
-    try {
-      const res = await fetch("/api/content?module_type=compass_task");
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to fetch tasks");
-      setTasks(data.data || []);
-    } catch (err: unknown) {
-      console.error("fetchTasks failed:", err);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function fetchTasks() {
+      try {
+        const response = await fetch("/api/content?module_type=compass_task", {
+          signal: controller.signal,
+        });
+        const result = await response.json();
+        if (!response.ok || !Array.isArray(result.data)) throw new Error();
+        if (!controller.signal.aborted) setTasks(result.data);
+      } catch {
+        if (!controller.signal.aborted) fail(true);
+      } finally {
+        if (!controller.signal.aborted) load(false);
+      }
     }
-  };
-
-  const handleUpdateTask = (updatedTask: CompassTask) => {
+    void fetchTasks();
+    return () => controller.abort();
+  }, [attempt]);
+  const visible = useMemo(
+    () => selectTasks(tasks, scope, filters, today),
+    [tasks, scope, filters, today],
+  );
+  const tags = useMemo(
+    () =>
+      Array.from(new Set(tasks.flatMap((t) => t.payload.category_tags))).sort(),
+    [tasks],
+  );
+  const limited = !!(
+    filters.query ||
+    filters.tag ||
+    filters.priority ||
+    scope !== "all"
+  );
+  const focus = scope === "focus";
+  function changeScope(value: Scope) {
+    setScope(value);
+    filter(initialFilters);
+    setStatus(value === "focus" ? "in_progress" : "backlog");
+  }
+  function replace(next: CompassTask) {
     setTasks((prev) =>
-      prev.map((t) => (t._id === updatedTask._id ? updatedTask : t)),
+      prev.map((task) => (task._id === next._id ? next : task)),
     );
-  };
-
-  const handleCloseModal = () => {
-    setSelectedTask(null);
-  };
-
-  const handleQuickAdd = async (e: React.FormEvent) => {
+  }
+  async function create(e: React.FormEvent) {
     e.preventDefault();
-    const title = quickAddTitle.trim();
-    if (!title) return;
-
-    setIsSaving(true);
-    const payload = {
-      title,
-      status: focusMode ? "in_progress" : "backlog",
-      comments: [],
-      checklist: [],
-      category_tags: [],
-      priority: "p3",
-      links: [],
-    };
-
+    if (saving || !title.trim()) return;
+    save(true);
+    report("");
     try {
-      const res = await fetch("/api/content", {
+      const response = await fetch("/api/content", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           module_type: "compass_task",
           is_public: false,
-          payload,
+          payload: {
+            title: title.trim(),
+            status,
+            priority: "p3",
+            comments: [],
+            category_tags: [],
+            links: [],
+            checklist: [],
+          },
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to add task");
-      if (data.success) {
-        await fetchTasks();
-      }
-      setQuickAddTitle("");
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to add task";
-      alert(message);
+      const { data } = await response.json();
+      if (!response.ok || !data?._id) throw new Error();
+      setTasks((prev) => [data, ...prev]);
+      setTitle("");
+      if (!selectTasks([data], scope, filters, today).length)
+        changeScope("all");
+    } catch {
+      report("Couldn’t add the task. Your title is still here. Try again.");
     } finally {
-      setIsSaving(false);
+      save(false);
     }
-  };
-
-  // --- Drag and Drop Logic ---
-  const handleDragStart = (e: React.DragEvent, taskId: string) => {
-    setDraggedTaskId(taskId);
-    if (e.dataTransfer) {
-      e.dataTransfer.effectAllowed = "move";
-    }
-  };
-
-  const handleDragEnd = () => {
-    setDraggedTaskId(null);
-    setDraggedOverCol(null);
-  };
-
-  const handleDragOver = (e: React.DragEvent, colId: string) => {
-    e.preventDefault();
-    setDraggedOverCol(colId);
-  };
-
-  const handleDrop = async (e: React.DragEvent, colId: string) => {
-    e.preventDefault();
-    setDraggedOverCol(null);
-
-    if (!draggedTaskId) return;
-
-    const taskIndex = tasks.findIndex((t) => t._id === draggedTaskId);
-    if (taskIndex === -1) return;
-
-    const task = tasks[taskIndex];
-    if (task.payload.status === colId) return;
-
-    const updatedTask = {
-      ...task,
-      payload: {
-        ...task.payload,
-        status: colId as CompassTask["payload"]["status"],
-      },
-    };
-
-    const newTasks = [...tasks];
-    newTasks[taskIndex] = updatedTask;
-    setTasks(newTasks);
-    setIsUpdatingId(draggedTaskId);
-
+  }
+  async function change(task: CompassTask, next: Status | "delete") {
+    const id = task._id;
+    if (pending.includes(id) || next === task.payload.status) return;
+    report("");
+    setPending((prev) => [...prev, id]);
     try {
-      const res = await fetch(`/api/content/${task._id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload: updatedTask.payload }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to update status");
-    } catch (err: unknown) {
-      console.error("Failed to update status", err);
-      fetchTasks();
-    } finally {
-      setIsUpdatingId(null);
-    }
-
-    setDraggedTaskId(null);
-  };
-
-  const handleDeleteDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    setDraggedOverCol(null);
-    if (!draggedTaskId) return;
-
-    const taskIdToDelete = draggedTaskId;
-    setDraggedTaskId(null);
-    setIsDeletingId(taskIdToDelete);
-
-    setTasks((prev) => prev.filter((t) => t._id !== taskIdToDelete));
-
-    try {
-      const res = await fetch(`/api/content/${taskIdToDelete}`, {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to delete task");
-    } catch (err: unknown) {
-      console.error("Failed to delete task", err);
-      fetchTasks();
-    } finally {
-      setIsDeletingId(null);
-    }
-  };
-
-  const tasksByStatus = useMemo(() => {
-    const buckets = {
-      backlog: [] as CompassTask[],
-      in_progress: [] as CompassTask[],
-      review: [] as CompassTask[],
-      done: [] as CompassTask[],
-    };
-
-    for (const task of tasks) {
-      if (!filterPriority || task.payload.priority === filterPriority) {
-        buckets[task.payload.status].push(task);
+      if (next === "delete") {
+        const response = await fetch("/api/content/" + id, {
+          method: "DELETE",
+        });
+        if (!response.ok || !(await response.json()).data?.success)
+          throw new Error();
+        setTasks((prev) => prev.filter((t) => t._id !== id));
+      } else {
+        replace(await updateTask(task, { ...task.payload, status: next }));
+        void trackEvent({
+          module: "compass",
+          action: "update_status",
+          label: next,
+          metadata: { task_id: id },
+        });
       }
-    }
-
-    for (const status of Object.keys(buckets) as Array<keyof typeof buckets>) {
-      buckets[status] = buckets[status].sort((a, b) =>
-        b.created_at.localeCompare(a.created_at),
+    } catch {
+      report(
+        next === "delete"
+          ? "Couldn’t delete this task. Please retry."
+          : "Move failed. The task is still in its original column.",
       );
+    } finally {
+      setPending((prev) => prev.filter((key) => key !== id));
     }
-
-    return buckets;
-  }, [tasks, filterPriority]);
-
-  return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col space-y-4 animate-fade-in-up">
-      {/* Metrics */}
-      {!loading && <CompassMetrics tasks={tasks} />}
-
-      {/* Header: Quick Add + Controls */}
-      <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
-        <div className="flex-1">
-          <form onSubmit={handleQuickAdd} className="relative group">
-            <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-              <Plus className="w-5 h-5 text-zinc-500 group-focus-within:text-accent transition-colors" />
-            </div>
-            <input
-              type="text"
-              value={quickAddTitle}
-              onChange={(e) => setQuickAddTitle(e.target.value)}
-              placeholder="Type an idea and press Enter..."
-              aria-label="Quick add task"
-              maxLength={200}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-2xl pl-12 pr-4 py-3.5 text-sm text-zinc-50 focus:outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/50 transition-all shadow-sm disabled:opacity-50"
-              disabled={isSaving}
-            />
-          </form>
-        </div>
-
+  }
+  function drag(id: string | null) {
+    setDragId(id);
+    hover(null);
+  }
+  function drop(e: React.DragEvent, target: Status | "delete") {
+    e.preventDefault();
+    drag(null);
+    const task = tasks.find((t) => t._id === dragId);
+    if (!task) return;
+    if (target === "delete") confirm(task);
+    else void change(task, target);
+  }
+  if (loading) return <Loading />;
+  if (failed)
+    return (
+      <div role="alert" className={cn(panel, "space-y-3 p-8 text-center")}>
+        <p>Couldn’t load your Compass board.</p>
         <button
-          onClick={() => setShowFilters(!showFilters)}
-          aria-label="Toggle priority filters"
-          aria-expanded={showFilters}
+          className={primary}
+          onClick={() => {
+            load(true);
+            fail(false);
+            retry((n) => n + 1);
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  return (
+    <section className="@container space-y-4 text-zinc-50">
+      <header className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-2xl font-bold tracking-tight sm:text-3xl">
+          Compass
+        </h1>
+        <button
+          aria-pressed={focus}
+          title={focus ? "Exit Focus" : "Focus Mode"}
           className={cn(
-            "flex items-center gap-2 px-4 py-3.5 rounded-2xl text-sm font-medium transition-colors border",
-            showFilters || filterPriority
-              ? "bg-accent/20 border-accent/40 text-accent"
-              : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300",
+            button,
+            "max-[400px]:px-1 max-[360px]:text-xs",
+            focus && "bg-accent/10",
+          )}
+          onClick={() => changeScope(focus ? "all" : "focus")}
+        >
+          <Scan className="size-4" />
+          <span className="max-[360px]:sr-only">
+            {focus ? "Exit Focus" : "Focus Mode"}
+          </span>
+        </button>
+        <div className={cn(panel, "flex rounded-xl p-0.5")}>
+          {[false, true].map((mode) => {
+            const Icon = mode ? List : Columns3;
+            return (
+              <button
+                key={String(mode)}
+                className={cn(
+                  button,
+                  "rounded-lg px-2",
+                  mode === list && "bg-zinc-800/80 text-zinc-50",
+                )}
+                aria-label={mode ? "List view" : "Board view"}
+                aria-pressed={mode === list}
+                onClick={() => setList(mode)}
+              >
+                <Icon className="size-4" />
+                <span className="hidden @lg:inline">
+                  {mode ? "List" : "Board"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </header>
+      <CompassMetrics
+        tasks={tasks}
+        today={today}
+        scope={scope}
+        choose={changeScope}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <form
+          onSubmit={create}
+          className={cn(
+            panel,
+            "flex min-w-0 basis-full items-center gap-1 rounded-xl p-1 focus-within:border-accent @3xl:flex-1",
           )}
         >
-          <Filter className="w-4 h-4" />
+          <input
+            ref={input}
+            className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-zinc-400 sm:text-sm"
+            aria-label="New task title"
+            placeholder="New task title"
+            maxLength={200}
+            value={title}
+            readOnly={saving}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <select
+            aria-label="New task status"
+            className="min-h-11 w-24 rounded-lg bg-zinc-800/40 px-1 text-xs font-medium @md:w-32 @md:px-2 @md:text-sm"
+            disabled={saving}
+            value={status}
+            onChange={(e) => setStatus(e.target.value as Status)}
+          >
+            {columns.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+          <button
+            aria-label="Add task"
+            className={cn(primary, "rounded-lg")}
+            disabled={saving || !title.trim()}
+          >
+            <Plus className="size-4" />
+            <span className="hidden @lg:inline">
+              {saving ? "Adding…" : "Add task"}
+            </span>
+          </button>
+        </form>
+        <label className="relative min-w-0 flex-1 @3xl:max-w-56">
+          <Search className="absolute left-3 top-3.5 size-4 text-zinc-400" />
+          <input
+            className={cn(field, "pl-9")}
+            type="search"
+            aria-label="Search tasks"
+            placeholder="Search tasks"
+            value={filters.query}
+            onChange={(e) => filter({ ...filters, query: e.target.value })}
+          />
+        </label>
+        <button
+          className={cn(
+            button,
+            panel,
+            "rounded-xl",
+            expanded && "border-accent",
+          )}
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          <SlidersHorizontal className="size-4" />
           Filter
         </button>
-
-        <button
-          onClick={() => setFocusMode(!focusMode)}
-          aria-label={focusMode ? "Exit Focus Mode" : "Enter Focus Mode"}
-          className={cn(
-            "flex items-center gap-2 px-4 py-3.5 rounded-2xl text-sm font-medium transition-colors border",
-            focusMode
-              ? "bg-accent/20 border-accent/40 text-accent"
-              : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300",
-          )}
-        >
-          <CheckCircle className="w-4 h-4" />
-          {focusMode ? "Exit Focus" : "Focus Mode"}
-        </button>
       </div>
 
-      {/* Priority Filter Pills */}
-      <AnimatePresence>
-        {showFilters && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="flex flex-wrap gap-2 shrink-0 overflow-hidden"
-          >
-            <span className="text-xs text-zinc-500 font-medium">Priority:</span>
-            {PRIORITY_FILTERS.map((pf) => (
+      {expanded && (
+        <div className={cn(panel, "flex flex-wrap items-center gap-2 p-2")}>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="px-2 text-sm font-medium">Priority</span>
+            {["", ...priorities.map(([p]) => p)].map((value) => (
               <button
-                key={String(pf.value)}
-                aria-pressed={filterPriority === pf.value}
-                onClick={() => setFilterPriority(pf.value)}
+                key={value}
+                aria-pressed={filters.priority === value}
+                onClick={() => filter({ ...filters, priority: value })}
                 className={cn(
-                  "px-3 py-1 rounded-full text-xs font-semibold transition-colors border",
-                  filterPriority === pf.value
-                    ? "bg-accent/20 border-accent/40 text-accent"
-                    : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300",
+                  button,
+                  "px-2",
+                  filters.priority === value &&
+                    "bg-accent/10 ring-1 ring-accent/40",
                 )}
               >
-                {pf.label}
+                {value.toUpperCase() || "All"}
               </button>
             ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Kanban Board */}
-      <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4">
-        {loading ? (
-          <KanbanSkeleton />
-        ) : (
-          <div className="flex h-full gap-6 min-w-max">
-            {COLUMNS.filter(
-              (col) => !focusMode || col.id === "in_progress",
-            ).map((col) => {
-              const colTasks = tasksByStatus[col.id];
-              const isOver = draggedOverCol === col.id;
-
-              return (
-                <div
-                  key={col.id}
-                  className="w-80 h-full flex flex-col"
-                  onDragOver={(e) => handleDragOver(e, col.id)}
-                  onDrop={(e) => handleDrop(e, col.id)}
-                  onDragLeave={() => setDraggedOverCol(null)}
-                >
-                  {/* Column Header */}
-                  <div className="flex items-center justify-between mb-4 px-1 shrink-0">
-                    <h3 className="text-sm font-semibold text-zinc-300 flex items-center gap-2">
-                      <span
-                        className={cn("w-2 h-2 rounded-full", col.dotColor)}
-                      />
-                      {col.title}
-                    </h3>
-                    <span className="text-xs font-medium text-zinc-500 bg-zinc-800/50 px-2 py-0.5 rounded-full">
-                      {colTasks.length}
-                    </span>
-                  </div>
-
-                  {/* Task List Container */}
-                  <div
-                    className={cn(
-                      "flex-1 overflow-y-auto rounded-2xl p-2 transition-colors duration-200 border-2",
-                      isOver
-                        ? "bg-zinc-900 border-zinc-700 border-dashed"
-                        : "bg-transparent border-transparent",
-                    )}
-                  >
-                    <div className="space-y-3">
-                      <AnimatePresence>
-                        {colTasks.map((task) => (
-                          <motion.div
-                            key={task._id}
-                            layout
-                            initial={{ opacity: 0, scale: 0.96 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.96 }}
-                            transition={{ duration: 0.15 }}
-                          >
-                            <CompassTaskCard
-                              task={task}
-                              isDragging={draggedTaskId === task._id}
-                              isUpdating={isUpdatingId === task._id}
-                              isDeleting={isDeletingId === task._id}
-                              isInProgress={col.id === "in_progress"}
-                              onClick={() => setSelectedTask(task)}
-                              onDragStart={(e) => handleDragStart(e, task._id)}
-                              onDragEnd={handleDragEnd}
-                            />
-                          </motion.div>
-                        ))}
-                      </AnimatePresence>
-
-                      {colTasks.length === 0 && (
-                        <div className="h-24 border-2 border-dashed border-zinc-800 rounded-xl flex items-center justify-center text-sm text-zinc-500 font-medium opacity-50">
-                          Drop here
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
           </div>
-        )}
-      </div>
-
-      {/* Drop to Delete Zone */}
-      {draggedTaskId && (
-        <div
-          className={cn(
-            "fixed bottom-8 left-1/2 -translate-x-1/2 px-8 py-4 rounded-3xl border-2 flex items-center justify-center gap-3 transition-all duration-300 z-40 bg-zinc-950/90 backdrop-blur-md shadow-2xl",
-            draggedOverCol === "delete"
-              ? "border-danger scale-110 text-danger"
-              : "border-danger/30 text-danger/70",
-          )}
-          onDragOver={(e) => handleDragOver(e, "delete")}
-          onDragLeave={() => setDraggedOverCol(null)}
-          onDrop={handleDeleteDrop}
-        >
-          <Trash2
-            className={cn(
-              "w-6 h-6",
-              draggedOverCol === "delete" && "animate-bounce",
-            )}
-          />
-          <span className="font-semibold tracking-wide">Drop to Delete</span>
+          <select
+            aria-label="Filter by tag"
+            className={cn(field, "flex-1 basis-32")}
+            value={filters.tag}
+            onChange={(e) => filter({ ...filters, tag: e.target.value })}
+          >
+            <option value="">All tags</option>
+            {tags.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Order tasks"
+            className={cn(field, "flex-1 basis-36")}
+            value={filters.sort}
+            onChange={(e) => filter({ ...filters, sort: e.target.value })}
+          >
+            <option value="default">Attention first</option>
+            <option value="date">Target date</option>
+            <option value="priority">Highest priority</option>
+            <option value="updated">Last updated</option>
+          </select>
         </div>
       )}
-
-      {selectedTask && (
-        <WorkspaceModal
-          task={selectedTask}
-          onClose={handleCloseModal}
-          onUpdate={handleUpdateTask}
-        />
+      {limited && (
+        <div className="flex flex-wrap items-center justify-between gap-1 text-sm text-zinc-300">
+          <span aria-live="polite" className="min-w-0 truncate">
+            {[
+              scopeNames[scope],
+              filters.priority.toUpperCase(),
+              filters.tag,
+              visible.length + " of " + tasks.length,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          <button className={button} onClick={() => changeScope("all")}>
+            <X className="size-4" />
+            Clear filters
+          </button>
+          {scope === "attention" && (
+            <p className="w-full text-xs text-zinc-400">
+              Open P1 tasks, reviews, deadlines through today and work idle for
+              over a week.
+            </p>
+          )}
+        </div>
       )}
-    </div>
+      {error && (
+        <div
+          className="flex items-center justify-between rounded-xl bg-danger/10 px-3 text-sm"
+          role="alert"
+        >
+          {error}
+          <button
+            aria-label="Dismiss error"
+            className={button}
+            onClick={() => report("")}
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+      {limited && !visible.length ? (
+        <div className={cn(panel, "p-8 text-center text-sm text-zinc-300")}>
+          {scope === "focus" &&
+          !filters.query &&
+          !filters.tag &&
+          !filters.priority
+            ? "Nothing in progress. Add a task above to start."
+            : "No matching tasks"}
+        </div>
+      ) : (
+        <div
+          className={cn(
+            "grid items-start gap-4",
+            !list && !focus && "@xl:grid-cols-2 @5xl:grid-cols-4",
+          )}
+        >
+          {columns.map((col) => {
+            const items = visible.filter((t) => t.payload.status === col.id);
+            const Icon = icons[col.id];
+            if (
+              (focus && col.id !== "in_progress") ||
+              (list && !items.length && limited)
+            )
+              return null;
+            return (
+              <section
+                key={col.id}
+                aria-label={col.title + " tasks"}
+                onDragOver={(e) => {
+                  if (dragId) {
+                    e.preventDefault();
+                    hover(col.id);
+                  }
+                }}
+                onDrop={(e) => drop(e, col.id)}
+                className={cn(
+                  "min-w-0 rounded-2xl",
+                  !list && "bg-zinc-800/35 p-2",
+                  over === col.id && "ring-2 ring-accent",
+                )}
+              >
+                <header className="flex items-center gap-2 pl-2">
+                  <Icon className={cn("size-4", col.color)} />
+                  <h2 className="text-sm font-semibold">{col.title}</h2>
+                  <span className="text-xs font-medium tabular-nums text-zinc-400">
+                    {items.length}
+                  </span>
+                  <button
+                    className={cn(button, "ml-auto px-1 text-zinc-400")}
+                    aria-label={"Add to " + col.title}
+                    onClick={() => {
+                      setStatus(col.id);
+                      input.current?.focus();
+                    }}
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                </header>
+                {items.length ? (
+                  <div
+                    className={cn(
+                      list ? cn(panel, "overflow-hidden") : "grid gap-2.5",
+                      focus && !list && "@xl:grid-cols-2 @5xl:grid-cols-3",
+                    )}
+                  >
+                    {items.map((task) => (
+                      <CompassTaskCard
+                        key={task._id}
+                        task={task}
+                        today={today}
+                        compact={list}
+                        busy={pending.includes(task._id)}
+                        dragging={dragId === task._id}
+                        drag={drag}
+                        open={() => open(task)}
+                        move={(next) => void change(task, next)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setStatus(col.id);
+                      input.current?.focus();
+                    }}
+                    className="flex min-h-20 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-zinc-700 text-sm text-zinc-400 hover:border-accent hover:text-zinc-100"
+                  >
+                    <Plus className="size-4" />
+                    {dragId ? "Drop here" : "Add a task"}
+                  </button>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+      {dragId &&
+        createPortal(
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              hover("delete");
+            }}
+            onDrop={(e) => drop(e, "delete")}
+            className={cn(
+              "fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-danger bg-(--surface) px-8 py-5 text-danger shadow-lg",
+              over === "delete" && "ring-2 ring-danger",
+            )}
+          >
+            <Trash2 className="size-4" />
+            Drop to delete
+          </div>,
+          document.body,
+        )}
+      {workspace &&
+        createPortal(
+          <WorkspaceModal
+            key={workspace._id}
+            task={workspace}
+            onClose={() => open(null)}
+            onUpdate={replace}
+            onDelete={(task) => {
+              open(null);
+              confirm(task);
+            }}
+          />,
+          document.body,
+        )}
+      {deleting &&
+        createPortal(
+          <ConfirmDialog
+            isOpen
+            title="Delete task?"
+            description={
+              "This permanently removes “" +
+              deleting.payload.title +
+              "” and its checklist and notes."
+            }
+            confirmLabel="Delete task"
+            onClose={() => confirm(null)}
+            onConfirm={() => void change(deleting, "delete")}
+          />,
+          document.body,
+        )}
+    </section>
   );
 }

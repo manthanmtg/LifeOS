@@ -9,10 +9,11 @@ import {
 import type { ShowIdeaToast } from "./useIdeaBoard";
 
 interface UseIdeaFormOptions {
-  ideas: IdeaRecord[];
+  getIdea: (id: string) => IdeaRecord | undefined;
   defaultStatus: IdeaBoardStatus;
   defaultPriority: IdeaPriority;
-  fetchIdeas: () => Promise<void>;
+  onSaved: (item: IdeaRecord) => void;
+  nextOrder: (status: IdeaBoardStatus) => number;
   showToast: ShowIdeaToast;
 }
 
@@ -20,10 +21,11 @@ interface UseIdeaFormOptions {
  * Manages Ideas create/edit form state, validation, and submission lifecycle.
  */
 export function useIdeaForm({
-  ideas,
+  getIdea,
   defaultStatus,
   defaultPriority,
-  fetchIdeas,
+  onSaved,
+  nextOrder,
   showToast,
 }: UseIdeaFormOptions) {
   const [showForm, setShowForm] = useState(false);
@@ -57,6 +59,7 @@ export function useIdeaForm({
   }, [defaultPriority, defaultStatus]);
 
   const handleEdit = useCallback((idea: IdeaRecord) => {
+    setFormError("");
     setTitle(idea.payload.title);
     setDescription(idea.payload.description || "");
     setNotes(idea.payload.notes || "");
@@ -69,28 +72,38 @@ export function useIdeaForm({
   }, []);
 
   const handleSubmit = useCallback(
-    async (event: FormEvent) => {
+    async (event: FormEvent, quickTitle?: string) => {
+      const name = quickTitle ?? title;
       event.preventDefault();
-      if (!title.trim()) {
+      if (!name.trim()) {
         setFormError("Title required");
         return;
       }
 
+      if (isSubmitting) return;
+      const tags = tagsInput
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+      if (tags.length > 20 || tags.some((t) => t.length > 50)) {
+        setFormError("Use up to 20 tags of 50 characters each.");
+        return;
+      }
+      const original = editingId ? getIdea(editingId) : undefined;
       const payload = {
-        title: title.trim(),
+        ...original?.payload,
+        order:
+          original?.payload.status === status
+            ? original.payload.order
+            : nextOrder(status),
+        title: name.trim(),
         description: description.trim() || undefined,
         notes: notes.trim() || undefined,
         category: category.trim() || undefined,
         status,
         priority,
-        tags: tagsInput
-          .split(",")
-          .map((tag) => tag.trim())
-          .filter(Boolean),
-        promoted_to_portfolio: editingId
-          ? ideas.find((idea) => idea._id === editingId)?.payload
-              .promoted_to_portfolio
-          : false,
+        tags,
+        promoted_to_portfolio: original?.payload.promoted_to_portfolio ?? false,
       };
 
       setIsSubmitting(true);
@@ -116,8 +129,13 @@ export function useIdeaForm({
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Failed to save idea");
 
+        const saved = original
+          ? { ...original, payload, updated_at: new Date().toISOString() }
+          : data.data;
+        if (!saved?._id)
+          throw new Error("Couldn’t confirm the save. Please retry.");
+        onSaved(saved);
         resetForm();
-        await fetchIdeas();
         showToast(editingId ? "Idea updated" : "Idea added", "success");
       } catch (error: unknown) {
         const message =
@@ -129,10 +147,12 @@ export function useIdeaForm({
     },
     [
       category,
+      isSubmitting,
       description,
       editingId,
-      fetchIdeas,
-      ideas,
+      onSaved,
+      nextOrder,
+      getIdea,
       notes,
       priority,
       resetForm,

@@ -193,7 +193,8 @@ export function filterIdeas(
 
     if (
       filters.categoryFilter !== "all" &&
-      (idea.payload.category ?? "") !== filters.categoryFilter
+      (idea.payload.category ?? "").trim().toLowerCase() !==
+        filters.categoryFilter.toLowerCase()
     ) {
       return false;
     }

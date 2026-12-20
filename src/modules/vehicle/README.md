@@ -89,11 +89,16 @@ stored in the document `payload` field.
   - Vendor/garage and notes
 - Maintain fuel logs with mileage and cost tracking.
 - Track expiry dates and next service reminders.
-- Upload and edit multiple related documents.
+- Record document names, types, expiry dates and notes.
+- Search the garage by name, make, model, registration or year. Filter to
+  vehicles with alerts and open a reminder to edit its source.
+- Review costs separately by currency. Fuel efficiency uses full-tank
+  intervals and includes intermediate partial fills in the same unit.
 - Review alerts:
   - Expired/warning insurance
   - Expired/warning pollution certificate
-  - Expired/warning service due date
+  - Service due within 30 days, overdue or due by odometer
+  - Expiring documents, excluding duplicate insurance and emissions dates
 - Compute mileage and cost-derived summaries for quick admin visibility.
 - Navigate between:
   - Overview
@@ -103,8 +108,10 @@ stored in the document `payload` field.
 
 ## Components
 
-- `AdminView.tsx` contains the full CRUD experience for vehicle, service, fuel,
-  and document records.
+- `AdminView.tsx` handles loading and writes. `GarageView.tsx` and
+  `VehicleDetails.tsx` share the spending and reminder panels.
+- `VehicleEditor.tsx` handles all four forms. `garage.ts` derives record types
+  from the schema and uses the same reminder rules as the dashboard.
 - `Widget.tsx` consumes `/api/widgets/summary?module_type=vehicle` and renders:
   - total vehicles
   - number of expiry/service alerts

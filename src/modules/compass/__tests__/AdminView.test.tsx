@@ -87,13 +87,15 @@ describe("CompassAdminView", () => {
   it("renders the Compass view with kanban columns", async () => {
     render(<CompassAdminView />);
     await waitFor(() => {
-      expect(screen.queryByText(/Loading/i)).toBeNull();
+      expect(
+        screen.queryByRole("status", { name: "Loading board" }),
+      ).toBeNull();
     });
-    expect(screen.getByText("Backlog")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Backlog" })).toBeDefined();
     // "In Progress" appears in both the column header and the metrics — use getAllByText
     expect(screen.getAllByText("In Progress").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Review").length).toBeGreaterThan(0);
-    expect(screen.getByText("Done")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Done" })).toBeDefined();
   });
 
   it("renders metrics after loading tasks", async () => {
@@ -129,9 +131,7 @@ describe("CompassAdminView", () => {
   it("shows quick add input", async () => {
     render(<CompassAdminView />);
     await waitFor(() => {
-      expect(
-        screen.getByPlaceholderText("Type an idea and press Enter..."),
-      ).toBeDefined();
+      expect(screen.getByPlaceholderText("New task title")).toBeDefined();
     });
   });
 
@@ -150,7 +150,7 @@ describe("CompassAdminView", () => {
       expect(screen.getByText("Filter")).toBeDefined();
     });
     fireEvent.click(screen.getByText("Filter"));
-    expect(screen.getByText("Priority:")).toBeDefined();
+    expect(screen.getByText("Priority")).toBeDefined();
     expect(screen.getByText("All")).toBeDefined();
     expect(screen.getAllByText("P1").length).toBeGreaterThan(0);
   });
@@ -176,11 +176,12 @@ describe("CompassAdminView", () => {
     expect(screen.queryByText("Write tests")).toBeNull();
   });
 
-  it("shows empty drop zones when no tasks", async () => {
+  it("offers quick creation in each empty column", async () => {
     render(<CompassAdminView />);
     await waitFor(() => {
-      const dropZones = screen.getAllByText("Drop here");
-      expect(dropZones.length).toBeGreaterThan(0);
+      expect(
+        screen.getAllByRole("button", { name: "Add a task" }),
+      ).toHaveLength(4);
     });
   });
 
@@ -199,14 +200,10 @@ describe("CompassAdminView", () => {
 
     render(<CompassAdminView />);
     await waitFor(() => {
-      expect(
-        screen.getByPlaceholderText("Type an idea and press Enter..."),
-      ).toBeDefined();
+      expect(screen.getByPlaceholderText("New task title")).toBeDefined();
     });
 
-    const input = screen.getByPlaceholderText(
-      "Type an idea and press Enter...",
-    );
+    const input = screen.getByPlaceholderText("New task title");
     fireEvent.change(input, { target: { value: "New task" } });
     fireEvent.submit(input.closest("form")!);
 

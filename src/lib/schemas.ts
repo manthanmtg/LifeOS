@@ -865,6 +865,7 @@ export const CropHistorySchema = z.object({
 });
 
 export const TodoSchema = z.object({
+  priority: z.enum(["low", "medium", "high"]).optional(),
   title: z.string().trim().min(1, "Task title is required").max(200),
   notes: z.string().trim().max(2000).optional(),
   due_date: z.string().datetime().optional(),

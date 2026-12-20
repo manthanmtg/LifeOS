@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import WarrantyAdminView from "../AdminView";
 
+// The global motion mock remounts dialog children on every render, losing form drafts.
+vi.unmock("framer-motion");
+
 describe("WarrantyAdminView", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -325,5 +328,68 @@ describe("WarrantyAdminView", () => {
     expect(
       screen.getByRole("status", { name: "Loading documents" }),
     ).toBeInTheDocument();
+  });
+  it("searches across pages, retries document failures and retains edits on conflict", async () => {
+    const row = (name: string, serial_number: string) => ({
+      _id: name,
+      payload: {
+        name,
+        serial_number,
+        category: "other",
+        ownership_status: "owned",
+        currency: "INR",
+        revision: 1,
+        coverages: [],
+        service_history: [],
+      },
+    });
+    let docs = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT")
+          return {
+            ok: false,
+            status: 409,
+            json: async () => ({ error: "Revision conflict" }),
+          };
+        if (url.endsWith("/documents"))
+          return {
+            ok: ++docs > 1,
+            json: async () => ({ data: { documents: [] } }),
+          };
+        const second = url.endsWith("page=2");
+        return {
+          ok: true,
+          json: async () => ({
+            data: {
+              totalPages: 2,
+              items: second ? [row("Oven", "OT-45")] : [row("Phone", "P-1")],
+            },
+          }),
+        };
+      }),
+    );
+    render(<WarrantyAdminView />);
+    const search = await screen.findByLabelText("Search warranty items");
+    expect(screen.getByText("Phone")).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "ot-45" } });
+    expect(screen.queryByText("Phone")).not.toBeInTheDocument();
+    expect(docs).toBe(0);
+    fireEvent.click(screen.getByText("Oven").closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Retry" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(docs).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Item name"), {
+      target: { value: "Kitchen oven" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Revision conflict")).toBeInTheDocument();
+    expect(screen.getByLabelText("Item name")).toHaveValue("Kitchen oven");
   });
 });

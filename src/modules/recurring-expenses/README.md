@@ -63,6 +63,10 @@ uses `recurringExpenseSettings.defaultNotificationOffsetsDays` or `[1]`.
   `/api/content?module_type=recurring_expense`.
 - Creates, updates, duplicates, and deletes records through `/api/content` and
   `/api/content/[id]`.
+- The add and edit dialog previews monthly and yearly costs in the expense
+  currency and shows reminder dates for the selected renewal. Select up to
+  ten reminder days, including custom values from 0 to 365 days before renewal.
+  Select a day again to remove it, or turn off reminders to mute the expense.
 - Shows monthly and yearly equivalents per currency alongside upcoming payments.
   Select a chart segment or use the center selector to filter by category.
 - The list and grid share expandable expense details and a renewal action.

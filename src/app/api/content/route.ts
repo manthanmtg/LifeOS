@@ -1,4 +1,9 @@
 import {
+  boardProjection,
+  compactBoard,
+  type Board,
+} from "@/modules/whiteboard/library";
+import {
   PUBLIC_BLOG_STATUS,
   isBlogSlugConflict,
   normalizeBlogPublication,
@@ -81,8 +86,23 @@ export async function GET(request: Request) {
 
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
-    const cursor =
-      module_type === FITNESS_BCA
+    if (
+      module_type === "whiteboard_note" &&
+      searchParams.get("view") === "library"
+    ) {
+      const rows = await contentColl
+        .find<Board>(query, { projection: boardProjection })
+        .sort({ updated_at: -1 })
+        .toArray();
+      return ApiSuccess(rows.map(compactBoard));
+    }
+    // The gallery opens individual decks by id. Keep multi-megabyte inline
+    // uploads out of its initial response and leave standard GETs unchanged.
+    const gallery =
+      module_type === "deck" && searchParams.get("view") === "library";
+    const cursor = gallery
+      ? contentColl.find(query, { projection: { "payload.deck_url": 0 } })
+      : module_type === FITNESS_BCA
         ? contentColl.find(query, {
             projection: { "payload.attachment.data": 0 },
           })

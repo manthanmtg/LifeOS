@@ -1,5 +1,6 @@
 "use client";
 
+import { money, dateLabel } from "./garage";
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useState, useEffect } from "react";
@@ -17,17 +18,7 @@ interface VehicleSummary {
   alertCount: number;
   latestService: { description: string; date?: string } | null;
   fuelCostThisMonth: number;
-}
-
-function formatServiceDate(dateString?: string) {
-  if (!dateString) return "";
-  const date = new Date(dateString);
-  if (Number.isNaN(date.getTime())) return "";
-  return ` on ${date.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })}`;
+  fuelByCurrency?: Record<string, number>;
 }
 
 export default function VehicleWidget() {
@@ -69,15 +60,16 @@ export default function VehicleWidget() {
 
   const summaryReady = !loading && summary;
   const noVehicles = summaryReady ? summary.total === 0 : false;
-  const fuelSummary =
-    summary && summaryReady && summary.fuelCostThisMonth > 0
+  const amounts = Object.entries(summary?.fuelByCurrency ?? {});
+  const fuelSummary = amounts.length
+    ? amounts.map(([currency, amount]) => money(amount, currency)).join(" · ") +
+      " on fuel this month"
+    : summary && summaryReady && summary.fuelCostThisMonth > 0
       ? `${Math.round(summary.fuelCostThisMonth).toLocaleString()} spent on fuel this month`
       : "No fuel logs this month";
   const serviceSummary =
     summary && summaryReady && summary.latestService?.description
-      ? `Latest: ${summary.latestService.description}${formatServiceDate(
-          summary.latestService?.date,
-        )}`
+      ? `Latest: ${summary.latestService.description}${summary.latestService.date ? " on " + dateLabel(summary.latestService.date) : ""}`
       : "No service logs yet";
 
   return (

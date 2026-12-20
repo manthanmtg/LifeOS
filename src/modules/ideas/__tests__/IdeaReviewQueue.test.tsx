@@ -28,7 +28,7 @@ describe("IdeaReviewQueue", () => {
           makeIdea("idea-2", "Second idea"),
         ]}
         reviewCount={4}
-        onSelectIdea={vi.fn()}
+        actions={{ open: vi.fn(), edit: vi.fn(), move: vi.fn(), busy: false }}
       />,
     );
 
@@ -44,11 +44,18 @@ describe("IdeaReviewQueue", () => {
       <IdeaReviewQueue
         reviewQueue={[idea]}
         reviewCount={1}
-        onSelectIdea={onSelectIdea}
+        actions={{
+          open: onSelectIdea,
+          edit: vi.fn(),
+          move: vi.fn(),
+          busy: false,
+        }}
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /first idea/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /open details for first idea/i }),
+    );
 
     expect(onSelectIdea).toHaveBeenCalledWith(idea);
   });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import Link from "next/link";
+import ExpenseEditor from "./components/ExpenseEditor";
 import dynamic from "next/dynamic";
 import {
   Plus,
@@ -45,26 +45,20 @@ import RecurringOverview from "./components/RecurringOverview";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import { RelativeDateNotificationFields } from "@/components/notifications/RelativeDateNotificationFields";
 
-import {
-  buildRecurringRenewalNotificationPreferences,
-  getRecurringRenewalOffsets,
-  normalizeNotificationOffsetsDays,
-  resolveRecurringExpenseNotificationPreferences,
-} from "@/lib/notifications/recurring-preferences";
+import { normalizeNotificationOffsetsDays } from "@/lib/notifications/recurring-preferences";
 import {
   renewalReminderDays,
   monthlyEquivalent,
   shiftRenewalDate,
 } from "./analytics";
 import {
-  BILLING_CYCLES,
   RECURRING_EXPENSE_CURRENCIES,
   RECURRING_EXPENSE_SETTINGS_DEFAULTS,
   getRecurringCurrencySymbol,
 } from "./config";
 import { recurringExpenseCurrencyCache } from "./settings-cache";
 import type {
-  BillingCycle,
+  RecurringExpensePayload,
   RecurringExpense,
   RecurringExpenseSettings,
   RecurringSortMode,
@@ -128,7 +122,6 @@ function DragPreviewCard({ s, sym }: { s: RecurringExpense; sym: string }) {
 
 export default function RecurringExpensesAdminView() {
   const [now] = useState(() => Date.now());
-  const [todayIso] = useState(() => new Date().toISOString().slice(0, 10));
   const {
     settings,
     updateSettings,
@@ -146,10 +139,8 @@ export default function RecurringExpensesAdminView() {
   const [subs, setSubs] = useState<RecurringExpense[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isProcessingId, setIsProcessingId] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editor, setEditor] = useState<RecurringExpense | "new" | null>(null);
   const [reordering, setReordering] = useState(false);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const latestLoadRequestRef = useRef(0);
@@ -170,28 +161,6 @@ export default function RecurringExpensesAdminView() {
     }),
   );
 
-  // Form
-  const [name, setName] = useState("");
-  const [cost, setCost] = useState("");
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
-  const [nextRenewal, setNextRenewal] = useState(todayIso);
-  const [category, setCategory] = useState<string>(
-    settings.categories[0] || "Other",
-  );
-  const [url, setUrl] = useState("");
-  const [isActive, setIsActive] = useState(true);
-  const [enableReminders, setEnableReminders] = useState(
-    settings.enableReminders,
-  );
-  const [notificationOffsetsDays, setNotificationOffsetsDays] = useState<
-    number[]
-  >(() =>
-    normalizeNotificationOffsetsDays(settings.defaultNotificationOffsetsDays),
-  );
-  const [usingInheritedNotifications, setUsingInheritedNotifications] =
-    useState(false);
-  const [notes, setNotes] = useState("");
-  const [formError, setFormError] = useState("");
   const [sortBy, setSortBy] = useState<RecurringSortMode>("custom");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
@@ -321,125 +290,31 @@ export default function RecurringExpensesAdminView() {
     }
   }, [settingsLoaded, settings.defaultSort]);
 
-  // Update category state when categories change to ensure new categories are available
-  useEffect(() => {
-    // If current category is not in the list, update it to the first available category
-    if (!settings.categories.includes(category)) {
-      setCategory(settings.categories[0] || "Other");
-    }
-  }, [settings.categories, category]);
+  const saveExpense = async (payload: RecurringExpensePayload) => {
+    if (!editor) return;
+    const editingId = editor === "new" ? null : editor._id;
+    const response = editingId
+      ? await fetch(`/api/content/${editingId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ payload }),
+        })
+      : await fetch("/api/content", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            module_type: "recurring_expense",
+            is_public: false,
+            payload,
+          }),
+        });
 
-  const resetForm = () => {
-    setName("");
-    setCost("");
-    setBillingCycle("monthly");
-    setNextRenewal(todayIso);
-    setCategory(settings.categories[0] || "Other");
-    setUrl("");
-    setIsActive(true);
-    setEnableReminders(settings.enableReminders);
-    setNotificationOffsetsDays(
-      normalizeNotificationOffsetsDays(settings.defaultNotificationOffsetsDays),
-    );
-    setUsingInheritedNotifications(false);
-    setNotes("");
-    setEditingId(null);
-    setFormError("");
-    setShowForm(false);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Failed to save expense");
+
+    setEditor(null);
+    await fetchSubs();
   };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError("");
-    const costVal = parseFloat(cost);
-    if (!name.trim()) {
-      setFormError("Name required");
-      return;
-    }
-    if (isNaN(costVal) || costVal <= 0) {
-      setFormError("Valid cost required");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const notifications = buildRecurringRenewalNotificationPreferences(
-        enableReminders,
-        notificationOffsetsDays,
-      );
-      const original = subs.find((item) => item._id === editingId)?.payload;
-      const payload = {
-        ...original,
-        name: name.trim(),
-        cost: costVal,
-        currency: original?.currency ?? settings.defaultCurrency,
-        billing_cycle: billingCycle,
-        next_renewal_date: new Date(nextRenewal).toISOString(),
-        category,
-        url: url.trim() || undefined,
-        is_active: isActive,
-        enable_reminders: notifications.enabled,
-        notifications,
-        notes: notes.trim() || undefined,
-      };
-
-      const response = editingId
-        ? await fetch(`/api/content/${editingId}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ payload }),
-          })
-        : await fetch("/api/content", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              module_type: "recurring_expense",
-              is_public: false,
-              payload,
-            }),
-          });
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Failed to save expense");
-
-      resetForm();
-      await fetchSubs();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to save";
-      setFormError(message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleEdit = useCallback(
-    (s: RecurringExpense) => {
-      const defaultOffsets = normalizeNotificationOffsetsDays(
-        settings.defaultNotificationOffsetsDays,
-      );
-      const preferences = resolveRecurringExpenseNotificationPreferences(
-        s.payload,
-        defaultOffsets,
-      );
-
-      setName(s.payload.name);
-      setCost(s.payload.cost.toString());
-      setBillingCycle(s.payload.billing_cycle);
-      setNextRenewal(s.payload.next_renewal_date.slice(0, 10));
-      setCategory(s.payload.category);
-      setUrl(s.payload.url || "");
-      setIsActive(s.payload.is_active);
-      setEnableReminders(preferences.enabled);
-      setNotificationOffsetsDays(
-        getRecurringRenewalOffsets(preferences, defaultOffsets),
-      );
-      setUsingInheritedNotifications(!s.payload.notifications);
-      setNotes(s.payload.notes || "");
-      setEditingId(s._id);
-      setShowForm(true);
-    },
-    [settings.defaultNotificationOffsetsDays],
-  );
 
   const handleDelete = useCallback(
     async (id: string) => {
@@ -633,7 +508,8 @@ export default function RecurringExpensesAdminView() {
   const overdueCount = subs.filter(
     ({ payload: p }) => (renewalReminderDays(p, now) ?? 0) < 0,
   ).length;
-  if (loading && subs.length === 0) return <AdminModuleSkeleton />;
+  if (!settingsLoaded || (loading && subs.length === 0))
+    return <AdminModuleSkeleton />;
 
   return (
     <div className="@container animate-fade-in-up space-y-4 sm:space-y-6">
@@ -680,10 +556,8 @@ export default function RecurringExpensesAdminView() {
           </Tooltip>
           <button
             type="button"
-            onClick={() => {
-              resetForm();
-              setShowForm(true);
-            }}
+            aria-haspopup="dialog"
+            onClick={() => setEditor("new")}
             aria-label="Add recurring expense"
             className="ml-auto flex min-h-11 items-center gap-2 rounded-xl bg-zinc-50 px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
           >
@@ -706,7 +580,7 @@ export default function RecurringExpensesAdminView() {
               setSearchQuery("");
             }
           }}
-          onEdit={handleEdit}
+          onEdit={setEditor}
           yearly={yearly}
           onYearly={setYearly}
         />
@@ -878,7 +752,6 @@ export default function RecurringExpensesAdminView() {
                       updateSettings({
                         categories: [...settings.categories, trimmedCat],
                       });
-                      setCategory(trimmedCat); // Immediately set the new category as selected
                       setNewCat("");
                     }
                   }
@@ -894,7 +767,6 @@ export default function RecurringExpensesAdminView() {
                     updateSettings({
                       categories: [...settings.categories, trimmedCat],
                     });
-                    setCategory(trimmedCat); // Immediately set the new category as selected
                     setNewCat("");
                   }
                 }}
@@ -908,202 +780,13 @@ export default function RecurringExpensesAdminView() {
         </div>
       )}
 
-      {/* Form */}
-      {showForm && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 animate-fade-in-up">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-zinc-50">
-              {editingId ? "Edit" : "New"} Recurring Expense
-            </h2>
-            <button
-              onClick={resetForm}
-              className="text-zinc-500 hover:text-zinc-300"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-          <form
-            onSubmit={handleSubmit}
-            className="grid grid-cols-1 md:grid-cols-2 gap-4"
-          >
-            <div>
-              <label
-                htmlFor="expense-name"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Name
-              </label>
-              <input
-                id="expense-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Netflix, Spotify..."
-                disabled={isSubmitting}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                autoFocus
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="expense-cost"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Cost
-              </label>
-              <input
-                id="expense-cost"
-                type="number"
-                step="0.01"
-                value={cost}
-                onChange={(e) => setCost(e.target.value)}
-                placeholder="0.00"
-                disabled={isSubmitting}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="expense-billing-cycle"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Billing Cycle
-              </label>
-              <select
-                id="expense-billing-cycle"
-                value={billingCycle}
-                onChange={(e) =>
-                  setBillingCycle(e.target.value as BillingCycle)
-                }
-                disabled={isSubmitting}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-              >
-                {BILLING_CYCLES.map((c) => (
-                  <option key={c} value={c}>
-                    {c.charAt(0).toUpperCase() + c.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label
-                htmlFor="expense-category"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Category
-              </label>
-              <select
-                id="expense-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                disabled={isSubmitting}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-              >
-                {settings.categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label
-                htmlFor="expense-next-renewal"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                Next Renewal
-              </label>
-              <input
-                id="expense-next-renewal"
-                type="date"
-                value={nextRenewal}
-                onChange={(e) => setNextRenewal(e.target.value)}
-                disabled={isSubmitting}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="expense-url"
-                className="block text-xs text-zinc-500 mb-1.5"
-              >
-                URL (optional)
-              </label>
-              <input
-                id="expense-url"
-                type="url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                maxLength={2048}
-                placeholder="https://..."
-                disabled={isSubmitting}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
-              />
-            </div>
-            <div className="md:col-span-2 space-y-4">
-              <div className="flex flex-wrap gap-4">
-                <label
-                  htmlFor="expense-is-active"
-                  className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer"
-                >
-                  <input
-                    id="expense-is-active"
-                    type="checkbox"
-                    checked={isActive}
-                    onChange={(e) => setIsActive(e.target.checked)}
-                    disabled={isSubmitting}
-                    className="w-4 h-4 rounded border-zinc-700 accent-accent"
-                  />
-                  Active
-                </label>
-              </div>
-              <RelativeDateNotificationFields
-                enabled={enableReminders}
-                eventLabel="Renewal"
-                offsetsDays={notificationOffsetsDays}
-                disabled={isSubmitting}
-                onEnabledChange={(enabled) => {
-                  setEnableReminders(enabled);
-                  setUsingInheritedNotifications(false);
-                }}
-                onOffsetsChange={(offsetsDays) => {
-                  setNotificationOffsetsDays(offsetsDays);
-                  setUsingInheritedNotifications(false);
-                }}
-              />
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2 text-xs text-zinc-500">
-                {usingInheritedNotifications
-                  ? "Using module default timing until you save this item."
-                  : "External delivery starts after Telegram is connected in Settings."}{" "}
-                <Link
-                  href="/admin/settings?tab=notifications"
-                  className="text-accent hover:text-accent-hover"
-                >
-                  Open notification settings
-                </Link>
-              </div>
-              <div className="flex items-center justify-end gap-3">
-                {formError && (
-                  <span className="text-danger text-xs">{formError}</span>
-                )}
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-5 py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 flex items-center gap-2"
-                >
-                  {isSubmitting ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : editingId ? (
-                    <Check className="w-4 h-4" />
-                  ) : (
-                    <Plus className="w-4 h-4" />
-                  )}
-                  {isSubmitting ? "Saving..." : editingId ? "Update" : "Add"}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
+      {editor && (
+        <ExpenseEditor
+          original={editor === "new" ? undefined : editor.payload}
+          settings={settings}
+          onClose={() => setEditor(null)}
+          onSave={saveExpense}
+        />
       )}
 
       {subs.length > 0 && (
@@ -1273,7 +956,7 @@ export default function RecurringExpensesAdminView() {
                   onDeRenew={handleDeRenew}
                   onRenew={handleRenew}
                   onDuplicate={handleDuplicate}
-                  onEdit={handleEdit}
+                  onEdit={setEditor}
                   onDelete={handleDelete}
                   reordering={reordering}
                   busy={isProcessingId === s._id}

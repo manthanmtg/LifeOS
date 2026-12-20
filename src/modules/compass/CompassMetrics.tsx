@@ -1,122 +1,150 @@
 "use client";
-
-import { useMemo, useState, useEffect } from "react";
-import { GitPullRequest, Layers, Target, AlertTriangle } from "lucide-react";
-import { motion } from "framer-motion";
+import { memo } from "react";
+import { ArrowUpRight, CalendarDays, Clock3, Flag } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { signals, type Scope } from "./board";
 import type { CompassTask } from "./types";
 
-interface CompassMetricsProps {
-  tasks: CompassTask[];
-}
-
-export default function CompassMetrics({ tasks }: CompassMetricsProps) {
-  const [now, setNow] = useState<number>(() => Date.now());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const stats = useMemo(() => {
-    const total = tasks.length;
-    const backlog = tasks.filter((t) => t.payload.status === "backlog").length;
-    const inProgress = tasks.filter(
-      (t) => t.payload.status === "in_progress",
-    ).length;
-    const review = tasks.filter((t) => t.payload.status === "review").length;
-    const done = tasks.filter((t) => t.payload.status === "done").length;
-    const completionRate = total > 0 ? Math.round((done / total) * 100) : 0;
-    const p1Count = tasks.filter((t) => t.payload.priority === "p1").length;
-    const stuck = tasks.filter((t) => {
-      if (t.payload.status !== "in_progress") return false;
-      const ageDays =
-        (now - new Date(t.updated_at || t.created_at).getTime()) /
-        (1000 * 60 * 60 * 24);
-      return ageDays > 7;
-    }).length;
-
-    return {
-      total,
-      backlog,
-      inProgress,
-      review,
-      done,
-      completionRate,
-      p1Count,
-      stuck,
-    };
-  }, [tasks, now]);
-
-  const attentionCount = stats.p1Count + stats.stuck;
-
-  const cards = [
-    {
-      label: "In Progress",
-      value: stats.inProgress,
-      icon: GitPullRequest,
-      color: "text-accent",
-      bgColor: "bg-accent/10",
-      description: `${stats.backlog} in backlog`,
-    },
-    {
-      label: "Review",
-      value: stats.review,
-      icon: Layers,
-      color: "text-warning",
-      bgColor: "bg-warning/10",
-      description: "awaiting review",
-    },
-    {
-      label: "Completion",
-      value: `${stats.completionRate}%`,
-      icon: Target,
-      color: "text-success",
-      bgColor: "bg-success/10",
-      description: `${stats.done} of ${stats.total} done`,
-    },
-    {
-      label: "Attention",
-      value: attentionCount,
-      icon: AlertTriangle,
-      color: attentionCount > 0 ? "text-danger" : "text-zinc-500",
-      bgColor: attentionCount > 0 ? "bg-danger/10" : "bg-zinc-500/10",
-      description: `${stats.p1Count} critical · ${stats.stuck} stuck`,
-    },
-  ];
-
+const Bearing = memo(function Bearing() {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-      {cards.map((card, i) => (
-        <motion.div
-          key={card.label}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: i * 0.08 }}
-          className="relative group bg-zinc-900/40 backdrop-blur-md border border-zinc-800/40 p-4 rounded-2xl overflow-hidden hover:border-zinc-700/60 transition-all"
-        >
-          <div className="flex items-start justify-between">
-            <div className="flex flex-col">
-              <span className="text-xs font-black uppercase tracking-[0.15em] text-zinc-500 mb-1">
-                {card.label}
-              </span>
-              <span
-                className={`text-2xl font-black tracking-tight ${card.color}`}
-              >
-                {card.value}
-              </span>
-              <span className="text-xs font-medium text-zinc-600 mt-1.5 block">
-                {card.description}
-              </span>
-            </div>
-            <div className={`p-2.5 rounded-xl ${card.bgColor} ${card.color}`}>
-              <card.icon className="w-4 h-4" />
-            </div>
-          </div>
-          <div
-            className={`absolute -right-4 -bottom-4 w-20 h-20 ${card.bgColor} blur-3xl opacity-10 group-hover:opacity-20 transition-opacity`}
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 430 162"
+      className="pointer-events-none absolute inset-y-0 right-0 h-full text-(--ink-chart) opacity-20 @3xl:opacity-100"
+      fill="none"
+    >
+      <g stroke="currentColor" opacity=".2">
+        {Array.from({ length: 17 }, (_, i) => (
+          <path
+            key={i}
+            transform={"translate(" + i * 11 + " " + i * 4 + ")"}
+            d="M0 196C8 24 128 188 188 70S330 45 430 -98"
           />
-        </motion.div>
-      ))}
+        ))}
+      </g>
+      <g transform="translate(313 81)">
+        {[49, 64, 77, 95].map((r) => (
+          <circle
+            key={r}
+            r={r}
+            stroke="currentColor"
+            opacity={r === 64 ? 0.5 : 0.18}
+          />
+        ))}
+        {Array.from({ length: 48 }, (_, i) => (
+          <path
+            key={i}
+            d={i % 6 ? "M0 -61v4" : "M0 -61v10"}
+            transform={"rotate(" + i * 7.5 + ")"}
+            stroke="currentColor"
+            opacity={i % 6 ? 0.46 : 1}
+          />
+        ))}
+        <g transform="rotate(34)">
+          <path d="M0 -58L12 0H-12Z" fill="currentColor" />
+          <path d="M0 -58V0H-12Z" fill="var(--ink-text)" />
+          <path d="M0 58L12 0H-12Z" fill="currentColor" opacity=".35" />
+          <path d="M0 58V0H12Z" fill="currentColor" opacity=".42" />
+          <circle
+            r="6"
+            fill="var(--ink-panel)"
+            stroke="var(--ink-text)"
+            strokeWidth="2"
+          />
+        </g>
+      </g>
+    </svg>
+  );
+});
+export default function CompassMetrics({
+  tasks,
+  today,
+  scope,
+  choose,
+}: {
+  tasks: CompassTask[];
+  today: string;
+  scope: Scope;
+  choose: (value: Scope) => void;
+}) {
+  const states = tasks.map((t) => signals(t, today));
+  const done = states.filter((s) => s.done).length;
+  const percent = tasks.length ? Math.round((done * 100) / tasks.length) : 0;
+  const tiles = [
+    ["attention", "Attention", Flag, states.filter((s) => s.attention).length],
+    ["overdue", "Overdue", Clock3, states.filter((s) => s.overdue).length],
+    [
+      "today",
+      "Due today",
+      CalendarDays,
+      states.filter((s) => s.date === today).length,
+    ],
+  ] as const;
+  return (
+    <div className="relative isolate overflow-hidden rounded-2xl bg-(--ink-panel) text-(--ink-text)">
+      <Bearing />
+      <div className="relative flex flex-col gap-3 p-4 @2xl:flex-row @2xl:items-center @2xl:gap-6 @2xl:p-6 @3xl:mr-40 @5xl:mr-56">
+        <div className="flex items-center gap-4 @2xl:flex-1">
+          <div className="relative grid size-[4.25rem] shrink-0 place-items-center text-lg font-semibold tracking-tight @2xl:size-20">
+            <svg
+              viewBox="0 0 80 80"
+              className="absolute inset-0 size-full -rotate-90"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle
+                cx="40"
+                cy="40"
+                r="36"
+                stroke="currentColor"
+                strokeOpacity=".13"
+                strokeWidth="5"
+              />
+              <circle
+                cx="40"
+                cy="40"
+                r="36"
+                pathLength="100"
+                stroke="var(--ink-chart)"
+                strokeDasharray={percent + " 100"}
+                strokeLinecap={percent ? "round" : "butt"}
+                strokeWidth="5"
+              />
+            </svg>
+            {percent}%
+          </div>
+          <div>
+            <p className="text-lg font-semibold tracking-tight">Completion</p>
+            <p className="text-sm text-(--ink-text)/75">
+              {done} of {tasks.length} done
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-1 @2xl:w-[60%] @2xl:gap-3">
+          {tiles.map(([key, title, Icon, count]) => (
+            <button
+              key={key}
+              aria-pressed={scope === key}
+              onClick={() => choose(scope === key ? "all" : key)}
+              className={cn(
+                "group relative flex min-w-0 flex-col gap-1 rounded-xl border px-2 py-2 text-left hover:bg-(--ink-text)/15 @lg:px-4 @2xl:py-3",
+                scope === key
+                  ? "border-(--ink-chart) bg-(--ink-chart)/15"
+                  : "border-(--ink-text)/10 bg-(--ink-text)/5",
+              )}
+            >
+              <span className="flex items-center gap-2 text-2xl font-semibold tabular-nums">
+                <Icon className="size-4 text-(--ink-chart)" />
+                {count}
+              </span>
+              <span className="whitespace-nowrap text-xs text-(--ink-text)/85 @3xl:text-sm">
+                {title}
+              </span>
+              <ArrowUpRight className="absolute right-2 top-2 hidden size-4 opacity-60 @4xl:block" />
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

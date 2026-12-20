@@ -1,306 +1,311 @@
 "use client";
-
-import { useState, useEffect, useRef, useCallback } from "react";
-import { X, Maximize2, Minimize2, Presentation } from "lucide-react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Maximize2,
+  Minimize2,
+  Presentation,
+  X,
+} from "lucide-react";
+import { useDialogAccessibility } from "@/components/ui/Dialog";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
-import { AnimatePresence, motion } from "framer-motion";
 import { getIframeSrc } from "./utils";
-import type { DeckItem } from "./types";
+import { fetchDeck } from "./library";
+import { FORMAT_LABELS, type DeckItem } from "./types";
 
-interface ViewerProps {
+interface Props {
   decks: DeckItem[];
   startIndex: number;
   onClose: () => void;
+  publicOnly?: boolean;
+}
+const control =
+  "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl hover:bg-(--ink-text)/10 focus-visible:outline-(--ink-chart) disabled:opacity-35";
+export function ViewerLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading presentation"
+      className="absolute inset-0 space-y-5 bg-(--surface) p-6"
+    >
+      <SkeletonBlock className="h-7 w-2/5" />
+      <SkeletonBlock className="h-[80%] w-full rounded-xl" />
+    </div>
+  );
 }
 
-export function SlideViewer({ decks, startIndex, onClose }: ViewerProps) {
-  const initialIndex = Math.max(0, Math.min(startIndex, decks.length - 1));
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
-  const [direction, setDirection] = useState<1 | -1>(1);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const [showUI, setShowUI] = useState(true);
-  const uiTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const current = decks[currentIndex];
-  const total = decks.length;
-
-  const goTo = useCallback(
-    (idx: number, dir: 1 | -1 = 1) => {
-      if (idx < 0 || idx >= total) return;
-      setDirection(dir);
-      setCurrentIndex(idx);
-    },
-    [total],
+function Content({
+  item,
+  publicOnly,
+}: {
+  item: DeckItem;
+  publicOnly: boolean;
+}) {
+  const [deck, setDeck] = useState<DeckItem | null>(
+    item.payload.deck_url ? item : null,
   );
-
-  const prev = useCallback(
-    () => goTo(currentIndex - 1, -1),
-    [currentIndex, goTo],
-  );
-  const next = useCallback(
-    () => goTo(currentIndex + 1, 1),
-    [currentIndex, goTo],
-  );
-
-  const handleMouseMove = useCallback(() => {
-    setShowUI(true);
-    if (uiTimeoutRef.current) clearTimeout(uiTimeoutRef.current);
-    uiTimeoutRef.current = setTimeout(() => setShowUI(false), 3000);
-  }, []);
-
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   useEffect(() => {
-    if (!containerRef.current) return;
-    const node = containerRef.current;
-    node.addEventListener("mousemove", handleMouseMove);
-    return () => {
-      node.removeEventListener("mousemove", handleMouseMove);
-      if (uiTimeoutRef.current) clearTimeout(uiTimeoutRef.current);
-    };
-  }, [handleMouseMove]);
-
-  // Fullscreen handling
-  const toggleFullscreen = useCallback(async () => {
-    if (!containerRef.current) return;
-
-    if (!document.fullscreenElement) {
-      try {
-        await containerRef.current.requestFullscreen();
-        setIsFullscreen(true);
-      } catch (err) {
-        console.error("Error entering fullscreen:", err);
-      }
-    } else {
-      if (document.exitFullscreen) {
-        await document.exitFullscreen();
-      }
-      setIsFullscreen(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () =>
-      document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, []);
-
-  // Keyboard navigation
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (document.fullscreenElement) {
-          document.exitFullscreen();
-        } else {
-          onClose();
-        }
-      }
-      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") {
-        e.preventDefault();
-        next();
-      }
-      if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-        e.preventDefault();
-        prev();
-      }
-      if (e.key === "f" || e.key === "F") {
-        e.preventDefault();
-        toggleFullscreen();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [next, prev, onClose, toggleFullscreen]);
-
-  // Body scroll lock
-  useEffect(() => {
-    const originalStyle = window.getComputedStyle(document.body).overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = originalStyle;
-    };
-  }, []);
-
-  // Mouse click navigation
-  const handleMouseClick = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest("button")) return;
-
-    const { clientX } = e;
-    const width = window.innerWidth;
-    if (clientX > width * 0.7) {
-      next();
-    } else if (clientX < width * 0.3) {
-      prev();
-    }
-  };
-
-  const slideVariants = {
-    enter: (d: number) => ({
-      x: d > 0 ? "100%" : "-100%",
-      opacity: 0,
-    }),
-    center: { x: 0, opacity: 1 },
-    exit: (d: number) => ({
-      x: d > 0 ? "-100%" : "100%",
-      opacity: 0,
-    }),
-  };
-
-  return (
-    <motion.div
-      ref={containerRef}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className={cn(
-        "fixed inset-0 z-[100] flex flex-col bg-zinc-950 overflow-hidden",
-        isFullscreen ? "cursor-none" : "p-4 md:p-12",
-      )}
-      onClick={handleMouseClick}
-    >
-      {/* Header - Global & Floating, visible on mouse move */}
-      <AnimatePresence>
-        {showUI && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="absolute top-8 left-8 right-8 flex items-center justify-between z-30 pointer-events-none"
-          >
-            <div className="bg-zinc-50/5 backdrop-blur-2xl rounded-2xl px-6 py-4 border border-zinc-50/10 pointer-events-auto">
-              <h2 className="text-zinc-50 font-medium text-xl tracking-tight">
-                {current.payload.title}
-              </h2>
-              {current.payload.author && (
-                <p className="text-zinc-50/40 text-xs font-light mt-1 uppercase tracking-widest">
-                  {current.payload.author}
-                </p>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3 pointer-events-auto">
-              <button
-                type="button"
-                aria-label={
-                  isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
-                }
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFullscreen();
-                }}
-                className="p-4 rounded-2xl bg-zinc-50/5 backdrop-blur-2xl border border-zinc-50/10 text-zinc-50/50 hover:text-zinc-50 transition-all hover:bg-zinc-50/10"
-                title="Fullscreen (F)"
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="w-6 h-6" />
-                ) : (
-                  <Maximize2 className="w-6 h-6" />
-                )}
-              </button>
-              <button
-                type="button"
-                aria-label="Close slide viewer"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClose();
-                }}
-                className="p-4 rounded-2xl bg-zinc-50/5 backdrop-blur-2xl border border-zinc-50/10 text-zinc-50/50 hover:text-danger transition-all hover:bg-zinc-50/10"
-                title="Close (Esc)"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Main Content */}
+    if (item.payload.deck_url) return;
+    const controller = new AbortController();
+    fetchDeck(item._id, controller.signal)
+      .then((value) => {
+        if (controller.signal.aborted) return;
+        if (publicOnly && !value.is_public) setFailed(true);
+        else setDeck(value);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [item._id, item.payload.deck_url, publicOnly, attempt]);
+  if (failed)
+    return (
       <div
-        className={cn(
-          "relative flex-1 rounded-3xl overflow-hidden bg-zinc-950 shadow-2xl transition-all duration-500",
-          isFullscreen ? "rounded-none" : "border border-zinc-50/5",
-        )}
+        className="grid h-full place-content-center gap-3 text-center"
+        role="alert"
       >
-        <AnimatePresence custom={direction} mode="wait">
-          <motion.div
-            key={current._id}
-            custom={direction}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="absolute inset-0"
-          >
-            {(() => {
-              const src = getIframeSrc(current);
-              if (!src) {
-                return (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-zinc-50/20">
-                    <Presentation className="w-24 h-24 mb-4" />
-                    <p>No content available</p>
-                  </div>
-                );
+        Deck unavailable.
+        <button
+          className={control}
+          onClick={() => {
+            setFailed(false);
+            retry((n) => n + 1);
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  if (!deck) return <ViewerLoading />;
+  return <PresentationFrame deck={deck} />;
+}
+
+function PresentationFrame({ deck }: { deck: DeckItem }) {
+  const p = deck.payload;
+  const src = useMemo(() => getIframeSrc(deck), [deck]);
+  const [loaded, setLoaded] = useState(false);
+  const file = p.deck_url?.startsWith("data:");
+  const external = !!p.deck_url && /^https?:\/\//i.test(p.deck_url);
+  const powerpoint = file && p.format === "pptx";
+  const pdf =
+    file &&
+    p.format === "pdf" &&
+    p.deck_url?.startsWith("data:application/pdf;");
+  const canShow = src && (external || src.type === "srcDoc" || pdf);
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-zinc-950 text-zinc-50">
+        {canShow ? (
+          <>
+            {!loaded && <ViewerLoading />}
+            <iframe
+              title={p.title}
+              onLoad={() => setLoaded(true)}
+              className="absolute inset-0 size-full border-none"
+              src={src.type === "src" ? src.value : undefined}
+              srcDoc={src.type === "srcDoc" ? src.value : undefined}
+              allow="fullscreen; autoplay"
+              sandbox={
+                src.type === "srcDoc"
+                  ? "allow-scripts"
+                  : pdf
+                    ? undefined
+                    : "allow-scripts allow-same-origin allow-forms allow-popups"
               }
-              return (
-                <div className="w-full h-full flex items-center justify-center bg-zinc-950">
-                  <iframe
-                    src={src.type === "src" ? src.value : undefined}
-                    srcDoc={src.type === "srcDoc" ? src.value : undefined}
-                    className="max-w-full max-h-full w-full h-full border-none overflow-hidden"
-                    title={current.payload.title}
-                    allow="fullscreen autoplay"
-                    sandbox={
-                      src.type === "srcDoc"
-                        ? "allow-scripts"
-                        : "allow-scripts allow-same-origin allow-forms allow-popups"
-                    }
-                    loading="lazy"
-                  />
-                </div>
-              );
-            })()}
-          </motion.div>
-        </AnimatePresence>
-
-        {/* Navigation Overlays (Invisible) */}
-        <div className="absolute inset-y-0 left-0 w-1/2 cursor-w-resize z-10 pointer-events-none" />
-        <div className="absolute inset-y-0 right-0 w-1/2 cursor-e-resize z-10 pointer-events-none" />
-
-        {/* Subtle Progress Indicator */}
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-zinc-50/5 z-20">
-          <motion.div
-            className="h-full bg-accent shadow-[0_0_20px_rgba(var(--accent-rgb),0.5)]"
-            initial={{ width: 0 }}
-            animate={{ width: `${((currentIndex + 1) / total) * 100}%` }}
-            transition={{ duration: 0.3 }}
-          />
-        </div>
-
-        {/* Subtle Counter */}
-        {total > 0 && (
-          <div className="absolute bottom-8 right-8 px-4 py-2 bg-zinc-50/5 backdrop-blur-2xl border border-zinc-50/10 rounded-full text-xs text-zinc-50/40 z-20 tabular-nums uppercase tracking-widest">
-            {currentIndex + 1} / {total}
+            />
+          </>
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+            <Presentation className="size-12 text-accent" />
+            <p className="font-semibold">
+              {powerpoint ? "PowerPoint file" : "Preview unavailable"}
+            </p>
+            {file && (
+              <p className="text-sm text-zinc-400">
+                Download the file to view it in a compatible app.
+              </p>
+            )}
           </div>
         )}
       </div>
+      {(file || external) && (
+        <div className="flex shrink-0 items-center justify-between gap-3 px-4 text-xs">
+          <span className="truncate opacity-80">
+            {p.file_name || p.author || FORMAT_LABELS[p.format]}
+          </span>
+          {file ? (
+            <a
+              href={p.deck_url}
+              download={p.file_name || p.title + "." + p.format}
+              className={cn(control, "gap-2 px-2")}
+            >
+              <Download className="size-4" />
+              Download
+            </a>
+          ) : (
+            <a
+              href={p.deck_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(control, "gap-2 px-2")}
+            >
+              Open original
+              <ArrowUpRight className="size-4" />
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
-      {/* Hint for Fullscreen */}
-      <AnimatePresence>
-        {isFullscreen && showUI && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="fixed bottom-12 left-1/2 -translate-x-1/2 text-zinc-50/20 text-xs pointer-events-none select-none uppercase tracking-widest bg-zinc-950/40 backdrop-blur-xl px-4 py-2 rounded-full border border-zinc-50/5"
-          >
-            Click sides to navigate · ESC to exit
-          </motion.div>
+export function SlideViewer({
+  decks,
+  startIndex,
+  onClose,
+  publicOnly = false,
+}: Props) {
+  const [index, setIndex] = useState(
+    Math.max(0, Math.min(startIndex, decks.length - 1)),
+  );
+  const [full, setFull] = useState(false);
+  const [error, setError] = useState(false);
+  const current = decks[index];
+  const container = useDialogAccessibility({
+    isOpen: true,
+    onClose: () => {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else onClose();
+    },
+  });
+  const fullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (container.current) await container.current.requestFullscreen();
+    } catch {
+      setError(true);
+    }
+  }, [container]);
+  const move = useCallback(
+    (delta: number) =>
+      setIndex((i) => Math.max(0, Math.min(i + delta, decks.length - 1))),
+    [decks.length],
+  );
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      if (
+        e.key === "ArrowRight" ||
+        e.key === "ArrowDown" ||
+        (e.key === " " && !(e.target as HTMLElement)?.closest?.("button,a"))
+      )
+        move(1);
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") move(-1);
+      else if (e.key.toLowerCase() === "f") void fullscreen();
+      else return;
+      e.preventDefault();
+    }
+    function changed() {
+      setFull(!!document.fullscreenElement);
+      setError(false);
+    }
+    window.addEventListener("keydown", key);
+    document.addEventListener("fullscreenchange", changed);
+    return () => {
+      window.removeEventListener("keydown", key);
+      document.removeEventListener("fullscreenchange", changed);
+    };
+  }, [move, fullscreen]);
+  if (!current) return null;
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="deck-heading"
+      ref={container}
+      className="fixed inset-0 z-[150] flex flex-col overflow-hidden bg-(--ink-panel) text-(--ink-text)"
+    >
+      <header
+        className={cn(
+          "flex shrink-0 items-center gap-1 px-2 py-1 sm:gap-2 sm:px-4",
+          full &&
+            "absolute top-0 right-0 z-10 rounded-bl-2xl bg-(--ink-panel)/90",
         )}
-      </AnimatePresence>
-    </motion.div>
+      >
+        <h2
+          id="deck-heading"
+          className={cn(
+            "min-w-0 flex-1 truncate px-2 text-sm font-semibold sm:text-base",
+            full && "sr-only",
+          )}
+        >
+          {current.payload.title}
+        </h2>
+        {decks.length > 1 && (
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              aria-label="Previous deck"
+              disabled={!index}
+              className={control}
+              onClick={() => move(-1)}
+            >
+              <ChevronLeft className="size-5" />
+            </button>
+            <span
+              className="whitespace-nowrap text-xs tabular-nums"
+              aria-live="polite"
+            >
+              {index + 1} / {decks.length}
+            </span>
+            <button
+              type="button"
+              aria-label="Next deck"
+              disabled={index === decks.length - 1}
+              className={control}
+              onClick={() => move(1)}
+            >
+              <ChevronRight className="size-5" />
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          className={control}
+          aria-label={full ? "Exit fullscreen" : "Enter fullscreen"}
+          onClick={fullscreen}
+        >
+          {full ? (
+            <Minimize2 className="size-5" />
+          ) : (
+            <Maximize2 className="size-5" />
+          )}
+        </button>
+        <button
+          type="button"
+          className={control}
+          aria-label="Close slide viewer"
+          onClick={onClose}
+        >
+          <X className="size-5" />
+        </button>
+      </header>
+      {error && (
+        <p role="alert" className="px-4 pb-2 text-sm">
+          Fullscreen is unavailable in this browser.
+        </p>
+      )}
+      <div className="relative min-h-0 flex-1">
+        <Content key={current._id} item={current} publicOnly={publicOnly} />
+      </div>
+    </div>,
+    document.body,
   );
 }

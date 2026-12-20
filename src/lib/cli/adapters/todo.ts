@@ -19,10 +19,13 @@ import {
   type ContentActionContext,
 } from "./content";
 
-export const TodoCreateInputSchema = TodoSchema.extend({
-  due_date: CliDateInputSchema.optional(),
-  completed_at: CliDateInputSchema.optional(),
-}).strict();
+// Keep the existing CLI input contract independent of the web priority control.
+export const TodoCreateInputSchema = TodoSchema.omit({ priority: true })
+  .extend({
+    due_date: CliDateInputSchema.optional(),
+    completed_at: CliDateInputSchema.optional(),
+  })
+  .strict();
 
 export const TodoUpdateInputSchema = TodoCreateInputSchema.partial()
   .strict()

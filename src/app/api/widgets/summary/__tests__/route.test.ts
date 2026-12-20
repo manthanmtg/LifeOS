@@ -76,6 +76,32 @@ describe("GET /api/widgets/summary", () => {
     vi.useRealTimers();
   });
 
+  it("separates vehicle currencies and limits fuel spending to the current month through today", async () => {
+    mockCollection().toArray.mockResolvedValue([
+      {
+        payload: {
+          odometer_reading: 100,
+          next_service_odometer: 100,
+          fuel_logs: [
+            { date: "2026-03-31", cost: 350, currency: "INR" },
+            { date: "2026-04-01", cost: 300, currency: "INR" },
+            { date: "2026-04-23T00:00:00.000Z", cost: 20, currency: "USD" },
+            { date: "2026-04-24", cost: 30, currency: "USD" },
+          ],
+        },
+      },
+    ]);
+    const response = await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=vehicle&zone=Asia%2FKolkata",
+      ),
+    );
+    expect((await response.json()).data).toMatchObject({
+      alertCount: 1,
+      fuelByCurrency: { INR: 300, USD: 20 },
+    });
+  });
+
   it("returns 400 if module_type is missing", async () => {
     const request = createRequest("http://localhost/api/widgets/summary");
     const response = await GET(request);

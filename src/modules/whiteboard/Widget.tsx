@@ -1,114 +1,66 @@
 "use client";
-
-import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
-
-import { useMemo, useState, useEffect, memo } from "react";
-import { PenLine, Star, Globe } from "lucide-react";
-import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { PenLine, Star } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetStat,
   WidgetHighlight,
 } from "@/components/dashboard/widget-primitives";
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
-interface WhiteboardSummary {
+interface Summary {
   total: number;
-  favorites: number;
-  publicCount: number;
-  latest: {
-    name: string;
-    is_favorite: boolean;
-    updated_at: string;
-  } | null;
+  latest: { id: string; name: string; is_favorite: boolean } | null;
 }
-
-export default memo(function WhiteboardWidget() {
-  const [summary, setSummary] = useState<WhiteboardSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadedAtMs, setLoadedAtMs] = useState<number | null>(null);
-
+export default function WhiteboardWidget() {
+  const [summary, set] = useState<Summary | null>(null);
+  const [loading, wait] = useState(true);
   useEffect(() => {
-    const controller = new AbortController();
+    const ac = new AbortController();
     fetchWidgetSummary("/api/widgets/summary?module_type=whiteboard_note", {
-      signal: controller.signal,
+      signal: ac.signal,
     })
-      .then((r) => r.json())
-      .then((d) => {
-        setLoadedAtMs(Date.now());
-        setSummary(d.data || null);
+      .then(async (r) => {
+        if (!r.ok) return;
+        const { data } = await r.json();
+        if (!ac.signal.aborted) set(data);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
-    return () => controller.abort();
+      .finally(() => {
+        if (!ac.signal.aborted) wait(false);
+      });
+    return () => ac.abort();
   }, []);
-
-  const daysAgo = useMemo(() => {
-    if (!summary?.latest || loadedAtMs === null) return null;
-    return Math.floor(
-      (loadedAtMs - new Date(summary.latest.updated_at).getTime()) /
-        (1000 * 60 * 60 * 24),
-    );
-  }, [summary, loadedAtMs]);
-
+  const latest = summary?.latest;
   return (
     <WidgetCard
       title="Whiteboard"
       icon={PenLine}
       loading={loading}
-      href="/admin/whiteboard"
-      footer={
-        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-zinc-500">
-          <div className="flex items-center gap-3">
-            {(summary?.favorites ?? 0) > 0 && (
-              <span className="flex items-center gap-1 text-warning">
-                <Star className="w-3 h-3" fill="currentColor" />{" "}
-                {summary?.favorites}
-              </span>
-            )}
-            {(summary?.publicCount ?? 0) > 0 && (
-              <span className="flex items-center gap-1 text-success">
-                <Globe className="w-3 h-3" /> {summary?.publicCount}
-              </span>
-            )}
-          </div>
-          {daysAgo !== null && (
-            <span>
-              {daysAgo === 0
-                ? "edited today"
-                : daysAgo === 1
-                  ? "edited yesterday"
-                  : `edited ${daysAgo}d ago`}
-            </span>
-          )}
-        </div>
+      href={
+        latest?.id
+          ? "/admin/whiteboard?id=" + encodeURIComponent(latest.id)
+          : "/admin/whiteboard"
       }
     >
       <div className="space-y-3">
-        <motion.div
-          initial={{ opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
-        >
-          <WidgetStat value={summary?.total ?? 0} label="whiteboards" />
-        </motion.div>
-        <motion.div
-          key={summary?.latest?.name ?? "empty"}
-          initial={{ opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, ease: "easeOut", delay: 0.05 }}
-        >
-          {summary?.latest ? (
-            <WidgetHighlight
-              icon={summary.latest.is_favorite ? Star : PenLine}
-              text={summary.latest.name}
-              subtext={summary.latest.is_favorite ? "favorite" : "last edited"}
-              variant={summary.latest.is_favorite ? "warning" : "default"}
-            />
-          ) : (
-            <WidgetHighlight icon={PenLine} text="No boards yet" />
-          )}
-        </motion.div>
+        <WidgetStat value={summary?.total ?? "—"} label="whiteboards" />
+        <WidgetHighlight
+          icon={latest?.is_favorite ? Star : PenLine}
+          text={
+            latest?.name ??
+            (summary ? "Create your first board" : "Boards unavailable")
+          }
+          subtext={
+            latest
+              ? latest.is_favorite
+                ? "Open favorite"
+                : "Open last edited board"
+              : undefined
+          }
+          variant={latest?.is_favorite ? "warning" : "default"}
+        />
       </div>
     </WidgetCard>
   );
-});
+}

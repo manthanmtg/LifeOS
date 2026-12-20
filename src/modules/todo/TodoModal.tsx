@@ -1,228 +1,162 @@
 "use client";
-
-import { useRef, useState } from "react";
-import { X, Calendar, AlignLeft, CheckSquare, Save, Flag } from "lucide-react";
-import { TodoDocument, TodoPayload, TodoPriority } from "./types";
+import { useRef, useState, type FormEvent } from "react";
+import { ListChecks, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Dialog from "@/components/ui/Dialog";
+import { priorities, taskDay } from "./tasks";
+import type { TodoDocument, TodoPayload, TodoPriority } from "./types";
 
-interface TodoModalProps {
+interface Props {
   todo?: TodoDocument;
   onClose: () => void;
-  onSave: (payload: TodoPayload) => void;
+  onSave: (payload: TodoPayload) => Promise<void> | void;
 }
-
-export default function TodoModal({ todo, onClose, onSave }: TodoModalProps) {
-  const titleInputRef = useRef<HTMLInputElement>(null);
-  const [title, setTitle] = useState(todo?.payload.title || "");
-  const [notes, setNotes] = useState(todo?.payload.notes || "");
-  const [dueDate, setDueDate] = useState(
-    todo?.payload.due_date ? todo.payload.due_date.split("T")[0] : "",
-  );
-  const [priority, setPriority] = useState<TodoPriority>(
-    todo?.payload.priority || "medium",
-  );
-  const [isSaving, setIsSaving] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
+const field =
+  "mt-1.5 block w-full min-w-0 rounded-xl border border-zinc-700 bg-(--surface) px-3 py-2.5 text-base font-normal text-zinc-50 focus:border-accent sm:text-sm [html:not(.light)_&]:scheme-dark";
+export default function TodoModal({ todo, onClose, onSave }: Props) {
+  const initial = useRef<HTMLInputElement>(null);
+  const p = todo?.payload;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!title.trim() || isSaving) return;
-
-    setIsSaving(true);
-    const payload: TodoPayload = {
-      ...todo?.payload,
-      title: title.trim(),
-      notes: notes.trim() || undefined,
-      due_date: dueDate ? new Date(dueDate).toISOString() : undefined,
-      priority,
-      completed: todo?.payload.completed || false,
-    };
-
-    try {
-      await onSave(payload);
-    } finally {
-      setIsSaving(false);
+    if (saving) return;
+    const data = new FormData(e.currentTarget);
+    const date = String(data.get("due"));
+    const title = String(data.get("title")).trim();
+    if (!title) {
+      setError("Enter a task title.");
+      initial.current?.focus();
+      return;
     }
-  };
-
-  const priorityColors: Record<
-    TodoPriority,
-    { text: string; bg: string; border: string }
-  > = {
-    high: {
-      text: "text-danger",
-      bg: "bg-danger/10",
-      border: "border-danger/20",
-    },
-    medium: {
-      text: "text-warning",
-      bg: "bg-warning/10",
-      border: "border-warning/20",
-    },
-    low: {
-      text: "text-success",
-      bg: "bg-success/10",
-      border: "border-success/20",
-    },
-  };
-
+    setSaving(true);
+    setError("");
+    try {
+      await onSave({
+        ...p,
+        title,
+        notes: String(data.get("notes")).trim() || undefined,
+        priority: data.get("priority") as TodoPriority,
+        completed: p?.completed ?? false,
+        due_date:
+          date === taskDay(p?.due_date)
+            ? p?.due_date
+            : date
+              ? new Date(date).toISOString()
+              : undefined,
+      });
+    } catch {
+      setError("Couldn’t save this task. Check the details and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <Dialog
       isOpen
-      onClose={onClose}
-      aria-labelledby="modal-title"
-      initialFocusRef={titleInputRef}
-      containerClassName="items-end p-0 md:items-center md:justify-center md:p-4"
-      backdropClassName="bg-zinc-950/80 backdrop-blur-md"
-      className="w-full rounded-b-none rounded-t-[2.5rem] border-zinc-800/50 bg-zinc-950/80 backdrop-blur-2xl md:max-w-xl md:rounded-[3rem]"
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      initialFocusRef={initial}
+      aria-labelledby="todo-editor-title"
+      closeOnBackdrop={false}
+      className="max-w-lg rounded-2xl bg-(--surface) text-zinc-50"
     >
-      <div className="flex justify-center pt-4 pb-2 md:hidden">
-        <div className="w-12 h-1.5 rounded-full bg-zinc-800" />
-      </div>
-
-      <div className="flex items-center justify-between px-8 py-6 border-b border-zinc-800/40">
-        <div className="flex items-center gap-4">
-          <div
-            className={cn(
-              "w-12 h-12 rounded-2xl flex items-center justify-center border shadow-inner transition-all",
-              priorityColors[priority].bg,
-              priorityColors[priority].border,
-            )}
-          >
-            <CheckSquare
-              className={cn("w-6 h-6", priorityColors[priority].text)}
-            />
-          </div>
-          <div>
-            <h2
-              id="modal-title"
-              className="text-2xl font-black text-zinc-100 italic tracking-tight"
-            >
-              {todo ? "Edit Objective" : "New Objective"}
-            </h2>
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-zinc-500 mt-0.5">
-              Refining the Path
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close modal"
-          className="p-3 text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-2xl transition-all"
-        >
-          <X className="w-6 h-6" />
-        </button>
-      </div>
-
-      <form onSubmit={handleSubmit} className="p-8 space-y-8">
-        <div className="space-y-3">
-          <label
-            htmlFor="todo-title"
-            className="text-xs font-black text-zinc-500 uppercase tracking-[0.2em] ml-1"
-          >
-            Title of Conquest
-          </label>
-          <input
-            ref={titleInputRef}
-            id="todo-title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="What will you conquer next?"
-            className="w-full bg-zinc-900/30 border border-zinc-800/50 rounded-2xl px-5 py-4 text-zinc-100 placeholder-zinc-700 focus:outline-none focus:border-accent/40 focus:ring-4 focus:ring-accent/10 transition-all font-bold text-lg"
-            required
-          />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="space-y-3">
-            <label className="text-xs font-black text-zinc-500 uppercase tracking-[0.2em] ml-1 flex items-center gap-2">
-              <Flag className="w-3.5 h-3.5" /> Priority Level
-            </label>
-            <div
-              className="flex gap-2 bg-zinc-900/40 p-1.5 rounded-[1.5rem] border border-zinc-800/50"
-              role="group"
-              aria-label="Priority"
-            >
-              {(["low", "medium", "high"] as TodoPriority[]).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPriority(p)}
-                  aria-pressed={priority === p}
-                  className={cn(
-                    "flex-1 py-3 rounded-2xl text-xs font-black uppercase tracking-widest transition-all",
-                    priority === p
-                      ? p === "high"
-                        ? "bg-danger text-zinc-950 shadow-lg shadow-danger/20"
-                        : p === "medium"
-                          ? "bg-warning text-zinc-950 shadow-lg shadow-warning/20"
-                          : "bg-success text-zinc-950 shadow-lg shadow-success/20"
-                      : "text-zinc-600 hover:text-zinc-400 hover:bg-zinc-800/40",
-                  )}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <label
-              htmlFor="todo-date"
-              className="text-xs font-black text-zinc-500 uppercase tracking-[0.2em] ml-1 flex items-center gap-2"
-            >
-              <Calendar className="w-3.5 h-3.5" /> Deadline
-            </label>
-            <input
-              id="todo-date"
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              className="w-full bg-zinc-900/40 border border-zinc-800/50 rounded-2xl px-5 py-3 text-zinc-100 focus:outline-none focus:border-accent/40 focus:ring-4 focus:ring-accent/10 transition-all font-bold [color-scheme:dark]"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          <label
-            htmlFor="todo-notes"
-            className="text-xs font-black text-zinc-500 uppercase tracking-[0.2em] ml-1 flex items-center gap-2"
-          >
-            <AlignLeft className="w-3.5 h-3.5" /> Intelligence Notes
-          </label>
-          <textarea
-            id="todo-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Strategic details for the operation..."
-            rows={4}
-            className="w-full bg-zinc-900/30 border border-zinc-800/50 rounded-[2rem] px-6 py-5 text-zinc-100 placeholder-zinc-700 focus:outline-none focus:border-accent/40 focus:ring-4 focus:ring-accent/10 transition-all resize-none font-medium leading-relaxed"
-          />
-        </div>
-
-        <div className="flex items-center gap-4 pt-4 pb-2">
+      <form
+        onSubmit={submit}
+        className="flex max-h-[calc(100dvh-3rem)] flex-col"
+      >
+        <header className="flex items-center gap-3 bg-(--ink-panel) px-5 py-3 text-(--ink-text)">
+          <ListChecks className="size-5 text-(--ink-chart)" />
+          <h2 id="todo-editor-title" className="flex-1 text-lg font-semibold">
+            {todo ? "Edit task" : "New task"}
+          </h2>
           <button
             type="button"
+            className="grid size-11 place-items-center rounded-xl hover:bg-(--ink-text)/10"
+            aria-label="Close modal"
+            disabled={saving}
             onClick={onClose}
-            className="flex-1 px-8 py-5 rounded-2xl text-xs font-black uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 transition-all border border-zinc-900"
           >
-            Abort
+            <X className="size-5" />
           </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="flex-[2] bg-accent text-zinc-950 px-8 py-5 rounded-[2rem] text-xs font-black uppercase tracking-[0.3em] flex items-center justify-center gap-3 hover:bg-accent-hover transition-all shadow-2xl shadow-accent/20 disabled:opacity-50 group"
-          >
-            <Save className="w-5 h-5 group-hover:scale-110 transition-transform" />
-            {isSaving ? "Syncing..." : todo ? "Update flow" : "Manifest task"}
-          </button>
+        </header>
+        <div className="space-y-4 overflow-y-auto overscroll-contain p-5 text-sm font-medium text-zinc-200">
+          <label className="block">
+            Task title
+            <input
+              ref={initial}
+              className={field}
+              name="title"
+              maxLength={200}
+              required
+              defaultValue={p?.title}
+              placeholder="What needs doing?"
+            />
+          </label>
+          <div className="grid gap-3 min-[375px]:grid-cols-2">
+            <label className="min-w-0">
+              Due date
+              <input
+                type="date"
+                name="due"
+                className={cn(field, "min-h-11 max-sm:px-2")}
+                defaultValue={taskDay(p?.due_date)}
+                max="9999-12-31"
+              />
+            </label>
+            <label>
+              Priority
+              <select
+                className={cn(field, "min-h-11")}
+                name="priority"
+                defaultValue={p?.priority ?? "medium"}
+              >
+                {Object.entries(priorities).map(([key, text]) => (
+                  <option key={key} value={key}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="block">
+            Notes
+            <textarea
+              className={field}
+              name="notes"
+              defaultValue={p?.notes}
+              rows={4}
+              maxLength={2000}
+              placeholder="Add details or a link"
+            />
+          </label>
         </div>
+        <footer className="shrink-0 border-t border-zinc-800 px-5 py-3">
+          {error && (
+            <p role="alert" className="mb-3 text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 text-sm font-medium">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onClose}
+              className="min-h-11 rounded-xl px-4 hover:bg-zinc-800/60"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="min-h-11 rounded-xl bg-zinc-50 px-4 font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-60"
+            >
+              {saving ? "Saving…" : todo ? "Save changes" : "Create task"}
+            </button>
+          </div>
+        </footer>
       </form>
-
-      {/* Decorative corner accent */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-accent/5 blur-[100px] pointer-events-none" />
     </Dialog>
   );
 }

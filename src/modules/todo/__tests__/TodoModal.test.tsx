@@ -8,8 +8,8 @@ describe("TodoModal", () => {
 
     render(<TodoModal onClose={onClose} onSave={vi.fn()} />);
 
-    const title = screen.getByLabelText(/title of conquest/i);
-    const save = screen.getByRole("button", { name: /manifest task/i });
+    const title = screen.getByLabelText(/task title/i);
+    const save = screen.getByRole("button", { name: /create task/i });
 
     expect(document.body.style.overflow).toBe("hidden");
     expect(title).toHaveFocus();

@@ -52,7 +52,7 @@ export default function IdeasWidget() {
   const reviewCount = summary?.reviewCount ?? 0;
   const promotedCount = summary?.promoted ?? 0;
   const exploringCount = summary?.exploring ?? 0;
-  const spotlightTitle = summary?.spotlightTitle ?? "No spotlight idea yet";
+  const spotlightTitle = summary?.spotlightTitle;
   const spotlightStatus = summary?.spotlightStatus;
   const hasIdeas = totalIdeas > 0;
 
@@ -71,8 +71,10 @@ export default function IdeasWidget() {
   const detailSubtext = loadError
     ? "Open Ideas to retry"
     : hasIdeas
-      ? `Latest focus: ${spotlightTitle}${spotlightStatus ? ` · ${spotlightStatus}` : ""}`
-      : "A single idea capture makes momentum";
+      ? spotlightTitle
+        ? `Spotlight · ${spotlightTitle}${spotlightStatus ? ` · ${spotlightStatus}` : ""}`
+        : "All ideas archived"
+      : "Capture your first idea";
 
   const detailIcon = loadError
     ? AlertTriangle
@@ -94,7 +96,7 @@ export default function IdeasWidget() {
       title="Ideas"
       icon={Lightbulb}
       loading={loading}
-      href="/admin/ideas"
+      href={reviewCount > 0 ? "/admin/ideas?view=review" : "/admin/ideas"}
     >
       <motion.div
         className="min-w-0 space-y-3"

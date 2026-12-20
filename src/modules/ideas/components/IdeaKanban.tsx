@@ -1,276 +1,310 @@
 "use client";
-
-import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Edit3, GripVertical, RefreshCw, Rocket, Trash2 } from "lucide-react";
 import { useDroppable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import {
+  Archive,
+  ArrowRightLeft,
+  Check,
+  Compass,
+  Flag,
+  GripVertical,
+  Lightbulb,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  IDEA_PRIORITY_STYLES,
   IDEA_STATUS_LABELS,
   type IdeaRecord,
+  type IdeaBoardStatus,
 } from "../shared";
+import { button, colors, panel } from "../ui";
 
-/** Solid dot color per status column header — distinct from the badge opacity style */
-const STATUS_DOT_COLORS: Record<string, string> = {
-  raw: "bg-zinc-500",
-  exploring: "bg-accent",
-  archived: "bg-zinc-700",
+const date = new Intl.DateTimeFormat("en-GB", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+const icons = { raw: Lightbulb, exploring: Compass, archived: Archive };
+export type Actions = {
+  open: (idea: IdeaRecord) => void;
+  edit: (idea: IdeaRecord) => void;
+  move: (idea: IdeaRecord, status: IdeaBoardStatus) => void;
+  busy: boolean;
 };
-
-interface IdeaCardProps {
+export function CardBody({
+  idea,
+  actions,
+  compact = false,
+  handle,
+}: {
   idea: IdeaRecord;
-  isAnyDragging: boolean;
-  isPromotingId: string | null;
-  onOpen: (idea: IdeaRecord) => void;
-  onPromote: (idea: IdeaRecord) => void;
-  onEdit: (idea: IdeaRecord) => void;
-  onDelete: (id: string) => void;
+  actions: Actions;
+  compact?: boolean;
+  handle?: React.ReactNode;
+}) {
+  const p = idea.payload;
+  const archived = p.status === "archived";
+  return (
+    <>
+      <div
+        className={cn(
+          "flex items-center gap-2 px-3",
+          compact && "@2xl:w-44 @2xl:shrink-0",
+        )}
+      >
+        {handle}
+        <span className="flex min-w-0 flex-1 items-center gap-2 text-xs font-medium text-zinc-300">
+          <span
+            className="size-2 shrink-0 rounded-full"
+            style={{ background: colors[p.status] }}
+          />
+          <span className="truncate">
+            {p.category || IDEA_STATUS_LABELS[p.status]}
+          </span>
+        </span>
+        {!compact && (
+          <span className="shrink-0 text-xs text-zinc-400">
+            {date.format(new Date(idea.created_at))}
+          </span>
+        )}
+      </div>
+      <button
+        className={cn(
+          "block w-full min-w-0 px-4 pb-3 pt-1 text-left focus-visible:-outline-offset-2",
+          compact && "@2xl:flex-1 @2xl:py-2",
+        )}
+        aria-label={"Open details for " + p.title}
+        onClick={() => actions.open(idea)}
+      >
+        <span className="block text-base font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">
+          {p.title}
+        </span>
+        {p.description && (
+          <span
+            className={cn(
+              "mt-1.5 block text-sm leading-relaxed text-zinc-400 [overflow-wrap:anywhere]",
+              compact ? "line-clamp-1" : "line-clamp-3",
+            )}
+          >
+            {p.description}
+          </span>
+        )}
+        {!compact && p.tags.length > 0 && (
+          <span className="mt-3 flex min-w-0 gap-2 text-xs text-zinc-400">
+            {p.tags.slice(0, 2).map((t, i) => (
+              <span
+                className="truncate rounded-md bg-zinc-800/60 px-2 py-1"
+                key={i}
+              >
+                #{t}
+              </span>
+            ))}
+            {p.tags.length > 2 && (
+              <span className="self-center">+{p.tags.length - 2}</span>
+            )}
+          </span>
+        )}
+      </button>
+      <div
+        className={cn(
+          "mx-3 flex items-center gap-1 border-t border-zinc-800",
+          compact && "@2xl:w-64 @2xl:shrink-0 @2xl:border-0",
+        )}
+      >
+        <span className="mr-auto inline-flex min-w-0 items-center gap-1.5 text-xs font-medium capitalize text-zinc-300">
+          {p.promoted_to_portfolio ? (
+            <>
+              <Check className="size-4 text-success" />
+              Portfolio
+            </>
+          ) : (
+            <>
+              <Flag
+                className={cn(
+                  "size-3.5",
+                  !archived &&
+                    p.priority === "high" &&
+                    "fill-current text-danger",
+                  !archived && p.priority === "medium" && "text-warning",
+                )}
+              />
+              {p.priority}
+            </>
+          )}
+        </span>
+        <label
+          title="Change status"
+          className={cn(
+            button,
+            "relative min-w-0 gap-1 px-2 text-xs focus-within:ring-2 focus-within:ring-accent",
+          )}
+        >
+          <ArrowRightLeft className="size-3.5" />
+          {IDEA_STATUS_LABELS[p.status]}
+          <select
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            disabled={actions.busy}
+            aria-label={"Move " + p.title}
+            value={p.status}
+            onChange={(e) =>
+              actions.move(idea, e.target.value as IdeaBoardStatus)
+            }
+          >
+            {Object.entries(IDEA_STATUS_LABELS).map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          disabled={actions.busy}
+          className={cn(button, "px-1")}
+          aria-label={"Edit " + p.title}
+          title="Edit idea"
+          onClick={() => actions.edit(idea)}
+        >
+          <Pencil className="size-4 text-zinc-400" />
+        </button>
+      </div>
+    </>
+  );
 }
-
 export function SortableIdeaCard({
   idea,
-  isAnyDragging,
-  isPromotingId,
-  onOpen,
-  onPromote,
-  onEdit,
-  onDelete,
-}: IdeaCardProps) {
+  actions,
+  draggable,
+}: {
+  idea: IdeaRecord;
+  actions: Actions;
+  draggable: boolean;
+}) {
   const {
     attributes,
     listeners,
     setNodeRef,
+    setActivatorNodeRef,
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: idea._id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
+  } = useSortable({ id: idea._id, disabled: !draggable || actions.busy });
   return (
     <article
       ref={setNodeRef}
-      style={style}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "bg-zinc-900 border border-zinc-800 rounded-lg p-3 group hover:border-zinc-700 transition-all relative z-10",
-        isDragging &&
-          "opacity-50 ring-2 ring-accent/50 border-accent/50 shadow-2xl z-50 scale-[1.02]",
-        isAnyDragging && !isDragging && "opacity-40 grayscale-[0.5]",
+        panel,
+        "min-w-0 overflow-hidden hover:border-accent/45",
+        isDragging && "opacity-30",
+        !draggable && "pt-4",
       )}
     >
-      <div className="flex items-start justify-between gap-2 mb-1">
-        <div className="flex items-start gap-1">
-          <button
-            type="button"
-            {...attributes}
-            {...listeners}
-            className="p-1 -ml-1.5 text-zinc-700 hover:text-zinc-500 cursor-grab active:cursor-grabbing touch-none rounded transition-colors hover:bg-zinc-800"
-            aria-label={`Reorder idea ${idea.payload.title}`}
-          >
-            <GripVertical className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpen(idea)}
-            className="rounded-md text-start focus:outline-none focus:ring-2 focus:ring-accent/40"
-            aria-label={`Open details for ${idea.payload.title}`}
-          >
-            <p className="text-xs font-semibold text-zinc-50 line-clamp-2 leading-tight">
-              {idea.payload.title}
-            </p>
-          </button>
-        </div>
-
-        <div className="flex gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
-          {!idea.payload.promoted_to_portfolio &&
-            idea.payload.status !== "archived" && (
-              <button
-                type="button"
-                onClick={() => onPromote(idea)}
-                disabled={isPromotingId === idea._id}
-                className="p-0.5 text-zinc-500 hover:text-success disabled:opacity-50"
-                title="Promote to portfolio"
-                aria-label="Promote to portfolio"
-              >
-                {isPromotingId === idea._id ? (
-                  <RefreshCw className="w-3 h-3 animate-spin" />
-                ) : (
-                  <Rocket className="w-3 h-3" />
-                )}
-              </button>
-            )}
-          <button
-            type="button"
-            onClick={() => onEdit(idea)}
-            disabled={isPromotingId === idea._id}
-            className="p-0.5 text-zinc-500 hover:text-zinc-300 disabled:opacity-50"
-            title="Edit"
-            aria-label="Edit idea"
-          >
-            <Edit3 className="w-3 h-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(idea._id)}
-            disabled={isPromotingId === idea._id}
-            className="p-0.5 text-zinc-500 hover:text-danger disabled:opacity-50"
-            title="Delete"
-            aria-label="Delete idea"
-          >
-            <Trash2 className="w-3 h-3" />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1.5 flex-wrap mb-1 ml-4">
-        <span
-          className={cn(
-            "text-xs px-1.5 py-0.5 rounded-full border leading-none font-medium",
-            IDEA_PRIORITY_STYLES[idea.payload.priority] ??
-              IDEA_PRIORITY_STYLES.medium,
-          )}
-        >
-          {idea.payload.priority}
-        </span>
-        {idea.payload.category && (
-          <span className="text-xs text-zinc-500 font-medium uppercase tracking-wider">
-            {idea.payload.category}
-          </span>
-        )}
-      </div>
-
-      {idea.payload.description ? (
-        <p className="ml-4 mt-2 line-clamp-2 text-xs leading-5 text-zinc-400">
-          {idea.payload.description}
-        </p>
-      ) : null}
-
-      <button
-        type="button"
-        onClick={() => onOpen(idea)}
-        className="ml-4 mt-2 rounded text-xs text-zinc-500 transition-colors hover:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-accent/40"
-        aria-label={`View full details for ${idea.payload.title}`}
-      >
-        {idea.payload.promoted_to_portfolio
-          ? "View promoted idea"
-          : "View details"}
-      </button>
+      <CardBody
+        idea={idea}
+        actions={actions}
+        handle={
+          draggable && (
+            <button
+              {...attributes}
+              {...listeners}
+              ref={setActivatorNodeRef}
+              aria-label={"Reorder idea " + idea.payload.title}
+              className={cn(
+                button,
+                "-ml-3 -mr-3 touch-none cursor-grab px-1 text-zinc-400 active:cursor-grabbing",
+              )}
+            >
+              <GripVertical className="size-4" />
+            </button>
+          )
+        }
+      />
     </article>
   );
 }
-
 export function DroppableColumn({
   id,
-  title,
   count,
   children,
-  isDragging,
+  add,
 }: {
-  id: string;
-  title: string;
+  id: IdeaBoardStatus;
   count: number;
   children: React.ReactNode;
-  isDragging: boolean;
+  add: () => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
-
+  const Icon = icons[id];
   return (
     <section
       ref={setNodeRef}
+      aria-label={IDEA_STATUS_LABELS[id] + " ideas"}
       className={cn(
-        "rounded-2xl border transition-all duration-300 flex flex-col h-full bg-zinc-900/40 p-4 min-h-[500px]",
-        isOver
-          ? "bg-zinc-800/80 border-accent/50 ring-4 ring-accent/10 shadow-inner"
-          : "border-zinc-800/50",
-        isDragging && !isOver && "border-dashed border-zinc-800",
+        "min-w-0 space-y-2 rounded-2xl bg-zinc-800/35 p-2",
+        isOver && "ring-2 ring-accent/60",
       )}
     >
-      <div className="flex items-center justify-between mb-4 px-1 shrink-0">
-        <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-[0.1em] flex items-center gap-2">
-          <span
-            className={cn(
-              "inline-block w-1.5 h-1.5 rounded-full",
-              STATUS_DOT_COLORS[id] ?? "bg-zinc-500",
-            )}
-          />
-          {IDEA_STATUS_LABELS[id] ?? title}
-        </h3>
-        <span className="text-xs font-bold text-zinc-400 bg-zinc-800/80 px-2 py-0.5 rounded-full ring-1 ring-zinc-700/50">
-          {count}
-        </span>
-      </div>
-
-      <div className="flex-1 space-y-2.5">{children}</div>
+      <header className="flex items-center gap-2 pl-2">
+        <Icon className="size-4" style={{ color: colors[id] }} />
+        <h2 className="font-semibold tracking-tight">
+          {IDEA_STATUS_LABELS[id]}
+        </h2>
+        <span className="text-sm text-zinc-400">{count}</span>
+        <button
+          aria-label={"Add to " + IDEA_STATUS_LABELS[id]}
+          onClick={add}
+          className={cn(button, "ml-auto px-1")}
+        >
+          <Plus className="size-4" />
+        </button>
+      </header>
+      {children}
+      {!count && (
+        <button
+          className="min-h-24 w-full rounded-xl border border-dashed border-zinc-700 text-sm text-zinc-400 hover:border-accent"
+          onClick={add}
+        >
+          Add an idea
+        </button>
+      )}
     </section>
   );
 }
-
 export function DeleteZone({ isDragging }: { isDragging: boolean }) {
-  const { setNodeRef, isOver } = useDroppable({ id: "delete" });
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  if (!mounted) return null;
-
-  return createPortal(
-    <div
-      ref={setNodeRef}
-      className={cn(
-        "fixed bottom-0 left-0 right-0 h-48 flex items-center justify-center transition-all duration-500 ease-in-out z-[9999]",
-        isDragging
-          ? "translate-y-0 opacity-100"
-          : "translate-y-full opacity-0 pointer-events-none",
-      )}
-    >
-      <div className="absolute inset-0 bg-gradient-to-t from-danger-muted/40 via-zinc-950 to-transparent backdrop-blur-md" />
-      <div
-        className={cn(
-          "relative px-14 py-7 rounded-full border-2 flex items-center justify-center gap-5 transition-all duration-300 shadow-[0_-20px_60px_-15px_rgba(239,68,68,0.3)]",
-          isOver
-            ? "bg-danger-muted border-danger text-zinc-50 scale-110 -translate-y-10"
-            : "bg-zinc-950 border-danger/40 text-danger/80",
-        )}
-      >
-        <Trash2 className={cn("w-8 h-8", isOver && "animate-bounce")} />
-        <span className="font-extrabold text-xl tracking-tighter uppercase italic">
-          Drop here to delete
-        </span>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-export function DragPreviewCard({ idea }: { idea: IdeaRecord }) {
-  return (
-    <article className="bg-zinc-900 border-2 border-accent/50 rounded-xl p-4 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] opacity-95 w-72 rotate-3 scale-105 ring-4 ring-accent/5 pointer-events-none">
-      <div className="flex items-start gap-2 mb-2">
-        <GripVertical className="w-4 h-4 text-accent/60 mt-0.5 shrink-0" />
-        <p className="text-sm font-bold text-zinc-50 leading-tight">
-          {idea.payload.title}
-        </p>
-      </div>
-      <div className="flex items-center gap-1.5 ml-6">
-        <span
+  const { setNodeRef, isOver } = useDroppable({
+    id: "delete",
+    disabled: !isDragging,
+  });
+  return isDragging
+    ? createPortal(
+        <div
+          ref={setNodeRef}
           className={cn(
-            "text-xs px-2 py-0.5 rounded-full border leading-none font-bold",
-            IDEA_PRIORITY_STYLES[idea.payload.priority] ??
-              IDEA_PRIORITY_STYLES.medium,
+            panel,
+            "fixed bottom-5 left-1/2 z-[1100] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap border-danger px-6 py-4 text-danger",
+            isOver && "ring-2 ring-danger",
           )}
         >
-          {idea.payload.priority}
-        </span>
-      </div>
-    </article>
+          <Trash2 className="size-4" />
+          Drop to delete
+        </div>,
+        document.body,
+      )
+    : null;
+}
+export function DragPreviewCard({ idea }: { idea: IdeaRecord }) {
+  return (
+    <div
+      className={cn(
+        panel,
+        "p-4 font-semibold text-zinc-50 shadow-lg [overflow-wrap:anywhere]",
+      )}
+    >
+      {idea.payload.title}
+    </div>
   );
 }

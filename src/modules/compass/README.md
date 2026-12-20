@@ -50,34 +50,22 @@ await fetch("/api/content", {
 });
 ```
 
-## Admin View
+## Board and list
 
-`AdminView.tsx` fetches tasks from `/api/content?module_type=compass_task` and renders four kanban columns: Backlog, In Progress, Review, and Done. It supports quick-add, drag-and-drop status updates, drag-to-delete, priority filtering, and Focus Mode, which narrows the board to the In Progress column.
+The admin loads the private collection once through `/api/content?module_type=compass_task`. New tasks, saved edits and confirmed deletions update the local collection after the server acknowledges them. Failed moves retain the original status. A failed initial load offers a retry.
 
-The module uses rich loading placeholders through `KanbanSkeleton` and `SkeletonBlock` while content loads.
+The board fits four columns on wide screens, two on tablets and a single stack on phones. The list groups compact rows by status. Use the move control on any device or drag between columns. Both workspace deletion and dragging to the delete area require confirmation.
+
+Search matches titles, descriptions, tags and checklist text. Combine search with priority, tag and sorting controls. Focus Mode shows work in progress and sets the initial status for new tasks. Links with `?id=` open the matching task once.
 
 ## Workspace
 
-Opening a task card launches `WorkspaceModal.tsx`, a split workspace for editing task fields. Changes auto-save back to `/api/content/[id]` with a short debounce. The workspace supports:
+Opening a task loads the editor on demand. It supports Markdown, task and subtask comments, checklist import and reordering, priority, date, tags and HTTP(S) links. Post comments and add tags, links and checklist entries with their individual controls.
 
-- Status and priority changes.
-- Markdown-rendered descriptions and comments.
-- Tags and validated links.
-- Checklist creation, bulk import, reordering, completion toggles, and deletion.
-- Subtask detail editing through `components/CompassSubtaskModal.tsx`.
+Accepted edits are debounced for 650 ms. Writes run sequentially and the editor waits for pending changes before closing. On failure the draft remains available for correction, retry or explicit discard. The workspace tracks status and checklist actions through `trackEvent`.
 
-Checklist toggle and status update events are sent through `trackEvent` with the `compass` module name.
+## Metrics and dashboard
 
-## Metrics And Widget
+Completion measures finished tasks across the board. Attention counts distinct unfinished tasks that are P1, in review, due through today or in progress with no update for more than seven calendar days. Overdue and Due today use the target calendar date and exclude finished work.
 
-`CompassMetrics.tsx` summarizes the active board with In Progress, Review, Completion, and Attention cards. Attention combines P1 tasks and In Progress tasks that have not been updated for more than seven days.
-
-`Widget.tsx` follows the dashboard widget contract (Layout B: `WidgetStat` + `WidgetMiniStats`) by fetching the compact summary endpoint:
-
-```ts
-fetch("/api/widgets/summary?module_type=compass_task");
-```
-
-The summary returns `total`, `inProgressCount`, `criticalCount`, and `reviewCount`, where `criticalCount` counts P1 tasks only while they are in progress. The widget shows the In Progress count as the hero metric, then renders three mini stat cells: in review (`warning`), critical (`danger`), and total.
-
-The fetch is cancelled with an `AbortController` on unmount. On load failure the widget falls back to a `WidgetHighlight` warning state ("Unable to load compass summary") instead of showing stale zeros.
+The dashboard briefing links open P1 tasks, reviews and deadlines directly to their workspace. Inactivity is a board-only signal. The compact widget reads `/api/widgets/summary?module_type=compass_task` and shows in-progress, review, open P1 and total counts.

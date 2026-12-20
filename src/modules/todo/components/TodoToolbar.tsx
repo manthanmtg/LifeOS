@@ -1,67 +1,49 @@
 "use client";
-
-import { cn } from "@/lib/utils";
-import { Search, Clock, Calendar, Flag } from "lucide-react";
-
-export type TodoSortType = "recent" | "due_date" | "priority";
-
-interface TodoToolbarProps {
+import { Search, ArrowDownWideNarrow, ChevronDown } from "lucide-react";
+import type { Sort } from "../tasks";
+interface Props {
   searchQuery: string;
-  onSearchChange: (query: string) => void;
-  sortBy: TodoSortType;
-  onSortChange: (sort: TodoSortType) => void;
+  onSearchChange: (q: string) => void;
+  sortBy: Sort;
+  onSortChange: (s: Sort) => void;
+  done: boolean;
 }
-
 export default function TodoToolbar({
   searchQuery,
   onSearchChange,
   sortBy,
   onSortChange,
-}: TodoToolbarProps) {
+  done,
+}: Props) {
   return (
-    <div className="flex items-center gap-2 bg-zinc-950/50 border border-zinc-800/70 p-1.5 rounded-2xl transition-all focus-within:border-accent/40 focus-within:shadow-xl focus-within:shadow-accent/5">
-      <div className="relative min-w-0 flex-1">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" />
+    <div className="flex min-w-0 flex-1 items-center justify-end gap-2 @4xl:flex-none">
+      <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-zinc-800 bg-(--surface) px-3 focus-within:ring-2 focus-within:ring-accent/50">
+        <Search className="size-4 shrink-0 text-zinc-400" />
         <input
-          type="text"
+          type="search"
+          aria-label="Search tasks"
+          placeholder="Search tasks"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Deep search objectives..."
-          aria-label="Search objectives"
-          className="w-full min-w-0 bg-transparent border-none rounded-xl pl-9 pr-3 py-2 text-sm text-zinc-200 placeholder-zinc-600 focus:ring-0 transition-all font-medium"
+          className="min-w-0 w-full bg-transparent text-base outline-none placeholder:text-zinc-400 sm:text-sm @4xl:w-32"
         />
-      </div>
-
-      <div
-        className="flex items-center gap-1 bg-zinc-900/70 p-1 rounded-xl border border-zinc-800/50 shrink-0"
-        role="group"
-        aria-label="Sort options"
-      >
-        {(["recent", "due_date", "priority"] as const).map((s) => (
-          <button
-            type="button"
-            key={s}
-            onClick={() => onSortChange(s)}
-            className={cn(
-              "p-2 rounded-lg transition-all focus-visible:ring-2 focus-visible:ring-accent/40 outline-none",
-              sortBy === s
-                ? "bg-accent text-zinc-950 shadow-md"
-                : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800",
-            )}
-            title={`Sort by ${s.replace("_", " ")}`}
-            aria-label={`Sort by ${s.replace("_", " ")}`}
-            aria-pressed={sortBy === s}
+      </label>
+      {!done && (
+        <label className="relative flex min-h-11 items-center rounded-xl border border-zinc-800 bg-(--surface) focus-within:ring-2 focus-within:ring-accent/50">
+          <ArrowDownWideNarrow className="pointer-events-none absolute left-3 size-4 text-zinc-400" />
+          <select
+            aria-label="Sort tasks"
+            value={sortBy}
+            onChange={(e) => onSortChange(e.target.value as Sort)}
+            className="min-h-11 cursor-pointer appearance-none rounded-xl bg-transparent pr-7 pl-9 text-sm font-medium outline-none"
           >
-            {s === "recent" ? (
-              <Clock className="w-4 h-4" />
-            ) : s === "due_date" ? (
-              <Calendar className="w-4 h-4" />
-            ) : (
-              <Flag className="w-4 h-4" />
-            )}
-          </button>
-        ))}
-      </div>
+            <option value="due_date">Due date</option>
+            <option value="priority">Priority</option>
+            <option value="recent">Newest</option>
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2 size-3.5 text-zinc-400" />
+        </label>
+      )}
     </div>
   );
 }

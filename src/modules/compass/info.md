@@ -1,21 +1,16 @@
 # Compass
 
-A Kanban-style project and task board for managing larger goals and multi-step work.
+Use Compass for work with several steps. Enter a title, choose a starting column and press Enter. The plus button on a column selects that status for the next task.
 
-## Features
+## Find work
 
-- Kanban columns (Backlog, In Progress, Done, etc.) with drag-and-drop
-- Create tasks with title, description, priority, and due dates
-- Organize tasks into projects or areas
-- Filter by priority, status, or project
-- Track progress across multiple ongoing initiatives
+- Select **Attention** to see open P1 tasks, reviews, work due through today and tasks that have been in progress without an update for over a week. Each task counts once.
+- Select **Overdue** or **Due today** to narrow down deadlines.
+- **Focus Mode** shows work in progress. **List** groups compact rows by status.
+- Search titles, descriptions, tags and checklist items. Use **Filter** to change priority, tag or sort order.
 
-## How to Use
+## Update a task
 
-Create columns that match your workflow (e.g., Backlog, Up Next, In Progress, Done). Add tasks with enough detail to act on them. Drag tasks between columns as you make progress. Use priority levels to focus on what matters most. For bigger projects, break work into multiple smaller tasks.
+Open a card to set a target date, add notes and links, or break work into checklist items. **Import** accepts one item per line. Select an item to open its own notes. Use **Post comment** to add a comment.
 
-## Tips
-
-- Keep "In Progress" limited to 2-3 items to avoid context-switching
-- Review and groom the backlog weekly to keep it relevant
-- Move completed items to Done rather than deleting — it's motivating to see progress
+Move tasks with the arrows on a card or drag them between columns. Moving a task to Done clears its attention and deadline alerts. Edits save automatically. **Save & close** waits for the current save to finish.

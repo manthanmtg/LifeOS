@@ -14,6 +14,8 @@ vi.mock("@/components/ui/Skeletons", async () => {
   };
 });
 
+vi.unmock("framer-motion");
+
 describe("VehicleAdminView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -173,4 +175,48 @@ describe("VehicleAdminView", () => {
 
     expect(card).toHaveClass("border-warning/20");
   });
+});
+
+it("opens the vehicle editor from details and retains the draft after a failed update", async () => {
+  const data = [
+    {
+      _id: "v1",
+      payload: {
+        name: "Roadster",
+        odometer_reading: 100,
+        odometer_unit: "km",
+        fuel_type: "petrol",
+        service_records: [],
+        fuel_logs: [],
+        documents: [],
+      },
+    },
+  ];
+  global.fetch = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ data }) })
+    .mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: "Update failed" }),
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: { success: true } }),
+    });
+  render(<VehicleAdminView />);
+  fireEvent.click(await screen.findByRole("button", { name: "Roadster" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit vehicle" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Vehicle name" }), {
+    target: { value: "Commuter" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Update failed");
+  expect(screen.getByRole("textbox", { name: "Vehicle name" })).toHaveValue(
+    "Commuter",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(
+    await screen.findByRole("heading", { name: "Commuter" }),
+  ).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledTimes(3);
 });

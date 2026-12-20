@@ -1,6 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  waitFor,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import WorkspaceModal from "../WorkspaceModal";
 import type { CompassTask } from "../types";
 
@@ -146,6 +152,18 @@ describe("WorkspaceModal", () => {
     ).toHaveFocus();
   });
 
+  it("keeps the description editor stable when focus moves to another action", () => {
+    render(<WorkspaceModal task={task} onClose={vi.fn()} onUpdate={vi.fn()} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit task description" }),
+    );
+    const editor = screen.getByPlaceholderText("Write markdown here...");
+    fireEvent.blur(editor);
+    expect(editor).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(editor).not.toBeInTheDocument();
+  });
+
   it("keeps the link editor open when an invalid URL is submitted", () => {
     const onUpdate = vi.fn();
     const { container } = render(
@@ -181,5 +199,80 @@ describe("WorkspaceModal", () => {
       screen.getByText("URL must start with http:// or https://."),
     ).toBeInTheDocument();
     expect(onUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("Workspace saves", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  it("writes pending changes on close, retaining the draft until a retry succeeds", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: { success: true } }),
+      });
+    vi.stubGlobal("fetch", request);
+    const close = vi.fn(),
+      update = vi.fn();
+    render(<WorkspaceModal task={task} onClose={close} onUpdate={update} />);
+    fireEvent.change(screen.getByLabelText("Task title"), {
+      target: { value: "New launch" },
+    });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(await screen.findByText("Save failed")).toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Task title")).toHaveValue("New launch");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ title: "New launch" }),
+        }),
+      ),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close task workspace" }),
+    );
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+  it("serializes an edit made during a save and closes only after the latest one", async () => {
+    vi.useFakeTimers();
+    const ok = { ok: true, json: async () => ({ data: { success: true } }) };
+    let finish!: () => void;
+    const request = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve(ok);
+          }),
+      )
+      .mockResolvedValue(ok);
+    vi.stubGlobal("fetch", request);
+    const close = vi.fn();
+    render(<WorkspaceModal task={task} onClose={close} onUpdate={vi.fn()} />);
+    const input = screen.getByLabelText("Task title");
+    fireEvent.change(input, { target: { value: "First" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(750);
+    });
+    fireEvent.change(input, { target: { value: "Second" } });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+    await act(async () => {
+      finish();
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(request.mock.calls[1][1].body).payload.title).toBe(
+      "Second",
+    );
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

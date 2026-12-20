@@ -1,208 +1,213 @@
 "use client";
-
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ToastType } from "@/components/ui/Toast";
-import { type IdeaRecord } from "../shared";
+import type { IdeaRecord, IdeaBoardStatus } from "../shared";
 import { normalizeIdeaBoardOrder } from "../dnd";
 
-export type IdeaToastAction = {
-  label: string;
-  onClick: () => void;
-};
-
+export type IdeaToastAction = { label: string; onClick: () => void };
 export type ShowIdeaToast = (
   message: string,
   type?: ToastType,
   action?: IdeaToastAction,
 ) => void;
-
-interface UseIdeaBoardOptions {
-  showToast: ShowIdeaToast;
+type Payload = IdeaRecord["payload"];
+async function patch(id: string, payload: Partial<Payload>) {
+  const response = await fetch("/api/content/" + id, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ payload }),
+  });
+  if (!response.ok) throw new Error("Update failed");
 }
-
-/**
- * Manages Ideas board state, fetching, reordering, soft-undo deletion, and promotion.
- */
-export function useIdeaBoard({ showToast }: UseIdeaBoardOptions) {
+export function useIdeaBoard({ showToast }: { showToast: ShowIdeaToast }) {
   const [ideas, setIdeas] = useState<IdeaRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isPromotingId, setIsPromotingId] = useState<string | null>(null);
+  const [failed, fail] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
-  const deleteTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastDeletedIdeaRef = useRef<{
-    idea: IdeaRecord;
-    index: number;
-  } | null>(null);
-
+  const deferred = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const undo = useRef<(() => void) | null>(null);
+  const request = useRef<AbortController | null>(null);
+  // Keep server positions separate from the normalized drag preview.
+  const stored = useRef(new Map<string, IdeaRecord>());
   const fetchIdeas = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
+    fail(false);
     try {
-      const response = await fetch("/api/content?module_type=idea");
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Failed to fetch ideas");
-
-      const unsorted = (data.data || []) as IdeaRecord[];
-      const sorted = [...unsorted].sort((a, b) => {
-        if (a.payload.order !== undefined && b.payload.order !== undefined) {
-          return a.payload.order - b.payload.order;
-        }
-
-        return (
-          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
+      const res = await fetch("/api/content?module_type=idea", {
+        signal: controller.signal,
       });
-
-      setIdeas(normalizeIdeaBoardOrder(sorted));
-    } catch (error: unknown) {
-      console.error("fetchIdeas failed:", error);
-      showToast("Could not load ideas", "error");
+      const { data } = await res.json();
+      if (!res.ok || !Array.isArray(data)) throw new Error();
+      if (controller.signal.aborted) return;
+      const rows: IdeaRecord[] = data.filter(
+        (item) => !deferred.current.has(item._id),
+      );
+      stored.current = new Map(rows.map((row) => [row._id, row]));
+      setIdeas(normalizeIdeaBoardOrder(rows));
+    } catch {
+      if (!controller.signal.aborted) fail(true);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [showToast]);
-
+  }, []);
   useEffect(() => {
     void fetchIdeas();
+    return () => request.current?.abort();
   }, [fetchIdeas]);
 
-  const handleReorder = useCallback(
-    async (nextIdeas: IdeaRecord[]) => {
-      try {
-        const normalizedIdeas = normalizeIdeaBoardOrder(nextIdeas);
-
-        await Promise.all(
-          normalizedIdeas.map(async (idea) => {
-            const payload = {
-              ...idea.payload,
-              order: idea.payload.order ?? 0,
-            };
-
-            const response = await fetch(`/api/content/${idea._id}`, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ payload }),
-            });
-
-            if (!response.ok) {
-              throw new Error(`Failed to persist order for ${idea._id}`);
-            }
-          }),
-        );
-      } catch (error) {
-        console.error("Failed to persist reorder:", error);
-        showToast("Could not save board order", "error");
-      }
-    },
-    [showToast],
-  );
-
-  const handleUndoDelete = useCallback(() => {
-    if (deleteTimeoutRef.current) {
-      clearTimeout(deleteTimeoutRef.current);
-      deleteTimeoutRef.current = null;
+  function saved(item: IdeaRecord) {
+    stored.current.set(item._id, item);
+    const records = new Map(stored.current);
+    setIdeas((prev) =>
+      normalizeIdeaBoardOrder([
+        ...prev
+          .filter((t) => t._id !== item._id)
+          .map((row) => records.get(row._id) ?? row),
+        item,
+      ]),
+    );
+  }
+  function nextOrder(status: IdeaBoardStatus) {
+    let max = -1;
+    for (const { payload: p } of stored.current.values())
+      if (p.status === status) max = Math.max(max, p.order ?? -1);
+    return max + 1;
+  }
+  async function change(
+    idea: IdeaRecord,
+    status: IdeaBoardStatus,
+    promote = false,
+  ) {
+    if (busy) return false;
+    const changes: Partial<Payload> = { status, order: nextOrder(status) };
+    if (promote) {
+      changes.promoted_to_portfolio = true;
+      changes.promoted_at = new Date().toISOString();
     }
-
-    const lastDeleted = lastDeletedIdeaRef.current;
-    if (!lastDeleted) return;
-
-    setIdeas((prev) => {
-      const updated = [...prev];
-      updated.splice(lastDeleted.index, 0, lastDeleted.idea);
-      const nextIdeas = normalizeIdeaBoardOrder(updated);
-      void handleReorder(nextIdeas);
-      return nextIdeas;
-    });
-
-    lastDeletedIdeaRef.current = null;
-    setTimeout(() => showToast("Deletion undone", "success"), 50);
-  }, [handleReorder, showToast]);
-
-  const handleDelete = useCallback(
-    async (id: string) => {
-      const ideaToDelete = ideas.find((idea) => idea._id === id);
-      if (!ideaToDelete) return;
-
-      const index = ideas.findIndex((idea) => idea._id === id);
-      setIdeas((prev) => {
-        const nextIdeas = normalizeIdeaBoardOrder(
-          prev.filter((idea) => idea._id !== id),
-        );
-        void handleReorder(nextIdeas);
-        return nextIdeas;
+    setBusy(true);
+    try {
+      await patch(idea._id, changes);
+      saved({
+        ...idea,
+        updated_at: new Date().toISOString(),
+        payload: { ...idea.payload, ...changes },
       });
+      if (promote) showToast("Marked for portfolio and archived", "success");
+      return true;
+    } catch {
+      showToast("Couldn’t update the idea. Please retry.", "error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
 
-      lastDeletedIdeaRef.current = { idea: ideaToDelete, index };
-      setConfirmDeleteId(null);
-
-      if (deleteTimeoutRef.current) {
-        clearTimeout(deleteTimeoutRef.current);
-      }
-
-      deleteTimeoutRef.current = setTimeout(async () => {
-        try {
-          const response = await fetch(`/api/content/${id}`, {
-            method: "DELETE",
-          });
-          if (!response.ok) throw new Error("Delete failed");
-          lastDeletedIdeaRef.current = null;
-        } catch (error) {
-          console.error("Delayed delete failed:", error);
-          showToast("Could not delete idea", "error");
+  const handleReorder = useCallback(
+    async (next: IdeaRecord[], before: IdeaRecord[]) => {
+      const original = new Map(before.map((t) => [t._id, t.payload]));
+      const affected = new Set<IdeaBoardStatus>();
+      for (const row of next) {
+        const prev = original.get(row._id);
+        if (
+          prev &&
+          (prev.status !== row.payload.status ||
+            prev.order !== row.payload.order)
+        ) {
+          affected.add(prev.status);
+          affected.add(row.payload.status);
         }
-      }, 5000);
-
-      showToast("Idea deleted", "success", {
-        label: "Undo",
-        onClick: handleUndoDelete,
-      });
-    },
-    [handleReorder, handleUndoDelete, ideas, showToast],
-  );
-
-  const handlePromote = useCallback(
-    async (idea: IdeaRecord) => {
-      const payload = {
-        ...idea.payload,
-        status: "archived" as const,
-        promoted_to_portfolio: true,
-        promoted_at: new Date().toISOString(),
-      };
-
-      setIsPromotingId(idea._id);
-      try {
-        const response = await fetch(`/api/content/${idea._id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ payload }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Promotion failed");
-
-        await fetchIdeas();
-        showToast("Idea promoted to portfolio", "success");
-      } catch (error: unknown) {
-        const message =
-          error instanceof Error ? error.message : "Failed to promote";
-        showToast(message, "error");
-      } finally {
-        setIsPromotingId(null);
       }
+      const changed = next.filter(({ _id, payload }) => {
+        const prev = stored.current.get(_id)?.payload;
+        return (
+          affected.has(payload.status) &&
+          (prev?.status !== payload.status || prev.order !== payload.order)
+        );
+      });
+      if (!changed.length) return;
+      setBusy(true);
+      const results = await Promise.allSettled(
+        changed.map(({ _id, payload }) =>
+          patch(_id, { status: payload.status, order: payload.order }),
+        ),
+      );
+      if (results.some((r) => r.status === "rejected")) {
+        showToast(
+          "Couldn’t save the entire move. Reloading saved positions.",
+          "error",
+        );
+        await fetchIdeas();
+      } else {
+        const now = new Date().toISOString();
+        const ids = new Set(changed.map((t) => t._id));
+        changed.forEach((t) =>
+          stored.current.set(t._id, { ...t, updated_at: now }),
+        );
+        setIdeas((rows) =>
+          rows.map((t) => (ids.has(t._id) ? { ...t, updated_at: now } : t)),
+        );
+      }
+      setBusy(false);
     },
     [fetchIdeas, showToast],
   );
 
+  function handleDelete(id: string) {
+    const idea = ideas.find((i) => i._id === id);
+    if (!idea || deferred.current.has(id)) return;
+    const previous = stored.current.get(id) ?? idea;
+    setIdeas((prev) => prev.filter((i) => i._id !== id));
+    setConfirmDeleteId(null);
+    function restore() {
+      saved(previous);
+    }
+    // Each removal has its own deadline. A second deletion must not cancel the first.
+    let committed = false;
+    const timer = setTimeout(async () => {
+      committed = true;
+      try {
+        const res = await fetch("/api/content/" + id, { method: "DELETE" });
+        if (!res.ok) throw new Error();
+        stored.current.delete(id);
+      } catch {
+        restore();
+        showToast("Couldn’t delete the idea. It has been restored.", "error");
+      } finally {
+        deferred.current.delete(id);
+      }
+    }, 5000);
+    deferred.current.set(id, timer);
+    undo.current = () => {
+      if (committed || deferred.current.get(id) !== timer) return;
+      clearTimeout(timer);
+      deferred.current.delete(id);
+      restore();
+    };
+    showToast("Idea deleted", "success", {
+      label: "Undo",
+      onClick: undo.current,
+    });
+  }
   return {
     ideas,
     setIdeas,
     loading,
-    isPromotingId,
+    failed,
+    busy,
     confirmDeleteId,
     setConfirmDeleteId,
     fetchIdeas,
     handleReorder,
-    handleUndoDelete,
     handleDelete,
-    handlePromote,
+    handleUndoDelete: () => undo.current?.(),
+    handlePromote: (idea: IdeaRecord) => change(idea, "archived", true),
+    change,
+    saved,
+    nextOrder,
+    getIdea: (id: string) => stored.current.get(id),
   };
 }

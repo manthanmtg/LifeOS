@@ -15,6 +15,10 @@ Track recurring maintenance tasks for your home, appliances, and other assets.
 
 Add maintenance tasks that need periodic attention — AC filter cleaning, water tank servicing, pest control, appliance checks, etc. Set the frequency and last done date. The module calculates when each task is next due and highlights overdue items. Mark tasks complete as you do them to keep the schedule current.
 
+Select a date to see tasks due that day, or use Due now to include overdue work. Tasks with reminders off keep their dates and stay out of these lists. Use the status filter to find them.
+
+Select Log to record work, cost and vendor. Recurring tasks advance from the completion date. The service log lets you search previous work by task, vendor or notes. Select a task name to edit it or review its full history.
+
 ## Tips
 
 - Start with the most critical tasks (safety-related, expensive-if-neglected) and add more over time

@@ -36,7 +36,10 @@ interface UseIdeaDragAndDropOptions {
   setIdeas: Dispatch<SetStateAction<IdeaRecord[]>>;
   grouped: Record<string, IdeaRecord[]>;
   statusFilter: string;
-  handleReorder: (nextIdeas: IdeaRecord[]) => Promise<void>;
+  handleReorder: (
+    nextIdeas: IdeaRecord[],
+    before: IdeaRecord[],
+  ) => Promise<void>;
   setConfirmDeleteId: (id: string | null) => void;
 }
 
@@ -129,6 +132,7 @@ export function useIdeaDragAndDrop({
       const { active, over } = event;
       if (!over) return;
 
+      if (active.id === over.id || over.id === "delete") return;
       const translatedTop = active.rect.current.translated?.top;
       const insertAfter =
         translatedTop !== undefined
@@ -195,26 +199,23 @@ export function useIdeaDragAndDrop({
         return;
       }
 
-      setIdeas((prev) => {
-        const translatedTop = active.rect.current.translated?.top;
-        const insertAfter =
-          translatedTop !== undefined
-            ? translatedTop > over.rect.top + over.rect.height / 2
-            : false;
-        const nextIdeas = projectIdeaBoardMove({
-          ideas: prev,
-          activeId: activeIdStr,
-          overId: overIdStr,
-          insertAfter,
-        });
-
-        void handleReorder(nextIdeas);
-        return nextIdeas;
-      });
-
+      const snapshot = dragSnapshotRef.current ?? ideas;
+      const top = active.rect.current.translated?.top;
+      const next =
+        activeIdStr === overIdStr
+          ? ideas
+          : projectIdeaBoardMove({
+              ideas,
+              activeId: activeIdStr,
+              overId: overIdStr,
+              insertAfter:
+                top !== undefined && top > over.rect.top + over.rect.height / 2,
+            });
+      setIdeas(next);
+      void handleReorder(next, snapshot);
       dragSnapshotRef.current = null;
     },
-    [handleReorder, setConfirmDeleteId, setIdeas],
+    [handleReorder, ideas, setConfirmDeleteId, setIdeas],
   );
 
   const activeIdea = useMemo(

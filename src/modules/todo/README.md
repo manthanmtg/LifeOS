@@ -1,6 +1,6 @@
 # Todo Module
 
-Todo is the private quick-capture workspace for short tasks and recurring personal objectives.
+Todo is the private quick-capture workspace for personal tasks and deadlines.
 
 ## Registry
 
@@ -16,15 +16,15 @@ Todo is the private quick-capture workspace for short tasks and recurring person
 
 The module payload uses `TodoSchema` from `src/lib/schemas.ts`.
 
-| Field          | Type                        | Notes                                                            |
-| -------------- | --------------------------- | ---------------------------------------------------------------- |
-| `title`        | `string`                    | Required, trimmed, 1-200 chars                                   |
-| `notes`        | `string`                    | Optional, max 2000 chars                                         |
-| `due_date`     | ISO datetime string         | Optional deadline (`YYYY-MM-DD` input is converted to ISO in UI) |
-| `priority`     | `"low"  "medium"  "high"` | Optional, defaults to `medium`                                   |
-| `completed`    | `boolean`                   | Defaults to `false`                                              |
-| `completed_at` | ISO datetime string         | Set when marking complete                                        |
-| `order`        | `number`                    | Optional ordering hint for client sort/state                     |
+| Field          | Type                | Notes                                                            |
+| -------------- | ------------------- | ---------------------------------------------------------------- |
+| `title`        | `string`            | Required, trimmed, 1-200 chars                                   |
+| `notes`        | `string`            | Optional, max 2000 chars                                         |
+| `due_date`     | ISO datetime string | Optional deadline (`YYYY-MM-DD` input is converted to ISO in UI) |
+| `priority`     | `low, medium, high` | Optional, displayed as `medium` when absent                      |
+| `completed`    | `boolean`           | Defaults to `false`                                              |
+| `completed_at` | ISO datetime string | Set when marking complete                                        |
+| `order`        | `number`            | Optional ordering hint for client sort/state                     |
 
 Example create payload:
 
@@ -67,17 +67,14 @@ await fetch("/api/content/:id", {
 
 ## Admin View (`AdminView.tsx`)
 
-`AdminView` renders the full private objective workflow:
+`AdminView` shows the quick entry field above the task list.
 
-- Header actions (`New Task`) and quick-add flow
-- Search and sort (`recent`, `due_date`, `priority`)
-- Filter tabs: `Active`, `Today`, `Overdue`, `Critical`, `Done`
-- Card/list/grid display modes
-- Toggle complete and automatic `completed_at` assignment
-- Task delete with confirmation, then delayed hard delete (5s undo window)
-- Bulk completion cleanup via `clearCompleted()` action
-- Periodic `Focus Score`, `Velocity`, and `Pressure` metrics inside the `Insights` dialog
-- Realtime feedback via toast messages for success/failure states
+- Enter a title and optionally choose a deadline and priority. Use New task to include notes.
+- Search titles and notes. Filter by active, today, overdue, high priority or done.
+- The default list orders open tasks by deadline with undated tasks last. Grid view uses the same order without section breaks. Other sorts are priority and newest first.
+- The editor preserves existing timestamps and ordering metadata. Completion records the current time. Reopening clears the completion time.
+- Confirm a single deletion and use Undo within five seconds to restore pending tasks. Clearing completed work requires confirmation and only targets visible results.
+- Insights shows the last seven calendar days of completions, the share of stored tasks completed and the current overdue count.
 
 ## Widget (`Widget.tsx`)
 

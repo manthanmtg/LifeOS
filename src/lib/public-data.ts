@@ -1,4 +1,9 @@
 import "server-only";
+import {
+  boardProjection,
+  compactBoard,
+  type Board,
+} from "@/modules/whiteboard/library";
 
 import { cache } from "react";
 import { moduleRegistry } from "@/registry";
@@ -164,17 +169,28 @@ async function loadPublicContent(contentType: string) {
     const db = await getDb();
     const documents = await db
       .collection("content")
-      .find({
-        module_type: contentType,
-        is_public: true,
-        ...(contentType === "blog_post"
-          ? { "payload.status": PUBLIC_BLOG_STATUS }
-          : {}),
-      })
+      .find(
+        {
+          module_type: contentType,
+          is_public: true,
+          ...(contentType === "blog_post"
+            ? { "payload.status": PUBLIC_BLOG_STATUS }
+            : {}),
+        },
+        contentType === "whiteboard_note"
+          ? { projection: boardProjection }
+          : contentType === "deck"
+            ? { projection: { "payload.deck_url": 0 } }
+            : {},
+      )
       .sort({ created_at: -1 })
       .toArray();
     return documents.map((document) =>
-      serializePublicContent(document as unknown as Record<string, unknown>),
+      serializePublicContent(
+        (contentType === "whiteboard_note"
+          ? compactBoard(document as unknown as Board)
+          : document) as unknown as Record<string, unknown>,
+      ),
     );
   } catch (error) {
     console.error(`Failed to load public ${contentType} content`, error);

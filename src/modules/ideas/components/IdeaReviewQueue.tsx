@@ -1,55 +1,41 @@
-import { type IdeaRecord, IDEA_STATUS_LABELS } from "../shared";
+"use client";
+import { cn } from "@/lib/utils";
+import type { IdeaRecord } from "../shared";
+import { panel } from "../ui";
+import { CardBody, type Actions } from "./IdeaKanban";
 
-interface IdeaReviewQueueProps {
+interface Props {
   reviewQueue: IdeaRecord[];
   reviewCount: number;
-  onSelectIdea: (idea: IdeaRecord) => void;
+  actions: Actions;
 }
-
 export default function IdeaReviewQueue({
   reviewQueue,
   reviewCount,
-  onSelectIdea,
-}: IdeaReviewQueueProps) {
-  if (reviewQueue.length === 0) return null;
-
+  actions,
+}: Props) {
+  const more = reviewCount - reviewQueue.length;
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h2 className="text-sm font-semibold text-zinc-50">Review Queue</h2>
-          <p className="mt-1 text-xs text-zinc-500">
-            Highest-signal ideas surfaced so they do not get buried.
-          </p>
-        </div>
-        {reviewCount > reviewQueue.length ? (
-          <span className="text-xs text-zinc-500">
-            {reviewCount - reviewQueue.length} more review candidate
-            {reviewCount - reviewQueue.length === 1 ? "" : "s"}
-          </span>
-        ) : null}
-      </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
-        {reviewQueue.map((idea) => (
-          <button
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold tracking-tight">Review queue</h2>
+      <p className="text-sm text-zinc-400">
+        Highest priority first. Move an idea to Exploring to develop it, or
+        archive it to finish reviewing.
+      </p>
+      <div className={cn(panel, "divide-y divide-zinc-800 overflow-hidden")}>
+        {reviewQueue.map((idea, i) => (
+          <article
             key={idea._id}
-            type="button"
-            onClick={() => onSelectIdea(idea)}
-            className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4 text-left transition-colors hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-accent/35"
+            className="min-w-0 py-3 @2xl:flex @2xl:items-center @2xl:pl-4"
           >
-            <p className="text-xs uppercase tracking-[0.16em] text-zinc-500">
-              {IDEA_STATUS_LABELS[idea.payload.status]} ·{" "}
-              {idea.payload.priority}
-            </p>
-            <p className="mt-2 text-sm font-semibold text-zinc-50">
-              {idea.payload.title}
-            </p>
-            <p className="mt-2 line-clamp-2 text-xs leading-5 text-zinc-400">
-              {idea.payload.description || "No description yet."}
-            </p>
-          </button>
+            <span className="hidden w-6 text-sm tabular-nums text-zinc-400 @2xl:block">
+              {i + 1}
+            </span>
+            <CardBody idea={idea} actions={actions} compact />
+          </article>
         ))}
       </div>
+      {more > 0 && <p>{more} more review candidates</p>}
     </section>
   );
 }

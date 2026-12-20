@@ -1,6 +1,10 @@
 "use client";
 
-import { RefreshCw, X } from "lucide-react";
+import { Lightbulb, X } from "lucide-react";
+import { useRef } from "react";
+import Dialog from "@/components/ui/Dialog";
+import { button, primary, field, label, pair } from "../ui";
+import { cn } from "@/lib/utils";
 import {
   IDEA_STATUS_LABELS,
   type IdeaBoardStatus,
@@ -33,10 +37,6 @@ interface IdeaFormPanelProps {
   onCancel: () => void;
 }
 
-const inputClass =
-  "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40";
-const labelClass = "block text-xs text-zinc-500 mb-1.5";
-
 export default function IdeaFormPanel({
   editingId,
   title,
@@ -59,186 +59,163 @@ export default function IdeaFormPanel({
   onSubmit,
   onCancel,
 }: IdeaFormPanelProps) {
+  const focus = useRef<HTMLInputElement>(null);
   return (
-    <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-6 shadow-xl shadow-accent/10 backdrop-blur-md transition-colors hover:border-accent/50 hover:shadow-accent/20 animate-fade-in-up space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-zinc-50">
-          {editingId ? "Edit" : "New"} Idea
-        </h2>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-800/70 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-          aria-label="Close form"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
+    <Dialog
+      isOpen
+      initialFocusRef={focus}
+      aria-labelledby="idea-title"
+      onClose={() => {
+        if (!isSubmitting) onCancel();
+      }}
+      className="max-w-xl rounded-2xl bg-(--surface) text-zinc-50"
+    >
       <form
         onSubmit={onSubmit}
-        className="grid grid-cols-1 md:grid-cols-2 gap-4"
+        className="flex max-h-[calc(100dvh-3rem)] flex-col"
       >
-        <div className="md:col-span-2">
-          <label htmlFor="idea-title" className={labelClass}>
+        <header className="flex shrink-0 items-center gap-2 bg-(--ink-panel) px-4 py-2 text-(--ink-text) sm:px-6">
+          <Lightbulb className="size-5 text-(--ink-chart)" />
+          <h2 className="mr-auto text-lg font-semibold" id="idea-title">
+            {editingId ? "Edit idea" : "New idea"}
+          </h2>
+          <button
+            className="grid size-11 place-items-center rounded-xl hover:bg-(--ink-text)/10"
+            disabled={isSubmitting}
+            type="button"
+            onClick={onCancel}
+            aria-label="Close form"
+          >
+            <X className="size-5" />
+          </button>
+        </header>
+        <div className="space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
+          <label className={label}>
             Title
+            <input
+              className={field}
+              ref={focus}
+              required
+              maxLength={200}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Give your idea a name"
+            />
           </label>
-          <input
-            id="idea-title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Idea title"
-            autoFocus
-            disabled={isSubmitting}
-            className={inputClass}
-          />
-        </div>
-
-        <div className="md:col-span-2">
-          <label htmlFor="idea-description" className={labelClass}>
+          <label className={label}>
             Description
+            <textarea
+              className={cn(field, "py-2")}
+              rows={2}
+              value={description}
+              maxLength={1000}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What would this make possible?"
+            />
           </label>
-          <textarea
-            id="idea-description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={3}
-            placeholder="Describe the idea and why it matters"
-            disabled={isSubmitting}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-3 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
-          />
-        </div>
-
-        <div className="md:col-span-2">
-          <label htmlFor="idea-notes" className={labelClass}>
-            Notes
-          </label>
-          <textarea
-            id="idea-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={2}
-            placeholder="Additional notes or context"
-            disabled={isSubmitting}
-            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-3 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="idea-category" className={labelClass}>
-            Category
-          </label>
-          <input
-            id="idea-category"
-            type="text"
-            list="idea-categories-list"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            placeholder="Product, Research..."
-            disabled={isSubmitting}
-            className={inputClass}
-          />
-          <datalist id="idea-categories-list">
-            {categories.map((cat) => (
-              <option key={cat} value={cat} />
+          <div className="grid grid-cols-2 gap-3">
+            <label className={label}>
+              Status
+              <select
+                value={status}
+                className={field}
+                onChange={(e) => setStatus(e.target.value as IdeaBoardStatus)}
+              >
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {IDEA_STATUS_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={label}>
+              Priority
+              <select
+                value={priority}
+                className={cn(field, "capitalize")}
+                onChange={(e) => setPriority(e.target.value as IdeaPriority)}
+              >
+                {PRIORITIES.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className={pair}>
+            <label className={label}>
+              Category
+              <input
+                list="idea-categories"
+                className={field}
+                maxLength={50}
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="Choose or type a category"
+              />
+            </label>
+            <div>
+              <label className={label}>
+                Tags
+                <input
+                  className={field}
+                  value={tagsInput}
+                  onChange={(e) => setTagsInput(e.target.value)}
+                  aria-describedby="idea-tags-help"
+                  placeholder="Design, research"
+                />
+              </label>
+              <p id="idea-tags-help" className="mt-1 text-xs text-zinc-400">
+                Separate tags with commas.
+              </p>
+            </div>
+          </div>
+          <datalist id="idea-categories">
+            {categories.map((c) => (
+              <option key={c} value={c} />
             ))}
           </datalist>
-          {categories.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  className="rounded-full border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300 transition-colors hover:border-accent/40 hover:text-zinc-50"
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="flex gap-3">
-          <div className="flex-1">
-            <label htmlFor="idea-status" className={labelClass}>
-              Status
-            </label>
-            <select
-              id="idea-status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as IdeaBoardStatus)}
-              disabled={isSubmitting}
-              className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            >
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {IDEA_STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex-1">
-            <label htmlFor="idea-priority" className={labelClass}>
-              Priority
-            </label>
-            <select
-              id="idea-priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as IdeaPriority)}
-              disabled={isSubmitting}
-              className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
-            >
-              {PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {p.charAt(0).toUpperCase() + p.slice(1)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="md:col-span-2">
-          <label htmlFor="idea-tags" className={labelClass}>
-            Tags
+          <label className={label}>
+            Notes
+            <textarea
+              className={cn(field, "py-2")}
+              rows={4}
+              maxLength={5000}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Questions, references or next steps"
+            />
           </label>
-          <input
-            id="idea-tags"
-            type="text"
-            value={tagsInput}
-            onChange={(e) => setTagsInput(e.target.value)}
-            placeholder="ai, workflow, startup"
-            disabled={isSubmitting}
-            aria-describedby="idea-tags-hint"
-            className={inputClass}
-          />
-          <p id="idea-tags-hint" className="mt-1 text-xs text-zinc-500">
-            Separate tags with commas to keep related concepts easy to find.
-          </p>
         </div>
-
-        <div className="md:col-span-2 flex justify-end gap-3 items-center">
+        <footer className="shrink-0 border-t border-zinc-800 p-3">
           {formError && (
-            <span className="text-danger text-xs">{formError}</span>
+            <p
+              role="alert"
+              className="mb-2 rounded-xl bg-danger/10 p-2 text-sm"
+            >
+              {formError}
+            </p>
           )}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            aria-label={editingId ? "Update idea" : "Add idea"}
-            className="bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-5 py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 flex items-center gap-2"
-          >
-            {isSubmitting && <RefreshCw className="w-4 h-4 animate-spin" />}
-            {isSubmitting
-              ? editingId
-                ? "Updating..."
-                : "Adding..."
-              : editingId
-                ? "Update"
-                : "Add"}
-          </button>
-        </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              className={button}
+              onClick={onCancel}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </button>
+            <button className={primary} disabled={isSubmitting}>
+              {isSubmitting
+                ? "Saving…"
+                : editingId
+                  ? "Save changes"
+                  : "Save idea"}
+            </button>
+          </div>
+        </footer>
       </form>
-    </div>
+    </Dialog>
   );
 }

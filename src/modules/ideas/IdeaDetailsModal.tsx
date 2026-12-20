@@ -1,365 +1,185 @@
 "use client";
-
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, Clock3, FolderOpen, Tag, X } from "lucide-react";
+import { BriefcaseBusiness, Lightbulb, Pencil, Trash2, X } from "lucide-react";
+import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
 import {
-  IDEA_PRIORITY_STYLES,
-  IDEA_STATUS_LABELS,
-  IDEA_STATUS_STYLES,
-  type IdeaRecord,
   formatIdeaTimestamp,
+  IDEA_STATUS_LABELS,
+  type IdeaRecord,
 } from "./shared";
+import { button, panel, primary } from "./ui";
 
-interface IdeaDetailsModalProps {
+interface Props {
   idea: IdeaRecord | null;
   isOpen: boolean;
   onClose: () => void;
+  admin?: {
+    edit: () => void;
+    remove: () => void;
+    promote: () => void;
+    busy: boolean;
+  };
 }
-
-function useDesktopDialog() {
-  const [isDesktop, setIsDesktop] = useState(false);
-
-  useEffect(() => {
-    const mediaQuery =
-      typeof window.matchMedia === "function"
-        ? window.matchMedia("(min-width: 640px)")
-        : null;
-    const update = (event?: MediaQueryListEvent) => {
-      setIsDesktop(event ? event.matches : (mediaQuery?.matches ?? false));
-    };
-
-    update();
-    mediaQuery?.addEventListener("change", update);
-    return () => mediaQuery?.removeEventListener("change", update);
-  }, []);
-
-  return isDesktop;
-}
-
 export default function IdeaDetailsModal({
   idea,
   isOpen,
   onClose,
-}: IdeaDetailsModalProps) {
-  // Removed mounted state
-  const [touchStartY, setTouchStartY] = useState<number | null>(null);
-  const [swipeOffset, setSwipeOffset] = useState(0);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const lastActiveElementRef = useRef<HTMLElement | null>(null);
-  const isDesktop = useDesktopDialog();
-  const titleId = useId();
-  const descriptionId = useId();
-
-  const timestampItems = useMemo(() => {
-    if (!idea) return [];
-
-    return [
-      {
-        label: "Created",
-        value: formatIdeaTimestamp(idea.created_at),
-        icon: Calendar,
-      },
-      {
-        label: "Updated",
-        value: formatIdeaTimestamp(idea.updated_at),
-        icon: Clock3,
-      },
-      {
-        label: "Promoted",
-        value: formatIdeaTimestamp(idea.payload.promoted_at),
-        icon: Clock3,
-      },
-    ].filter((item) => item.value);
-  }, [idea]);
-
-  // Removed useLayoutEffect for mounted
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    lastActiveElementRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const focusFrame = requestAnimationFrame(() => {
-      closeButtonRef.current?.focus();
-    });
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-
-      if (event.key !== "Tab" || !dialogRef.current) return;
-
-      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusable.length === 0) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      cancelAnimationFrame(focusFrame);
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      lastActiveElementRef.current?.focus();
-    };
-  }, [isOpen, onClose]);
-
-  if (typeof document === "undefined") return null;
-
+  admin,
+}: Props) {
+  const first = useRef<HTMLButtonElement>(null);
+  const [mark, setMark] = useState(false);
+  const touch = useRef<number | null>(null);
+  const ref = useDialogAccessibility({
+    isOpen: isOpen && !!idea,
+    onClose,
+    initialFocusRef: first,
+  });
+  if (!isOpen || !idea || typeof document === "undefined") return null;
+  const p = idea.payload;
   return createPortal(
-    <AnimatePresence>
-      {isOpen && idea ? (
-        <div className="fixed inset-0 z-[140]" dir="auto">
-          <motion.button
-            type="button"
-            aria-label="Close idea details"
-            className="absolute inset-0 h-full w-full bg-zinc-950/70 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+    <div className="fixed inset-0 z-[110] flex items-end justify-center bg-(--ink-panel)/55 text-zinc-50 sm:items-center sm:p-6">
+      <button
+        type="button"
+        tabIndex={-1}
+        className="absolute inset-0"
+        aria-label="Close idea details"
+        onClick={onClose}
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="idea-name"
+        ref={ref}
+        className={cn(
+          panel,
+          "relative flex max-h-[93dvh] w-full max-w-xl flex-col overflow-hidden max-sm:rounded-b-none",
+        )}
+      >
+        <header
+          onTouchStart={(e) => {
+            touch.current = e.touches[0].clientY;
+          }}
+          onTouchEnd={(e) => {
+            if (
+              touch.current !== null &&
+              e.changedTouches[0].clientY - touch.current > 85
+            )
+              onClose();
+            touch.current = null;
+          }}
+          className="flex shrink-0 items-center gap-2 bg-(--ink-panel) px-5 py-3 text-sm font-medium text-(--ink-text)"
+        >
+          <Lightbulb className="size-5 text-(--ink-chart)" />
+          <span className="truncate">{p.category || "Idea"}</span>·{" "}
+          {IDEA_STATUS_LABELS[p.status]}
+          <button
+            className="ml-auto grid size-11 shrink-0 place-items-center rounded-xl hover:bg-(--ink-text)/10"
+            aria-label={"Close details for " + p.title}
             onClick={onClose}
-          />
-
-          <div className="absolute inset-0 flex items-end justify-center p-0 sm:p-4">
-            <motion.div
-              ref={dialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={titleId}
-              aria-describedby={descriptionId}
-              initial={
-                isDesktop
-                  ? { opacity: 0, scale: 0.98, y: 20 }
-                  : { opacity: 0, y: 48 }
-              }
-              animate={{
-                opacity: 1,
-                scale: 1,
-                y: swipeOffset,
-              }}
-              exit={
-                isDesktop
-                  ? { opacity: 0, scale: 0.98, y: 20 }
-                  : { opacity: 0, y: 48 }
-              }
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              onClick={(event) => event.stopPropagation()}
-              className={cn(
-                "relative flex w-full flex-col overflow-hidden border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl",
-                "h-[100dvh] rounded-none border-x-0 border-b-0 sm:h-auto sm:max-h-[85vh] sm:max-w-3xl sm:rounded-[2rem] sm:border",
-              )}
-            >
-              <div
-                className="flex justify-center border-b border-zinc-800/80 px-4 py-3 sm:hidden"
-                onTouchStart={(event) =>
-                  setTouchStartY(event.touches[0]?.clientY ?? null)
-                }
-                onTouchMove={(event) => {
-                  if (touchStartY === null) return;
-                  const delta = Math.max(
-                    0,
-                    (event.touches[0]?.clientY ?? 0) - touchStartY,
-                  );
-                  setSwipeOffset(delta);
-                }}
-                onTouchEnd={() => {
-                  if (swipeOffset > 120) {
-                    onClose();
-                  }
-                  setTouchStartY(null);
-                  setSwipeOffset(0);
-                }}
-              >
-                <span
-                  className="h-1.5 w-14 rounded-full bg-zinc-700"
-                  aria-hidden="true"
-                />
-              </div>
-
-              <div className="flex items-start justify-between gap-4 border-b border-zinc-800/80 px-5 py-4 sm:px-6 sm:py-5">
-                <div className="min-w-0 space-y-3 text-start">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={cn(
-                        "rounded-full border px-2 py-1 text-xs font-medium",
-                        IDEA_STATUS_STYLES[idea.payload.status],
-                      )}
-                    >
-                      {IDEA_STATUS_LABELS[idea.payload.status] ??
-                        idea.payload.status}
-                    </span>
-                    <span
-                      className={cn(
-                        "rounded-full border px-2 py-1 text-xs font-medium capitalize",
-                        IDEA_PRIORITY_STYLES[idea.payload.priority] ??
-                          IDEA_PRIORITY_STYLES.medium,
-                      )}
-                    >
-                      {idea.payload.priority}
-                    </span>
-                    {idea.payload.category ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-400">
-                        <FolderOpen className="h-3 w-3" />
-                        {idea.payload.category}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="space-y-1">
-                    <h2
-                      id={titleId}
-                      className="text-xl font-semibold tracking-tight text-zinc-50 sm:text-2xl"
-                    >
-                      {idea.payload.title}
-                    </h2>
-                    <p id={descriptionId} className="text-sm text-zinc-400">
-                      Full idea details including description, notes, tags, and
-                      timeline metadata.
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  ref={closeButtonRef}
-                  type="button"
-                  onClick={onClose}
-                  aria-label={`Close details for ${idea.payload.title}`}
-                  className="rounded-full border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 transition-colors hover:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-accent/40"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-                <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,0.7fr)]">
-                  <div className="space-y-5 text-start">
-                    <section className="space-y-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                        Description
-                      </h3>
-                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 text-sm leading-6 text-zinc-200">
-                        {idea.payload.description ? (
-                          <p className="whitespace-pre-wrap break-words">
-                            {idea.payload.description}
-                          </p>
-                        ) : (
-                          <p className="text-zinc-500">
-                            No description provided.
-                          </p>
-                        )}
-                      </div>
-                    </section>
-
-                    <section className="space-y-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                        Notes
-                      </h3>
-                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 text-sm leading-6 text-zinc-200">
-                        {idea.payload.notes ? (
-                          <p className="whitespace-pre-wrap break-words">
-                            {idea.payload.notes}
-                          </p>
-                        ) : (
-                          <p className="text-zinc-500">
-                            No notes attached to this idea.
-                          </p>
-                        )}
-                      </div>
-                    </section>
-                  </div>
-
-                  <div className="space-y-5 text-start">
-                    <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
-                      <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                        Timeline
-                      </h3>
-                      <div className="space-y-3">
-                        {timestampItems.length > 0 ? (
-                          timestampItems.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                              <div
-                                key={item.label}
-                                className="flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3"
-                              >
-                                <span className="rounded-lg bg-zinc-900 p-2 text-zinc-400">
-                                  <Icon className="h-4 w-4" />
-                                </span>
-                                <div className="min-w-0">
-                                  <p className="text-xs uppercase tracking-[0.14em] text-zinc-500">
-                                    {item.label}
-                                  </p>
-                                  <p className="mt-1 text-sm text-zinc-200">
-                                    {item.value}
-                                  </p>
-                                </div>
-                              </div>
-                            );
-                          })
-                        ) : (
-                          <p className="text-sm text-zinc-500">
-                            No timestamps available.
-                          </p>
-                        )}
-                      </div>
-                    </section>
-
-                    <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
-                      <div className="flex items-center gap-2">
-                        <Tag className="h-4 w-4 text-zinc-500" />
-                        <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                          Tags
-                        </h3>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {idea.payload.tags.length > 0 ? (
-                          idea.payload.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-300"
-                            >
-                              {tag}
-                            </span>
-                          ))
-                        ) : (
-                          <p className="text-sm text-zinc-500">
-                            No tags added.
-                          </p>
-                        )}
-                      </div>
-                    </section>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
+            ref={first}
+          >
+            <X className="size-5" />
+          </button>
+        </header>
+        <div className="space-y-4 overflow-y-auto overscroll-contain p-5 [overflow-wrap:anywhere] sm:p-6">
+          <h2 id="idea-name" className="text-2xl font-semibold tracking-tight">
+            {p.title}
+          </h2>
+          {p.description && (
+            <p className="whitespace-pre-wrap leading-relaxed text-zinc-200">
+              {p.description}
+            </p>
+          )}
+          {p.notes && (
+            <section className="space-y-2 rounded-xl bg-zinc-900/70 p-4">
+              <h3 className="text-sm font-semibold">Notes</h3>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-300">
+                {p.notes}
+              </p>
+            </section>
+          )}
+          <div className="flex flex-wrap gap-2 text-xs">
+            <span className="rounded-lg border border-zinc-700 px-2 py-1 capitalize">
+              {p.priority} priority
+            </span>
+            {p.tags.map((t, i) => (
+              <span key={i} className="rounded-lg bg-accent/10 px-2 py-1">
+                {t}
+              </span>
+            ))}
+          </div>
+          <div className="space-y-1 text-xs text-zinc-400">
+            <p>Created {formatIdeaTimestamp(idea.created_at)}</p>
+            {idea.updated_at && (
+              <p>Updated {formatIdeaTimestamp(idea.updated_at)}</p>
+            )}
+            {p.promoted_to_portfolio && (
+              <p>Marked for portfolio {formatIdeaTimestamp(p.promoted_at)}</p>
+            )}
           </div>
         </div>
-      ) : null}
-    </AnimatePresence>,
+        {admin && (
+          <footer className="shrink-0 border-t border-zinc-800 p-3">
+            {mark ? (
+              <>
+                <p className="p-2 text-sm">
+                  Mark this idea for your portfolio and archive it? This won’t
+                  publish anything.
+                </p>
+                <div className="flex justify-end gap-2">
+                  <button
+                    className={button}
+                    disabled={admin.busy}
+                    onClick={() => setMark(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className={primary}
+                    disabled={admin.busy}
+                    onClick={admin.promote}
+                  >
+                    Mark &amp; archive
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  aria-label="Delete idea"
+                  title="Delete idea"
+                  className={cn(button, "mr-auto text-danger")}
+                  disabled={admin.busy}
+                  onClick={admin.remove}
+                >
+                  <Trash2 className="size-4" />
+                </button>
+                {!p.promoted_to_portfolio && (
+                  <button
+                    className={cn(button, "px-2")}
+                    disabled={admin.busy}
+                    onClick={() => setMark(true)}
+                  >
+                    <BriefcaseBusiness className="size-4" />
+                    Mark for portfolio
+                  </button>
+                )}
+                <button
+                  className={primary}
+                  disabled={admin.busy}
+                  onClick={admin.edit}
+                >
+                  <Pencil className="size-4" />
+                  Edit
+                </button>
+              </div>
+            )}
+          </footer>
+        )}
+      </div>
+    </div>,
     document.body,
   );
 }

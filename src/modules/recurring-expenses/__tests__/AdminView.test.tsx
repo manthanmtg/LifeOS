@@ -509,6 +509,27 @@ describe("RecurringExpensesAdminView", () => {
     expect(
       screen.getByRole("checkbox", { name: "1 day before" }),
     ).toBeChecked();
-    expect(screen.getByLabelText(/custom day offset/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.change(screen.getByLabelText(/custom day offset/i), {
+      target: { value: "9" },
+    });
+    expect(screen.getByRole("button", { name: "Add expense" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Add reminder" }));
+    const custom = screen.getByRole("checkbox", { name: "9 days before" });
+    expect(custom).toBeChecked();
+    fireEvent.click(custom);
+    expect(
+      screen.queryByRole("checkbox", { name: "9 days before" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "1 day before" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Choose a reminder day",
+    );
+    expect(screen.getByRole("button", { name: "Add expense" })).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Notify of renewal" }),
+    );
+    expect(screen.getByRole("button", { name: "Add expense" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Custom" })).toBeNull();
   });
 });

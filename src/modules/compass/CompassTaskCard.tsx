@@ -1,161 +1,214 @@
 "use client";
-
-import { useMemo, useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { RefreshCw, CheckCircle, Clock } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  Clock3,
+  Flag,
+  ListChecks,
+  MessageSquare,
+  Paperclip,
+  ArrowRightLeft,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { columns, panel, priorities, signals, type Status } from "./board";
 import type { CompassTask } from "./types";
 
-const PRIORITY_MAP = {
-  p1: {
-    label: "P1: Urgent",
-    color: "text-danger bg-danger/10 border-danger/20",
-  },
-  p2: {
-    label: "P2: High",
-    color: "text-warning bg-warning/10 border-warning/20",
-  },
-  p3: {
-    label: "P3: Normal",
-    color: "text-accent bg-accent/10 border-accent/20",
-  },
-  p4: {
-    label: "P4: Low",
-    color: "text-zinc-400 bg-zinc-400/10 border-zinc-700/50",
-  },
-  p5: {
-    label: "P5: Backburner",
-    color: "text-zinc-500 bg-zinc-800/50 border-zinc-700/30",
-  },
-};
-
-interface CompassTaskCardProps {
+interface Props {
   task: CompassTask;
-  isDragging: boolean;
-  isUpdating: boolean;
-  isDeleting: boolean;
-  isInProgress: boolean;
-  onClick: () => void;
-  onDragStart: (e: React.DragEvent) => void;
-  onDragEnd: () => void;
+  today: string;
+  compact: boolean;
+  busy: boolean;
+  dragging: boolean;
+  open: () => void;
+  move: (status: Status) => void;
+  drag: (id: string | null) => void;
 }
-
 export default function CompassTaskCard({
   task,
-  isDragging,
-  isUpdating,
-  isDeleting,
-  isInProgress,
-  onClick,
-  onDragStart,
-  onDragEnd,
-}: CompassTaskCardProps) {
-  const [now, setNow] = useState<number>(() => Date.now());
-  const handleCardKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onClick();
-    }
-  };
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const ageDays = useMemo(() => {
-    return (
-      (now - new Date(task.updated_at || task.created_at).getTime()) /
-      (1000 * 60 * 60 * 24)
-    );
-  }, [task.updated_at, task.created_at, now]);
-
-  const isStuck = isInProgress && ageDays > 7;
-  const priority = PRIORITY_MAP[task.payload.priority];
-  const checklistDone =
-    task.payload.checklist?.filter((c) => c.completed).length ?? 0;
-  const checklistTotal = task.payload.checklist?.length ?? 0;
-
+  today,
+  compact,
+  busy,
+  dragging,
+  open,
+  move,
+  drag,
+}: Props) {
+  const p = task.payload;
+  const { due, idle, done, overdue } = signals(task, today);
+  const steps = p.checklist.length,
+    checked = p.checklist.filter((step) => step.completed).length;
+  const priority = priorities.find(([value]) => value === p.priority);
+  const detail = due || steps || idle || p.comments.length || p.links.length;
   return (
-    <motion.div
-      layout
-      draggable
-      onDragStartCapture={onDragStart}
-      onDragEndCapture={onDragEnd}
-      onClick={onClick}
-      onKeyDown={handleCardKeyDown}
-      role="button"
-      tabIndex={0}
-      aria-label={`Open ${task.payload.title} compass task`}
-      whileHover={{ y: -2, scale: 1.01 }}
-      whileTap={{ scale: 0.99 }}
-      transition={{ type: "spring", stiffness: 400, damping: 25 }}
+    <article
+      draggable={!busy}
+      aria-busy={busy}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", task._id);
+        drag(task._id);
+      }}
+      onDragEnd={() => drag(null)}
       className={cn(
-        "bg-zinc-900/80 backdrop-blur-sm border border-zinc-800 p-4 rounded-xl cursor-pointer hover:border-zinc-600 transition-colors shadow-sm hover:shadow-xl hover:shadow-accent/5 group relative overflow-hidden",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950",
-        isDragging && "opacity-50 scale-95",
-        isStuck && "border-warning/30 bg-warning/5",
-        task.payload.priority === "p1" && "border-danger/30 bg-danger/[0.02]",
-        task.payload.priority === "p2" && "border-warning/30 bg-warning/[0.02]",
+        "group relative min-w-0 transition-colors hover:border-accent/50",
+        compact
+          ? "border-b border-zinc-800 last:border-0 hover:bg-zinc-800/30"
+          : panel,
+        (busy || dragging) && "opacity-55",
       )}
     >
-      {/* Accent side bar for high priority */}
-      {(task.payload.priority === "p1" || task.payload.priority === "p2") && (
-        <div
-          className={cn(
-            "absolute left-0 top-0 bottom-0 w-1",
-            task.payload.priority === "p1" ? "bg-danger" : "bg-warning",
-          )}
-        />
-      )}
-
-      {/* Glass shine effect */}
-      <div className="absolute inset-0 bg-gradient-to-br from-zinc-50/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-
-      <div className="flex gap-2 items-start justify-between mb-2 relative z-10">
-        <h4 className="text-sm font-medium text-zinc-300 leading-snug group-hover:text-zinc-50 transition-colors">
-          {task.payload.title}
-        </h4>
-        {(isUpdating || isDeleting) && (
-          <RefreshCw className="w-3.5 h-3.5 text-accent animate-spin shrink-0" />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={open}
+        aria-label={"Open " + p.title + " compass task"}
+        className={cn(
+          "flex w-full min-w-0 flex-col gap-3 rounded-2xl p-4 text-left focus-visible:-outline-offset-2",
+          compact &&
+            "gap-1 pr-12 @2xl:grid @2xl:grid-cols-[minmax(0,1fr)_25%_30%] @2xl:items-center @2xl:gap-4",
         )}
-      </div>
-
-      <div className="flex flex-wrap gap-2 items-center text-zinc-500 mt-3 relative z-10">
+      >
         <span
           className={cn(
-            "text-xs uppercase font-bold px-1.5 py-0.5 rounded border",
-            priority.color,
+            "flex min-w-0 max-w-full items-center gap-2 text-xs text-zinc-400",
+            compact ? "@2xl:order-2" : "pr-8",
           )}
         >
-          {priority.label}
-        </span>
-        {task.payload.category_tags?.slice(0, 2).map((tag) => (
-          <span
-            key={tag}
-            className="text-xs text-zinc-400 bg-zinc-800/50 border border-zinc-700/50 px-1.5 py-0.5 rounded transition-colors group-hover:border-zinc-600"
-          >
-            {tag}
-          </span>
-        ))}
-
-        <div className="ml-auto flex items-center gap-3">
-          {checklistTotal > 0 && (
-            <span className="text-xs flex items-center gap-1 group-hover:text-zinc-300 transition-colors">
-              <CheckCircle className="w-3 h-3 text-accent" />
-              {checklistDone}/{checklistTotal}
+          {done ? (
+            <span className="inline-flex items-center gap-1 font-medium text-success">
+              <Check className="size-4" />
+              Done
             </span>
-          )}
-          {isStuck && (
+          ) : (
             <span
-              className="text-xs text-warning/80 flex items-center gap-1"
-              title="Stuck > 7 days"
+              title={priority?.[1]}
+              className={cn(
+                "inline-flex items-center gap-1 font-semibold",
+                p.priority === "p1"
+                  ? "text-danger"
+                  : p.priority === "p2"
+                    ? "text-warning"
+                    : "text-zinc-300",
+              )}
             >
-              <Clock className="w-3 h-3" /> {Math.floor(ageDays)}d
+              <Flag
+                className={cn(
+                  "size-3.5",
+                  p.priority === "p1" && "fill-current",
+                )}
+              />
+              {p.priority.toUpperCase()}
             </span>
           )}
-        </div>
-      </div>
-    </motion.div>
+          {p.category_tags.length > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">{p.category_tags[0]}</span>
+              {p.category_tags.length > 1 && (
+                <span>+{p.category_tags.length - 1}</span>
+              )}
+            </>
+          )}
+        </span>
+        <span
+          className={cn(
+            "text-[15px] font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]",
+            done && "text-zinc-300",
+            compact && "@2xl:order-1",
+          )}
+        >
+          {p.title}
+        </span>
+        {!compact && p.description && (
+          <span className="-mt-1 line-clamp-2 text-sm text-zinc-400 [overflow-wrap:anywhere]">
+            {p.description}
+          </span>
+        )}
+        {!!detail && (
+          <span
+            className={cn(
+              "flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium text-zinc-400",
+              compact ? "@2xl:order-3 @2xl:justify-end" : "mt-auto",
+            )}
+          >
+            {steps > 0 && (
+              <span
+                className="inline-flex items-center gap-1"
+                aria-label={checked + " of " + steps + " steps complete"}
+              >
+                <ListChecks className="size-4" />
+                {checked}/{steps}
+              </span>
+            )}
+            {p.comments.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <MessageSquare className="size-3.5" />
+                {p.comments.length}
+              </span>
+            )}
+            {p.links.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Paperclip className="size-3.5" />
+                {p.links.length}
+              </span>
+            )}
+            {idle && (
+              <span className="inline-flex items-center gap-1 text-warning">
+                <Clock3 className="size-3.5" />
+                Idle 7d+
+              </span>
+            )}
+            {due && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1",
+                  overdue
+                    ? "text-danger"
+                    : due === "Today"
+                      ? "text-accent"
+                      : "text-zinc-300",
+                )}
+              >
+                <CalendarDays className="size-3.5" />
+                {due}
+              </span>
+            )}
+          </span>
+        )}
+        {!compact && steps > 0 && (
+          <span className="h-1 w-full overflow-hidden rounded-full bg-zinc-800">
+            <span
+              style={{ width: (checked * 100) / steps + "%" }}
+              className={cn(
+                "block h-full rounded-full",
+                checked === steps ? "bg-success" : "bg-accent",
+              )}
+            />
+          </span>
+        )}
+      </button>
+      <label
+        className={cn(
+          "absolute right-0.5 grid size-11 place-items-center rounded-xl text-zinc-400 hover:bg-zinc-800/60 focus-within:ring-2 focus-within:ring-accent",
+          compact ? "top-1/2 -translate-y-1/2" : "top-0.5",
+        )}
+        title="Move task"
+      >
+        <ArrowRightLeft className="size-4" />
+        <select
+          disabled={busy}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          aria-label={"Move " + p.title}
+          value={p.status}
+          onChange={(e) => move(e.target.value as Status)}
+        >
+          {columns.map((col) => (
+            <option key={col.id} value={col.id}>
+              {col.title}
+            </option>
+          ))}
+        </select>
+      </label>
+    </article>
   );
 }
