@@ -265,6 +265,21 @@ describe("shared expense space", () => {
       screen.queryByText("No budget has been set"),
     ).not.toBeInTheDocument();
   });
+  it("shows an accessible reduced-motion-safe skeleton while loading", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    render(<SharedExpenseSpace token="abcdef" />);
+    const status = screen.getByRole("status", {
+      name: "Loading shared expense space",
+    });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveClass("motion-safe:animate-pulse");
+    expect(status).not.toHaveClass("animate-pulse");
+    expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
+  });
   it("shows an unavailable message for a revoked link", async () => {
     vi.stubGlobal(
       "fetch",
