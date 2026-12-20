@@ -26,8 +26,8 @@ import {
   type SecretBoxEnvelope,
 } from "@/lib/secret-box";
 
-export const CLI_DEVICE_COLLECTION = "cli_device_logins";
-export const DEVICE_LOGIN_TTL_MS = 10 * 60 * 1000;
+const CLI_DEVICE_COLLECTION = "cli_device_logins";
+const DEVICE_LOGIN_TTL_MS = 10 * 60 * 1000;
 
 /** XXX-XXX over an unambiguous alphabet. */
 const USER_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -119,7 +119,7 @@ async function deviceCollection() {
 }
 
 /** Idempotently ensure the userCode uniqueness index. */
-export async function ensureDeviceLoginIndexes(): Promise<void> {
+async function ensureDeviceLoginIndexes(): Promise<void> {
   const collection = await deviceCollection();
   await collection.createIndex(
     { userCode: 1 },
