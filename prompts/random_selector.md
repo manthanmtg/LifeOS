@@ -23,7 +23,7 @@ You are an autonomous improvement agent for the LifeOS project. Your job is to *
 ### Prompt Observability
 
 - Treat `prompts/prompts_metadata.json` as the source of truth for prompt eligibility and run counters.
-- Select only prompts whose metadata has `enabled: true`, `autonomousSafe: true`, and `totalNoop < totalCompleted`. Keep the rare `prompts_optimizer.md` branch at about 1 in 25 runs.
+- Select only prompts whose metadata has `enabled: true`, `autonomousSafe: true`, and either `totalNoop < totalCompleted` or no prior runs yet (`totalSelected === 0 && totalNoop === 0`). Keep the rare `prompts_optimizer.md` branch at about 1 in 25 runs.
 - Immediately after selecting a prompt, update that prompt's metadata entry: increment `totalSelected`, set `lastSelectedAt` to the current ISO timestamp, set `lastOutcome` to `selected`, and refresh the prompt and top-level `updatedAt` timestamps together.
 - At the end of the run, after verification succeeds and before the final commit, update the same entry with exactly one terminal outcome: increment `totalCompleted` and set `lastOutcome: "completed"` for a verified change, increment `totalNoop` and set `lastOutcome: "noop"` when the run safely stops without a code change, or increment `totalFailed` and set `lastOutcome: "failed"` when execution or verification fails. Set `lastCompletedAt` for every terminal outcome.
 - Refresh the prompt and top-level `updatedAt` timestamps together when recording the terminal outcome so run history and global metadata timestamps stay in sync.
@@ -44,7 +44,7 @@ node -e '
   const isOptimizer = Math.floor(Math.random() * 25) === 0;
   const metadata = JSON.parse(fs.readFileSync("prompts/prompts_metadata.json", "utf8"));
   const excluded = new Set((process.env.EXCLUDE_PROMPTS || "").split(",").map((s) => s.trim()).filter(Boolean));
-  const isEligible = (p) => Boolean(p && p.enabled && p.autonomousSafe && (p.totalNoop || 0) < (p.totalCompleted || 0) && !excluded.has(p.file) && p.file !== "module_generator_prompt.md" && p.category !== "selector" && fs.existsSync(`prompts/${p.file}`));
+  const isEligible = (p) => Boolean(p && p.enabled && p.autonomousSafe && ((p.totalNoop || 0) < (p.totalCompleted || 0) || ((p.totalSelected || 0) === 0 && (p.totalNoop || 0) === 0)) && !excluded.has(p.file) && p.file !== "module_generator_prompt.md" && p.category !== "selector" && fs.existsSync(`prompts/${p.file}`));
   if (isOptimizer) {
     const optimizer = Object.values(metadata.prompts).find((p) => p.file === "prompts_optimizer.md");
     if (isEligible(optimizer)) { console.log(`prompts/${optimizer.file}`); process.exit(0); }
