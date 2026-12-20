@@ -21,7 +21,7 @@ export interface CliFailure {
 }
 
 /** HTTP status and CLI exit for every stable code. */
-export const CLI_FAILURE_TABLE: Record<
+const CLI_FAILURE_TABLE: Record<
   CliErrorCode,
   { status: number; exit: number }
 > = {
@@ -56,7 +56,7 @@ export class CliApiError extends Error {
 }
 
 /** Build a typed failure. */
-export function cliFailure(
+function cliFailure(
   code: CliErrorCode,
   message: string,
   options: Partial<
