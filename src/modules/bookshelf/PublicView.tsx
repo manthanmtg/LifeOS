@@ -85,7 +85,10 @@ export default function BookshelfPublicView({
   if (books.length === 0) {
     return (
       <div className="text-center text-zinc-500 py-20">
-        <Library className="w-10 h-10 mx-auto mb-3 opacity-30" />
+        <Library
+          aria-hidden="true"
+          className="w-10 h-10 mx-auto mb-3 opacity-30"
+        />
         <p>No books on the shelf yet.</p>
       </div>
     );
@@ -151,7 +154,10 @@ export default function BookshelfPublicView({
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+            <Search
+              aria-hidden="true"
+              className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+            />
             <input
               id="bookshelf-public-search"
               type="text"
@@ -162,14 +168,18 @@ export default function BookshelfPublicView({
               className="w-full bg-zinc-950/70 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/35 transition-shadow"
             />
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div
+            role="group"
+            aria-label="Filter books by status"
+            className="flex items-center gap-2 flex-wrap"
+          >
             <button
               type="button"
               onClick={() => setStatusFilter("all")}
               aria-label="Show all books"
               aria-pressed={statusFilter === "all"}
               className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors",
+                "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900",
                 statusFilter === "all"
                   ? "bg-accent/15 border-accent/35 text-accent"
                   : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300",
@@ -185,7 +195,7 @@ export default function BookshelfPublicView({
                 aria-label={`Show ${STATUS_LABELS[status].toLowerCase()} books`}
                 aria-pressed={statusFilter === status}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors",
+                  "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900",
                   statusFilter === status
                     ? STATUS_STYLES[status]
                     : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-300",
@@ -201,11 +211,15 @@ export default function BookshelfPublicView({
       {/* Book List */}
       {filtered.length === 0 ? (
         <motion.div
+          role="status"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           className="text-center text-zinc-500 py-14 border border-zinc-800 rounded-2xl bg-zinc-900/40"
         >
-          <Library className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <Library
+            aria-hidden="true"
+            className="w-10 h-10 mx-auto mb-3 opacity-30"
+          />
           <p>No books found for current filters.</p>
         </motion.div>
       ) : (
@@ -213,11 +227,19 @@ export default function BookshelfPublicView({
           {STATUS_ORDER.map((status) => {
             const sectionBooks = grouped[status] || [];
             if (sectionBooks.length === 0) return null;
+            const headingId = `bookshelf-section-${status}`;
 
             return (
-              <section key={status} className="space-y-4">
+              <section
+                key={status}
+                aria-labelledby={headingId}
+                className="space-y-4"
+              >
                 <div className="flex items-center justify-between border-b border-zinc-800/50 pb-2">
-                  <h3 className="text-lg font-semibold text-zinc-50">
+                  <h3
+                    id={headingId}
+                    className="text-lg font-semibold text-zinc-50"
+                  >
                     {STATUS_LABELS[status]}
                   </h3>
                   <span
