@@ -15,7 +15,7 @@ export interface WarrantyCoverageLike {
   reminder_offsets_days?: number[];
 }
 
-export interface WarrantyItemLike {
+interface WarrantyItemLike {
   _id: string;
   payload: {
     name: string;

@@ -30,7 +30,7 @@ export const CropRenameInputSchema = z
     "Provide new_crop_id and/or name to rename.",
   );
 
-export type CropRenameInput = z.infer<typeof CropRenameInputSchema>;
+type CropRenameInput = z.infer<typeof CropRenameInputSchema>;
 
 export class CropNotFoundError extends Error {
   constructor(cropId: string) {
