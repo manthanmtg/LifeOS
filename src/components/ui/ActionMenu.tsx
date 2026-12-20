@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +17,7 @@ export default function ActionMenu({
   showLabel?: boolean;
   children: ReactNode;
 }) {
+  const menuId = useId();
   const [open, setOpen] = useState(false);
   const [above, setAbove] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -48,6 +49,7 @@ export default function ActionMenu({
       <button
         ref={trigger}
         aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         aria-label={label}
         title={label}
         onClick={(event) => {
@@ -69,6 +71,7 @@ export default function ActionMenu({
       </button>
       {open && (
         <div
+          id={menuId}
           role="group"
           aria-label={label}
           className={cn(
