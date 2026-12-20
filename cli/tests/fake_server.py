@@ -101,8 +101,8 @@ CAPABILITIES = {
                 ],
             },
             {
-                "name": "notes",
-                "owner": "notes",
+                "name": "sample",
+                "owner": "sample",
                 "summary": "Generic content module using the JSON editor.",
                 "contentType": "blog_post",
                 "actions": [
@@ -196,8 +196,8 @@ class FakeServer:
                 }
             )
 
-        if endpoint.startswith("/resources/notes/"):
-            action = endpoint[len("/resources/notes/") :]
+        if endpoint.startswith("/resources/sample/"):
+            action = endpoint[len("/resources/sample/") :]
             if action == "create":
                 self.bodies.append({"action": "create", **json.loads(request.content.decode())})
                 return json_response(

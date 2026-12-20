@@ -44,6 +44,23 @@ describe("/api/content/[id] route", () => {
     } as any);
   });
 
+  it("blocks bypassing version history and trash for notes", async () => {
+    mockFindOne.mockResolvedValue({
+      module_type: "note",
+      is_public: false,
+      payload: {},
+    });
+    const params = Promise.resolve({ id: "507f1f77bcf86cd799439011" });
+    for (const method of [PUT, PATCH, DELETE]) {
+      const response = await method(createJsonRequest({ is_public: true }), {
+        params,
+      });
+      expect(response.status).toBe(400);
+    }
+    expect(mockDeleteOne).not.toHaveBeenCalled();
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+  });
+
   it("removes the completion timestamp on undo without replacing task notes", async () => {
     const id = "507f1f77bcf86cd799439011";
     mockFindOne.mockResolvedValue({

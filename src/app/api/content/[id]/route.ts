@@ -52,7 +52,10 @@ export async function GET(
 
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
-    const result = await contentColl.findOne({ _id: contentObjectId });
+    const result = await contentColl.findOne(
+      { _id: contentObjectId },
+      { projection: { blobs: 0, revisions: 0 } },
+    );
 
     if (!result || result.module_type === EXPENSE_SCHEDULE_TYPE)
       return ApiNotFound();
@@ -60,6 +63,7 @@ export async function GET(
     // Security check for private documents
     if (
       !result.is_public ||
+      result.module_type === "note" ||
       result.module_type === "crop_history" ||
       (result.module_type === "blog_post" && !isPublicBlog(result)) ||
       result.module_type === LENDING_TYPE ||
@@ -76,7 +80,9 @@ export async function GET(
     }
 
     return ApiSuccess(
-      isFitnessContent(result.module_type) || result.module_type === "blog_post"
+      result.module_type === "note" ||
+        isFitnessContent(result.module_type) ||
+        result.module_type === "blog_post"
         ? { ...result, version: recordVersion(result) }
         : result,
     );
@@ -112,6 +118,8 @@ export async function PUT(
     if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
       return ApiError("Use the Expenses schedules API", 400);
     }
+    if (existing.module_type === "note")
+      return ApiError("Use the Notes API.", 400);
     if (existing.module_type === LENDING_TYPE) {
       return ApiError("Use the dedicated lending API for this content", 400);
     }
@@ -262,6 +270,8 @@ export async function PATCH(
     if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
       return ApiError("Use the Expenses schedules API", 400);
     }
+    if (existing.module_type === "note")
+      return ApiError("Use the Notes API.", 400);
     if (existing.module_type === LENDING_TYPE) {
       return ApiError("Use the dedicated lending API for this content", 400);
     }
@@ -423,6 +433,8 @@ export async function DELETE(
     if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
       return ApiError("Use the Expenses schedules API", 400);
     }
+    if (existing.module_type === "note")
+      return ApiError("Use the Notes API.", 400);
     if (existing.module_type === LENDING_TYPE) {
       return ApiError("Use the dedicated lending API for this content", 400);
     }

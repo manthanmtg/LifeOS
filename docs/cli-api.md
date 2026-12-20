@@ -362,3 +362,19 @@ another configured crop return 409 (`CONFLICT`).
 - `lifeos run expenses summary` aggregates categories canonically via `canonicalExpenseCategory` to match the web Analytics and Budgets views.
 
 Blog supports exact `slug` filtering, the versioned `restore` action (archived to draft), and the versioned `set-visibility` action with strict input `{"public": boolean}`. Visibility does not change publication status. Markdown file import and body-only export are local client operations; the wire field remains `content`.
+
+## Notes
+
+The private `notes` resource supports GET `list` (optional literal,
+case-insensitive `search` over name and body and exact `tag`, plus standard
+cursor and limit) and GET `get` by ID. Both exclude trash and omit file
+contents and previous revisions.
+
+POST `create` takes a unique `name` (1–120 characters, ignoring case and
+surrounding whitespace) and optional Markdown `body` (up to 60,000 characters),
+`tags` (up to 20 strings), `pinned` and `dashboard` booleans. POST `update`
+accepts a nonempty subset. POST `append` accepts `{"text":"a new paragraph"}`
+as input, adding a blank line after existing content. Both edits require the
+record ID and observed version. A stale version or duplicate name (including
+trash) returns 409 CONFLICT. File management, history and trash are available
+in the browser at `/admin/notes`.

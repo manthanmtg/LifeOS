@@ -458,6 +458,25 @@ async function handleSummaryQuery(
       return ApiSuccess({ ...spending(rows, range, zone, preferred), isMonth });
     }
 
+    if (module_type === "note") {
+      const active = { module_type, "payload.trashed": false };
+      const [total, selected] = await Promise.all([
+        contentColl.countDocuments(active),
+        contentColl
+          .find<{ payload: { name: string } }>(
+            { ...active, "payload.dashboard": true },
+            { projection: { "payload.name": 1 } },
+          )
+          .sort({ "payload.pinned": -1, updated_at: -1 })
+          .limit(2)
+          .toArray(),
+      ]);
+      return ApiSuccess({
+        total,
+        selected: selected.map((note) => note.payload.name),
+      });
+    }
+
     if (module_type === "whiteboard_note") {
       const docs = (await contentColl
         .find(

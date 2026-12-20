@@ -61,7 +61,7 @@ async def test_dashboard_lists_modules_and_statuses() -> None:
         assert len(cards) == 3
         names = [card.module_name for card in cards]
         statuses = [card.module_status for card in cards]
-        assert names == ["expenses", "whiteboard", "notes"]
+        assert names == ["expenses", "whiteboard", "sample"]
         assert statuses[:2] == ["available", "planned"]
 
 
@@ -79,7 +79,7 @@ async def test_dashboard_drops_removed_resources_on_refresh() -> None:
 
         app.catalog = {"resources": [app.catalog["resources"][2]]}
         await pilot.pause()
-        assert [card.module_name for card in dashboard.query(ModuleCard)] == ["notes"]
+        assert [card.module_name for card in dashboard.query(ModuleCard)] == ["sample"]
 
         dashboard.populate(None, TransportError("offline"))
         await pilot.pause()
@@ -646,7 +646,7 @@ async def test_generic_detail_flattens_payload_and_prettifies_labels() -> None:
         entry = next(
             resource
             for resource in app.catalog["resources"]
-            if resource["name"] == "notes"
+            if resource["name"] == "sample"
         )
         record = {
             "id": "n1",
@@ -655,7 +655,7 @@ async def test_generic_detail_flattens_payload_and_prettifies_labels() -> None:
             "created_at": "2026-12-05T19:35:15.463Z",
             "payload": {"title": "Ideas", "tags": ["a", "b"], "empty": None},
         }
-        app.push_screen(DetailScreen("notes", entry, record))
+        app.push_screen(DetailScreen("sample", entry, record))
         await wait_until(lambda: isinstance(app.screen, DetailScreen))
         await pilot.pause()
         table = app.screen.query_one("#fields")
@@ -743,7 +743,7 @@ async def test_generic_update_form_prefills_json_editor() -> None:
         entry = next(
             resource
             for resource in app.catalog["resources"]
-            if resource["name"] == "notes"
+            if resource["name"] == "sample"
         )
         update_action = {
             "name": "update",
@@ -753,7 +753,7 @@ async def test_generic_update_form_prefills_json_editor() -> None:
             "inputSchema": {"type": "object"},
         }
         record = {"id": "n1", "version": "v1", "payload": {"title": "Ideas"}}
-        app.push_screen(FormScreen("notes", entry, update_action, record=record))
+        app.push_screen(FormScreen("sample", entry, update_action, record=record))
         await wait_until(lambda: isinstance(app.screen, FormScreen))
         await pilot.pause()
         text = app.screen.query_one("#form-json").text

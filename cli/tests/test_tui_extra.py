@@ -286,9 +286,9 @@ async def test_json_form_rejects_invalid_json() -> None:
         from lifeos.ui.screens.form import FormScreen
 
         entry = next(
-            e for e in app.catalog["resources"] if e["name"] == "notes"
+            e for e in app.catalog["resources"] if e["name"] == "sample"
         )
-        app.push_screen(FormScreen("notes", entry, entry["actions"][0]))
+        app.push_screen(FormScreen("sample", entry, entry["actions"][0]))
         await wait_until(lambda: isinstance(app.screen, FormScreen))
         await pilot.pause()
         from textual.widgets import TextArea
@@ -310,9 +310,9 @@ async def test_json_form_rejects_non_object() -> None:
         from lifeos.ui.screens.form import FormScreen
 
         entry = next(
-            e for e in app.catalog["resources"] if e["name"] == "notes"
+            e for e in app.catalog["resources"] if e["name"] == "sample"
         )
-        app.push_screen(FormScreen("notes", entry, entry["actions"][0]))
+        app.push_screen(FormScreen("sample", entry, entry["actions"][0]))
         await wait_until(lambda: isinstance(app.screen, FormScreen))
         await pilot.pause()
         from textual.widgets import TextArea
@@ -333,9 +333,9 @@ async def test_json_form_submits_object_input() -> None:
         from lifeos.ui.screens.form import FormScreen
 
         entry = next(
-            e for e in app.catalog["resources"] if e["name"] == "notes"
+            e for e in app.catalog["resources"] if e["name"] == "sample"
         )
-        app.push_screen(FormScreen("notes", entry, entry["actions"][0]))
+        app.push_screen(FormScreen("sample", entry, entry["actions"][0]))
         await wait_until(lambda: isinstance(app.screen, FormScreen))
         await pilot.pause()
         from textual.widgets import TextArea

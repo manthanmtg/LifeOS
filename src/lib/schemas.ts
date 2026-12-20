@@ -1,3 +1,4 @@
+import { NoteSchema } from "@/modules/notes/model";
 import { DashboardSettingsSchema } from "./dashboard/settings";
 import { additions } from "@/modules/portfolio/engine/content";
 import {
@@ -1904,6 +1905,7 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   [FITNESS_BCA]: FitnessBcaSchema,
   [FITNESS_WEIGH_IN]: FitnessWeighInSchema,
   [FITNESS_WORKOUT]: FitnessWorkoutSchema,
+  note: NoteSchema,
   whiteboard_note: WhiteboardNoteSchema,
   binge_item: BingeItemSchema,
   deck: DeckSchema,

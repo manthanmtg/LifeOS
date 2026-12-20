@@ -454,6 +454,13 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "health": HEALTH_FLAGS,
     "whiteboard": WHITEBOARD_FLAGS,
     "compass": COMPASS_FLAGS,
+    "notes": {
+        "--name": ("name", "string"),
+        "--body": ("body", "string"),
+        "--tag": ("tags", "repeat-string"),
+        "--pinned": ("pinned", "boolean"),
+        "--dashboard": ("dashboard", "boolean"),
+    },
     "ideas": IDEAS_FLAGS,
     "reading": READING_FLAGS,
     "todo": TODO_FLAGS,
@@ -478,6 +485,7 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
+    ("notes", "append"): {"--text": ("text", "string")},
     ("blog", "set-visibility"): BLOG_VISIBILITY_FLAGS,
     ("crop-history", "lock-period"): CROP_HISTORY_PERIOD_FLAGS,
     ("crop-history", "unlock-period"): CROP_HISTORY_PERIOD_FLAGS,

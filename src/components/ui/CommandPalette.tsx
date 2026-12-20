@@ -1,5 +1,6 @@
 "use client";
 
+import QuickCapture from "@/modules/notes/QuickCapture";
 import { fetchSystem } from "@/lib/fetch-system";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -19,6 +20,7 @@ import {
   CreditCard,
   BookOpen,
   Library,
+  NotebookPen,
   Lightbulb,
   Target,
   BarChart3,
@@ -64,6 +66,7 @@ const IconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   CreditCard,
   BookOpen,
   Library,
+  NotebookPen,
   Lightbulb,
   Target,
   BarChart3,
@@ -87,6 +90,7 @@ const IconMap: Record<string, React.ComponentType<{ className?: string }>> = {
 };
 
 export default function CommandPalette() {
+  const [capture, setCapture] = useState(false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -110,15 +114,27 @@ export default function CommandPalette() {
       .catch(() => {});
   }, [open]);
 
-  const commands: CommandItem[] = useMemo(
-    () => [
+  const commands: CommandItem[] = useMemo(() => {
+    const modules = getOrderedAdminModules(config);
+    return [
       {
         id: "nav-dashboard",
         label: "Go to Dashboard",
         icon: LayoutDashboard,
         action: () => router.push("/admin"),
       },
-      ...getOrderedAdminModules(config).map((module) => ({
+      ...(modules.some((mod) => mod.key === "notes")
+        ? [
+            {
+              id: "note-append",
+              label: "Quick capture",
+              description: "Append to a note",
+              icon: NotebookPen,
+              action: () => setCapture(true),
+            },
+          ]
+        : []),
+      ...modules.map((module) => ({
         id: `nav-${module.key}`,
         label: `Go to ${module.name}`,
         description: module.description,
@@ -138,9 +154,8 @@ export default function CommandPalette() {
         icon: Palette,
         action: () => router.push("/admin/settings"),
       },
-    ],
-    [config, router],
-  );
+    ];
+  }, [config, router]);
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.toLowerCase();
@@ -169,8 +184,13 @@ export default function CommandPalette() {
         });
       }
     };
+    const quickCapture = () => setCapture(true);
+    window.addEventListener("quick-capture-note", quickCapture);
     document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    return () => {
+      document.removeEventListener("keydown", handler);
+      window.removeEventListener("quick-capture-note", quickCapture);
+    };
   }, []);
 
   const handleKeyDown = useCallback(
@@ -190,6 +210,8 @@ export default function CommandPalette() {
     },
     [filtered, selectedIndex],
   );
+
+  if (capture) return <QuickCapture close={() => setCapture(false)} />;
 
   return (
     <AnimatePresence>
