@@ -124,12 +124,15 @@ export default function AnalyticsAdminView() {
     "views",
   );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const formatDayLabel = useCallback((date: string) => {
-    return new Date(date).toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-    });
-  }, []);
+  const dayFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }),
+    [],
+  );
+  const formatDayLabel = useCallback(
+    (date: string) => dayFormatter.format(new Date(date)),
+    [dayFormatter],
+  );
 
   const fetchMetrics = useCallback(async () => {
     const currentRequest = ++requestId.current;
