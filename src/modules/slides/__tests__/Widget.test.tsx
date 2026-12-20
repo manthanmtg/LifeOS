@@ -52,6 +52,7 @@ describe("SlidesWidget", () => {
 
   it("keeps dashboard metrics inside the single widget detail area", async () => {
     global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({
         data: {
           total: 3,
@@ -80,5 +81,14 @@ describe("SlidesWidget", () => {
       expect.not.objectContaining({ footer: expect.anything() }),
       undefined,
     );
+  });
+
+  it("shows an error instead of an empty state when the summary fails", async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false });
+
+    render(<SlidesWidget />);
+
+    expect(await screen.findByText("Unable to load decks")).toBeInTheDocument();
+    expect(screen.queryByText("No decks yet")).not.toBeInTheDocument();
   });
 });
