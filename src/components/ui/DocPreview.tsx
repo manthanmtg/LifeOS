@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import { useDialogAccessibility } from "./Dialog";
+import { SkeletonBlock } from "./Skeletons";
 
 interface DocPreviewProps {
   src: string | null;
@@ -157,7 +158,9 @@ export default function DocPreview({
         <div
           className={cn(
             "relative w-full h-full max-w-5xl max-h-[85vh] animate-in zoom-in-95 duration-300",
-            isPDF ? "bg-zinc-50 rounded-xl shadow-2xl overflow-hidden" : "",
+            isPDF && !loading && !error && src
+              ? "bg-zinc-50 rounded-xl shadow-2xl overflow-hidden"
+              : "",
           )}
           onClick={(e) => e.stopPropagation()}
         >
@@ -165,10 +168,20 @@ export default function DocPreview({
             <div
               role="status"
               aria-label={`Loading ${filename}`}
-              className="flex h-full w-full flex-col items-center justify-center gap-4 text-zinc-300"
+              className="flex h-full w-full flex-col items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-10 motion-safe:animate-pulse"
             >
-              <div className="h-9 w-9 animate-spin rounded-full border-2 border-accent/30 border-t-accent" />
-              <p className="text-sm">Loading document…</p>
+              <span className="sr-only">Loading document…</span>
+              {isPDF ? (
+                <div className="flex h-full w-full max-w-3xl flex-col gap-4">
+                  <SkeletonBlock className="h-8 w-2/5" />
+                  <SkeletonBlock className="h-4 w-full" />
+                  <SkeletonBlock className="h-4 w-11/12" />
+                  <SkeletonBlock className="h-4 w-4/5" />
+                  <SkeletonBlock className="min-h-40 flex-1 w-full rounded-xl" />
+                </div>
+              ) : (
+                <SkeletonBlock className="h-full w-full rounded-xl" />
+              )}
             </div>
           ) : error ? (
             <div
