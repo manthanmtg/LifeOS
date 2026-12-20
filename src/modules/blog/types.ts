@@ -38,12 +38,6 @@ export interface EditorDraft {
   publishedAt?: string;
 }
 
-export interface BlogAdminStats {
-  published: number;
-  drafts: number;
-  archived: number;
-}
-
 export interface BlogSummary {
   total: number;
   published: number;
