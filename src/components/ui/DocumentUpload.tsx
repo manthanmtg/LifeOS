@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useId,
   useRef,
   useState,
   type DragEvent,
@@ -46,6 +47,7 @@ export default function DocumentUpload({
   fileInputRef,
   onUploadingChange,
 }: DocumentUploadProps) {
+  const helpTextId = useId();
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState("");
@@ -119,7 +121,8 @@ export default function DocumentUpload({
       <div
         role="button"
         tabIndex={uploading ? -1 : 0}
-        aria-label="Choose files to upload"
+        aria-label={inputLabel}
+        aria-describedby={helpTextId}
         aria-disabled={uploading}
         onDragOver={(event) => {
           event.preventDefault();
@@ -163,7 +166,9 @@ export default function DocumentUpload({
                 ? "Drag files here or click to upload"
                 : "Drop files or click to browse"}
           </p>
-          <p className="mt-0.5 text-xs text-zinc-600">{helpText}</p>
+          <p id={helpTextId} className="mt-0.5 text-xs text-zinc-600">
+            {helpText}
+          </p>
         </div>
         <input
           ref={inputRef}
