@@ -83,6 +83,13 @@ describe("proxy middleware", () => {
     expect(body).toEqual({ error: "Unauthorized" });
   });
 
+  it("requires a session for note history and attachments", async () => {
+    const response = await proxy(
+      new NextRequest("http://localhost/api/notes?id=1&file=2"),
+    );
+    expect(response.status).toBe(401);
+  });
+
   it("protects notification API routes", async () => {
     const request = new NextRequest(
       "http://localhost/api/notifications/overview",

@@ -422,3 +422,18 @@ In the TUI Blog editor, a conflict retains the form. Press `Ctrl+R` to inspect t
 - `list` filters: `status` (`to_watch`/`watching`/`completed`/`dropped`), `type` (`movie`/`series`/`documentary`/`anime`), `platform` (case-insensitive exact match), `rewatched` (`true`/`false`), and `search` (case-insensitive substring across title, genre, platform, recommended_by, and notes).
 - Typed flags: `--title`, `--type`, `--status`, `--rating` (`1`–`10`), `--genre`, `--platform`, `--year`, `--poster-url`, `--recommended-by`, `--rewatched`, `--rewatch-count`, `--current-season`, `--current-episode`, `--total-seasons`, `--notes`.
 - Named action: `lifeos run binge summary` returns status counts, per-type counts, average rating, and `next_up`.
+
+## Notes
+
+Use a write token for creation, updates and appends. Read the current record
+before each change and pass its latest version. Repeat `--tag` for multiple
+tags. Updating tags replaces the entire list. Use `--input FILE` for multiline
+Markdown or to clear all tags with `{"tags":[]}`.
+
+```sh
+lifeos create notes --name "Launch" --body "# Plan" --tag work --tag team --format json
+lifeos list notes --filter search plan --filter tag work --format json
+lifeos get notes "$id" --format json
+lifeos update notes "$id" --version "$version" --pinned true --dashboard true --format json
+lifeos run notes append "$id" --version "$new_version" --text "Ready for review" --format json
+```

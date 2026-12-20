@@ -24,6 +24,7 @@ import {
   X,
   BookOpen,
   Library,
+  NotebookPen,
   Lightbulb,
   Target,
   BarChart3,
@@ -74,7 +75,15 @@ const sections = {
     "wishlist",
   ],
   Wellness: ["fitness", "habits", "health", "people"],
-  Work: ["todo", "ideas", "whiteboard", "compass", "slides", "ai-usage"],
+  Work: [
+    "todo",
+    "notes",
+    "ideas",
+    "whiteboard",
+    "compass",
+    "slides",
+    "ai-usage",
+  ],
   Library: ["reading", "bookshelf", "binge", "blog", "portfolio", "analytics"],
 };
 function groupOf(link: LinkItem) {
@@ -149,6 +158,7 @@ const IconMap: Record<string, LucideIcon> = {
   CreditCard,
   BookOpen,
   Library,
+  NotebookPen,
   Lightbulb,
   Target,
   BarChart3,

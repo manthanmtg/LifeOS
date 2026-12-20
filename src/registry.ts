@@ -92,6 +92,15 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     description: "Books read, reading progress, and future reading list.",
     tags: ["books", "library", "reading", "tracking"],
   },
+  notes: {
+    name: "Notes",
+    icon: "NotebookPen",
+    defaultPublic: false,
+    adminOnly: true,
+    contentType: "note",
+    description: "Write, link and search private Markdown notes.",
+    tags: ["writing", "markdown", "capture", "journal"],
+  },
   ideas: {
     name: "Ideas",
     icon: "Lightbulb",

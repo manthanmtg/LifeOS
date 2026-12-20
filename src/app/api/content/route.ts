@@ -1,3 +1,4 @@
+import { compact, notes, present } from "@/modules/notes/store";
 import {
   boardProjection,
   compactBoard,
@@ -47,7 +48,8 @@ export async function GET(request: Request) {
     if (
       !isAdmin &&
       module_type &&
-      (module_type === "crop_history" ||
+      (module_type === "note" ||
+        module_type === "crop_history" ||
         module_type === LENDING_TYPE ||
         isFitnessContent(module_type) ||
         WARRANTY_DOMAIN_MANAGED_TYPES.has(module_type))
@@ -76,6 +78,7 @@ export async function GET(request: Request) {
       if (!module_type)
         query.module_type = {
           $nin: [
+            "note",
             "crop_history",
             LENDING_TYPE,
             EXPENSE_SCHEDULE_TYPE,
@@ -86,6 +89,15 @@ export async function GET(request: Request) {
 
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
+    if (module_type === "note") {
+      const rows = await notes(db)
+        .find(query, { projection: compact })
+        .sort({ "payload.pinned": -1, updated_at: -1 })
+        .toArray();
+      return ApiSuccess(
+        rows.map((row) => ({ ...present(row), _id: row._id, module_type })),
+      );
+    }
     if (
       module_type === "whiteboard_note" &&
       searchParams.get("view") === "library"
@@ -106,7 +118,9 @@ export async function GET(request: Request) {
         ? contentColl.find(query, {
             projection: { "payload.attachment.data": 0 },
           })
-        : contentColl.find(query);
+        : !module_type && isAdmin
+          ? contentColl.find(query, { projection: compact })
+          : contentColl.find(query);
     const results = await cursor.sort({ created_at: -1 }).toArray();
 
     return ApiSuccess(
@@ -141,6 +155,7 @@ export async function POST(request: Request) {
       return ApiError("Fitness records are private.", 400);
     }
 
+    if (module_type === "note") return ApiError("Use the Notes API.", 400);
     if (module_type === LENDING_TYPE) {
       return ApiError(
         "Use the dedicated lending API for this module_type",

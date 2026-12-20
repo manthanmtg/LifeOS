@@ -50,6 +50,7 @@ export function defaults(modules: string[]): DashboardSettings {
         "attention",
         "recent",
         "compass",
+        "notes",
         "ideas",
         "todo",
         "reading",

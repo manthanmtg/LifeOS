@@ -15,6 +15,7 @@ import {
   CreditCard,
   BookOpen,
   Library,
+  NotebookPen,
   Lightbulb,
   Target,
   BarChart3,
@@ -46,6 +47,7 @@ const IconMap: Record<string, LucideIcon> = {
   CreditCard,
   BookOpen,
   Library,
+  NotebookPen,
   Lightbulb,
   Target,
   BarChart3,
@@ -75,6 +77,7 @@ interface SystemConfig {
 
 export default function AdminHeader() {
   const pathname = usePathname();
+  const [notesEnabled, setNotesEnabled] = useState(false);
   const [topModules, setTopModules] = useState<
     Array<{ slug: string; name: string; icon: LucideIcon; visits: number }>
   >([]);
@@ -89,6 +92,7 @@ export default function AdminHeader() {
         const visits = cfg?.pageVisits || {};
         const moduleSettings = cfg?.moduleRegistry || {};
 
+        setNotesEnabled(moduleSettings.notes?.enabled !== false);
         const modules = Object.entries(moduleRegistry)
           .filter(([slug]) => {
             const settings = moduleSettings[slug];
@@ -105,6 +109,7 @@ export default function AdminHeader() {
 
         setTopModules(modules);
       } catch {
+        setNotesEnabled(false);
         const modules = Object.entries(moduleRegistry)
           .slice(0, 8)
           .map(([slug, mod]) => ({
@@ -176,6 +181,18 @@ export default function AdminHeader() {
               );
             })}
           </nav>
+          {notesEnabled && (
+            <button
+              type="button"
+              aria-label="Quick capture"
+              className="flex h-12 w-12 shrink-0 items-center justify-center text-accent"
+              onClick={() =>
+                window.dispatchEvent(new Event("quick-capture-note"))
+              }
+            >
+              <NotebookPen size={18} />
+            </button>
+          )}
         </div>
       </div>
 

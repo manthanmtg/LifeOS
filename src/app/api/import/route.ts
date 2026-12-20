@@ -1,4 +1,12 @@
 import {
+  NoteSchema,
+  noteKey,
+  RevisionSchema,
+  HISTORY_LIMIT,
+  MAX_FILES_BYTES,
+  FileId,
+} from "@/modules/notes/model";
+import {
   stripSharing,
   withRestoreGuard,
   ShareError,
@@ -147,6 +155,36 @@ export async function POST(req: NextRequest) {
       if (restoredIds.has(id))
         return ApiError("Backup contains duplicate content IDs.", 400);
       restoredIds.add(id);
+    }
+
+    const noteNames = new Set<string>();
+    for (const document of contentDocs ?? []) {
+      if (document.module_type !== "note") continue;
+      const parsed = z
+        .object({
+          payload: NoteSchema,
+          revisions: z.array(RevisionSchema).max(HISTORY_LIMIT).optional(),
+          blobs: z.record(FileId, z.base64()).default({}),
+        })
+        .safeParse(document);
+      if (!parsed.success)
+        return ApiError("Backup contains an invalid note.", 400);
+      const { payload, blobs } = parsed.data;
+      if (
+        Object.keys(blobs).length !== payload.files.length ||
+        new Set(payload.files.map((f) => f.id)).size !== payload.files.length ||
+        payload.files.reduce((n, f) => n + f.size, 0) > MAX_FILES_BYTES ||
+        payload.files.some(
+          (f) =>
+            !blobs[f.id] || Buffer.byteLength(blobs[f.id], "base64") !== f.size,
+        )
+      )
+        return ApiError("Backup contains invalid note attachments.", 400);
+      const key = noteKey(payload.name);
+      if (noteNames.has(key))
+        return ApiError("Backup contains duplicate note names.", 409);
+      noteNames.add(key);
+      Object.assign(document, { payload, noteKey: key, is_public: false });
     }
 
     const blogSlugs = new Set<string>();

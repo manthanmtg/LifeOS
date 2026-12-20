@@ -62,6 +62,25 @@ describe("/api/content route", () => {
     vi.restoreAllMocks();
   });
 
+  it("keeps notes private and requires dedicated writes", async () => {
+    const response = await GET(
+      new Request("http://localhost/api/content?module_type=note"),
+    );
+    expect(response.status).toBe(401);
+    expect(
+      (
+        await POST(
+          createJsonRequest({
+            module_type: "note",
+            payload: { name: "Secret" },
+            is_public: true,
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(mockInsertOne).not.toHaveBeenCalled();
+  });
+
   describe("GET", () => {
     it("only sends bounded geometry for the whiteboard library and keeps anonymous reads public", async () => {
       mockFindChain.toArray.mockResolvedValueOnce([
@@ -145,6 +164,7 @@ describe("/api/content route", () => {
         module_type: {
           $nin: expect.arrayContaining([
             "crop_history",
+            "note",
             "fitness_workout",
             "fitness_weigh_in",
             "fitness_bca",

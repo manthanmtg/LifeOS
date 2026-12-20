@@ -1,3 +1,4 @@
+import { createNotesAdapter } from "./adapters/notes";
 import { createAiUsageAdapter } from "./adapters/ai-usage";
 import { createAnalyticsAdapter } from "./adapters/analytics";
 import { createBingeAdapter } from "./adapters/binge";
@@ -141,6 +142,7 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["fitness.weigh-ins", createFitnessWeighInAdapter()],
     ["habits", createHabitsAdapter()],
     ["health", createHealthAdapter()],
+    ["notes", createNotesAdapter()],
     ["ideas", createIdeasAdapter()],
     ["lending", createLendingAdapter()],
     ["people", createPeopleAdapter()],

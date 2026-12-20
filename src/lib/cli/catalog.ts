@@ -1,3 +1,4 @@
+import { NoteInput, NoteUpdate, NoteAppend } from "@/modules/notes/model";
 import { CropPeriodSchema } from "@/lib/crop-history-locks";
 import {
   aiUsageResource,
@@ -2160,6 +2161,113 @@ export const cliResources: CliResourceDescriptor[] = [
   fitnessResource,
   fitnessBcaResource,
   fitnessWeighInsResource,
+  {
+    name: "notes",
+    owner: "notes",
+    contentType: "note",
+    summary: "Private, named Markdown notes.",
+    actions: [
+      {
+        name: "list",
+        verb: "list",
+        mode: "read",
+        method: "GET",
+        outputKind: "list",
+        state: "available",
+        tableColumns: [
+          "id",
+          "payload.name",
+          "payload.tags",
+          "payload.pinned",
+          "updated_at",
+        ],
+        filters: [
+          {
+            name: "search",
+            description: "Case-insensitive text in name or body",
+            type: "string",
+          },
+          {
+            name: "tag",
+            description: "Exact tag, ignoring case",
+            type: "string",
+          },
+        ],
+        examples: [
+          {
+            title: "Search notes",
+            command: 'lifeos list notes --filter search "launch"',
+          },
+        ],
+      },
+      {
+        name: "get",
+        verb: "get",
+        mode: "read",
+        method: "GET",
+        requiresId: true,
+        outputKind: "record",
+        state: "available",
+        examples: [
+          {
+            title: "Read one note",
+            command: 'lifeos get notes "$id" --format json',
+          },
+        ],
+      },
+      {
+        name: "create",
+        verb: "create",
+        mode: "write",
+        method: "POST",
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(NoteInput),
+        examples: [
+          {
+            title: "Create a note",
+            command: 'lifeos create notes --name "Launch" --tag work',
+          },
+        ],
+      },
+      {
+        name: "update",
+        verb: "update",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(NoteUpdate),
+        examples: [
+          {
+            title: "Pin a note",
+            command:
+              'lifeos update notes "$id" --version "$version" --pinned true',
+          },
+        ],
+      },
+      {
+        name: "append",
+        verb: "run",
+        mode: "write",
+        method: "POST",
+        requiresId: true,
+        requiresVersion: true,
+        outputKind: "record",
+        state: "available",
+        inputSchema: toJsonSchemaSafe(NoteAppend),
+        examples: [
+          {
+            title: "Append a paragraph",
+            command:
+              'lifeos run notes append "$id" --version "$version" --text "Ready for review"',
+          },
+        ],
+      },
+    ],
+  },
   ideasResource,
   readingResource,
   todoResource,
