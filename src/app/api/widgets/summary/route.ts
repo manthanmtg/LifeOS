@@ -86,20 +86,36 @@ export async function GET(request: Request): Promise<Response> {
       ) {
         return ApiError("Invalid summary batch", 400);
       }
+      let dbPromise: ReturnType<typeof getDb> | null = null;
+      const getSharedDb = () => (dbPromise ??= getDb());
       const results = await Promise.all(
         batch.map(async (query) => {
-          const url = new URL(request.url);
-          url.search = query;
-          const response = await GET(new Request(url));
+          const response = await handleSummaryQuery(
+            new URLSearchParams(query),
+            getSharedDb,
+          );
           return { status: response.status, body: await response.json() };
         }),
       );
       return ApiSuccess(results);
     }
 
+    return handleSummaryQuery(searchParams, getDb);
+  } catch (error) {
+    console.error("GET /api/widgets/summary failed:", error);
+    return ApiError("Failed to fetch widget summary", 500);
+  }
+}
+
+async function handleSummaryQuery(
+  searchParams: URLSearchParams,
+  resolveDb: typeof getDb,
+): Promise<Response> {
+  try {
+    const module_type = searchParams.get("module_type");
     if (!module_type) return ApiError("module_type is required", 400);
 
-    const db = await getDb();
+    const db = await resolveDb();
     const contentColl = db.collection<ContentDocument>("content");
 
     if (module_type === FITNESS_WORKOUT) {
