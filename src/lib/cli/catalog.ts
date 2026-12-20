@@ -1111,7 +1111,7 @@ const whiteboardResource: CliResourceDescriptor = {
         {
           title: "Make a whiteboard public",
           command:
-            'lifeos run whiteboard set-visibility "$board_id" --version "$version" --input \'{"is_public":true}\'',
+            'lifeos run whiteboard set-visibility "$board_id" --version "$version" --input visibility.json',
         },
       ],
     },
