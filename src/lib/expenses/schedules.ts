@@ -15,7 +15,7 @@ import {
 } from "@/modules/expenses/lib/settings-migration";
 
 export type ScheduleInput = z.output<typeof ExpenseScheduleInputSchema>;
-export type SchedulePayload = z.output<typeof ExpenseScheduleSchema>;
+type SchedulePayload = z.output<typeof ExpenseScheduleSchema>;
 export type ScheduleDocument = ContentDocument<SchedulePayload> & {
   pending_post?: z.output<typeof ExpensePostingBatchSchema>;
 };
