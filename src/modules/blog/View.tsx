@@ -77,6 +77,7 @@ export default function BlogView({
           >
             <Link
               href={urlFor(query, "", 1)}
+              aria-current={!tag ? "page" : undefined}
               className="text-zinc-400 hover:text-accent"
             >
               All topics
@@ -85,6 +86,9 @@ export default function BlogView({
               <Link
                 key={topic}
                 href={urlFor(query, topic, 1)}
+                aria-current={
+                  topic.toLowerCase() === tag.toLowerCase() ? "page" : undefined
+                }
                 className={
                   topic.toLowerCase() === tag.toLowerCase()
                     ? "text-accent"
