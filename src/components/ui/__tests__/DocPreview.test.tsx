@@ -165,4 +165,35 @@ describe("DocPreview", () => {
 
     expect(screen.getByText("image/svg+xml")).toBeInTheDocument();
   });
+
+  it("renders an accessible skeleton loading state for PDFs and images", () => {
+    const { rerender } = render(
+      <DocPreview
+        src={null}
+        contentType="application/pdf"
+        filename="statement.pdf"
+        loading
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("status", { name: "Loading statement.pdf" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Loading document…")).toBeInTheDocument();
+
+    rerender(
+      <DocPreview
+        src={null}
+        contentType="image/png"
+        filename="receipt.png"
+        loading
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("status", { name: "Loading receipt.png" }),
+    ).toBeInTheDocument();
+  });
 });
