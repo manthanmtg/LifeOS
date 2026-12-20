@@ -22,28 +22,28 @@ export async function DELETE(
     const db = await getDb();
     const contentColl = db.collection<ContentDocument<BillPayload>>("content");
 
-    const existing = await contentColl.findOne({
-      _id: new ObjectId(id),
-      module_type: "bill",
-    });
-    if (!existing) return ApiNotFound();
+    const billObjectId = new ObjectId(id);
 
-    const attachments = (existing.payload as BillPayload).attachments ?? [];
-    const filtered = attachments.filter((a) => a.id !== attachmentId);
-
-    if (filtered.length === attachments.length) {
-      return ApiNotFound("Attachment not found");
-    }
-
-    await contentColl.updateOne(
-      { _id: new ObjectId(id) },
+    const updateResult = await contentColl.updateOne(
       {
-        $set: {
-          "payload.attachments": filtered,
-          updated_at: new Date().toISOString(),
-        },
+        _id: billObjectId,
+        module_type: "bill",
+        "payload.attachments.id": attachmentId,
+      },
+      {
+        $pull: { "payload.attachments": { id: attachmentId } },
+        $set: { updated_at: new Date().toISOString() },
       },
     );
+
+    if (updateResult.matchedCount === 0) {
+      const existing = await contentColl.findOne(
+        { _id: billObjectId, module_type: "bill" },
+        { projection: { _id: 1 } },
+      );
+      if (!existing) return ApiNotFound();
+      return ApiNotFound("Attachment not found");
+    }
 
     return ApiSuccess({ success: true });
   } catch (error) {

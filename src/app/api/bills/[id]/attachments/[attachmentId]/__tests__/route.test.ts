@@ -94,6 +94,7 @@ describe("DELETE /api/bills/[id]/attachments/[attachmentId]", () => {
 
   it("returns 404 when the bill does not exist", async () => {
     mockAdminCookie();
+    mockUpdateOne.mockResolvedValue({ matchedCount: 0 });
     mockFindOne.mockResolvedValue(null);
 
     const response = await DELETE(createRequest(), params);
@@ -101,19 +102,31 @@ describe("DELETE /api/bills/[id]/attachments/[attachmentId]", () => {
 
     expect(response.status).toBe(404);
     expect(body.error).toBe("Resource not found");
-    expect(mockFindOne).toHaveBeenCalledWith({
-      _id: expect.any(ObjectId),
-      module_type: "bill",
-    });
-    expect(mockUpdateOne).not.toHaveBeenCalled();
+    expect(mockUpdateOne).toHaveBeenCalledWith(
+      {
+        _id: expect.any(ObjectId),
+        module_type: "bill",
+        "payload.attachments.id": attachmentId,
+      },
+      {
+        $pull: { "payload.attachments": { id: attachmentId } },
+        $set: { updated_at: "2026-05-07T12:00:00.000Z" },
+      },
+    );
+    expect(mockFindOne).toHaveBeenCalledWith(
+      {
+        _id: expect.any(ObjectId),
+        module_type: "bill",
+      },
+      { projection: { _id: 1 } },
+    );
   });
 
-  it("returns 404 when the bill has no attachments", async () => {
+  it("returns 404 when the bill has no matching attachment", async () => {
     mockAdminCookie();
+    mockUpdateOne.mockResolvedValue({ matchedCount: 0 });
     mockFindOne.mockResolvedValue({
       _id: billId,
-      module_type: "bill",
-      payload: { name: "Water bill" },
     });
 
     const response = await DELETE(createRequest(), params);
@@ -121,76 +134,34 @@ describe("DELETE /api/bills/[id]/attachments/[attachmentId]", () => {
 
     expect(response.status).toBe(404);
     expect(body.error).toBe("Attachment not found");
-    expect(mockUpdateOne).not.toHaveBeenCalled();
+    expect(mockFindOne).toHaveBeenCalledWith(
+      {
+        _id: expect.any(ObjectId),
+        module_type: "bill",
+      },
+      { projection: { _id: 1 } },
+    );
   });
 
-  it("returns 404 when the attachment is not on the bill", async () => {
+  it("atomically pulls the matching attachment without reading the bill document", async () => {
     mockAdminCookie();
-    mockFindOne.mockResolvedValue({
-      _id: billId,
-      module_type: "bill",
-      payload: {
-        attachments: [
-          {
-            id: "other-receipt",
-            filename: "other.pdf",
-            content_type: "application/pdf",
-            data: "abcd",
-            size: 3,
-            uploaded_at: "2026-05-06T12:00:00.000Z",
-          },
-        ],
-      },
-    });
-
-    const response = await DELETE(createRequest(), params);
-    const body = await response.json();
-
-    expect(response.status).toBe(404);
-    expect(body.error).toBe("Attachment not found");
-    expect(mockUpdateOne).not.toHaveBeenCalled();
-  });
-
-  it("removes the matching attachment and preserves the rest", async () => {
-    mockAdminCookie();
-    const remainingAttachment = {
-      id: "receipt-1",
-      filename: "january.pdf",
-      content_type: "application/pdf",
-      data: "aaaa",
-      size: 3,
-      uploaded_at: "2026-05-01T12:00:00.000Z",
-    };
-    mockFindOne.mockResolvedValue({
-      _id: billId,
-      module_type: "bill",
-      payload: {
-        attachments: [
-          remainingAttachment,
-          {
-            id: attachmentId,
-            filename: "february.png",
-            content_type: "image/png",
-            data: "bbbb",
-            size: 3,
-            uploaded_at: "2026-05-02T12:00:00.000Z",
-          },
-        ],
-      },
-    });
+    mockUpdateOne.mockResolvedValue({ matchedCount: 1, modifiedCount: 1 });
 
     const response = await DELETE(createRequest(), params);
     const body = await response.json();
 
     expect(response.status).toBe(200);
     expect(body.data).toEqual({ success: true });
+    expect(mockFindOne).not.toHaveBeenCalled();
     expect(mockUpdateOne).toHaveBeenCalledWith(
-      { _id: expect.any(ObjectId) },
       {
-        $set: {
-          "payload.attachments": [remainingAttachment],
-          updated_at: "2026-05-07T12:00:00.000Z",
-        },
+        _id: expect.any(ObjectId),
+        module_type: "bill",
+        "payload.attachments.id": attachmentId,
+      },
+      {
+        $pull: { "payload.attachments": { id: attachmentId } },
+        $set: { updated_at: "2026-05-07T12:00:00.000Z" },
       },
     );
   });
