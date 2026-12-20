@@ -87,6 +87,7 @@ describe("GET /api/widgets/summary", () => {
   it("batches authenticated requests and retains individual validation errors", async () => {
     const params = new URLSearchParams();
     params.append("batch", "module_type=todo");
+    params.append("batch", "module_type=compass_task");
     params.append("batch", "");
     const response = await GET(
       createRequest(`http://localhost/api/widgets/summary?${params}`),
@@ -94,8 +95,11 @@ describe("GET /api/widgets/summary", () => {
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.data.map((item: { status: number }) => item.status)).toEqual([
-      200, 400,
+      200, 200, 400,
     ]);
+    expect(cookies).toHaveBeenCalledTimes(1);
+    expect(verifyToken).toHaveBeenCalledTimes(1);
+    expect(getDb).toHaveBeenCalledTimes(1);
   });
 
   it("requires authentication for batches and rejects nested batches", async () => {
