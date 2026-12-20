@@ -23,6 +23,24 @@ interface BookshelfSummary {
   } | null;
 }
 
+function formatIdleSubtext(summary: BookshelfSummary) {
+  if (summary.total === 0) return "Add your first book to begin";
+  const parts: string[] = [];
+  if (summary.pagesRead > 0) {
+    const pages =
+      summary.pagesRead >= 1000
+        ? `${(summary.pagesRead / 1000).toFixed(1)}k`
+        : summary.pagesRead.toLocaleString();
+    parts.push(`${pages} ${summary.pagesRead === 1 ? "page" : "pages"} read`);
+  }
+  if (summary.avgRating > 0) {
+    parts.push(`${summary.avgRating.toFixed(1)}★ avg`);
+  }
+  return parts.length > 0
+    ? parts.join(" · ")
+    : "Start one to see your spotlight.";
+}
+
 export default function BookshelfWidget() {
   const [summary, setSummary] = useState<BookshelfSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,11 +108,7 @@ export default function BookshelfWidget() {
             <WidgetHighlight
               icon={BookOpen}
               text={summary.total > 0 ? "No book in progress" : "No books yet"}
-              subtext={
-                summary.total > 0
-                  ? "Start one to see your spotlight."
-                  : "Add your first book to begin"
-              }
+              subtext={formatIdleSubtext(summary)}
               variant="default"
             />
           )}
