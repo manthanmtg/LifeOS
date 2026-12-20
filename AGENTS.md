@@ -66,13 +66,13 @@ The dynamic admin route (`src/app/admin/[module]/page.tsx`) rejects unregistered
 
 ### Widget Contract
 
-Widgets are **constrained dashboard tiles**, not mini-apps. `WidgetCard` enforces a hard max-height of **280px** (`WIDGET_MAX_HEIGHT` from `src/components/dashboard/widget-primitives.tsx`). Any widget content that exceeds this height is **clipped**. In development mode, overflowing widgets show a red ring and a warning banner so violations are immediately visible.
+Widgets are **compact, single-link dashboard tiles**, not mini-apps. `WidgetCard` grows with enlarged text instead of enforcing a fixed pixel cap or clipping overflow; interactive dashboard panels live separately alongside tiles in `src/components/dashboard/Panels.tsx` so controls are never nested inside a link. See `src/components/README.md` for Command Center layout and view details.
 
 **Rules:**
 
 1. Show one hero metric + at most one detail. That's the entire widget.
-2. Use the pre-sized primitives from `src/components/dashboard/widget-primitives.tsx`: `WidgetStat`, `WidgetHighlight`, `WidgetMiniStats`, `WidgetList`.
-3. Fetch from `/api/widgets/summary` endpoints — never pull full collections into a widget.
+2. Use the compact primitives from `src/components/dashboard/widget-primitives.tsx`: `WidgetStat`, `WidgetHighlight`, `WidgetMiniStats`, `WidgetList`.
+3. Fetch from `/api/widgets/summary` endpoints via `fetchWidgetSummary` — never pull full collections into a widget.
 4. No interactive elements (buttons, forms, inputs) inside widgets. The whole card is clickable via `WidgetCard`'s `href` prop.
 5. No `window.location` navigation — use `href` on `WidgetCard` instead.
 6. Keep animations minimal; the card handles hover transitions.
@@ -84,7 +84,7 @@ Widgets are **constrained dashboard tiles**, not mini-apps. `WidgetCard` enforce
 - **C)** `WidgetStat` + `WidgetList` — hero number + up to 2 list items
 - **D)** `WidgetStat` alone — just the hero metric
 
-Reference implementation: `src/modules/_template/Widget.tsx`
+Reference implementation: `src/modules/analytics/Widget.tsx`
 
 ### Adding a New Module
 
