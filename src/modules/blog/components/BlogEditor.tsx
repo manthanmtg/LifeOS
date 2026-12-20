@@ -1,6 +1,7 @@
 "use client";
 import {
   RefObject,
+  useCallback,
   useRef,
   useDeferredValue,
   useMemo,
@@ -129,9 +130,13 @@ export default function BlogEditor({
   const mode = !desktopSettings && viewMode === "split" ? "write" : viewMode;
   const words = useMemo(() => wordCount(draft.content), [draft.content]);
   const preview = useDeferredValue(draft);
-  function change(updates: Partial<EditorDraft>) {
-    onSetDraft((previous) => ({ ...previous, ...updates }));
-  }
+  const change = useCallback(
+    (updates: Partial<EditorDraft>) => {
+      onSetDraft((previous) => ({ ...previous, ...updates }));
+    },
+    [onSetDraft],
+  );
+  const closeDetails = useCallback(() => setDetails(false), []);
   const saveLabel =
     draft.status !== savedStatus
       ? draft.status === "published"
@@ -357,13 +362,18 @@ export default function BlogEditor({
         </div>
         {settingsOpen && (
           <PostSettings
-            draft={draft}
+            slug={draft.slug}
+            tagsInput={draft.tagsInput}
+            excerpt={draft.excerpt}
+            coverImageUrl={draft.coverImageUrl}
+            coverImageAlt={draft.coverImageAlt}
+            seoDesc={draft.seoDesc}
             change={change}
             slugConflict={slugConflict}
             slugManual={slugManual}
             setManual={onSetSlugManual}
             editing={!!editingId}
-            onClose={() => setDetails(false)}
+            onClose={closeDetails}
           />
         )}
       </div>

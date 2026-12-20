@@ -1,14 +1,20 @@
 "use client";
 
-import type { EditorDraft } from "../types";
+import { memo } from "react";
 import { cn } from "@/lib/utils";
 import StoryCover from "./StoryCover";
 import { X } from "lucide-react";
+import type { EditorDraft } from "../types";
 
 const field =
   "mt-2 block w-full rounded-lg border border-zinc-700 bg-[var(--surface)] px-3 py-2.5 text-sm font-normal text-zinc-100 placeholder:text-zinc-500 focus:border-accent";
-export default function PostSettings({
-  draft,
+function PostSettings({
+  slug,
+  tagsInput,
+  excerpt,
+  coverImageUrl,
+  coverImageAlt,
+  seoDesc,
   change,
   slugConflict,
   slugManual,
@@ -16,7 +22,12 @@ export default function PostSettings({
   editing,
   onClose,
 }: {
-  draft: EditorDraft;
+  slug: string;
+  tagsInput: string;
+  excerpt?: string;
+  coverImageUrl: string;
+  coverImageAlt?: string;
+  seoDesc: string;
   change: (updates: Partial<EditorDraft>) => void;
   slugConflict: boolean;
   slugManual: boolean;
@@ -60,7 +71,7 @@ export default function PostSettings({
               slugConflict && "border-danger",
             )}
             maxLength={200}
-            value={draft.slug}
+            value={slug}
             placeholder="generated-from-title"
             onChange={(e) => {
               setManual(true);
@@ -81,14 +92,14 @@ export default function PostSettings({
           <input
             className={field}
             placeholder="Separate tags with commas"
-            value={draft.tagsInput}
+            value={tagsInput}
             onChange={(e) => change({ tagsInput: e.target.value })}
           />
         </label>
         <label className="block">
           Excerpt
           <span className="float-right text-xs font-normal text-zinc-400">
-            {draft.excerpt?.length || 0} / 280
+            {excerpt?.length || 0} / 280
           </span>
           <textarea
             aria-label="Excerpt"
@@ -96,7 +107,7 @@ export default function PostSettings({
             rows={3}
             maxLength={280}
             placeholder="Introduce this post to readers"
-            value={draft.excerpt || ""}
+            value={excerpt || ""}
             onChange={(e) => change({ excerpt: e.target.value })}
           />
         </label>
@@ -108,24 +119,24 @@ export default function PostSettings({
               className={field}
               maxLength={2048}
               placeholder="https://…"
-              value={draft.coverImageUrl}
+              value={coverImageUrl}
               onChange={(e) => change({ coverImageUrl: e.target.value })}
             />
           </label>
           <StoryCover
             post={{
-              slug: draft.slug,
-              cover_image_url: draft.coverImageUrl.trim(),
-              cover_image_alt: draft.coverImageAlt,
+              slug,
+              cover_image_url: coverImageUrl.trim(),
+              cover_image_alt: coverImageAlt,
             }}
             className="aspect-[2/1] rounded-lg"
           />
-          {draft.coverImageUrl ? (
+          {coverImageUrl ? (
             <label className="block">
               Image description
               <input
                 className={field}
-                value={draft.coverImageAlt || ""}
+                value={coverImageAlt || ""}
                 onChange={(e) => change({ coverImageAlt: e.target.value })}
                 maxLength={200}
                 placeholder="Describe the image"
@@ -141,7 +152,7 @@ export default function PostSettings({
         <label className="block">
           Search description
           <span className="float-right text-xs font-normal text-zinc-400">
-            {draft.seoDesc.length} / 160
+            {seoDesc.length} / 160
           </span>
           <textarea
             className={field}
@@ -149,7 +160,7 @@ export default function PostSettings({
             maxLength={160}
             rows={3}
             placeholder="Summary for search engines"
-            value={draft.seoDesc}
+            value={seoDesc}
             onChange={(e) => change({ seoDesc: e.target.value })}
           />
         </label>
@@ -157,3 +168,5 @@ export default function PostSettings({
     </aside>
   );
 }
+
+export default memo(PostSettings);
