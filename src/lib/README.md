@@ -16,7 +16,7 @@ Keep changes in this directory small and API-oriented; most module behavior shou
 | File                   | Responsibility                                                         | Key exports                                                   |
 | ---------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `schemas.ts`           | Authoritative Zod payload contracts and module schema registry         | `SchemaRegistry`, `*Schema` exports                           |
-| `types.ts`             | Shared interfaces used by API contracts and content typing             | `SystemConfig`, `ContentDocument`, `BlogPostPayload`          |
+| `types.ts`             | Shared interfaces used by API contracts and content typing             | `SystemConfig`, `ContentDocument`                             |
 | `admin-modules.ts`     | Module registry filtering + sorting for dashboard navigation           | `getDisabledModules`, `getOrderedAdminModules`                |
 | `mongodb.ts`           | MongoDB client caching and database factory                            | `getDb`                                                       |
 | `seed.ts`              | First-run bootstrap for system config and indexes                      | `ensureSystemConfig`                                          |
