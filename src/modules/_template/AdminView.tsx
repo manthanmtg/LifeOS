@@ -326,11 +326,11 @@ export default function TemplateAdminView() {
                   <h4 className="font-semibold text-zinc-50 truncate">
                     {item.payload.name}
                   </h4>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
                     <button
                       onClick={() => handleDelete(item._id)}
                       disabled={isProcessingId === item._id}
-                      className="p-1.5 text-zinc-500 hover:text-danger rounded-lg hover:bg-zinc-800 disabled:opacity-50"
+                      className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 flex items-center justify-center p-1.5 text-zinc-500 hover:text-danger rounded-lg hover:bg-zinc-800 disabled:opacity-50"
                       aria-label="Delete item"
                     >
                       {isProcessingId === item._id ? (
