@@ -116,17 +116,6 @@ export interface CliExcludedSurface {
   uiHint: string;
 }
 
-/** Successful wire envelope. */
-export interface CliSuccessEnvelope<T = unknown> {
-  success: true;
-  data: T;
-  meta: {
-    apiVersion: 1;
-    requestId: string;
-    nextCursor?: string | null;
-  };
-}
-
 /** Error body inside a failed envelope. */
 export interface CliErrorBody {
   code: string;
