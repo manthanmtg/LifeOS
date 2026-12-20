@@ -20,6 +20,7 @@ import LedgerItem from "./LedgerItem";
 import LedgerFilters, { type LedgerQuery } from "./LedgerFilters";
 import SpendingMix from "./SpendingMix";
 import Dialog from "@/components/ui/Dialog";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import type {
   ExpenseSpaceBudget,
   ExpenseSpaceCategory,
@@ -157,12 +158,14 @@ export default function SharedExpenseSpace({ token }: { token: string }) {
     return (
       <main
         role="status"
+        aria-busy="true"
+        aria-live="polite"
         aria-label="Loading shared expense space"
-        className="mx-auto max-w-6xl animate-pulse space-y-5 p-6"
+        className="mx-auto max-w-6xl space-y-5 p-6 motion-safe:animate-pulse"
       >
-        <div className="h-40 rounded-3xl bg-zinc-800" />
-        <div className="h-32 rounded-3xl bg-zinc-800" />
-        <div className="h-72 rounded-3xl bg-zinc-800" />
+        <SkeletonBlock className="h-40 rounded-3xl" />
+        <SkeletonBlock className="h-32 rounded-3xl" />
+        <SkeletonBlock className="h-72 rounded-3xl" />
       </main>
     );
   if (!data)
