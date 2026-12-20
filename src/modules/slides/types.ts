@@ -39,23 +39,8 @@ export const FORMAT_LABELS: Record<string, string> = {
   url: "URL",
 };
 
-export const FORMAT_STYLES: Record<string, string> = {
-  html: "bg-warning/15 text-warning border-warning/25",
-  pdf: "bg-danger/15 text-danger border-danger/25",
-  pptx: "bg-accent/15 text-accent border-accent/25",
-  google_slides: "bg-success/15 text-success border-success/25",
-  reveal_js: "bg-accent/15 text-accent border-accent/25",
-  url: "bg-success/15 text-success border-success/25",
-};
-
 export const VISIBILITY_LABELS: Record<string, string> = {
   public: "Public",
   private: "Private",
   link_only: "Link Only",
-};
-
-export const VISIBILITY_STYLES: Record<string, string> = {
-  public: "bg-success/15 text-success border-success/25",
-  private: "bg-zinc-500/15 text-zinc-400 border-zinc-500/25",
-  link_only: "bg-warning/15 text-warning border-warning/25",
 };
