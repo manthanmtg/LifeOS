@@ -3,6 +3,26 @@ import { describe, expect, it, vi } from "vitest";
 import BlogView from "../View";
 
 describe("BlogView", () => {
+  it("identifies the current topic for assistive technology", () => {
+    const { rerender } = render(
+      <BlogView initialPosts={[]} topics={["Design", "Code"]} />,
+    );
+    expect(screen.getByRole("link", { name: "All topics" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    rerender(
+      <BlogView initialPosts={[]} topics={["Design", "Code"]} tag="design" />,
+    );
+    expect(screen.getByRole("link", { name: "Design" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      screen.getByRole("link", { name: "All topics" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
   it("renders server-provided posts without a client fetch", () => {
     global.fetch = vi.fn();
 
