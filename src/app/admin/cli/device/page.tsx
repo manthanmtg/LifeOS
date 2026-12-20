@@ -10,6 +10,7 @@ import {
   ShieldOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import CliDeviceLoading from "./loading";
 
 /**
  * CLI device login approval: `/admin/cli/device`.
@@ -260,13 +261,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 export default function CliDevicePage() {
   return (
-    <Suspense
-      fallback={
-        <main className="min-h-screen flex items-center justify-center p-6">
-          <Loader2 className="w-6 h-6 animate-spin text-zinc-500" />
-        </main>
-      }
-    >
+    <Suspense fallback={<CliDeviceLoading />}>
       <DeviceApproval />
     </Suspense>
   );
