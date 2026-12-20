@@ -16,6 +16,8 @@ import {
   BillSchema,
   BillFolderSchema,
   RecurringExpenseSchema,
+  ReadingItemSchema,
+  WishlistItemSchema,
   ExpenseSpaceSchema,
   ExpenseSpaceCreateInputSchema,
   ExpenseSpaceUpdateInputSchema,
@@ -389,6 +391,36 @@ describe("schemas", () => {
       const result = RecurringExpenseSchema.safeParse(expense);
 
       expect(result.success).toBe(true);
+    });
+
+    it("rejects non-HTTP(S) URLs and accepts HTTP(S) URLs", () => {
+      const base = {
+        name: "Netflix",
+        cost: 649,
+        currency: "INR",
+        billing_cycle: "monthly",
+        next_renewal_date: new Date().toISOString(),
+        category: "Streaming",
+      };
+
+      expect(
+        RecurringExpenseSchema.safeParse({
+          ...base,
+          url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        RecurringExpenseSchema.safeParse({
+          ...base,
+          url: "data:text/html,<script>alert(1)</script>",
+        }).success,
+      ).toBe(false);
+      expect(
+        RecurringExpenseSchema.safeParse({
+          ...base,
+          url: "https://example.com/billing",
+        }).success,
+      ).toBe(true);
     });
   });
 
@@ -1207,6 +1239,53 @@ describe("schemas", () => {
             { platform: "GitHub", url: "https://github.com/example" },
             { platform: "Email", url: "mailto:hello@example.com" },
           ],
+        }).success,
+      ).toBe(true);
+    });
+  });
+
+  describe("ReadingItemSchema", () => {
+    it("rejects non-HTTP(S) URLs and accepts HTTP(S) URLs", () => {
+      expect(
+        ReadingItemSchema.safeParse({
+          title: "Unsafe Link",
+          url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        ReadingItemSchema.safeParse({
+          title: "FTP Link",
+          url: "ftp://example.com/file.pdf",
+        }).success,
+      ).toBe(false);
+      expect(
+        ReadingItemSchema.safeParse({
+          title: "Safe Article",
+          url: "https://example.com/article",
+        }).success,
+      ).toBe(true);
+    });
+  });
+
+  describe("WishlistItemSchema", () => {
+    it("rejects non-HTTP(S) product and image URLs", () => {
+      expect(
+        WishlistItemSchema.safeParse({
+          title: "Keyboard",
+          url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        WishlistItemSchema.safeParse({
+          title: "Keyboard",
+          image_url: "data:image/svg+xml,<svg></svg>",
+        }).success,
+      ).toBe(false);
+      expect(
+        WishlistItemSchema.safeParse({
+          title: "Keyboard",
+          url: "https://example.com/keyboard",
+          image_url: "https://cdn.example.com/keyboard.png",
         }).success,
       ).toBe(true);
     });

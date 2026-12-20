@@ -595,6 +595,7 @@ export const RecurringExpenseSchema = z.object({
     .trim()
     .url("Must be a valid URL")
     .max(2048, "Expense URL is too long")
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
     .optional(),
   is_active: z.boolean().default(true),
   auto_post: z.boolean().default(false),
@@ -612,7 +613,12 @@ export const RecurringExpenseSchema = z.object({
 
 // --- 5. READING QUEUE ---
 export const ReadingItemSchema = z.object({
-  url: z.string().trim().url("Must be a valid URL").max(2048),
+  url: z
+    .string()
+    .trim()
+    .url("Must be a valid URL")
+    .max(2048)
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS"),
   title: z.string().trim().min(1, "Title is required").max(500),
   source_domain: z.string().trim().min(1).max(200).optional(),
   priority: z.enum(["high", "medium", "low"]).default("medium"),
@@ -1866,8 +1872,20 @@ export const WishlistItemSchema = z.object({
     .optional(),
   purchased_at: IsoCalendarDateOrDateTimeSchema.optional(),
   target_date: CalendarDateSchema.optional(),
-  url: z.string().trim().url("Must be a valid URL").max(2048).optional(),
-  image_url: z.string().trim().url("Must be a valid URL").max(2048).optional(),
+  url: z
+    .string()
+    .trim()
+    .url("Must be a valid URL")
+    .max(2048)
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
+    .optional(),
+  image_url: z
+    .string()
+    .trim()
+    .url("Must be a valid URL")
+    .max(2048)
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
+    .optional(),
   store: z.string().trim().max(100).optional(),
   recipient: z.string().trim().max(100).optional(),
   tags: z.array(z.string().trim().min(1).max(50)).max(15).default([]),
