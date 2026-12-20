@@ -46,9 +46,11 @@ export default function NotesWidget() {
               ? summary.selected.map((label) => ({ label, icon: FileText }))
               : [
                   {
-                    label: summary
-                      ? "Choose notes with the dashboard icon"
-                      : "Notes unavailable",
+                    label: !summary
+                      ? "Notes unavailable"
+                      : summary.total === 0
+                        ? "Create your first note"
+                        : "Choose notes with the dashboard icon",
                   },
                 ]
           }
