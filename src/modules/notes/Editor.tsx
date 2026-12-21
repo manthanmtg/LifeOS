@@ -23,7 +23,26 @@ import { useDraft } from "./useDraft";
 
 const RichEditor = dynamic(() => import("./RichEditor"), {
   ssr: false,
-  loading: () => <SkeletonBlock className="h-80" />,
+  loading: () => (
+    <div
+      role="status"
+      aria-label="Loading note editor"
+      className="space-y-5 p-4"
+    >
+      <div className="flex gap-2" aria-hidden="true">
+        <SkeletonBlock className="h-8 w-24" />
+        <SkeletonBlock className="h-8 w-8" />
+        <SkeletonBlock className="h-8 w-8" />
+        <SkeletonBlock className="h-8 w-8" />
+      </div>
+      <div className="space-y-3" aria-hidden="true">
+        <SkeletonBlock className="h-4 w-full" />
+        <SkeletonBlock className="h-4 w-full" />
+        <SkeletonBlock className="h-4 w-3/4" />
+        <SkeletonBlock className="h-4 w-5/6" />
+      </div>
+    </div>
+  ),
 });
 const iconButton =
   "rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 aria-pressed:bg-accent/10 aria-pressed:text-accent";
