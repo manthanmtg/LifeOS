@@ -8,20 +8,20 @@ The Lending module records personal loans in INR (stored in integer paise) lent 
 
 ## Runtime surface
 
-| Surface            | Location                                       | Notes                                                             |
-| ------------------ | ---------------------------------------------- | ----------------------------------------------------------------- |
-| Registry entry     | `src/registry.ts`                              | `lending` slug -> `contentType: "lending_loan"`                   |
-| Domain model & Zod | `src/modules/lending/model.ts`                 | Schemas, `outstanding()`, `parseAmount()`, `formatAmount`         |
-| Admin view         | `src/modules/lending/AdminView.tsx`            | Summary card, loan grid, and `LoanDialog`                         |
-| People integration | `src/modules/lending/PersonLoans.tsx`          | Embedded inside `PersonProfile` filtered by `personId`            |
-| Loan card          | `src/modules/lending/LoanCard.tsx`             | Progress bar, status badge, collapsible repayment history         |
-| Loan dialog        | `src/modules/lending/LoanDialog.tsx`           | Dual-mode modal for new loans and repayments                      |
-| Dashboard widget   | `src/modules/lending/Widget.tsx`               | Displays total outstanding INR and open loan count                |
-| API client & hook  | `src/modules/lending/client.ts`, `useLending`  | Fetches `/api/lending` and posts mutations                        |
-| Dedicated APIs     | `src/app/api/lending/route.ts`                 | `GET` loans + borrowers, idempotent `POST` loan creation          |
-| Repayments API     | `src/app/api/lending/[id]/repayments/route.ts` | Optimistic CAS `POST` repayment append                            |
-| Widget summary API | `src/app/api/widgets/summary/route.ts`         | Aggregates `totalOutstanding` and `openCount`                     |
-| CLI adapter        | `src/lib/cli/adapters/lending.ts`              | `list`, `get`, `create`, `update`, `delete`, `repay`, `borrowers` |
+| Surface            | Location                                         | Notes                                                                      |
+| ------------------ | ------------------------------------------------ | -------------------------------------------------------------------------- |
+| Registry entry     | `src/registry.ts`                                | `lending` slug -> `contentType: "lending_loan"`                            |
+| Domain model & Zod | `src/modules/lending/model.ts`                   | Schemas, `outstanding()`, `parseAmount()`, `formatAmount`                  |
+| Admin view         | `src/modules/lending/AdminView.tsx`              | Summary card, loan grid, and `LoanDialog`                                  |
+| People integration | `src/modules/lending/PersonLoans.tsx`            | Embedded inside `PersonProfile` filtered by `personId`                     |
+| Loan card          | `src/modules/lending/LoanCard.tsx`               | Progress bar, status badge, collapsible repayment history                  |
+| Loan dialog        | `src/modules/lending/LoanDialog.tsx`             | Dual-mode modal for new loans and repayments                               |
+| Dashboard widget   | `src/modules/lending/Widget.tsx`                 | Displays total outstanding INR, open/empty state, and error fallback       |
+| API client & hook  | `src/modules/lending/client.ts`, `useLending.ts` | Fetches `/api/lending` and posts mutations                                 |
+| Dedicated APIs     | `src/app/api/lending/route.ts`                   | `GET` loans + borrowers (`?person`, `?borrowersOnly=1`), idempotent `POST` |
+| Repayments API     | `src/app/api/lending/[id]/repayments/route.ts`   | Optimistic CAS `POST` repayment append                                     |
+| Widget summary API | `src/app/api/widgets/summary/route.ts`           | Aggregates `totalOutstanding` and `openCount`                              |
+| CLI adapter        | `src/lib/cli/adapters/lending.ts`                | `list`, `get`, `create`, `update`, `delete`, `repay`, `borrowers`          |
 
 ## Data model (`module_type: "lending_loan"`)
 
@@ -48,7 +48,7 @@ Each entry in `repayments` matches `RepaymentSchema`:
 
 ### Guarded API lifecycle
 
-Generic `/api/content` `POST` and `/api/content/[id]` `PUT`/`PATCH`/`DELETE` reject `lending_loan` with `400` so loans and repayments always pass through the dedicated lending routes (which enforce borrower lookup, idempotency, and balance checks). Unauthenticated `/api/content/[id]` `GET` is also blocked for `lending_loan`.
+Generic `/api/content` `POST` and `/api/content/[id]` `PUT`/`PATCH`/`DELETE` reject `lending_loan` with `400` so loans and repayments always pass through the dedicated lending routes (which enforce borrower lookup, idempotency, and balance checks). Unauthenticated `/api/content` reads are also guarded: `GET /api/content?module_type=lending_loan` returns `401`, unfiltered `GET /api/content` excludes `lending_loan`, and `GET /api/content/[id]` requires an admin session.
 
 ```mermaid
 flowchart LR
@@ -66,7 +66,7 @@ flowchart LR
 
 - **Total outstanding hero**: Aggregates `principal - sum(repayments.amount)` across all loans in INR (`en-IN` currency formatting via `formatAmount()`).
 - **People-backed borrowers**: `GET /api/lending` disambiguates duplicate contact names using `email`, `phone`, `company`, or the trailing 8 characters of `_id`. If no contacts exist in **People**, `AdminView` prompts the user to create one first.
-- **Idempotent loan & repayment writes**: `LoanDialog` generates a random operation ID on the first submission and reuses it for retries in that modal session. Re-submitting identical payloads succeeds idempotently (`200`), while reusing an ID with different details returns `409`.
+- **Idempotent loan & repayment writes**: `LoanDialog` validates `due_on >= lent_on` before submitting new loans and checks `amount <= outstanding(loan)` for repayments. It generates a UUIDv4 operation ID on the first submission (using its first 24 hex characters without hyphens as the loan `id`, or the full UUID as the repayment `id`) and reuses it for retries in that modal session. Re-submitting identical payloads succeeds idempotently (`200`), while reusing an ID with different details returns `409`.
 - **Optimistic concurrency on repayments**: `POST /api/lending/[id]/repayments` verifies `paid_on >= lent_on` and `amount <= outstanding(loan)`, then atomically pushes the repayment only if `payload.repayments` has not changed (up to 3 attempts).
 - **Per-contact view**: `PersonLoans` renders inside `src/modules/people/components/PersonProfile.tsx` with the borrower's combined outstanding balance and individual `LoanCard` items.
 
@@ -79,13 +79,14 @@ flowchart LR
 It renders within the `WidgetCard` contract (`href="/admin/lending"`):
 
 - **Hero stat**: Formatted `totalOutstanding` in INR
-- **Highlight**: Count of open loans (`openCount`) where `outstanding(loan) > 0`
+- **Highlight**: When `openCount === 0`, renders `"No open loans"` (`default` variant) with subtext `"Open Lending to record or review loans"`; when `openCount > 0`, renders `"<N> open loan(s)"` (`accent` variant)
+- **Error fallback**: Renders a `warning` `WidgetHighlight` with `"Unable to load lending summary"` if the summary request fails
 
 ## Usage examples
 
 ### Dedicated HTTP API
 
-List loans and available borrowers (or filter by `?person=<24-hex-id>`):
+List loans and available borrowers (filter by `?person=<24-hex-id>`, or pass `?borrowersOnly=1` to skip loading loans):
 
 ```bash
 curl -s http://localhost:3091/api/lending \
