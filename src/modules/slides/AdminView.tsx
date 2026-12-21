@@ -270,8 +270,7 @@ export default function SlidesAdminView() {
           </span>
           <h2 className="text-xl font-semibold">Add your first deck</h2>
           <p className="max-w-sm text-sm text-zinc-400">
-            Upload a PDF, PowerPoint or HTML file, or save a link to an existing
-            presentation.
+            Write a Marp deck in Markdown, upload a presentation or save a link.
           </p>
         </div>
       ) : (

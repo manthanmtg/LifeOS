@@ -338,6 +338,49 @@ describe("extended CLI life & media adapters", () => {
     expect(pub.data.is_public).toBe(true);
   });
 
+  it("infers Marp, filters metadata and returns the original source", async () => {
+    const adapter = createSlidesAdapter();
+    const ctx = { db, query: new URLSearchParams(), body: {} };
+    const { data } = await adapter.create({
+      ...ctx,
+      body: { input: { title: "Talk" } },
+    });
+    const source = Buffer.from("# Hello 🌍");
+    const input = {
+      file_name: "Talk.marp.md",
+      deck_url: "data:text/markdown;base64," + source.toString("base64"),
+    };
+    await expect(
+      adapter.upload({
+        ...ctx,
+        id: data.id,
+        body: {
+          version: data.version,
+          input: { ...input, deck_url: "data:text/markdown;base64,IA==" },
+        },
+      }),
+    ).rejects.toMatchObject({ failure: { code: "VALIDATION_FAILED" } });
+    const uploaded = await adapter.upload({
+      ...ctx,
+      id: data.id,
+      body: { version: data.version, input },
+    });
+    expect(uploaded.data.payload).toMatchObject({
+      format: "marp",
+      file_size: source.length,
+    });
+    const list = await adapter.list({
+      ...ctx,
+      query: new URLSearchParams("format=marp"),
+    });
+    expect(list.data[0].payload).toMatchObject({ deck_url: "[inline upload]" });
+    const downloaded = await adapter.download({ ...ctx, id: data.id });
+    expect(downloaded.data).toMatchObject({
+      content_type: "text/markdown",
+      data: source.toString("base64"),
+    });
+  });
+
   it("manages bills, hierarchical folders, cycle prevention, and cascade unfiling", async () => {
     const bills = createBillsAdapter();
     const folders = createBillFoldersAdapter();

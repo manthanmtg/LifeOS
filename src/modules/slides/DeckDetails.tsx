@@ -1,8 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Copy, Globe, Lock, Pencil, Trash2, X } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
+import { MarpStage } from "./MarpStage";
+import { useMarp } from "./useMarp";
+import { readMarkdown } from "./marp-source";
 import { DeckPreview } from "./DeckPreview";
 import DeckCover from "./DeckCover";
 import {
@@ -36,6 +39,12 @@ export default function DeckDetails({
   const [copied, setCopied] = useState(false);
   const p = deck.payload;
   const file = p.deck_url?.startsWith("data:");
+  const isMarp = p.format === "marp";
+  const markdown = useMemo(
+    () => (isMarp ? readMarkdown(p.deck_url) : ""),
+    [isMarp, p.deck_url],
+  );
+  const preview = useMarp(markdown);
   const access = visibility(deck);
   const newPublic = confirm === "publish";
   async function change() {
@@ -75,7 +84,7 @@ export default function DeckDetails({
   async function copy() {
     fail("");
     try {
-      const code = embedMarkup(deck);
+      const code = embedMarkup(deck, preview.deck);
       if (!code) throw new Error();
       await navigator.clipboard.writeText(code);
       setCopied(true);
@@ -112,7 +121,9 @@ export default function DeckDetails({
               {confirm === "delete"
                 ? "Permanently delete this deck? This cannot be undone."
                 : newPublic
-                  ? "Make this deck and its source accessible to anyone?"
+                  ? isMarp
+                    ? "Make this deck and its Markdown, including speaker notes, accessible to anyone?"
+                    : "Make this deck and its source accessible to anyone?"
                   : "Remove public access to this deck? Copies already shared will still work."}
             </p>
             <div className="flex justify-end gap-2">
@@ -148,7 +159,14 @@ export default function DeckDetails({
         ) : (
           <>
             <div className="overflow-hidden rounded-xl">
-              {file && p.format === "html" ? (
+              {isMarp ? (
+                <MarpStage
+                  {...preview}
+                  title={p.title}
+                  notes
+                  source={markdown ? p : undefined}
+                />
+              ) : file && p.format === "html" ? (
                 <DeckPreview deck={deck} className="aspect-video w-full" />
               ) : (
                 <DeckCover deck={deck} />
@@ -187,7 +205,11 @@ export default function DeckDetails({
                       ? "Embed code includes a copy of this file. Changing visibility later will not revoke that copy."
                       : "This embeds the original URL. The provider must allow embedding."}
                   </p>
-                  <button className={button} onClick={copy}>
+                  <button
+                    className={button}
+                    onClick={copy}
+                    disabled={isMarp && !preview.deck}
+                  >
                     <Copy className="size-4" />
                     {copied ? "Copied" : "Copy embed code"}
                   </button>

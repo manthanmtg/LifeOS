@@ -2,6 +2,7 @@
  * Extended CLI catalog resources (all remaining LifeOS modules activated end-to-end).
  */
 
+import { FORMATS as deckFormats } from "@/modules/slides/types";
 import { z } from "zod";
 import type { CliActionDescriptor, CliResourceDescriptor } from "./types";
 import {
@@ -1051,7 +1052,7 @@ export const slidesResource: CliResourceDescriptor = {
           name: "format",
           description: "Deck format",
           type: "enum",
-          values: ["html", "pdf", "pptx", "google_slides", "reveal_js", "url"],
+          values: [...deckFormats],
         },
         {
           name: "visibility",

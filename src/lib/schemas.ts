@@ -1,3 +1,5 @@
+import { FORMATS as deckFormats } from "@/modules/slides/types";
+import { readMarkdown } from "@/modules/slides/marp-source";
 import { NoteSchema } from "@/modules/notes/model";
 import { DashboardSettingsSchema } from "./dashboard/settings";
 import { additions } from "@/modules/portfolio/engine/content";
@@ -1468,12 +1470,10 @@ export const HealthProfileSchema = z.object({
 });
 
 // --- 22. DECKS ---
-export const DeckSchema = z.object({
+export const DeckFields = z.object({
   title: z.string().trim().min(1, "Deck title is required").max(200),
   description: z.string().trim().max(1000).optional(),
-  format: z
-    .enum(["html", "pdf", "pptx", "google_slides", "reveal_js", "url"])
-    .default("url"),
+  format: z.enum(deckFormats).default("url"),
   visibility: z.enum(["public", "private", "link_only"]).default("private"),
   tags: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
   author: z.string().trim().min(1).max(100).optional(),
@@ -1495,6 +1495,15 @@ export const DeckSchema = z.object({
     .optional(),
   embed_enabled: z.boolean().default(false),
 });
+
+export const DeckSchema = DeckFields.refine(
+  (deck) => deck.format !== "marp" || !!readMarkdown(deck.deck_url).trim(),
+  {
+    path: ["deck_url"],
+    message:
+      "Marp requires non-empty UTF-8 Markdown up to 10 MB as a base64 data URL.",
+  },
+);
 
 export const BillSchema = z.object({
   name: z.string().trim().min(1, "Bill name is required").max(200),

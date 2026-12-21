@@ -1,3 +1,5 @@
+import type { MarpDeck } from "./marp-render";
+import { marpDocument } from "./marp-document";
 import { cn } from "@/lib/utils";
 import type { DeckItem } from "./types";
 
@@ -88,11 +90,13 @@ export function filterDecks(items: DeckItem[], filters: typeof initialFilters) {
     );
 }
 
-export function embedMarkup(deck: DeckItem) {
+export function embedMarkup(deck: DeckItem, rendered?: MarpDeck) {
   const { deck_url: url, embed_enabled, format } = deck.payload;
   if (!deck.is_public || !embed_enabled || !url) return;
   const inline = url.startsWith("data:");
-  if (inline && format !== "html" && format !== "pdf") return;
+  if (format === "marp" && (!inline || !rendered)) return;
+  if (inline && format !== "marp" && format !== "html" && format !== "pdf")
+    return;
   if (!inline && !/^https?:\/\//i.test(url)) return;
   const escape = (s: string) =>
     s
@@ -100,14 +104,22 @@ export function embedMarkup(deck: DeckItem) {
       .replaceAll('"', "&quot;")
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;");
-  const sandbox = inline
-    ? ' sandbox="allow-scripts"'
-    : ' sandbox="allow-scripts allow-same-origin allow-forms allow-popups"';
+  const sandbox =
+    format === "marp"
+      ? ' sandbox=""'
+      : inline
+        ? ' sandbox="allow-scripts"'
+        : ' sandbox="allow-scripts allow-same-origin allow-forms allow-popups"';
   return (
     '<iframe title="' +
     escape(deck.payload.title) +
     '" src="' +
-    escape(url) +
+    escape(
+      format === "marp" && rendered
+        ? "data:text/html;charset=utf-8," +
+            encodeURIComponent(marpDocument(rendered))
+        : url,
+    ) +
     '" width="100%" height="500"' +
     (inline && format === "pdf" ? "" : sandbox) +
     " allowfullscreen></iframe>"

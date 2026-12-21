@@ -238,7 +238,7 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     defaultPublic: false,
     contentType: "deck",
     description: "Create, preview, and manage presentation decks.",
-    tags: ["presentations", "decks", "talks", "slides"],
+    tags: ["presentations", "decks", "talks", "slides", "marp", "markdown"],
   },
   bills: {
     name: "Bills",

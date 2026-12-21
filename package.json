@@ -21,6 +21,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@excalidraw/excalidraw": "^0.18.0",
+    "@marp-team/marp-core": "4.4.0",
     "@tailwindcss/typography": "^0.5.19",
     "@tiptap/core": "3.35.3",
     "@tiptap/extension-list": "3.35.3",

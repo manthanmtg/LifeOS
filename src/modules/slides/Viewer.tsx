@@ -14,6 +14,7 @@ import {
 import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
+import { MarpPresentation } from "./MarpStage";
 import { getIframeSrc } from "./utils";
 import { fetchDeck } from "./library";
 import { FORMAT_LABELS, type DeckItem } from "./types";
@@ -84,6 +85,8 @@ function Content({
       </div>
     );
   if (!deck) return <ViewerLoading />;
+  if (deck.payload.format === "marp")
+    return <MarpPresentation payload={deck.payload} publicOnly={publicOnly} />;
   return <PresentationFrame deck={deck} />;
 }
 
@@ -201,6 +204,8 @@ export function SlideViewer({
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      if (current?.payload.format === "marp" && e.key.toLowerCase() !== "f")
+        return;
       if (
         e.key === "ArrowRight" ||
         e.key === "ArrowDown" ||
@@ -222,7 +227,7 @@ export function SlideViewer({
       window.removeEventListener("keydown", key);
       document.removeEventListener("fullscreenchange", changed);
     };
-  }, [move, fullscreen]);
+  }, [move, fullscreen, current?.payload.format]);
   if (!current) return null;
   return createPortal(
     <div

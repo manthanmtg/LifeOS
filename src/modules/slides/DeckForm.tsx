@@ -1,10 +1,20 @@
 "use client";
 import { useRef, useState, type FormEvent } from "react";
-import { FileText, Link2, Presentation, Upload, X } from "lucide-react";
+import { MarpEditor, starter } from "./MarpEditor";
+import { useMarp } from "./useMarp";
+import { markdownName, readMarkdown } from "./marp-source";
+import {
+  FileText,
+  SquarePen,
+  Link2,
+  Presentation,
+  Upload,
+  X,
+} from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
 import {
-  FORMATS,
+  LINK_FORMATS,
   FORMAT_LABELS,
   VISIBILITIES,
   VISIBILITY_LABELS,
@@ -28,13 +38,16 @@ interface Props {
 }
 type Format = DeckItem["payload"]["format"];
 const uploads: Record<string, Format> = {
+  md: "marp",
+  markdown: "marp",
+  marp: "marp",
   pdf: "pdf",
   html: "html",
   htm: "html",
   ppt: "pptx",
   pptx: "pptx",
 };
-function readFile(file: File) {
+function readFile(file: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -45,15 +58,29 @@ function readFile(file: File) {
 }
 export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
   const p = editingDeck?.payload;
-  const original = p?.deck_url?.startsWith("data:") ? p.deck_url : "";
-  const [source, choose] = useState<"link" | "file">(
-    original ? "file" : "link",
+  const existingMarp = p?.format === "marp";
+  const [markdown, setMarkdown] = useState(() =>
+    existingMarp ? readMarkdown(p.deck_url) : starter,
   );
+  const [markdownFile, setMarkdownFile] = useState(
+    existingMarp ? p.file_name : undefined,
+  );
+  const [reading, setReading] = useState(false);
+  const original =
+    !existingMarp && p?.deck_url?.startsWith("data:") ? p.deck_url : "";
+  const [source, choose] = useState<"link" | "file" | "marp">(
+    existingMarp ? "marp" : original ? "file" : "link",
+  );
+  const writing = source === "marp";
+  const preview = useMarp(writing ? markdown : "");
+  const renderBlocked = writing && (!preview.deck || preview.pending);
   const uploading = source === "file";
   const [title, setTitle] = useState(p?.title ?? "");
-  const [link, setLink] = useState(original ? "" : (p?.deck_url ?? ""));
+  const [link, setLink] = useState(
+    existingMarp || original ? "" : (p?.deck_url ?? ""),
+  );
   const [format, setFormat] = useState<Format>(
-    original ? "url" : (p?.format ?? "url"),
+    existingMarp || original ? "url" : (p?.format ?? "url"),
   );
   const [access, setAccess] = useState<DeckItem["payload"]["visibility"]>(
     editingDeck ? visibility(editingDeck) : "private",
@@ -66,16 +93,32 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
   const uploadFormat = file
     ? uploads[file.name.split(".").pop()!.toLowerCase()]
     : p?.format;
-  function selectFile(f?: File) {
-    if (!f) return;
+  async function selectFile(f?: File) {
+    if (!f || reading) return;
     const extension = f.name.split(".").pop()!.toLowerCase();
     if (!f.name.includes(".") || !Object.hasOwn(uploads, extension))
-      return fail("Choose a PDF, PowerPoint or HTML file.");
+      return fail("Choose Markdown, PDF, PowerPoint or HTML.");
     if (!f.size || f.size > 10 * 1024 * 1024)
       return fail("Choose a non-empty file up to 10 MB.");
     if (f.name.length > 255)
       return fail("Keep the filename under 256 characters.");
-    setFile(f);
+    if (uploads[extension] === "marp") {
+      setReading(true);
+      try {
+        const value = readMarkdown(
+          await readFile(new Blob([f], { type: "text/markdown" })),
+        );
+        if (!value.trim())
+          return fail("Choose a non-empty UTF-8 Markdown file.");
+        setMarkdown(value);
+        setMarkdownFile(f.name);
+        choose("marp");
+      } catch {
+        return fail("Couldn’t read the Markdown file.");
+      } finally {
+        setReading(false);
+      }
+    } else setFile(f);
     fail("");
     if (!title.trim())
       setTitle(
@@ -87,7 +130,7 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (saving) return;
+    if (saving || reading || renderBlocked) return;
     const form = new FormData(e.currentTarget);
     const text = (key: string) =>
       String(form.get(key) ?? "").trim() || undefined;
@@ -101,7 +144,7 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
       return fail("Keep each tag to 50 characters or fewer.");
     if (uploading && !file && !original)
       return fail("Select a file to upload.");
-    if (!uploading && !/^https?:\/\//i.test(link.trim()))
+    if (source === "link" && !/^https?:\/\//i.test(link.trim()))
       return fail("Use an http or https deck URL.");
     const thumbnail = text("thumbnail");
     if (thumbnail && !/^https?:\/\//i.test(thumbnail))
@@ -109,6 +152,9 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
     save(true);
     fail("");
     try {
+      const md = writing
+        ? new Blob([markdown], { type: "text/markdown" })
+        : undefined;
       const payload: DeckItem["payload"] = {
         title: title.trim(),
         description: text("description"),
@@ -117,16 +163,26 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
         author: text("author"),
         topic: text("topic"),
         thumbnail_url: thumbnail,
-        format: uploading ? (uploadFormat ?? "html") : format,
+        format: md ? "marp" : uploading ? (uploadFormat ?? "html") : format,
         visibility: access,
         embed_enabled: form.has("embed"),
-        deck_url: uploading
-          ? file
-            ? await readFile(file)
-            : original
-          : link.trim(),
-        file_name: uploading ? (file?.name ?? p?.file_name) : undefined,
-        file_size: uploading ? (file?.size ?? p?.file_size) : undefined,
+        deck_url: md
+          ? await readFile(md)
+          : uploading
+            ? file
+              ? await readFile(file)
+              : original
+            : link.trim(),
+        file_name: md
+          ? (markdownFile ?? markdownName(title))
+          : uploading
+            ? (file?.name ?? p?.file_name)
+            : undefined,
+        file_size: md
+          ? md.size
+          : uploading
+            ? (file?.size ?? p?.file_size)
+            : undefined,
       };
       const body = { payload, is_public: access === "public" };
       const response = await fetch(
@@ -168,7 +224,10 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
       onClose={() => {
         if (!saving) onCancel();
       }}
-      className="max-w-xl rounded-2xl bg-(--surface) text-zinc-50"
+      className={cn(
+        "rounded-2xl bg-(--surface) text-zinc-50",
+        writing ? "max-w-6xl" : "max-w-xl",
+      )}
     >
       <form
         onSubmit={submit}
@@ -206,12 +265,14 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
             <div
               role="group"
               aria-label="Deck source"
-              className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-800/60 p-1"
+              className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-800/60 p-1"
             >
-              {(["link", "file"] as const).map((v) => (
+              {(["link", "file", "marp"] as const).map((v) => (
                 <button
                   type="button"
                   key={v}
+                  disabled={reading}
+                  aria-label={v === "file" ? "Upload file" : undefined}
                   aria-pressed={source === v}
                   onClick={() => {
                     choose(v);
@@ -219,14 +280,22 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
                   }}
                   className={cn(
                     button,
+                    "max-sm:gap-1 max-sm:px-1",
                     source === v &&
                       "bg-(--surface) shadow-sm hover:bg-(--surface)",
                   )}
                 >
-                  {v === "file" ? (
+                  {v === "marp" ? (
+                    <>
+                      <SquarePen className="size-4" />
+                      Marp
+                    </>
+                  ) : v === "file" ? (
                     <>
                       <Upload className="size-4" />
-                      Upload file
+                      <span>
+                        Upload<span className="max-sm:sr-only"> file</span>
+                      </span>
                     </>
                   ) : (
                     <>
@@ -237,7 +306,14 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
                 </button>
               ))}
             </div>
-            {uploading ? (
+            {writing ? (
+              <MarpEditor
+                title={title}
+                source={markdown}
+                change={setMarkdown}
+                {...preview}
+              />
+            ) : uploading ? (
               <label
                 className={cn(
                   "relative flex min-h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-3 py-4 text-center text-sm focus-within:ring-2 focus-within:ring-accent",
@@ -260,7 +336,7 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
                   className="absolute inset-0 size-full cursor-pointer opacity-0"
                   aria-label="Choose deck file"
                   type="file"
-                  accept=".pdf,.pptx,.ppt,.html,.htm"
+                  accept=".md,.markdown,.marp,.pdf,.pptx,.ppt,.html,.htm"
                   onChange={(e) => {
                     selectFile(e.target.files?.[0]);
                     e.target.value = "";
@@ -286,7 +362,7 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
                     <Upload className="size-6 text-accent" />
                     <strong>Drop a deck here or browse</strong>
                     <span className="text-xs text-zinc-400">
-                      PDF, PowerPoint or HTML · Up to 10 MB
+                      Markdown, PDF, PowerPoint or HTML · Up to 10 MB
                     </span>
                   </>
                 )}
@@ -311,7 +387,7 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
                     value={format}
                     onChange={(e) => setFormat(e.target.value as Format)}
                   >
-                    {FORMATS.map((f) => (
+                    {LINK_FORMATS.map((f) => (
                       <option key={f} value={f}>
                         {FORMAT_LABELS[f]}
                       </option>
@@ -356,7 +432,9 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
           {access !== "private" && (
             <p className="text-xs text-zinc-300">
               {access === "public"
-                ? "Anyone can access this deck once saved."
+                ? writing
+                  ? "Anyone can download the Markdown, including speaker notes."
+                  : "Anyone can access this deck once saved."
                 : "Unlisted. LifeOS still requires admin access to open this deck."}
             </p>
           )}
@@ -445,7 +523,11 @@ export function DeckForm({ editingDeck, folders, onCancel, onSaved }: Props) {
             >
               Cancel
             </button>
-            <button type="submit" className={primary} disabled={saving}>
+            <button
+              type="submit"
+              className={primary}
+              disabled={saving || reading || renderBlocked}
+            >
               {saving
                 ? "Saving…"
                 : editingDeck

@@ -6,7 +6,7 @@ export interface DeckItem {
   payload: {
     title: string;
     description?: string;
-    format: "html" | "pdf" | "pptx" | "google_slides" | "reveal_js" | "url";
+    format: (typeof FORMATS)[number];
     visibility: "public" | "private" | "link_only";
     tags: string[];
     author?: string;
@@ -20,7 +20,7 @@ export interface DeckItem {
   };
 }
 
-export const FORMATS = [
+export const LINK_FORMATS = [
   "html",
   "pdf",
   "pptx",
@@ -28,9 +28,11 @@ export const FORMATS = [
   "reveal_js",
   "url",
 ] as const;
+export const FORMATS = ["marp", ...LINK_FORMATS] as const;
 export const VISIBILITIES = ["public", "private", "link_only"] as const;
 
 export const FORMAT_LABELS: Record<string, string> = {
+  marp: "Marp",
   html: "HTML",
   pdf: "PDF",
   pptx: "PowerPoint",

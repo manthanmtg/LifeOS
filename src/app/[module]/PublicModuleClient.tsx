@@ -84,7 +84,7 @@ const moduleDescriptions: Record<string, string> = {
   blog: "Thoughts, guides, and stories.",
   analytics: "Site analytics and visitor insights.",
   whiteboard: "Sketches, diagrams, and visual brainstorms.",
-  slides: "Presentation decks — upload or link to your slides.",
+  slides: "Presentations and Marp slides.",
 };
 
 interface Props {

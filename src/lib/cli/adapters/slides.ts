@@ -3,7 +3,9 @@
  */
 
 import { z } from "zod";
-import { DeckSchema } from "@/lib/schemas";
+import { FORMATS, LINK_FORMATS } from "@/modules/slides/types";
+import { markdownName } from "@/modules/slides/marp-source";
+import { DeckFields, DeckSchema } from "@/lib/schemas";
 import type { ContentDocument } from "@/lib/types";
 import { CliErrors, zodDetails } from "../errors";
 import {
@@ -30,20 +32,11 @@ import {
   type ContentActionContext,
 } from "./content";
 
-const DECK_FORMATS = [
-  "html",
-  "pdf",
-  "pptx",
-  "google_slides",
-  "reveal_js",
-  "url",
-] as const;
-
 const DECK_VISIBILITIES = ["public", "private", "link_only"] as const;
 
 export const SlidesCreateInputSchema = DeckSchema.strict();
 
-export const SlidesUpdateInputSchema = DeckSchema.partial()
+export const SlidesUpdateInputSchema = DeckFields.partial()
   .strict()
   .refine(
     (value) => Object.keys(value).length > 0,
@@ -53,9 +46,7 @@ export const SlidesUpdateInputSchema = DeckSchema.partial()
 export const SlidesLinkInputSchema = z
   .object({
     deck_url: z.string().trim().url().max(2048),
-    format: z
-      .enum(["html", "pdf", "pptx", "google_slides", "reveal_js", "url"])
-      .default("url"),
+    format: z.enum(LINK_FORMATS).default("url"),
     embed_enabled: z.boolean().optional(),
   })
   .strict();
@@ -71,7 +62,7 @@ export const SlidesUploadInputSchema = z
           /^data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v),
         "deck_url must be a valid base64 data URL.",
       ),
-    format: z.enum(["html", "pdf", "pptx"]).optional(),
+    format: z.enum(["html", "pdf", "pptx", "marp"]).optional(),
     file_size: z
       .number()
       .int()
@@ -96,7 +87,8 @@ function trimDeckForList(record: ContentRecord) {
   return { ...projected, payload: p };
 }
 
-function inferFormatFromFileName(name: string): "pdf" | "pptx" | "html" {
+function inferFormatFromFileName(name: string) {
+  if (/\.(md|markdown|marp)$/i.test(name)) return "marp";
   const lower = name.toLowerCase();
   if (lower.endsWith(".pdf")) return "pdf";
   if (lower.endsWith(".ppt") || lower.endsWith(".pptx")) return "pptx";
@@ -120,7 +112,7 @@ export function createSlidesAdapter() {
         "tag",
         "search",
       ]);
-      const format = parseEnumFilter("format", filters.format, DECK_FORMATS);
+      const format = parseEnumFilter("format", filters.format, FORMATS);
       const visibility = parseEnumFilter(
         "visibility",
         filters.visibility,
@@ -299,7 +291,7 @@ export function createSlidesAdapter() {
       }
       const commaIdx = parsed.data.deck_url.indexOf(",");
       const b64 = commaIdx >= 0 ? parsed.data.deck_url.slice(commaIdx + 1) : "";
-      const decodedBytes = Math.floor((b64.length * 3) / 4);
+      const decodedBytes = Buffer.byteLength(b64, "base64");
       const fileSize = parsed.data.file_size ?? decodedBytes;
       if (fileSize > 10 * 1024 * 1024) {
         throw CliErrors.validationFailed(
@@ -351,9 +343,11 @@ export function createSlidesAdapter() {
             id: String(record._id),
             file_name:
               p.file_name ??
-              `${String(p.title || "deck")}.${String(p.format || "bin")}`,
+              (p.format === "marp"
+                ? markdownName(String(p.title))
+                : `${String(p.title || "deck")}.${String(p.format || "bin")}`),
             content_type: match[1],
-            file_size: p.file_size ?? Math.floor((match[2].length * 3) / 4),
+            file_size: p.file_size ?? Buffer.byteLength(match[2], "base64"),
             encoding: "base64",
             data: match[2],
           },
