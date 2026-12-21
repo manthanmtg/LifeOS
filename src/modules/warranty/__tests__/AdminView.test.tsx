@@ -185,6 +185,74 @@ describe("WarrantyAdminView", () => {
     expect(screen.getByText("Expires in 15 days")).toBeInTheDocument();
     expect(screen.getByText("Expired 10 days ago")).toBeInTheDocument();
     expect(screen.getByText("No expiry date")).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Coverage" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Service history" }),
+    ).toBeInTheDocument();
+    // Coverage without a start date should not expose a misleading progressbar.
+    expect(
+      screen.queryByRole("progressbar", { name: "Extended cover remaining" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("exposes accessible progressbar attributes for coverage with start and end dates", async () => {
+    const dateFromToday = (days: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    };
+
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith("/documents")) {
+        return { ok: true, json: async () => ({ data: { documents: [] } }) };
+      }
+
+      return {
+        ok: true,
+        json: async () => ({
+          data: {
+            items: [
+              {
+                _id: "warranty-progress",
+                payload: {
+                  name: "Fridge",
+                  category: "appliance",
+                  currency: "INR",
+                  ownership_status: "owned",
+                  archived: false,
+                  revision: 1,
+                  coverages: [
+                    {
+                      id: "c1",
+                      label: "Manufacturer warranty",
+                      start_date: dateFromToday(-50),
+                      end_date: dateFromToday(50),
+                    },
+                  ],
+                  service_history: [],
+                },
+              },
+            ],
+          },
+        }),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<WarrantyAdminView />);
+    fireEvent.click((await screen.findByText("Fridge")).closest("button")!);
+
+    const bar = await screen.findByRole("progressbar", {
+      name: "Manufacturer warranty remaining",
+    });
+    expect(bar).toHaveAttribute("aria-valuemin", "0");
+    expect(bar).toHaveAttribute("aria-valuemax", "100");
+    expect(bar).toHaveAttribute("aria-valuenow", "50");
   });
 
   it("opens a loading preview immediately while the document is downloading", async () => {
