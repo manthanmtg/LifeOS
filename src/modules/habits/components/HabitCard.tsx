@@ -157,9 +157,9 @@ export default function HabitCard({
             className={cn(
               "px-4 py-1.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2 disabled:opacity-50 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               isFullyCompletedToday
-                ? "bg-success/20 text-success border border-success/30 shadow-[0_0_15px_rgba(52,211,153,0.15)]"
+                ? "bg-success/20 text-success border border-success/30 shadow-success/15"
                 : countToday > 0
-                  ? "bg-accent/20 text-accent border border-accent/30 shadow-[0_0_10px_rgba(var(--color-accent-rgb),0.1)]"
+                  ? "bg-accent/20 text-accent border border-accent/30 shadow-accent/15"
                   : "bg-zinc-800/50 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-700/50",
             )}
             whileHover={{ scale: 1.02 }}
