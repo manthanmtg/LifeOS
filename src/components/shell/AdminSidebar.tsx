@@ -273,9 +273,7 @@ export default function AdminSidebar() {
         const orderedKeys = orderedModules.map((module) => module.key);
         writeCachedModuleOrder(orderedKeys);
 
-        if (cached === null) {
-          setCachedModuleOrder(orderedKeys);
-        }
+        setCachedModuleOrder(orderedKeys);
       } catch {
         if (cached === null) {
           const orderedModules = getOrderedAdminModules(null);
@@ -396,7 +394,10 @@ export default function AdminSidebar() {
                   setMobileOpen,
                   "Main navigation",
                 )}
-                <GlobalModuleSearch variant="sidebar" />
+                <GlobalModuleSearch
+                  variant="sidebar"
+                  onSelect={() => setMobileOpen(false)}
+                />
               </div>
               <div className="flex-1 px-4 space-y-1 overflow-y-auto min-h-0">
                 {renderNavLinks(

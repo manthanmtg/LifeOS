@@ -83,16 +83,30 @@ export function useDraft(
     timer.current = setTimeout(flush, 600);
   }
 
+  // Keep the draft and its If-Match version together, including while saving.
+  const reconcile = useCallback((rows: NoteRecord[]) => {
+    const local = current.current;
+    const incoming = rows.find((row) => row.id === local.id);
+    if (pending.current || inFlight.current) {
+      return incoming
+        ? rows.map((row) => (row.id === local.id ? local : row))
+        : [local, ...rows];
+    }
+    if (incoming && incoming.version !== local.version) {
+      current.current = incoming;
+      setDraft(draftOf(incoming));
+      setRevision((v) => v + 1);
+      setError("");
+    }
+    return rows;
+  }, []);
+
   useEffect(() => {
     function warn(event: BeforeUnloadEvent) {
       if (pending.current) event.preventDefault();
     }
     function capture(event: Event) {
-      const saved = (event as CustomEvent<NoteRecord>).detail;
-      if (saved.id !== current.current.id || pending.current) return;
-      current.current = saved;
-      setDraft(draftOf(saved));
-      setRevision((v) => v + 1);
+      reconcile([(event as CustomEvent<NoteRecord>).detail]);
     }
     window.addEventListener("beforeunload", warn);
     window.addEventListener("note-appended", capture);
@@ -101,7 +115,7 @@ export function useDraft(
       window.removeEventListener("note-appended", capture);
       void flush();
     };
-  }, [flush]);
+  }, [flush, reconcile]);
 
   async function apply(body: unknown) {
     if (!(await flush())) return false;
@@ -130,6 +144,7 @@ export function useDraft(
     status,
     error,
     apply,
+    reconcile,
     revision,
     refresh: () => setRevision((v) => v + 1),
   };

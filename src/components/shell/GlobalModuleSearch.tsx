@@ -17,6 +17,7 @@ import {
   CreditCard,
   BookOpen,
   Library,
+  NotebookPen,
   Lightbulb,
   Target,
   BarChart3,
@@ -58,6 +59,7 @@ const IconMap: Record<string, LucideIcon> = {
   CreditCard,
   BookOpen,
   Library,
+  NotebookPen,
   Lightbulb,
   Target,
   BarChart3,
@@ -109,7 +111,9 @@ const HighlightedText = memo(function HighlightedText({
 
 export default function GlobalModuleSearch({
   variant = "default",
+  onSelect,
 }: {
+  onSelect?: () => void;
   variant?: "default" | "sidebar" | "header";
 }) {
   const pathname = usePathname();
@@ -218,6 +222,7 @@ export default function GlobalModuleSearch({
                 if (event.key === "Enter" && showResults && selectedResult) {
                   event.preventDefault();
                   router.push(selectedResult.item.href);
+                  onSelect?.();
                 }
               }}
               placeholder={
@@ -298,6 +303,7 @@ export default function GlobalModuleSearch({
                       href={result.item.href}
                       id={`${resultsId}-${result.item.key}`}
                       role="option"
+                      onClick={onSelect}
                       aria-selected={index === activeIndex}
                       onMouseEnter={() => setSelectedIndex(index)}
                       className={cn(

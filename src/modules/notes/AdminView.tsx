@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   NotebookPen,
+  RefreshCw,
   Pin,
   Plus,
   Search,
@@ -26,6 +27,7 @@ export default function NotesAdmin() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
+  const [newNoteId, setNewNoteId] = useState("");
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState("");
   const params = useSearchParams();
@@ -40,23 +42,64 @@ export default function NotesAdmin() {
   const handle = useRef<EditorHandle>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const container = useRef<HTMLDivElement>(null);
+  const read = useRef<AbortController | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = useCallback(async (manual = false) => {
+    if (read.current) return;
     const controller = new AbortController();
-    request<NoteRecord[]>("/api/content?module_type=note", {
-      signal: controller.signal,
-    })
-      .then((data) => setRows(data))
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setError("Could not load notes. Refresh to try again.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
+    read.current = controller;
+    if (manual) setRefreshing(true);
+    try {
+      const data = await request<NoteRecord[]>(
+        "/api/content?module_type=note",
+        {
+          signal: controller.signal,
+          cache: "no-store",
+        },
+      );
+      if (controller.signal.aborted) return;
+      const next = handle.current?.reconcile(data) ?? data;
+      setRows((previous) =>
+        previous.length === next.length &&
+        previous.every(
+          (row, i) => row.id === next[i].id && row.version === next[i].version,
+        )
+          ? previous
+          : next,
+      );
+      setError("");
+    } catch {
+      if (!controller.signal.aborted)
+        setError("Could not refresh notes. Try again.");
+    } finally {
+      if (read.current === controller) {
+        read.current = null;
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
   }, []);
 
+  useEffect(() => {
+    const poll = () => {
+      if (!document.hidden) void refresh();
+    };
+    void refresh();
+    const interval = window.setInterval(poll, 5000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", poll);
+      read.current?.abort();
+      read.current = null;
+    };
+  }, [refresh]);
+
   const save = useCallback((saved: NoteRecord) => {
+    // A read started before this write may still contain the older version.
+    read.current?.abort();
     setRows((previous) => [
       saved,
       ...previous.filter((row) => row.id !== saved.id),
@@ -99,6 +142,13 @@ export default function NotesAdmin() {
       setQuery("");
       setTag("");
     }
+    if (
+      row &&
+      row.id !== selected &&
+      window.matchMedia("(max-width: 767px)").matches
+    )
+      container.current?.scrollIntoView?.({ block: "start" });
+    setNewNoteId("");
     setSelected(row?.id ?? "");
     if (!row) setFocus(false);
   }
@@ -109,14 +159,11 @@ export default function NotesAdmin() {
     setName("");
   }
   if (loading) return <AdminModuleSkeleton />;
-  if (error)
-    return (
-      <p role="alert" className="text-danger">
-        {error}
-      </p>
-    );
   return (
-    <div className="space-y-5">
+    <div
+      ref={container}
+      className="scroll-mt-[calc(3.5rem+env(safe-area-inset-top))] space-y-5 lg:scroll-mt-4"
+    >
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Notes</h1>
@@ -124,11 +171,30 @@ export default function NotesAdmin() {
             Press ⌘ / Ctrl + K and choose Quick capture to append from anywhere.
           </p>
         </div>
-        <button className={primary} onClick={start}>
-          <Plus size={16} />
-          New note
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            aria-label="Refresh notes"
+            title="Refresh notes"
+            className={cn(button, "size-11 p-0")}
+            onClick={() => refresh(true)}
+            disabled={refreshing}
+          >
+            <RefreshCw
+              size={18}
+              className={cn(refreshing && "motion-safe:animate-spin")}
+            />
+          </button>
+          <button className={cn(primary, "min-h-11")} onClick={start}>
+            <Plus size={16} />
+            New note
+          </button>
+        </div>
       </div>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
       <div className="flex min-h-[65dvh] rounded-2xl border border-zinc-800 bg-zinc-950">
         <aside
           className={cn(
@@ -150,7 +216,7 @@ export default function NotesAdmin() {
                   key={value}
                   aria-pressed={view === value}
                   onClick={() => open(undefined, value)}
-                  className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-zinc-800 aria-pressed:bg-zinc-800 aria-pressed:text-zinc-100"
+                  className="flex items-center min-h-11 gap-1 rounded-lg px-2 py-2 text-xs text-zinc-400 hover:bg-zinc-800 aria-pressed:bg-zinc-800 aria-pressed:text-zinc-100"
                 >
                   <Icon size={14} />
                   {value}
@@ -161,7 +227,7 @@ export default function NotesAdmin() {
           <label className="relative block">
             <Search className="absolute left-3 top-3 text-zinc-500" size={15} />
             <input
-              className={cn(field, "pl-9")}
+              className={cn(field, "pl-9 text-base md:text-sm")}
               type="search"
               aria-label="Search notes"
               placeholder="Search notes"
@@ -185,7 +251,7 @@ export default function NotesAdmin() {
               ))}
             </select>
           )}
-          <div className="mt-3 max-h-[62dvh] space-y-1 overflow-y-auto">
+          <div className="mt-3 space-y-1 md:max-h-[62dvh] md:overflow-y-auto">
             {visible.map((row) => {
               const p = row.payload;
               return (
@@ -236,6 +302,7 @@ export default function NotesAdmin() {
             ref={handle}
             key={current.id}
             record={current}
+            initiallyEditing={newNoteId === current.id}
             rows={rows}
             save={save}
             back={() => open()}
@@ -259,8 +326,8 @@ export default function NotesAdmin() {
               {view === "Trash"
                 ? "Open a deleted note to restore it."
                 : view === "Dashboard"
-                  ? "Use the dashboard icon in a note to show it here."
-                  : "Write in rich text or Markdown. Changes save as you type."}
+                  ? "Edit a note and tap the dashboard icon to show it here."
+                  : "Choose the pencil to edit. Changes save as you type."}
             </p>
             {view === "All" && (
               <button className={button} onClick={start}>
@@ -292,6 +359,7 @@ export default function NotesAdmin() {
               setQuery("");
               setTag("");
               setView("All");
+              setNewNoteId(row.id);
               setSelected(row.id);
               setCreating(false);
             } catch (err) {

@@ -125,7 +125,7 @@ describe("AdminSidebar", () => {
     ).toBeInTheDocument();
   });
 
-  it("uses cached sidebar order immediately and refreshes cache for next load", async () => {
+  it("uses cached order while loading then shows newly enabled modules immediately", async () => {
     window.localStorage.setItem(
       ADMIN_SIDEBAR_CACHE_KEY,
       JSON.stringify(["portfolio", "blog", "expenses"]),
@@ -167,11 +167,12 @@ describe("AdminSidebar", () => {
     } as Response);
 
     await waitFor(() => {
-      expect(getModuleNames(modulesNav)).toEqual([
-        "Portfolio",
-        "Blog",
-        "Expenses",
-      ]);
+      expect(getModuleNames(modulesNav)).toEqual(
+        getOrderedAdminModules(nextConfig).map((module) => module.name),
+      );
+      expect(
+        within(modulesNav).getByRole("link", { name: "Notes" }),
+      ).toHaveAttribute("href", "/admin/notes");
       expect(
         JSON.parse(
           window.localStorage.getItem(ADMIN_SIDEBAR_CACHE_KEY) || "[]",
@@ -184,6 +185,30 @@ describe("AdminSidebar", () => {
       );
     });
   });
+
+  it.each(["tap", "Enter"])(
+    "closes the mobile drawer after choosing Notes via search (%s)",
+    async (method) => {
+      render(<AdminSidebar />);
+      fireEvent(window, new Event("open-mobile-sidebar"));
+      const search = screen.getAllByRole("combobox", {
+        name: "Search modules",
+      })[0];
+      fireEvent.change(search, { target: { value: "Notes" } });
+      const option = screen.getByRole("option", { selected: true });
+      expect(option).toHaveAttribute("href", "/admin/notes");
+      if (method === "Enter") fireEvent.keyDown(search, { key: "Enter" });
+      else {
+        option.addEventListener("click", (event) => event.preventDefault());
+        fireEvent.click(option);
+      }
+      await waitFor(() =>
+        expect(
+          screen.queryByLabelText("Close navigation menu"),
+        ).not.toBeInTheDocument(),
+      );
+    },
+  );
 
   it("updates favicon links when site_icon is configured", async () => {
     const iconLink = document.createElement("link");

@@ -1,8 +1,11 @@
 "use client";
 import { useImperativeHandle, useState, type Ref } from "react";
+import ReadNote from "./ReadNote";
 import dynamic from "next/dynamic";
 import {
   ArrowLeft,
+  Check,
+  Pencil,
   Pin,
   LayoutDashboard,
   History,
@@ -45,13 +48,17 @@ const RichEditor = dynamic(() => import("./RichEditor"), {
   ),
 });
 const iconButton =
-  "rounded-lg p-2.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 aria-pressed:bg-accent/10 aria-pressed:text-accent";
+  "inline-flex size-11 items-center justify-center rounded-lg md:size-9 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 aria-pressed:bg-accent/10 aria-pressed:text-accent";
 
-export type EditorHandle = { flush: () => Promise<boolean> };
+export type EditorHandle = Pick<
+  ReturnType<typeof useDraft>,
+  "flush" | "reconcile"
+>;
 
 export default function Editor({
   ref,
   record,
+  initiallyEditing,
   rows,
   save,
   select,
@@ -61,6 +68,7 @@ export default function Editor({
 }: {
   ref: Ref<EditorHandle>;
   record: NoteRecord;
+  initiallyEditing: boolean;
   rows: NoteRecord[];
   save: (saved: NoteRecord) => void;
   select: (row: NoteRecord) => void;
@@ -68,14 +76,25 @@ export default function Editor({
   focus: boolean;
   setFocus: (focus: boolean) => void;
 }) {
-  const { draft, edit, status, error, flush, apply, revision, refresh } =
-    useDraft(record, save);
-  useImperativeHandle(ref, () => ({ flush }), [flush]);
+  const {
+    draft,
+    edit,
+    status,
+    error,
+    flush,
+    apply,
+    reconcile,
+    revision,
+    refresh,
+  } = useDraft(record, save);
+  useImperativeHandle(ref, () => ({ flush, reconcile }), [flush, reconcile]);
+  const [editing, setEditing] = useState(initiallyEditing);
   const [markdown, setMarkdown] = useState(false);
   const [history, setHistory] = useState<Revision[] | null>();
   const [historyError, setHistoryError] = useState("");
   const [busy, setBusy] = useState(false);
   const { trashed, files } = record.payload;
+  const editable = editing && !trashed;
   const links = references(draft.body);
 
   function resolveLink(name: string) {
@@ -87,7 +106,7 @@ export default function Editor({
   async function action(body: unknown) {
     setBusy(true);
     try {
-      await apply(body);
+      if ((await apply(body)) && trashed) setEditing(false);
     } finally {
       setBusy(false);
     }
@@ -109,11 +128,19 @@ export default function Editor({
       aria-label="Note editor"
       className={cn(
         "min-w-0 flex-1 rounded-2xl bg-zinc-950 md:rounded-l-none",
-        focus && "fixed inset-0 z-[80] overflow-auto rounded-none",
+        focus &&
+          "fixed inset-0 z-[80] overflow-auto rounded-none [padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)]",
       )}
     >
       <div className={cn("mx-auto", focus && "max-w-4xl py-6")}>
-        <div className="flex flex-wrap items-center justify-between gap-1 px-2 py-2 sm:px-4">
+        <div
+          className={cn(
+            "sticky z-10 flex flex-wrap items-center justify-between gap-1 rounded-t-2xl bg-zinc-950 px-2 py-2 sm:px-4",
+            focus
+              ? "top-0"
+              : "top-[calc(3rem+env(safe-area-inset-top))] lg:top-0",
+          )}
+        >
           <button
             className={cn(iconButton, "md:hidden")}
             aria-label="Back to notes"
@@ -122,37 +149,36 @@ export default function Editor({
             <ArrowLeft size={18} />
           </button>
           <span className="px-1 text-xs text-zinc-400" role="status">
-            {trashed ? "In trash" : busy ? "Working…" : status}
+            {trashed
+              ? "In trash"
+              : busy
+                ? "Working…"
+                : editable
+                  ? status
+                  : "Read only"}
           </span>
           {trashed ? (
-            <button
-              className={button}
-              disabled={busy}
-              onClick={() => action({ action: "restore" })}
-            >
-              <RotateCcw size={16} />
-              Restore
-            </button>
+            <div className="flex items-center">
+              {focus && (
+                <button
+                  className={iconButton}
+                  aria-label="Exit focus mode"
+                  onClick={() => setFocus(false)}
+                >
+                  <Minimize2 size={16} />
+                </button>
+              )}
+              <button
+                className={button}
+                disabled={busy}
+                onClick={() => action({ action: "restore" })}
+              >
+                <RotateCcw size={16} />
+                Restore
+              </button>
+            </div>
           ) : (
             <div className="flex flex-wrap items-center">
-              <button
-                className={iconButton}
-                aria-pressed={draft.pinned}
-                aria-label="Pin note"
-                title="Pin note"
-                onClick={() => edit({ pinned: !draft.pinned })}
-              >
-                <Pin size={16} />
-              </button>
-              <button
-                className={iconButton}
-                aria-pressed={draft.dashboard}
-                aria-label="Show on dashboard"
-                title="Show on dashboard"
-                onClick={() => edit({ dashboard: !draft.dashboard })}
-              >
-                <LayoutDashboard size={16} />
-              </button>
               <button
                 className={iconButton}
                 aria-label="Version history"
@@ -170,13 +196,19 @@ export default function Editor({
                 {focus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
               </button>
               <button
-                className={cn(iconButton, "hover:text-danger")}
-                aria-label="Move to trash"
-                title="Move to trash"
+                className={cn(
+                  iconButton,
+                  "text-accent",
+                  editable && "bg-accent/10",
+                )}
+                aria-label={editable ? "Done editing" : "Edit note"}
+                title={editable ? "Done editing" : "Edit note"}
                 disabled={busy}
-                onClick={() => action({ action: "trash" })}
+                onClick={async () => {
+                  if (!editable || (await flush())) setEditing(!editable);
+                }}
               >
-                <Trash2 size={16} />
+                {editable ? <Check size={18} /> : <Pencil size={18} />}
               </button>
             </div>
           )}
@@ -194,137 +226,196 @@ export default function Editor({
             )}
           </div>
         )}
-        <div className="space-y-3 px-5 py-4 sm:px-8">
-          <input
-            aria-label="Note name"
-            className="w-full bg-transparent text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
-            maxLength={120}
-            value={draft.name}
-            readOnly={trashed}
-            placeholder="Note name"
-            onChange={(e) => edit({ name: e.target.value })}
-          />
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              aria-label="Tags"
-              readOnly={trashed}
-              className="min-w-32 flex-1 bg-transparent text-sm text-accent outline-none placeholder:text-zinc-500"
-              value={draft.tags}
-              placeholder="Add tags, separated by commas"
-              onChange={(e) => edit({ tags: e.target.value })}
+        {!editable ? (
+          <>
+            <div className="space-y-2 px-5 py-4 sm:px-8">
+              <h2 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
+                {draft.name}
+              </h2>
+              {draft.tags && (
+                <p className="text-sm text-accent [overflow-wrap:anywhere]">
+                  {draft.tags}
+                </p>
+              )}
+            </div>
+            <ReadNote
+              body={draft.body}
+              resolveLink={resolveLink}
+              select={select}
             />
-            {!trashed && (
-              <div className="flex rounded-lg bg-zinc-900 p-1 text-xs">
-                {["Rich text", "Markdown"].map((mode) => (
-                  <button
-                    key={mode}
-                    aria-pressed={markdown === (mode === "Markdown")}
-                    className="rounded-md px-2 py-1.5 text-zinc-400 aria-pressed:bg-zinc-800 aria-pressed:text-zinc-100"
-                    onClick={() => setMarkdown(mode === "Markdown")}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-        {markdown || trashed ? (
-          <textarea
-            readOnly={trashed}
-            aria-label="Markdown source"
-            value={draft.body}
-            onChange={(e) => edit({ body: e.target.value })}
-            placeholder="Write Markdown here…"
-            className="min-h-[42vh] w-full border-y border-zinc-800 bg-transparent px-5 py-4 font-mono text-sm leading-7 outline-none sm:px-8"
-          />
+          </>
         ) : (
-          <RichEditor
-            key={revision}
-            body={draft.body}
-            openLink={(name) => {
-              const target = resolveLink(name);
-              if (target) select(target);
-            }}
-            edit={(body) => edit({ body })}
-          />
-        )}
-        <div className="space-y-3 border-t border-zinc-800 px-5 py-4 text-sm sm:px-8">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-            <Link2 size={16} />
-            {!links.length && "Link a note with [[note name]]"}
-            {links.map((name) => {
-              const target = resolveLink(name);
-              return (
-                <button
-                  key={name}
-                  className="max-w-full truncate rounded-md bg-accent/10 px-2 py-1 text-accent disabled:text-zinc-400"
-                  disabled={!target}
-                  onClick={() => target && select(target)}
-                >
-                  {name}
-                  {!target && " · missing"}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!trashed && (
-              <label
-                className={cn(
-                  button,
-                  "relative cursor-pointer border border-zinc-800 focus-within:ring-1 focus-within:ring-accent",
-                )}
-              >
-                <Paperclip size={15} />
-                Attach file
+          <>
+            <div className="space-y-3 px-5 py-4 sm:px-8">
+              <input
+                aria-label="Note name"
+                className="w-full bg-transparent text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
+                maxLength={120}
+                value={draft.name}
+                placeholder="Note name"
+                onChange={(e) => edit({ name: e.target.value })}
+              />
+              <div className="flex flex-wrap items-center gap-3">
                 <input
-                  className="sr-only"
-                  type="file"
-                  disabled={busy}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const data = new FormData();
-                    data.set("file", file);
-                    e.target.value = "";
-                    void action(data);
-                  }}
+                  aria-label="Tags"
+                  className="min-w-32 w-full md:flex-1 bg-transparent text-base md:text-sm text-accent outline-none placeholder:text-zinc-500"
+                  value={draft.tags}
+                  placeholder="Add tags, separated by commas"
+                  onChange={(e) => edit({ tags: e.target.value })}
                 />
-              </label>
-            )}
-            {files.map((file) => (
-              <div
-                key={file.id}
-                className="flex max-w-full items-center gap-1 rounded-lg bg-zinc-900 px-2 py-1"
-              >
-                <a
-                  className="truncate text-accent"
-                  download
-                  href={"/api/notes?id=" + record.id + "&file=" + file.id}
-                >
-                  {file.name}
-                </a>
-                {!trashed && (
-                  <button
-                    className="p-1 hover:text-danger"
-                    aria-label={"Remove " + file.name}
-                    disabled={busy}
-                    onClick={() => {
-                      if (window.confirm("Remove this attachment permanently?"))
-                        void action({ action: "remove", file: file.id });
-                    }}
-                  >
-                    <X size={14} />
-                  </button>
-                )}
               </div>
-            ))}
-            {!files.length && !trashed && (
-              <span className="text-xs text-zinc-500">8 MiB per note</span>
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <div className="flex rounded-lg bg-zinc-900 p-1 text-xs">
+                  {["Rich text", "Markdown"].map((mode) => (
+                    <button
+                      key={mode}
+                      aria-pressed={markdown === (mode === "Markdown")}
+                      className="rounded-md px-2 py-1.5 text-zinc-400 aria-pressed:bg-zinc-800 aria-pressed:text-zinc-100"
+                      onClick={() => setMarkdown(mode === "Markdown")}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex">
+                  <button
+                    className={iconButton}
+                    aria-pressed={draft.pinned}
+                    aria-label="Pin note"
+                    title="Pin note"
+                    onClick={() => edit({ pinned: !draft.pinned })}
+                  >
+                    <Pin size={16} />
+                  </button>
+                  <button
+                    className={iconButton}
+                    aria-pressed={draft.dashboard}
+                    aria-label="Show on dashboard"
+                    title="Show on dashboard"
+                    onClick={() => edit({ dashboard: !draft.dashboard })}
+                  >
+                    <LayoutDashboard size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+            {markdown ? (
+              <textarea
+                aria-label="Markdown source"
+                value={draft.body}
+                onChange={(e) => edit({ body: e.target.value })}
+                placeholder="Write Markdown here…"
+                className="min-h-[42vh] w-full border-y border-zinc-800 bg-transparent px-5 py-4 font-mono text-base md:text-sm leading-7 outline-none sm:px-8"
+              />
+            ) : (
+              <RichEditor
+                key={revision}
+                body={draft.body}
+                openLink={(name) => {
+                  const target = resolveLink(name);
+                  if (target) select(target);
+                }}
+                edit={(body) => edit({ body })}
+              />
             )}
+          </>
+        )}
+        {(editable || links.length > 0 || files.length > 0) && (
+          <div className="space-y-3 border-t border-zinc-800 px-5 py-4 text-sm sm:px-8">
+            {(editable || links.length > 0) && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                <Link2 size={16} />
+                {editable && !links.length && "Link a note with [[note name]]"}
+                {links.map((name) => {
+                  const target = resolveLink(name);
+                  return (
+                    <button
+                      key={name}
+                      className="max-w-full truncate rounded-md bg-accent/10 px-2 py-1 text-accent disabled:text-zinc-400"
+                      disabled={!target}
+                      onClick={() => target && select(target)}
+                    >
+                      {name}
+                      {!target && " · missing"}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {editable && (
+                <label
+                  className={cn(
+                    button,
+                    "relative cursor-pointer border border-zinc-800 focus-within:ring-1 focus-within:ring-accent",
+                  )}
+                >
+                  <Paperclip size={15} />
+                  Attach file
+                  <input
+                    className="sr-only"
+                    type="file"
+                    disabled={busy}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const data = new FormData();
+                      data.set("file", file);
+                      e.target.value = "";
+                      void action(data);
+                    }}
+                  />
+                </label>
+              )}
+              {files.map((file) => (
+                <div
+                  key={file.id}
+                  className="flex max-w-full items-center gap-1 rounded-lg bg-zinc-900 px-2 py-1"
+                >
+                  <a
+                    className="truncate text-accent"
+                    download
+                    href={"/api/notes?id=" + record.id + "&file=" + file.id}
+                  >
+                    {file.name}
+                  </a>
+                  {editable && (
+                    <button
+                      className="p-1 hover:text-danger"
+                      aria-label={"Remove " + file.name}
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          window.confirm("Remove this attachment permanently?")
+                        )
+                          void action({ action: "remove", file: file.id });
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {!files.length && editable && (
+                <span className="text-xs text-zinc-500">8 MiB per note</span>
+              )}
+              {editable && (
+                <button
+                  className={cn(iconButton, "ml-auto hover:text-danger")}
+                  aria-label="Move to trash"
+                  title="Move to trash"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm("Move this note to Trash?"))
+                      void action({ action: "trash" });
+                  }}
+                >
+                  <Trash2 size={16} />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
       <Dialog
         isOpen={history !== undefined}
@@ -360,21 +451,23 @@ export default function Editor({
               <pre className="my-3 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-zinc-900 p-3">
                 {item.body}
               </pre>
-              <button
-                className={primary}
-                onClick={() => {
-                  edit({
-                    name: item.name,
-                    body: item.body,
-                    tags: item.tags.join(", "),
-                  });
-                  refresh();
-                  setHistory(undefined);
-                  void flush();
-                }}
-              >
-                Restore version
-              </button>
+              {editable && (
+                <button
+                  className={primary}
+                  onClick={() => {
+                    edit({
+                      name: item.name,
+                      body: item.body,
+                      tags: item.tags.join(", "),
+                    });
+                    refresh();
+                    setHistory(undefined);
+                    void flush();
+                  }}
+                >
+                  Restore version
+                </button>
+              )}
             </details>
           ))
         )}
