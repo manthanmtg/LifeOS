@@ -36,7 +36,7 @@ it("creates links after notes confirmation, offers manual copy, and restores foc
       blocked={false}
     />,
   );
-  const trigger = screen.getByText("Share read-only links");
+  const trigger = screen.getByRole("button", { name: "Share read-only links" });
   fireEvent.click(trigger);
   const notes = await screen.findByLabelText("Include notes");
   expect(notes).not.toBeChecked();

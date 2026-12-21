@@ -1,0 +1,110 @@
+.cover {
+  position: absolute;
+  inset: 0 16% 0 27%;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 15%,
+    #000 89%,
+    transparent
+  );
+  overflow: hidden;
+}
+.cover,
+.icon {
+  mix-blend-mode: screen;
+  filter: invert(1) hue-rotate(180deg);
+  opacity: 0.72;
+}
+:global(html.light) .cover,
+:global(html.light) .icon {
+  mix-blend-mode: multiply;
+  filter: none;
+  opacity: 1;
+}
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 1.8rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.farm,
+.hills {
+  position: absolute;
+  inset: 0;
+  background: url("/crop-history/coffee.webp") center/cover no-repeat;
+  mask-image: linear-gradient(#000 75%, transparent);
+}
+.hills {
+  right: 22%;
+  background-position: left center;
+  background-size: 172% auto;
+  mask-image:
+    linear-gradient(to right, #000 65%, transparent 87%),
+    linear-gradient(#000 70%, transparent);
+  mask-composite: intersect;
+}
+.branch {
+  position: absolute;
+  right: 6%;
+  top: -11%;
+  height: 118%;
+  aspect-ratio: 1;
+  mask-image: linear-gradient(#000 75%, transparent);
+}
+.icon,
+.branch {
+  background-size: 200% 200%;
+  background-image: url("/crop-history/botanicals.webp");
+}
+.coffee {
+  background: url("/crop-history/coffee-icon.webp") center/contain no-repeat;
+}
+.areca {
+  background-position: 0 0;
+}
+.pepper {
+  background-position: 100% 0;
+}
+.coconut {
+  background-position: 0 100%;
+}
+.cardamom {
+  background-position: 100% 100%;
+}
+@media (max-width: 900px) {
+  .cover {
+    inset: 0 19% 0 28%;
+    mask-image: linear-gradient(
+      to right,
+      transparent 5%,
+      #000 65%,
+      transparent 100%
+    );
+  }
+  .branch {
+    right: 15%;
+  }
+}
+@media (max-width: 600px) {
+  .cover {
+    inset: 0 12% 0 27%;
+    mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #0005 45%,
+      #0009 72%,
+      transparent 100%
+    );
+  }
+  .branch {
+    right: 17%;
+    height: 103%;
+    top: 0;
+  }
+  .icon {
+    width: 1.5rem;
+  }
+}

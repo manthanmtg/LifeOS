@@ -73,6 +73,7 @@ export function CropDownloadMenu({
       <button
         ref={triggerRef}
         type="button"
+        aria-label="Download"
         title={disabledReason || undefined}
         disabled={disabled}
         aria-haspopup="menu"
@@ -90,8 +91,9 @@ export function CropDownloadMenu({
         }}
         className="min-h-11 lg:min-h-0 text-xs md:text-sm font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 md:px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors border border-zinc-700 disabled:opacity-50"
       >
-        <Download className="w-3.5 h-3.5" aria-hidden="true" /> Download{" "}
-        <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+        <Download className="w-3.5 h-3.5" aria-hidden="true" />{" "}
+        <span className="hidden sm:inline">Download</span>
+        <ChevronDown className="hidden sm:block size-3.5" aria-hidden="true" />
       </button>
       {open &&
         typeof document !== "undefined" &&

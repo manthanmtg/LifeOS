@@ -2,6 +2,12 @@
 
 Track agricultural crop cycles, yields, and seasonal patterns for your farm or garden.
 
+## Review a harvest
+
+Pick a crop and a season above the summary. Tap a period to read or edit its details. The funnel beside **Harvest records** lets you choose which fields to show for that crop. Your choices are saved across devices. All fields remain available in the editor and downloads.
+
+Open **Analytics** to compare seasons, switch between yield and income, or tap an area to explore its history. An amber point marks a partial value. Use **More** to chart another field. Choose **Edit fields** on the spreadsheet for crop configuration.
+
 ## Features
 
 - Log crops by season with variety, area planted, and sowing/harvest dates

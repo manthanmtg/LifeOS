@@ -11,6 +11,13 @@ The Crop History module stores periodic crop records in the polymorphic `content
 - Configuration state: persisted in system config key `cropHistorySettings`
 - Public view: not exposed (no `PublicView.tsx`)
 
+### Harvest overview
+
+- The season picker controls the summary and Analytics. Opening a period keeps the summary selection intact. The default season is the latest with yield recorded for every area.
+- **Choose columns** saves per-crop hidden fields in `cropHistoryDisplaySettings.hidden` through the system settings API. New fields appear by default. This preference only affects the harvest list. It never removes data from the period editor, formulas, exports or reader links.
+- Open a period to inspect and edit individual records. On desktop, **Matrix** opens the bulk spreadsheet and its reordering controls.
+- The module loads local cover art from `public/crop-history`. Names matching Coffee, Areca, Pepper, Coconut and Cardamom have botanical illustrations. Other crops use the plantation landscape.
+
 ## Data Schema (Current Contract)
 
 ### Content record (`content` collection)

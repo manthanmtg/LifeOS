@@ -28,7 +28,9 @@ export function CropShareButton(props: Props) {
       <Button
         ref={ref}
         variant="outline"
-        className={button}
+        aria-label="Share read-only links"
+        title="Share read-only links"
+        className={button + " rounded-xl bg-zinc-900 max-sm:w-11 max-sm:px-0"}
         aria-haspopup="dialog"
         onClick={() => {
           ref.current?.focus();
@@ -36,7 +38,7 @@ export function CropShareButton(props: Props) {
         }}
       >
         <Share2 size={16} />
-        Share read-only links
+        <span className="hidden sm:inline">Share</span>
       </Button>
       {open &&
         createPortal(

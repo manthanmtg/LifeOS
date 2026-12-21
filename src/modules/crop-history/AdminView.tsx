@@ -15,16 +15,17 @@ import {
   Wheat,
   BookOpen,
   Settings,
-  Layers,
-  MapPin,
-  CalendarDays,
+  Maximize,
+  Minimize,
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 
+import { CropCover } from "./components/CropArtwork";
 import { CropShareButton } from "./components/CropShareDialog";
+import { aggregateSourceValues } from "./lib/source-aggregates";
 import { spreadsheetOrder } from "./lib/saved-periods";
 import dynamic from "next/dynamic";
 
@@ -174,8 +175,11 @@ export default function CropHistoryAdminView({
   const params = useSearchParams();
   const activeTab =
     tabs.find(({ id }) => id === params?.get("tab"))?.id ?? "spreadsheet";
+  const [expanded, expand] = useState(false);
+  const [editor, setEditor] = useState<"edit" | "add">();
   const activePeriod = params?.get("period") ?? null;
   const selectTab = (tab: Tab) => {
+    if (tab !== activeTab) setEditor(undefined);
     if (tab !== activeTab) updateCropHistoryUrl({ tab, period: null });
   };
 
@@ -259,6 +263,34 @@ export default function CropHistoryAdminView({
 
   const areas = useMemo(() => settings.sources || [], [settings.sources]);
 
+  // A season drives both summaries. Opening a record never changes it.
+  const seasonParam = params?.get("season");
+  const season = useMemo(() => {
+    if (seasonParam && schedulePeriods.includes(seasonParam))
+      return seasonParam;
+    const field =
+      activeCrop?.sourceFields.find(
+        (f) => f.id === activeCrop.analyticsConfig?.yieldFieldId,
+      ) ?? activeCrop?.sourceFields.find((f) => f.type === "number");
+    if (!field || !areas.length) return schedulePeriods.at(-1);
+    const areaIds = areas.map((a) => a.id);
+    const complete = new Set(
+      activeCropRecords
+        .filter(
+          ({ payload }) =>
+            aggregateSourceValues(field, areaIds, payload.source_data)
+              .recorded === areas.length,
+        )
+        .map(({ payload }) => payload.schedule_period),
+    );
+    return (
+      schedulePeriods.findLast((label) => complete.has(label)) ??
+      schedulePeriods.at(-1)
+    );
+  }, [activeCrop, activeCropRecords, areas, seasonParam, schedulePeriods]);
+  const selectSeason = (value: string | null) =>
+    updateCropHistoryUrl({ season: value }, "replace");
+
   const totalPeriods = useMemo(
     () => new Set(records.map((r) => r.payload.schedule_period)).size,
     [records],
@@ -293,59 +325,56 @@ export default function CropHistoryAdminView({
         : null;
 
   return (
-    <div className="min-w-0 space-y-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] max-sm:-mx-2 lg:animate-fade-in-up lg:space-y-6 lg:pb-0">
-      {/* Header */}
-      <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 px-4 py-3 lg:rounded-3xl lg:p-6">
-        <div className="absolute -top-16 right-0 h-44 w-44 rounded-full bg-success/10 blur-3xl opacity-50 pointer-events-none" />
-        <div className="absolute -bottom-10 left-10 h-32 w-32 rounded-full bg-accent/5 blur-2xl opacity-60 pointer-events-none" />
-        <div className="relative flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="flex items-center gap-2.5 text-2xl lg:gap-3 lg:text-3xl font-bold tracking-tight text-zinc-50">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-success/10 text-success lg:contents">
-                <Wheat
-                  className="size-5 lg:size-8 lg:text-success"
-                  aria-hidden="true"
-                />
-              </span>
+    <div
+      className={cn(
+        "min-w-0 space-y-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-4",
+        expanded
+          ? "fixed inset-0 z-50 overflow-auto bg-zinc-950 p-3 sm:p-6"
+          : "max-sm:-mx-2",
+      )}
+    >
+      <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 px-3 sm:px-5">
+        <div className="relative isolate flex min-h-24 items-center justify-between gap-2 sm:min-h-32">
+          <CropCover name={activeCrop?.name ?? ""} />
+          <div className="relative">
+            <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
+              <Wheat
+                className="size-6 text-success sm:size-8"
+                aria-hidden="true"
+              />
               Crop History
             </h1>
-            <p className="text-zinc-400 mt-1 text-sm md:text-base hidden lg:block">
-              Track yields, dynamic calculations, and year-over-year revenue.
+            <p className="mt-1.5 text-xs text-zinc-300 sm:text-sm">
+              {settings.crops.length} crops · {areas.length} areas ·{" "}
+              {totalPeriods} periods
             </p>
           </div>
-          {sharingEnabled && (
-            <CropShareButton
-              crops={settings.crops}
-              hasRecords={records.some((r) =>
-                settings.crops.some((c) => c.id === r.payload.crop_id),
+          <div className="relative flex items-center gap-1.5">
+            {sharingEnabled && (
+              <CropShareButton
+                crops={settings.crops}
+                hasRecords={records.some((r) =>
+                  settings.crops.some((c) => c.id === r.payload.crop_id),
+                )}
+                blocked={Boolean(settingsError || settingsSaving)}
+              />
+            )}
+            <button
+              type="button"
+              className="grid size-11 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+              aria-label={expanded ? "Exit full screen" : "Full screen"}
+              onClick={() => expand(!expanded)}
+            >
+              {expanded ? (
+                <Minimize className="size-4" />
+              ) : (
+                <Maximize className="size-4" />
               )}
-              blocked={Boolean(settingsError || settingsSaving)}
-            />
-          )}
-          {/* Quick Stats */}
-          <div className="hidden flex-wrap items-center gap-3 lg:flex">
-            <div className="flex items-center gap-1.5 text-xs bg-zinc-800/60 border border-zinc-700/50 rounded-lg px-2.5 py-1.5">
-              <Layers className="w-3.5 h-3.5 text-success" />
-              <span className="text-zinc-300 font-medium">
-                {settings.crops.length}
-              </span>
-              <span className="text-zinc-500">crops</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-xs bg-zinc-800/60 border border-zinc-700/50 rounded-lg px-2.5 py-1.5">
-              <MapPin className="w-3.5 h-3.5 text-accent" />
-              <span className="text-zinc-300 font-medium">{areas.length}</span>
-              <span className="text-zinc-500">areas</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-xs bg-zinc-800/60 border border-zinc-700/50 rounded-lg px-2.5 py-1.5">
-              <CalendarDays className="w-3.5 h-3.5 text-warning" />
-              <span className="text-zinc-300 font-medium">{totalPeriods}</span>
-              <span className="text-zinc-500">periods</span>
-            </div>
+            </button>
           </div>
         </div>
-
         <div
-          className="mt-6 hidden items-center gap-2 overflow-x-auto border-b border-zinc-800 pb-px text-sm hide-scrollbar lg:flex"
+          className="hidden items-center gap-3 overflow-x-auto text-sm lg:flex"
           role="tablist"
           aria-label="Crop history sections"
         >
@@ -358,7 +387,7 @@ export default function CropHistoryAdminView({
               aria-controls={`crop-history-${id}-panel`}
               onClick={() => selectTab(id)}
               className={cn(
-                "-mb-px flex items-center gap-2 whitespace-nowrap rounded-t-lg border-b-2 px-4 py-2 transition-colors hover:bg-zinc-800/50 focus-visible:outline-2 focus-visible:outline-accent",
+                "flex min-h-12 items-center gap-2 whitespace-nowrap rounded-t-lg border-b-2 px-4 py-2 transition-colors hover:bg-zinc-800/50 focus-visible:outline-2 focus-visible:outline-accent",
                 activeTab === id
                   ? "border-success text-success"
                   : "border-transparent text-zinc-400",
@@ -442,20 +471,23 @@ export default function CropHistoryAdminView({
               recordsError={recordsError}
               orderSaving={settingsSaving}
               openSettings={() => selectTab("settings")}
-              mobile={
-                mobile
-                  ? {
-                      period: activePeriod,
-                      openPeriod: (period) =>
-                        updateCropHistoryUrl(
-                          { crop: resolvedCropId, period },
-                          "push",
-                          true,
-                        ),
-                      closePeriod,
-                    }
-                  : undefined
-              }
+              onConfigure={(mode) => {
+                selectTab("settings");
+                setEditor(mode);
+              }}
+              compact={mobile}
+              navigation={{
+                season,
+                selectSeason,
+                period: activePeriod,
+                openPeriod: (period) =>
+                  updateCropHistoryUrl(
+                    { crop: resolvedCropId, period },
+                    "push",
+                    true,
+                  ),
+                closePeriod,
+              }}
             />
           </div>
         )}
@@ -467,6 +499,8 @@ export default function CropHistoryAdminView({
             aria-label="Analytics"
           >
             <AnalyticsTab
+              initialSeason={season}
+              onSeasonChange={selectSeason}
               crops={settings.crops}
               activeCrop={activeCrop}
               records={activeCropRecords}
@@ -485,6 +519,13 @@ export default function CropHistoryAdminView({
         {activeTab === "settings" && (
           <div id="crop-history-settings-panel" role="tabpanel">
             <SettingsTab
+              initialEditor={
+                editor === "edit"
+                  ? activeCrop
+                  : editor === "add"
+                    ? "add"
+                    : undefined
+              }
               settings={settings}
               updateSettings={updateSettings}
               saving={settingsSaving}

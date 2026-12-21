@@ -132,9 +132,10 @@ describe("CropHistoryAdminView", () => {
     syncUrl();
     expect(navigationState.searchParams.get("source")).toBe("preview");
     expect(navigationState.searchParams.get("tab")).toBe("analytics");
-    const selector = await screen.findByRole("combobox", { name: "Crop" });
-    expect((selector as HTMLSelectElement).value).toBe("b");
-    fireEvent.change(selector, { target: { value: "a" } });
+    expect(
+      await screen.findByRole("button", { name: "Coffee", pressed: true }),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Areca" }));
     syncUrl();
     fireEvent.click(screen.getByRole("tab", { name: "Spreadsheet" }));
     syncUrl();

@@ -312,3 +312,24 @@ it("keeps partial coverage separate from the headline value", () => {
     within(card as HTMLElement).getByText("1 of 2 areas recorded"),
   ).toBeDefined();
 });
+
+it("drills into an area from the yield breakdown and keeps the review season", () => {
+  render(<AnalyticsTab {...props} />);
+  fireEvent.click(screen.getByTitle("View history for South"));
+  expect(screen.getByLabelText("Area")).toHaveValue("b");
+  expect(screen.getByLabelText("Period")).toHaveValue("2026");
+  fireEvent.click(screen.getByRole("button", { name: "Income" }));
+  expect(screen.getByLabelText("Metric")).toHaveValue("calculated:income");
+  fireEvent.click(screen.getByRole("button", { name: "Areas" }));
+  expect(screen.getByText("2026 · 20 kg")).toBeVisible();
+});
+
+it("resets to the season carried over from the harvest summary", () => {
+  render(<AnalyticsTab {...props} initialSeason="2025" />);
+  expect(screen.queryByRole("button", { name: "Reset filters" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Period"), {
+    target: { value: "2026" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+  expect(screen.getByLabelText("Period")).toHaveValue("2025");
+});

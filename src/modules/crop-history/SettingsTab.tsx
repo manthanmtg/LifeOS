@@ -1,5 +1,6 @@
 "use client";
 
+import { CropIcon, cropNames } from "./components/CropArtwork";
 import { useState } from "react";
 import {
   ChevronDown,
@@ -34,7 +35,9 @@ export function SettingsTab({
   settings,
   updateSettings,
   saving,
+  initialEditor,
 }: {
+  initialEditor?: CropConfig | "add";
   settings: Settings;
   updateSettings: (s: Partial<Settings>) => Promise<boolean>;
   saving: boolean;
@@ -45,19 +48,24 @@ export function SettingsTab({
   const [areaName, setAreaName] = useState("");
   const [areaId, setAreaId] = useState("");
 
-  const [isEditingCrop, setIsEditingCrop] = useState(false);
-  const [cropForm, setCropForm] = useState<CropConfig>({
-    id: "",
-    name: "",
-    scheduleType: "yearly",
-    sourceFields: [],
-    summaryFields: [],
-    calculatedFields: [],
-    constants: [],
-    analyticsConfig: {},
-  });
+  const initialCrop = initialEditor === "add" ? undefined : initialEditor;
+  const [isEditingCrop, setIsEditingCrop] = useState(Boolean(initialEditor));
+  const [cropForm, setCropForm] = useState<CropConfig>(
+    initialCrop ?? {
+      id: "",
+      name: "",
+      scheduleType: "yearly",
+      sourceFields: [],
+      summaryFields: [],
+      calculatedFields: [],
+      constants: [],
+      analyticsConfig: {},
+    },
+  );
   // Id of the crop being edited, before any user edits ("" when creating).
-  const [editingOriginalId, setEditingOriginalId] = useState("");
+  const [editingOriginalId, setEditingOriginalId] = useState(
+    initialCrop?.id ?? "",
+  );
   const [newConstName, setNewConstName] = useState("");
   const [newConstValue, setNewConstValue] = useState("");
 
@@ -144,6 +152,14 @@ export function SettingsTab({
       !!originalId && !!(settings.crops || []).find((c) => c.id === originalId);
     const targetId =
       cropForm.id.trim() || name.toLowerCase().replace(/[^a-z0-9]/g, "_");
+    if (
+      settings.crops.some(
+        (other) => other.id === targetId && other.id !== originalId,
+      )
+    ) {
+      showToast("A crop with this ID already exists.", "error");
+      return;
+    }
     const cropData = { ...cropForm, id: targetId, name };
 
     // Changing the id of an existing crop must migrate its records and period
@@ -429,6 +445,24 @@ export function SettingsTab({
               </button>
             </div>
 
+            {!editingOriginalId && (
+              <div className="mb-4 flex flex-wrap gap-1.5">
+                {cropNames.map((name) => (
+                  <button
+                    type="button"
+                    key={name}
+                    onClick={() =>
+                      setCropForm({ ...cropForm, id: name.toLowerCase(), name })
+                    }
+                    aria-pressed={cropForm.name === name}
+                    className="flex min-h-11 items-center gap-1.5 rounded-xl border border-zinc-800 px-2 text-sm aria-pressed:bg-success/10"
+                  >
+                    <CropIcon name={name} />
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
             {/* Basic Info */}
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 mb-6">
               <div>
@@ -1047,7 +1081,8 @@ export function SettingsTab({
             >
               <div className="flex items-start justify-between gap-2 lg:mb-4">
                 <div className="min-w-0 break-words [overflow-wrap:anywhere]">
-                  <h3 className="text-zinc-100 font-semibold text-lg">
+                  <h3 className="flex items-center gap-2 text-zinc-100 font-semibold text-lg">
+                    <CropIcon name={crop.name} />
                     {crop.name}
                   </h3>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">

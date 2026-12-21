@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useMemo,
   useId,
   useRef,
   useState,
@@ -13,14 +14,12 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
-  CalendarDays,
+  Table2,
   ChevronDown,
-  ChevronRight,
   Ellipsis,
   Lock,
   LockOpen,
   MapPin,
-  MessageSquare,
   Pencil,
   Plus,
   Save,
@@ -30,7 +29,10 @@ import {
 } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
-import type { AreaDef, CropConfig, FieldDef } from "../AdminView";
+import { CropPicker } from "./CropArtwork";
+import { HarvestRecords, SeasonSummary } from "./HarvestOverview";
+import { buildCropAnalyticsModel } from "../lib/analytics-data";
+import type { AreaDef, CropConfig, CropRecord, FieldDef } from "../AdminView";
 import { aggregateSourceValues, usesAverage } from "../lib/source-aggregates";
 import {
   emptyPeriod,
@@ -48,6 +50,9 @@ const input =
   "min-h-11 min-w-0 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100 focus-visible:outline-2 focus-visible:outline-success disabled:opacity-60";
 
 interface Props {
+  records: Pick<CropRecord, "payload">[];
+  openMatrix?: () => void;
+  onConfigure?: (mode: "add" | "edit") => void;
   crop: CropConfig;
   crops: CropConfig[];
   areas: AreaDef[];
@@ -61,6 +66,8 @@ interface Props {
   orderSaving?: boolean;
   selectCrop: (id: string) => void;
   navigation: {
+    season?: string;
+    selectSeason?: (value: string | null) => void;
     period: string | null;
     openPeriod: (period: string) => void;
     closePeriod: () => void;
@@ -74,7 +81,10 @@ interface Props {
   renderDownload: (hasDrafts: boolean) => ReactNode;
 }
 
-export function MobileSpreadsheet({
+export function HarvestSpreadsheet({
+  records,
+  openMatrix,
+  onConfigure,
   crop,
   crops,
   areas,
@@ -96,7 +106,17 @@ export function MobileSpreadsheet({
   onReorder,
   renderDownload,
 }: Props) {
-  const periodListId = useId();
+  const model = useMemo(
+    () =>
+      buildCropAnalyticsModel({
+        crop,
+        areas,
+        records,
+        orderedPeriods: periods,
+      }),
+    [crop, areas, records, periods],
+  );
+  const byPeriod = new Map(model.periods.map((p) => [p.label, p]));
   const [query, setQuery] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [newPeriod, setNewPeriod] = useState("");
@@ -110,11 +130,6 @@ export function MobileSpreadsheet({
   );
   const selected = navigation.period;
   const selectedDraft = selected ? drafts.get(selected) : undefined;
-  const primaryField =
-    crop.sourceFields.find(
-      ({ id }) => id === crop.analyticsConfig?.yieldFieldId,
-    ) ?? crop.sourceFields[0];
-  const areaIds = areas.map(({ id }) => id);
   const duplicate = ordered.includes(newPeriod.trim());
 
   const updateDraft = (period: string, draft?: PeriodData) => {
@@ -149,25 +164,61 @@ export function MobileSpreadsheet({
 
   return (
     <>
-      <section
-        aria-label="Crop and period controls"
-        className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-3"
-      >
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-          <label className="grid min-w-0 gap-1 text-xs font-semibold text-zinc-400">
-            Crop
-            <select
-              className={input}
-              value={crop.id}
-              onChange={(event) => selectCrop(event.target.value)}
+      <CropPicker
+        crops={crops}
+        crop={crop}
+        onSelect={selectCrop}
+        onConfigure={onConfigure}
+      />
+      <SeasonSummary
+        {...model}
+        season={navigation.season}
+        choose={navigation.selectSeason}
+      />
+      <section aria-label="Crop and period controls" className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-28 flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-500"
+              aria-hidden="true"
+            />
+            <input
+              ref={search}
+              type="search"
+              aria-label="Find a period"
+              placeholder="Find a period"
+              className={cn(
+                input,
+                "pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden",
+              )}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                className="absolute inset-y-0 right-0 grid min-w-11 place-items-center rounded-xl text-zinc-400 focus-visible:outline-2 focus-visible:outline-success"
+                onClick={() => {
+                  setQuery("");
+                  search.current?.focus();
+                }}
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {openMatrix && (
+            <button
+              type="button"
+              className={secondary}
+              disabled={drafts.size > 0}
+              onClick={openMatrix}
             >
-              {crops.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Table2 className="size-4" />
+              Matrix
+            </button>
+          )}
           <button
             ref={addButton}
             type="button"
@@ -209,37 +260,6 @@ export function MobileSpreadsheet({
             )}
           </form>
         )}
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-500"
-            aria-hidden="true"
-          />
-          <input
-            ref={search}
-            type="search"
-            aria-label="Find a period"
-            placeholder="Find a period"
-            className={cn(
-              input,
-              "pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden",
-            )}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              className="absolute inset-y-0 right-0 grid min-w-11 place-items-center rounded-xl text-zinc-400 focus-visible:outline-2 focus-visible:outline-success"
-              onClick={() => {
-                setQuery("");
-                search.current?.focus();
-              }}
-            >
-              <X className="size-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
       </section>
 
       {lockStatus === "error" && (
@@ -252,109 +272,31 @@ export function MobileSpreadsheet({
         </button>
       )}
 
-      <section aria-label="Periods">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-baseline gap-2 px-1">
-            <h2 className="text-lg font-semibold tracking-tight text-zinc-100">
-              Periods
-            </h2>
-            <span role="status" className="text-xs tabular-nums text-zinc-400">
-              {query.trim()
-                ? `${shown.length} of ${ordered.length}`
-                : ordered.length}
-            </span>
-          </div>
-          {renderDownload(drafts.size > 0)}
+      <HarvestRecords
+        crop={crop}
+        areas={areas}
+        rows={shown.map((name) => ({
+          name,
+          record: drafts.get(name) ?? data[name] ?? emptyPeriod(),
+          period: drafts.has(name) ? undefined : byPeriod.get(name),
+          draft: drafts.has(name),
+          locked: lockedPeriods.has(name),
+        }))}
+        download={renderDownload(drafts.size > 0)}
+        open={navigation.openPeriod}
+      />
+      {!shown.length && (
+        <div className="rounded-2xl border border-dashed border-zinc-800 p-5 text-center">
+          <p className="font-medium text-zinc-200">
+            {query.trim() ? "No matching periods" : "No periods yet"}
+          </p>
+          <p className="mt-1 text-sm text-zinc-400">
+            {query.trim()
+              ? "Try another period name."
+              : "Add a period to start recording your harvest."}
+          </p>
         </div>
-        {shown.length ? (
-          <ul className="space-y-2">
-            {shown.map((period, index) => {
-              const descriptionId = `${periodListId}-${index}`;
-              const saved = data[period];
-              const draft = drafts.get(period);
-              const value =
-                primaryField &&
-                aggregateSourceValues(
-                  primaryField,
-                  areaIds,
-                  (draft ?? saved)?.source_data,
-                ).value;
-              return (
-                <li key={period}>
-                  <button
-                    type="button"
-                    aria-label={`Open period ${period}`}
-                    aria-describedby={descriptionId}
-                    onClick={(event) => {
-                      event.currentTarget.focus({ preventScroll: true });
-                      navigation.openPeriod(period);
-                    }}
-                    className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-success active:border-success/40 active:bg-zinc-800"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-success/10 text-success">
-                      <CalendarDays className="size-4" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words font-semibold text-zinc-100 [overflow-wrap:anywhere]">
-                        {period}
-                      </span>
-                      <span
-                        id={descriptionId}
-                        className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-400"
-                      >
-                        {draft && (
-                          <span className="font-medium text-zinc-300">
-                            Unsaved
-                          </span>
-                        )}
-                        {lockedPeriods.has(period) && (
-                          <span className="inline-flex items-center gap-1 text-zinc-300">
-                            <Lock className="size-3" aria-hidden="true" />{" "}
-                            Locked
-                          </span>
-                        )}
-                        {primaryField && value != null ? (
-                          <span className="min-w-0 break-words tabular-nums [overflow-wrap:anywhere]">
-                            {primaryField.name} ·{" "}
-                            {formatCalcValue(
-                              value,
-                              undefined,
-                              primaryField.unit,
-                            )}
-                          </span>
-                        ) : saved?.notes ? (
-                          <span className="inline-flex items-center gap-1">
-                            <MessageSquare
-                              className="size-3"
-                              aria-hidden="true"
-                            />{" "}
-                            Has notes
-                          </span>
-                        ) : null}
-                      </span>
-                    </span>
-                    <ChevronRight
-                      className="size-4 shrink-0 text-zinc-400"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <div className="rounded-2xl border border-dashed border-zinc-800 p-5 text-center">
-            <p className="font-medium text-zinc-200">
-              {query.trim() ? "No matching periods" : "No periods yet"}
-            </p>
-            <p className="mt-1 text-sm text-zinc-400">
-              {query.trim()
-                ? "Try another period name."
-                : "Add a period to start recording your harvest."}
-            </p>
-          </div>
-        )}
-      </section>
+      )}
 
       {selected && (periods.includes(selected) || selectedDraft) && (
         <PeriodReader
@@ -492,7 +434,7 @@ function PeriodReader({
         initialFocusRef={back}
         onClose={onClose}
         containerClassName="z-[90] top-[var(--crop-reader-top,0px)] items-start p-0 [padding-top:0px] [padding-right:0px] [padding-bottom:0px] [padding-left:0px]"
-        className="flex h-[var(--crop-reader-height,100dvh)] max-w-none flex-col rounded-none border-0"
+        className="flex h-[var(--crop-reader-height,100dvh)] max-w-none flex-col rounded-none border-0 sm:my-auto sm:h-[90dvh] sm:max-w-2xl sm:rounded-2xl sm:border"
       >
         <header className="shrink-0 border-b border-zinc-800 bg-zinc-950 [padding-top:env(safe-area-inset-top)] [padding-left:env(safe-area-inset-left)] [padding-right:env(safe-area-inset-right)]">
           <div className="mx-auto flex max-w-xl items-center gap-2 px-3 py-3">
@@ -637,10 +579,10 @@ function PeriodReader({
                 <h3 className="px-1 text-sm font-semibold text-zinc-300">
                   Areas
                 </h3>
-                {areas.map((area, index) => (
+                {areas.map((area) => (
                   <details
                     key={area.id}
-                    open={index === 0}
+                    open
                     className="group rounded-2xl border border-zinc-800 bg-zinc-900"
                   >
                     <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-2 font-semibold text-zinc-100 focus-visible:outline-2 focus-visible:outline-success [&::-webkit-details-marker]:hidden">
@@ -691,6 +633,15 @@ function PeriodReader({
                   Totals and calculations
                 </h3>
                 {crop.sourceFields.map((field) => {
+                  const aggregation = usesAverage(field) ? "AVG" : "SUM";
+                  if (
+                    crop.calculatedFields.some(
+                      (c) =>
+                        c.formula.replaceAll(/\s/g, "") ===
+                        aggregation + "(" + field.id + ")",
+                    )
+                  )
+                    return null;
                   const value = aggregateSourceValues(
                     field,
                     areaIds,
@@ -701,7 +652,7 @@ function PeriodReader({
                       key={`source-${field.id}`}
                       field={{
                         ...field,
-                        name: `${usesAverage(field) ? "Average" : "Total"} ${field.name}`,
+                        name: `${usesAverage(field) ? "Simple average" : "Total"} ${field.name}`,
                       }}
                       value={value ?? (usesAverage(field) ? undefined : 0)}
                     />

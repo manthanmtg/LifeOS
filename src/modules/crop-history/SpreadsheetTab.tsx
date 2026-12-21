@@ -28,7 +28,8 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Toast, { ToastType } from "@/components/ui/Toast";
 import { CropDownloadMenu } from "./components/CropDownloadMenu";
 import { CropDownloadDialog } from "./components/CropDownloadDialog";
-import { MobileSpreadsheet } from "./components/MobileSpreadsheet";
+import { HarvestSpreadsheet } from "./components/HarvestSpreadsheet";
+import { CropPicker } from "./components/CropArtwork";
 import {
   emptyPeriod,
   formatCalcValue,
@@ -72,7 +73,11 @@ interface SpreadsheetTabProps {
   openSettings?: () => void;
   recordsError?: string | null;
   orderSaving?: boolean;
-  mobile?: {
+  compact?: boolean;
+  onConfigure?: (mode: "edit" | "add") => void;
+  navigation?: {
+    season?: string;
+    selectSeason?: (value: string | null) => void;
     period: string | null;
     openPeriod: (period: string) => void;
     closePeriod: () => void;
@@ -121,8 +126,13 @@ export function SpreadsheetTab({
   openSettings,
   recordsError,
   orderSaving,
-  mobile,
+  navigation,
+  compact,
+  onConfigure,
 }: SpreadsheetTabProps) {
+  const [matrix, setMatrix] = useState(false);
+  const harvestNavigation =
+    compact || !matrix || navigation?.period ? navigation : undefined;
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [localData, setLocalData] = useState<LocalData>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -224,7 +234,7 @@ export function SpreadsheetTab({
     setLocalData(newData);
   }, [records]);
 
-  const mobileLayout = Boolean(mobile);
+  const showHarvest = Boolean(harvestNavigation);
 
   // Scroll to right by default when periods or active crop changes
   useEffect(() => {
@@ -232,7 +242,7 @@ export function SpreadsheetTab({
       scrollContainerRef.current.scrollLeft =
         scrollContainerRef.current.scrollWidth;
     }
-  }, [schedulePeriods, activeCrop, mobileLayout]);
+  }, [schedulePeriods, activeCrop, showHarvest]);
 
   const areaIds = useMemo(
     () => (areas || []).map((a: AreaDef) => a.id),
@@ -253,7 +263,7 @@ export function SpreadsheetTab({
           <button
             type="button"
             onClick={openSettings}
-            className="mt-4 min-h-11 rounded-xl bg-success/15 px-4 text-sm font-semibold text-success lg:hidden"
+            className="mt-4 min-h-11 rounded-xl bg-success/15 px-4 text-sm font-semibold text-success"
           >
             Open Settings
           </button>
@@ -543,26 +553,25 @@ export function SpreadsheetTab({
     />
   );
 
-  const desktopSpreadsheet = !mobile && (
+  const desktopSpreadsheet = !harvestNavigation && (
     <>
-      {/* Crop Selector */}
-      <div className="hidden lg:flex gap-2 mb-4 bg-zinc-900 p-2 rounded-2xl border border-zinc-800 shadow-sm overflow-x-auto hide-scrollbar">
-        {crops.map((c: CropConfig) => (
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <CropPicker
+          crops={crops}
+          crop={activeCrop}
+          onSelect={setActiveCropId}
+        />
+        {navigation && (
           <button
-            key={c.id}
-            onClick={() => setActiveCropId(c.id)}
-            className={cn(
-              "px-5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap",
-              c.id === activeCrop.id
-                ? "bg-success/15 text-success border border-success/30 shadow-inner"
-                : "bg-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50",
-            )}
+            type="button"
+            className="min-h-11 rounded-xl border border-zinc-800 px-3 text-sm disabled:opacity-50"
+            disabled={isSaving || hasUnsavedChanges}
+            onClick={() => setMatrix(false)}
           >
-            {c.name}
+            Harvest records
           </button>
-        ))}
+        )}
       </div>
-
       {/* Spreadsheet */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-sm overflow-hidden hidden lg:flex flex-col relative w-full">
         {/* Header */}
@@ -1127,8 +1136,11 @@ export function SpreadsheetTab({
 
   return (
     <div className="min-w-0 space-y-4 lg:space-y-6">
-      {mobile && (
-        <MobileSpreadsheet
+      {harvestNavigation && (
+        <HarvestSpreadsheet
+          records={records}
+          onConfigure={onConfigure}
+          openMatrix={compact ? undefined : () => setMatrix(true)}
           key={activeCrop.id}
           crop={activeCrop}
           crops={crops}
@@ -1144,7 +1156,7 @@ export function SpreadsheetTab({
           recordsError={recordsError}
           orderSaving={orderSaving}
           selectCrop={setActiveCropId}
-          navigation={mobile}
+          navigation={harvestNavigation}
           calculate={calculate}
           onSave={handleSavePeriod}
           onDelete={handleDeletePeriod}
@@ -1155,7 +1167,7 @@ export function SpreadsheetTab({
         />
       )}
       {desktopSpreadsheet}
-      {mobile ? (
+      {harvestNavigation ? (
         createPortal(
           <>
             {confirmation}

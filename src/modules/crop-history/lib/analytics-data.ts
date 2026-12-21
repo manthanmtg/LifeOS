@@ -44,7 +44,7 @@ export function buildCropAnalyticsModel({
 }: {
   crop: CropConfig;
   areas: AreaDef[];
-  records: CropRecord[];
+  records: Pick<CropRecord, "payload">[];
   orderedPeriods: string[];
 }) {
   const metrics: Metric[] = [
@@ -118,7 +118,7 @@ export function buildCropAnalyticsModel({
         m.id === crop.analyticsConfig?.revenueFieldId,
     ) ??
     metrics.find((m) => m.group === "calculated" && m.format === "currency");
-  const byPeriod = new Map<string, CropRecord[]>();
+  const byPeriod = new Map<string, Pick<CropRecord, "payload">[]>();
   for (const record of records) {
     const label = record.payload.schedule_period;
     byPeriod.set(label, [...(byPeriod.get(label) ?? []), record]);
