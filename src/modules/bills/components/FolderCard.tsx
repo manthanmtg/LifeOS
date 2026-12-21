@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   FolderOpen,
   ChevronRight,
@@ -45,6 +45,7 @@ export default function FolderCard({
   const [showMenu, setShowMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(folder.payload.name);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const handleRenameSubmit = () => {
     if (editName.trim() && editName.trim() !== folder.payload.name) {
@@ -61,7 +62,7 @@ export default function FolderCard({
       tabIndex={0}
       aria-label={`Open folder ${folder.payload.name}`}
       className={cn(
-        "relative group rounded-2xl border transition-all cursor-pointer overflow-hidden backdrop-blur-md",
+        "relative group rounded-2xl border transition-all cursor-pointer overflow-hidden backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
         isDragOver
           ? "border-accent bg-accent/10 ring-4 ring-accent/10 scale-[1.03]"
           : "border-zinc-800/50 bg-zinc-900/40 hover:border-zinc-600 hover:bg-zinc-800/60 shadow-lg shadow-black/10",
@@ -70,7 +71,11 @@ export default function FolderCard({
         if (!editing) onClick();
       }}
       onKeyDown={(e) => {
-        if (!editing && (e.key === "Enter" || e.key === " ")) {
+        if (
+          !editing &&
+          e.target === e.currentTarget &&
+          (e.key === "Enter" || e.key === " ")
+        ) {
           e.preventDefault();
           onClick();
         }
@@ -119,9 +124,10 @@ export default function FolderCard({
                 className="flex-1 min-w-0 bg-zinc-800/80 border border-accent/40 rounded-xl px-3 py-1.5 text-sm text-zinc-100 focus:outline-none focus:border-accent/60 focus:ring-2 focus:ring-accent/10"
               />
               <button
+                type="button"
                 onClick={handleRenameSubmit}
                 aria-label="Confirm rename"
-                className="p-1.5 text-success hover:bg-success/10 rounded-lg transition-colors"
+                className="p-1.5 text-success hover:bg-success/10 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <Check className="w-4 h-4" />
               </button>
@@ -152,18 +158,26 @@ export default function FolderCard({
         <div className="flex items-center gap-1 shrink-0">
           <div className="relative">
             <button
+              ref={menuButtonRef}
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setShowMenu((v) => !v);
               }}
-              aria-label="More options"
-              className="p-2 rounded-xl text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-zinc-200 hover:bg-zinc-800 transition-all"
+              aria-label={`More options for ${folder.payload.name}`}
+              aria-haspopup="menu"
+              aria-expanded={showMenu}
+              className={cn(
+                "p-2 rounded-xl text-zinc-400 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 hover:text-zinc-200 hover:bg-zinc-800 transition-all",
+                showMenu && "opacity-100",
+              )}
             >
               <MoreHorizontal className="w-4 h-4" />
             </button>
             <AnimatePresence>
               {showMenu && (
                 <ContextMenu
+                  ariaLabel={`Actions for ${folder.payload.name}`}
                   items={[
                     {
                       label: "Rename",
@@ -185,7 +199,12 @@ export default function FolderCard({
                       danger: true,
                     },
                   ]}
-                  onClose={() => setShowMenu(false)}
+                  onClose={(reason) => {
+                    setShowMenu(false);
+                    if (reason === "escape") {
+                      menuButtonRef.current?.focus();
+                    }
+                  }}
                 />
               )}
             </AnimatePresence>

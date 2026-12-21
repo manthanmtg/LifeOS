@@ -14,23 +14,42 @@ interface ContextMenuItem {
 
 interface ContextMenuProps {
   items: ContextMenuItem[];
-  onClose: () => void;
+  onClose: (reason?: "escape" | "outside" | "select") => void;
+  ariaLabel?: string;
 }
 
-export default function ContextMenu({ items, onClose }: ContextMenuProps) {
+export default function ContextMenu({
+  items,
+  onClose,
+  ariaLabel,
+}: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    const handleMouseDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        onClose("outside");
+      }
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose("escape");
+      }
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [onClose]);
 
   return (
     <motion.div
       ref={ref}
+      role="menu"
+      aria-label={ariaLabel}
       initial={{ opacity: 0, scale: 0.95, y: -4 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95, y: -4 }}
@@ -40,16 +59,18 @@ export default function ContextMenu({ items, onClose }: ContextMenuProps) {
       {items.map((item, i) => (
         <button
           key={i}
+          type="button"
+          role="menuitem"
           onClick={() => {
             item.onClick();
-            onClose();
+            onClose("select");
           }}
           disabled={item.disabled}
           className={cn(
-            "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition-colors disabled:opacity-40",
+            "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition-colors disabled:opacity-40 focus-visible:outline-none",
             item.danger
-              ? "text-danger hover:bg-danger/10"
-              : "text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100",
+              ? "text-danger hover:bg-danger/10 focus-visible:bg-danger/10"
+              : "text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:bg-zinc-800 focus-visible:text-zinc-100",
           )}
         >
           {item.icon}
