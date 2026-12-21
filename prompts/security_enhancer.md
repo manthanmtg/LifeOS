@@ -19,7 +19,7 @@ Security is the one area where a bad autonomous fix is worse than no fix at all.
 ## Security Checklist
 
 1. **Auth & Middleware**: Verify admin-only and mutating endpoints are protected by `proxy.ts`, while intentionally public read endpoints remain limited to their documented public data. Check `jose` JWT verification logic in `src/lib/auth.ts`.
-2. **Schema Validation**: Ensure every POST/PUT request uses Zod schemas from `src/lib/schemas.ts`. Look for missing `parse()` or `safeParse()` calls.
+2. **Schema Validation**: Check that POST/PUT request bodies use an appropriate Zod schema, whether from `src/lib/schemas.ts` or defined for the route. Look for missing `parse()` or `safeParse()` calls.
 3. **Sensitive Data**: Verify that sensitive fields are correctly excluded in public views and handled via `server-only` in Next.js.
 4. **Error Masking**: Check that `ApiError` responses do not leak stack traces or internal DB details to the client.
 5. **CORS & Headers**: Verify security headers (CSP, HSTS) are correctly configured if applicable.
