@@ -232,6 +232,10 @@ export default function Documents({ selected }: { selected: Item }) {
             Retry
           </button>
         </div>
+      ) : documents.length === 0 ? (
+        <p className="text-sm text-zinc-400">
+          No documents yet. Upload a file to keep it with this item.
+        </p>
       ) : (
         <ul className="divide-y divide-zinc-800">
           {documents.map((document) => {
