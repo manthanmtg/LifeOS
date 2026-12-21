@@ -1,30 +1,46 @@
 import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Calculator,
+  CalendarDays,
+  Layers,
+  MapPin,
+  Table2,
+  type LucideIcon,
+} from "lucide-react";
+import {
   SharedCropHeader,
   SharedCropNavigation,
-  CropInput,
+  SeasonPicker,
   cropQuery,
 } from "./SharedCropNavigation";
-import { AutoSubmitSelect } from "./AutoSubmitSelect";
 import { SharedCropLink, SharedCropReportShell } from "./SharedCropReportShell";
-import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { Report, SharedPeriod, Figure } from "../lib/shared-view";
 
 export function SharedCropHistorySpreadsheet({
   report,
   base,
+  selectedSeason,
 }: {
   report: Report;
   base: string;
+  selectedSeason?: string;
 }) {
   const { name, labels, periods, missing } = report;
   const first = periods[0];
-  const last = periods[periods.length - 1].label;
-  const end = labels.indexOf(last) + 1;
+  const last = periods[periods.length - 1];
+  const end = labels.indexOf(last.label) + 1;
   const start = end - periods.length;
   const through = (index: number) =>
     cropQuery(report, { through: labels[index] });
-  const easyHref = base + "/easy" + cropQuery(report, { season: last });
-  const analyticsHref = base + "/analytics" + cropQuery(report, {});
+  // The first few choices share the same four-column window.
+  const selected = periods.find((p) => p.label === selectedSeason) ?? last;
+  const adjacent = periods[periods.indexOf(selected) - 1] ?? periods[1];
+  const column = (p: SharedPeriod) =>
+    p === selected ? "selected" : p === adjacent ? "adjacent" : "extra";
+  const easy = (p: SharedPeriod) =>
+    base + "/easy" + cropQuery(report, { season: p.label });
 
   function row(
     label: string,
@@ -35,7 +51,7 @@ export function SharedCropHistorySpreadsheet({
       <tr key={key}>
         <th scope="row">{label}</th>
         {periods.map((p) => (
-          <td key={p.label}>
+          <td key={p.label} data-column={column(p)}>
             {cell(p) || (
               <>
                 <span aria-hidden="true">—</span>
@@ -51,6 +67,7 @@ export function SharedCropHistorySpreadsheet({
   function group(
     title: string,
     fields: (p: SharedPeriod) => Figure[],
+    Icon: LucideIcon,
     area = false,
   ) {
     if (!fields(first).length) return null;
@@ -58,7 +75,10 @@ export function SharedCropHistorySpreadsheet({
       <tbody key={title}>
         <tr>
           <th scope="rowgroup" colSpan={periods.length + 1}>
-            <span>{title}</span>
+            <span>
+              <Icon aria-hidden="true" />
+              {title}
+            </span>
           </th>
         </tr>
         {fields(first).map((f, i) =>
@@ -86,89 +106,91 @@ export function SharedCropHistorySpreadsheet({
         <SharedCropHeader
           name={name}
           active="spreadsheet"
-          easyHref={easyHref}
-          analyticsHref={analyticsHref}
+          easyHref={easy(selected)}
+          analyticsHref={base + "/analytics" + cropQuery(report, {})}
         />
       }
     >
-      <SharedCropNavigation report={report} />
+      <div data-controls="">
+        <SharedCropNavigation report={report} />
+        <SeasonPicker report={report} season={selected.label} sheet />
+      </div>
       {missing && <p role="status">That season is no longer available.</p>}
-      <nav aria-label="Spreadsheet periods" data-toolbar="">
-        <div data-step-nav="">
+      <section data-ledger="">
+        <div data-ledger-head="">
+          <h2>
+            <Table2 aria-hidden="true" />
+            Harvest records
+          </h2>
+          {periods.length > 2 && (
+            <label data-expand-columns="">
+              <input type="checkbox" />
+              All {periods.length} columns
+            </label>
+          )}
+          <p data-muted="">Select a season heading to open Easy Read.</p>
+        </div>
+        <div role="region" aria-label="Crop history table" tabIndex={0}>
+          <table>
+            <caption className="sr-only">
+              Saved periods {start + 1}–{end} of {labels.length}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Field</th>
+                {periods.map((p) => (
+                  <th key={p.label} scope="col" data-column={column(p)}>
+                    <SharedCropLink
+                      href={easy(p)}
+                      targetView="easy"
+                      aria-label={"Open " + p.label + " in Easy Read"}
+                    >
+                      {p.label}
+                      <ArrowUpRight aria-hidden="true" />
+                    </SharedCropLink>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            {first.areas.map((a, i) =>
+              group("By area · " + a.name, (p) => p.areas[i].figures, MapPin),
+            )}
+            {group("Across areas", (p) => p.totals, Layers, true)}
+            {group("Period figures", (p) => p.summary, CalendarDays)}
+            {group("Calculated figures", (p) => p.calculated, Calculator)}
+            {first.notes !== undefined && (
+              <tbody>{row("Notes", (p) => p.notes, 0)}</tbody>
+            )}
+          </table>
+        </div>
+        <nav data-pages="" aria-label="More periods">
           {start > 0 ? (
-            <SharedCropLink href={through(start - 1)} data-step="">
+            <SharedCropLink
+              href={through(start - 1)}
+              data-step=""
+              aria-label="Earlier periods"
+            >
               <ArrowLeft aria-hidden="true" />
-              <span>Earlier periods</span>
             </SharedCropLink>
           ) : (
-            <span aria-disabled="true" data-step="">
-              <ArrowLeft aria-hidden="true" />
-              <span>Earlier periods</span>
-            </span>
+            <span />
           )}
+          <span>
+            {labels.length} saved {labels.length === 1 ? "period" : "periods"}
+          </span>
           {end < labels.length ? (
             <SharedCropLink
               href={through(Math.min(end + 3, labels.length - 1))}
               data-step=""
+              aria-label="Later periods"
             >
-              <span>Later periods</span>
               <ArrowRight aria-hidden="true" />
             </SharedCropLink>
           ) : (
-            <span aria-disabled="true" data-step="">
-              <span>Later periods</span>
-              <ArrowRight aria-hidden="true" />
-            </span>
+            <span />
           )}
-        </div>
-        <form method="get" data-inline-form="">
-          <CropInput report={report} />
-          <label htmlFor="through">Go to season</label>
-          <AutoSubmitSelect
-            name="through"
-            key={last}
-            defaultValue={last}
-            id="through"
-          >
-            {labels.map((label) => (
-              <option key={label}>{label}</option>
-            ))}
-          </AutoSubmitSelect>
-          <button type="submit" data-go="">
-            Go
-          </button>
-        </form>
-      </nav>
-      <p data-hint="">
-        Swipe sideways for more periods, or open Easy Read for one season at a
-        time.
-      </p>
-      <div role="region" aria-label="Crop history table" tabIndex={0}>
-        <table>
-          <caption>
-            Saved periods {start + 1}–{end} of {labels.length}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Field</th>
-              {periods.map((p) => (
-                <th key={p.label} scope="col">
-                  {p.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          {first.areas.map((a, i) =>
-            group("By area · " + a.name, (p) => p.areas[i].figures),
-          )}
-          {group("Across areas", (p) => p.totals, true)}
-          {group("Period figures", (p) => p.summary)}
-          {group("Calculated figures", (p) => p.calculated)}
-          {first.notes !== undefined && (
-            <tbody>{row("Notes", (p) => p.notes, 0)}</tbody>
-          )}
-        </table>
-      </div>
+        </nav>
+      </section>
     </SharedCropReportShell>
   );
 }

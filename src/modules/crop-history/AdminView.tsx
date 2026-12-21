@@ -535,7 +535,7 @@ export default function CropHistoryAdminView({
 
         {activeTab === "docs" && (
           <div id="crop-history-docs-panel" role="tabpanel">
-            <DocsTab />
+            <DocsTab onNavigate={selectTab} />
           </div>
         )}
       </motion.div>

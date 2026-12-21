@@ -117,7 +117,7 @@ it("shows the comparison on entry and reverses it in one link", () => {
   );
   expect(screen.getByText("Average yield per area for 2026")).toBeVisible();
   expect(screen.getByText("70 kg more than 2025")).toBeVisible();
-  expect(screen.getByText("View 2025")).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "View 2025" })).toHaveAttribute(
     "href",
     "?crop=one&season=2025&compare=2026",
   );
@@ -301,4 +301,68 @@ it("renders shared analytics with season counter, metric switcher, and graphs", 
   // Clicking decrease counter routes via soft navigation.
   fireEvent.click(screen.getByRole("link", { name: "Show fewer seasons" }));
   expect(routerMocks.push).toHaveBeenLastCalledWith("/?crop=one&seasons=4");
+});
+
+it("keeps the first season selected across the spreadsheet and Easy Read", () => {
+  const labels = ["2021", "2022", "2023", "2024", "2025"];
+  const { container } = render(
+    <SharedCropHistorySpreadsheet
+      base="/example"
+      selectedSeason="2021"
+      report={{
+        ...report,
+        labels,
+        chronological: false,
+        periods: labels.slice(0, 4).map((label) => period(label, 0, 150)),
+      }}
+    />,
+  );
+  expect(screen.getByLabelText("Go to season")).toHaveValue("2021");
+  expect(screen.getByRole("link", { name: "Easy Read" })).toHaveAttribute(
+    "href",
+    "/example/easy?crop=one&season=2021",
+  );
+  expect(
+    screen.getByRole("link", { name: "Next period: 2022" }),
+  ).toHaveAttribute("href", "?crop=one&through=2022");
+  expect(
+    screen.getByRole("link", { name: "Open 2023 in Easy Read" }),
+  ).toHaveAttribute("href", "/example/easy?crop=one&season=2023");
+  expect(
+    screen.getByRole("checkbox", { name: "All 4 columns" }),
+  ).not.toBeChecked();
+  expect(
+    Array.from(container.querySelectorAll("thead [data-column]"), (el) =>
+      el.getAttribute("data-column"),
+    ),
+  ).toEqual(["selected", "adjacent", "extra", "extra"]);
+  expect(container.textContent).not.toContain("secret note");
+});
+
+it("keeps zero and missing area values distinct and skips bars for negative values", () => {
+  const { container, rerender } = render(
+    <SharedCropHistoryEasyRead
+      base="/example"
+      report={{ ...report, periods: [period("2026", 0, 120)] }}
+    />,
+  );
+  const bars = () =>
+    container.querySelectorAll("[data-area-item] [data-bar] span");
+  expect(bars()).toHaveLength(2);
+  expect(bars()[0]).toHaveStyle({ width: "0%" });
+  rerender(
+    <SharedCropHistoryEasyRead
+      base="/example"
+      report={{ ...report, periods: [period("2026", undefined, 120)] }}
+    />,
+  );
+  expect(bars()).toHaveLength(1);
+  expect(screen.getByText("No yield recorded")).toBeVisible();
+  rerender(
+    <SharedCropHistoryEasyRead
+      base="/example"
+      report={{ ...report, periods: [period("2026", -20, 120)] }}
+    />,
+  );
+  expect(bars()).toHaveLength(0);
 });

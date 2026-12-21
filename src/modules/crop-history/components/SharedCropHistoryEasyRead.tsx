@@ -1,6 +1,7 @@
 import {
   SharedCropHeader,
   SharedCropNavigation,
+  SeasonPicker,
   CropInput,
   cropQuery,
 } from "./SharedCropNavigation";
@@ -10,8 +11,9 @@ import {
   ArrowDownRight,
   ArrowLeftRight,
   ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
+  Layers,
+  Sprout,
   MapPin,
   Minus,
   Table2,
@@ -67,6 +69,11 @@ function YieldPair({
   comparable: boolean;
 }) {
   const matches = sameCoverage(current, other);
+  const max = Math.max(current.yield?.value ?? 0, other.yield?.value ?? 0);
+  const plot =
+    max > 0 &&
+    (current.yield?.value ?? -1) >= 0 &&
+    (other.yield?.value ?? -1) >= 0;
   const delta =
     comparable && matches
       ? difference(current.yield, other.yield, other.label)
@@ -91,6 +98,13 @@ function YieldPair({
               <p data-pair-value="">
                 {p.yield?.display ?? "No yield recorded"}
               </p>
+              {plot && (
+                <div data-bar="" aria-hidden="true">
+                  <span
+                    style={{ width: ((p.yield?.value ?? 0) / max) * 100 + "%" }}
+                  />
+                </div>
+              )}
               <Coverage period={p} show={!matches} />
             </div>
           );
@@ -126,14 +140,18 @@ export function SharedCropHistoryEasyRead({
   const field = current.yield;
   const season = current.label;
   const canCompare = labels.length > 1 && Boolean(field);
-  const seasonIndex = labels.indexOf(season);
-  const newerLabel = seasonIndex > 0 ? labels[seasonIndex - 1] : undefined;
-  const olderLabel =
-    seasonIndex >= 0 && seasonIndex < labels.length - 1
-      ? labels[seasonIndex + 1]
-      : undefined;
+  const currency = current.calculated.find((f) => f.format === "currency");
+  const maxYield = current.areas.reduce(
+    (max, a) => Math.max(max, a.yield?.value ?? 0),
+    0,
+  );
+  const showBars =
+    maxYield > 0 && current.areas.every((a) => (a.yield?.value ?? 0) >= 0);
   const extraTotals = current.totals.filter((f) => f !== current.yield);
-  const highlights = [...current.calculated, ...current.summary];
+  const highlights = [
+    ...current.calculated.filter((f) => f !== currency),
+    ...current.summary,
+  ];
   const hasSummary =
     highlights.length > 0 ||
     extraTotals.length > 0 ||
@@ -155,214 +173,185 @@ export function SharedCropHistoryEasyRead({
         />
       }
     >
-      <SharedCropNavigation report={report} />
+      <div data-controls="">
+        <SharedCropNavigation report={report} />
+        <SeasonPicker report={report} season={season} />
+      </div>
       {missing && <p role="status">That season is no longer available.</p>}
-
-      {labels.length > 1 && (
-        <section aria-label="Season navigation" data-toolbar="">
-          <form method="get" data-inline-form="">
-            <CropInput report={report} />
-            <label htmlFor="season">Season</label>
-            <AutoSubmitSelect
-              id="season"
-              name="season"
-              key={season}
-              defaultValue={season}
-            >
-              {labels.map((label) => (
-                <option key={label}>{label}</option>
-              ))}
-            </AutoSubmitSelect>
-            <button type="submit" data-go="">
-              Go
-            </button>
-          </form>
-          <div data-step-nav="">
-            {olderLabel ? (
-              <SharedCropLink
-                href={cropQuery(report, { season: olderLabel })}
-                aria-label={"Older season: " + olderLabel}
-                data-step=""
-              >
-                <ChevronLeft aria-hidden="true" />
-                <span>{olderLabel}</span>
-              </SharedCropLink>
-            ) : (
-              <span aria-disabled="true" data-step="">
-                <ChevronLeft aria-hidden="true" />
-                <span>Older</span>
+      <div data-overview="">
+        <section data-harvest="">
+          <div data-hero="">
+            <div data-hero-meta="">
+              <span data-pill="">
+                <Sprout aria-hidden="true" />
+                {labels.length === 1
+                  ? "Only saved season"
+                  : chronological && labels[0] === season
+                    ? "Latest season"
+                    : "Saved season"}
               </span>
-            )}
-            {newerLabel ? (
-              <SharedCropLink
-                href={cropQuery(report, { season: newerLabel })}
-                aria-label={"Newer season: " + newerLabel}
-                data-step=""
-              >
-                <span>{newerLabel}</span>
-                <ChevronRight aria-hidden="true" />
-              </SharedCropLink>
-            ) : (
-              <span aria-disabled="true" data-step="">
-                <span>Newer</span>
-                <ChevronRight aria-hidden="true" />
-              </span>
-            )}
+              {field && field.name.trim().toLowerCase() !== "yield" && (
+                <span data-pill="">{field.name}</span>
+              )}
+            </div>
+            <div data-headlines="">
+              <div>
+                <h2>
+                  {field
+                    ? field.average
+                      ? "Average yield per area"
+                      : "Yield"
+                    : "Figures"}{" "}
+                  for {season}
+                </h2>
+                {field ? (
+                  <>
+                    {field.display !== null ? (
+                      <strong data-hero-value="">{field.display}</strong>
+                    ) : (
+                      <p data-muted="">No yield recorded</p>
+                    )}
+                    <Coverage period={current} />
+                  </>
+                ) : (
+                  <p data-muted="">Yield is unavailable for this crop</p>
+                )}
+              </div>
+              {currency && (
+                <div>
+                  <h2>{currency.name}</h2>
+                  <strong data-hero-value="">
+                    {currency.display ?? "No value"}
+                  </strong>
+                </div>
+              )}
+            </div>
           </div>
-        </section>
-      )}
-
-      <section data-hero="">
-        <div data-hero-meta="">
-          <span data-pill="">
-            {labels.length === 1
-              ? "Only saved season"
-              : chronological && labels[0] === season
-                ? "Latest season"
-                : "Saved season"}
-          </span>
-          {field && field.name.trim().toLowerCase() !== "yield" && (
-            <span data-pill="">{field.name}</span>
-          )}
-        </div>
-        <h2>
-          {field
-            ? field.average
-              ? "Average yield per area"
-              : "Yield"
-            : "Figures"}{" "}
-          for {season}
-        </h2>
-        {field ? (
-          <>
-            {field.display !== null ? (
-              <strong data-hero-value="">{field.display}</strong>
-            ) : (
-              <p data-muted="">No yield recorded</p>
-            )}
-            <Coverage period={current} />
-          </>
-        ) : (
-          <p data-muted="">Yield is unavailable for this crop</p>
-        )}
-      </section>
-
-      {canCompare && (
-        <section data-compare="">
-          <div data-section-head="">
-            <h2>
-              {other
-                ? "Compared with " + other.label
-                : "Compare with another season"}
-            </h2>
-            <form method="get" data-inline-form="">
-              <CropInput report={report} />
-              <input type="hidden" name="season" value={season} />
-              <label htmlFor="compare">Compare with</label>
-              <AutoSubmitSelect
-                id="compare"
-                name="compare"
-                key={other?.label ?? ""}
-                defaultValue={other?.label ?? ""}
-              >
-                <option value="">No comparison</option>
-                {labels
-                  .filter((label) => label !== season)
-                  .map((label) => (
-                    <option key={label}>{label}</option>
-                  ))}
-              </AutoSubmitSelect>
-              <button type="submit" data-go="">
-                Go
-              </button>
-            </form>
-          </div>
-          {other ? (
-            <>
-              <YieldPair
-                current={current}
-                other={other}
-                comparable={chronological}
-              />
-              <nav aria-label="Compare seasons">
-                <SharedCropLink
-                  data-action=""
-                  href={cropQuery(report, {
-                    season: other.label,
-                    compare: season,
-                  })}
-                >
-                  <ArrowLeftRight aria-hidden="true" />
-                  View {other.label}
-                </SharedCropLink>
-              </nav>
-            </>
-          ) : (
-            <p data-muted="">
-              Select a season above to compare figures side by side.
-            </p>
+          {canCompare && (
+            <div data-compare="">
+              <div data-section-head="">
+                <form method="get" data-inline-form="">
+                  <CropInput report={report} />
+                  <input type="hidden" name="season" value={season} />
+                  <label htmlFor="compare">Compare with</label>
+                  <AutoSubmitSelect
+                    id="compare"
+                    name="compare"
+                    key={other?.label ?? ""}
+                    defaultValue={other?.label ?? ""}
+                  >
+                    <option value="">No comparison</option>
+                    {labels
+                      .filter((label) => label !== season)
+                      .map((label) => (
+                        <option key={label}>{label}</option>
+                      ))}
+                  </AutoSubmitSelect>
+                  <button type="submit" data-go="">
+                    Go
+                  </button>
+                </form>
+                {other && (
+                  <SharedCropLink
+                    data-swap=""
+                    href={cropQuery(report, {
+                      season: other.label,
+                      compare: season,
+                    })}
+                  >
+                    <ArrowLeftRight aria-hidden="true" />
+                    <span>View {other.label}</span>
+                  </SharedCropLink>
+                )}
+              </div>
+              {other ? (
+                <YieldPair
+                  current={current}
+                  other={other}
+                  comparable={chronological}
+                />
+              ) : (
+                <p data-muted="">
+                  Select a season above to compare figures side by side.
+                </p>
+              )}
+            </div>
           )}
         </section>
-      )}
 
-      {field && current.areas.length > 0 && (
-        <section data-areas="">
-          <div data-section-head="">
-            <h2>
-              <MapPin aria-hidden="true" />
-              Yield by area
-            </h2>
-            <span data-pill="">
-              {current.areas.length}{" "}
-              {current.areas.length === 1 ? "area" : "areas"}
-            </span>
-          </div>
-          <ul data-area-list="">
-            {current.areas.map((a, i) => {
-              const otherYield = other?.areas[i]?.yield ?? null;
-              const areaDelta =
-                other && chronological
-                  ? compactDifference(a.yield, otherYield)
-                  : null;
-              return (
-                <li key={i} data-area-item="">
-                  <div data-area-main="">
-                    <span data-area-name="">{a.name}</span>
-                    <span data-area-value="">
-                      {a.yield?.display ?? "No yield recorded"}
-                    </span>
-                  </div>
-                  {other && (
-                    <div data-area-sub="">
-                      <span>
-                        {other.label}:{" "}
-                        {otherYield?.display ?? "No yield recorded"}
+        {field && current.areas.length > 0 && (
+          <section data-areas="">
+            <div data-section-head="">
+              <h2>
+                <MapPin aria-hidden="true" />
+                Yield by area
+              </h2>
+              <span data-pill="">
+                {current.areas.length}{" "}
+                {current.areas.length === 1 ? "area" : "areas"}
+              </span>
+            </div>
+            <ul data-area-list="">
+              {current.areas.map((a, i) => {
+                const otherYield = other?.areas[i]?.yield ?? null;
+                const areaDelta =
+                  other && chronological
+                    ? compactDifference(a.yield, otherYield)
+                    : null;
+                return (
+                  <li key={i} data-area-item="">
+                    <div data-area-main="">
+                      <span data-area-name="">{a.name}</span>
+                      <span data-area-value="">
+                        {a.yield?.display ?? "No yield recorded"}
                       </span>
-                      {areaDelta && (
-                        <span data-delta={areaDelta.direction}>
-                          {areaDelta.text}
-                        </span>
-                      )}
                     </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {hasExtraAreaFigures && (
-            <details data-sub-details="">
-              <summary>All area figures</summary>
-              {current.areas.map((a, i) => (
-                <Figures key={i} title={a.name} figures={a.figures} />
-              ))}
-            </details>
-          )}
-        </section>
-      )}
-
+                    {showBars && a.yield?.value != null && (
+                      <div data-bar="" aria-hidden="true">
+                        <span
+                          style={{
+                            width: (a.yield.value / maxYield) * 100 + "%",
+                          }}
+                        />
+                      </div>
+                    )}
+                    {other && (
+                      <div data-area-sub="">
+                        <span>
+                          {other.label}:{" "}
+                          {otherYield?.display ?? "No yield recorded"}
+                        </span>
+                        {areaDelta && (
+                          <span data-delta={areaDelta.direction}>
+                            {areaDelta.text}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {hasExtraAreaFigures && (
+              <details data-sub-details="">
+                <summary>
+                  All area figures
+                  <ChevronDown aria-hidden="true" />
+                </summary>
+                {current.areas.map((a, i) => (
+                  <Figures key={i} title={a.name} figures={a.figures} />
+                ))}
+              </details>
+            )}
+          </section>
+        )}
+      </div>
       {hasSummary && (
         <section data-summary="">
-          <h2>Season summary</h2>
+          <h2>
+            <Layers aria-hidden="true" />
+            Season summary
+          </h2>
           {highlights.length > 0 && (
             <div data-kpi-grid="">
               {highlights.map((f, i) => (

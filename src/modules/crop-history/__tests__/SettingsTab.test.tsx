@@ -29,7 +29,7 @@ describe("SettingsTab", () => {
   });
 });
 
-it("saves Average for the chosen source field without changing field IDs", () => {
+it("saves Average for the chosen source field without changing field IDs", async () => {
   const crop: CropConfig = {
     id: "cotton",
     name: "Cotton",
@@ -58,6 +58,7 @@ it("saves Average for the chosen source field without changing field IDs", () =>
   fireEvent.change(totals, { target: { value: "average" } });
   fireEvent.click(screen.getByRole("button", { name: "Save Crop Type" }));
 
+  expect(await screen.findByText("Crop type updated")).toBeInTheDocument();
   expect(updateSettings).toHaveBeenCalledWith({
     crops: [
       {
@@ -157,4 +158,47 @@ it("keeps the form open and skips settings when the rename API rejects", async (
   expect(await screen.findByText(/already exists/i)).toBeInTheDocument();
   expect(updateSettings).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
+});
+
+it("keeps crop edits on a failed save and shows shared areas on return", async () => {
+  const save = vi.fn().mockResolvedValue(false);
+  render(
+    <SettingsTab
+      saving={false}
+      updateSettings={save}
+      settings={{
+        sources: [{ id: "hill", name: "Hill" }],
+        crops: [
+          {
+            id: "coffee",
+            name: "Coffee",
+            scheduleType: "yearly",
+            sourceFields: [],
+            summaryFields: [],
+            calculatedFields: [
+              {
+                id: "count",
+                name: "Count",
+                format: "number",
+                formula: "COUNT()",
+              },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByText(/1 formula & details/));
+  expect(screen.getByText("COUNT()")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Edit Coffee" }));
+  fireEvent.change(screen.getByLabelText("Schedule Type"), {
+    target: { value: "monthly" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save Crop Type" }));
+  expect(
+    await screen.findByText(/Could not save crop settings/),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("Schedule Type")).toHaveValue("monthly");
+  fireEvent.click(screen.getByRole("button", { name: "Close crop editor" }));
+  expect(screen.getByText("Hill")).toBeInTheDocument();
 });

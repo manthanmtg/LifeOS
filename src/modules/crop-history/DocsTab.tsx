@@ -1,437 +1,422 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
-import { BookOpen, Wheat, MapPin, Calculator, Table, Zap } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  Calculator,
+  ChartColumn,
+  Check,
+  ChevronRight,
+  Copy,
+  Download,
+  ListFilter,
+  MapPin,
+  Search,
+  Sprout,
+  Table2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { CropIcon } from "./components/CropArtwork";
+import { HarvestExample } from "./components/HarvestExample";
 
-function Section({
-  title,
-  icon: Icon,
-  children,
-}: {
+type Destination = "settings" | "spreadsheet" | "analytics";
+type Topic = {
   title: string;
+  intro: string;
   icon: LucideIcon;
-  children: React.ReactNode;
-}) {
+  items: { title: string; text: string; to?: Destination; formula?: string }[];
+};
+
+const examples: Topic = {
+  title: "Worked examples",
+  intro:
+    "Try Coffee, Areca or Pepper. Change the weights and price to see each formula update.",
+  icon: ListFilter,
+  items: [],
+};
+
+const guide: Topic[] = [
+  {
+    title: "Getting started",
+    intro: "Follow a harvest from the first plot to the season report.",
+    icon: Sprout,
+    items: [
+      {
+        title: "Add your growing areas",
+        text: "Open Settings and add each plot once. Coffee, Areca and your other crops share the same areas.",
+        to: "settings",
+      },
+      {
+        title: "Set up a crop",
+        text: "Choose Add crop. Set a schedule, add the fields you measure and decide which totals to calculate.",
+        to: "settings",
+      },
+      {
+        title: "Record your first harvest",
+        text: "In Spreadsheet, select a crop and add a period. Enter each area’s yield, the price and any notes, then save.",
+        to: "spreadsheet",
+      },
+      {
+        title: "Compare seasons",
+        text: "Open Analytics to compare yield and income over time or see how much each area contributed.",
+        to: "analytics",
+      },
+    ],
+  },
+  {
+    title: "Fields & areas",
+    intro: "Choose where each value belongs before you enter data.",
+    icon: MapPin,
+    items: [
+      {
+        title: "Growing areas",
+        text: "An area is a plot or location. Each has a unique ID that links it to harvest records. Removing an area hides it from new entries and keeps its historical data.",
+      },
+      {
+        title: "Per-area fields",
+        text: "Use these for measurements that vary by plot, like undried weight (kg) or outturn (%). Choose Sum or Average for the totals row. Units are labels and do not convert values.",
+      },
+      {
+        title: "Period fields",
+        text: "Enter a value once for the whole season. For example, use Average Price (avg_price) when every area receives the same rate.",
+      },
+      {
+        title: "Constants",
+        text: "In Settings, select Edit fields and add a fixed value under Constants. Use uppercase names with underscores. For example, set BAG_SIZE to 120 to convert kilograms into bags.",
+      },
+      {
+        title: "Calculated fields",
+        text: "Add a name, display format and formula. The spreadsheet calculates these fields for you. Define bags before income if the income formula uses the bag count.",
+      },
+    ],
+  },
+  {
+    title: "Spreadsheet",
+    intro: "Review past periods and keep new entries consistent.",
+    icon: Table2,
+    items: [
+      {
+        title: "Season summary",
+        text: "Pick a season above the totals to update the summary. All saved periods stay in the records below, so you can open a different one without changing the comparison.",
+      },
+      {
+        title: "Choose columns",
+        text: "Use the filter beside Harvest records to show or hide fields. LifeOS saves your selection per crop. Hidden values still count in formulas and downloads.",
+      },
+      {
+        title: "Edit and save",
+        text: "Open a period to edit its values or add notes about rain, delays or prices. Save your changes before switching views. On desktop, the matrix lets you edit multiple periods and use Save All.",
+      },
+      {
+        title: "Missing data",
+        text: "Leave values blank when you have no measurement. Enter zero only for a measured zero. Incomplete harvests can change the meaning of a comparison.",
+      },
+    ],
+  },
+  {
+    title: "Formula reference",
+    intro: "Copy a formula and replace the sample field IDs with your own.",
+    icon: Calculator,
+    items: [
+      {
+        title: "Sum",
+        formula: "SUM(undried)",
+        text: "Add undried weight across all plots. The variable total_undried gives the same total.",
+      },
+      {
+        title: "Average",
+        formula: "AVG(ot)",
+        text: "Average outturn across areas, giving each plot equal weight.",
+      },
+      {
+        title: "Weighted average",
+        formula: "WEIGHTED_AVG(ot, undried)",
+        text: "Weight the outturn percentage by harvest weight. A plot with twice the harvest has twice the influence.",
+      },
+      {
+        title: "Minimum",
+        formula: "MIN(weight)",
+        text: "Find the lowest weight among the areas.",
+      },
+      {
+        title: "Maximum",
+        formula: "MAX(weight)",
+        text: "Find the highest weight among the areas.",
+      },
+      {
+        title: "Count",
+        formula: "COUNT()",
+        text: "Count the areas in the calculation.",
+      },
+      {
+        title: "Round",
+        formula: "ROUND(SUM(undried) / BAG_SIZE, 1)",
+        text: "Divide by the bag size and round to one decimal place.",
+      },
+      {
+        title: "Variables and operators",
+        formula: "approx_bags * avg_price",
+        text: "Use earlier calculated field IDs, period field IDs and constant names directly. Use +, -, *, / and parentheses for arithmetic.",
+      },
+    ],
+  },
+  examples,
+  {
+    title: "Analytics",
+    intro: "Read yield, income and area comparisons together.",
+    icon: ChartColumn,
+    items: [
+      {
+        title: "Choose your metrics",
+        text: "In Settings, open Edit fields and choose a per-area field for primary yield and a calculated field for income under Analytics.",
+      },
+      {
+        title: "Read the trend",
+        text: "Switch between yield and income. Tap a point to see its value. Compare completed periods for a more reliable growth figure.",
+      },
+      {
+        title: "Partial harvests",
+        text: "A dashed line marks incomplete data. A missing growth figure can mean one season is incomplete or the baseline is zero.",
+      },
+      {
+        title: "Compare areas",
+        text: "Select an area to see how it performed. Shares are useful for additive values like weight. Use a weighted average for percentages instead of adding them.",
+      },
+    ],
+  },
+  {
+    title: "Downloads",
+    intro: "Prepare a report for one crop from the Spreadsheet tab.",
+    icon: Download,
+    items: [
+      {
+        title: "Choose periods",
+        text: "Save your edits, then open Download. Include all saved periods or select a subset in the current order. Include notes if you want to share harvest observations.",
+      },
+      {
+        title: "Excel workbook",
+        text: "Choose Excel to continue working with the data or to keep a spreadsheet copy.",
+      },
+      {
+        title: "Printable PDF",
+        text: "Choose PDF for a fixed layout. If the font cannot display your script, use Excel or HTML.",
+      },
+      {
+        title: "Standalone HTML",
+        text: "Save a report you can open in a browser without signing into LifeOS. Review the contents before sharing it.",
+      },
+    ],
+  },
+];
+
+function Formula({ value }: { value: string }) {
+  const [status, setStatus] = useState("");
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm lg:p-6">
-      <h2 className="text-lg font-semibold text-zinc-100 flex items-center gap-2.5 mb-4">
-        <Icon className="w-5 h-5 text-success" />
-        {title}
-      </h2>
-      <div className="text-sm text-zinc-400 space-y-3 leading-relaxed">
-        {children}
-      </div>
+    <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 pl-3">
+      <code className="select-all text-xs leading-5 text-zinc-100 sm:text-sm">
+        {value}
+      </code>
+      <button
+        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-xs text-zinc-300 hover:bg-zinc-800"
+        aria-label={"Copy " + value}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            setStatus("Copied");
+          } catch {
+            setStatus("Select to copy");
+          }
+        }}
+        onBlur={() => setStatus("")}
+      >
+        {status === "Copied" ? (
+          <Check className="size-4 text-success" />
+        ) : (
+          <Copy className="size-4" />
+        )}
+        <span role="status">{status}</span>
+      </button>
     </div>
   );
 }
 
-function Code({ children }: { children: React.ReactNode }) {
-  return (
-    <code className="text-xs bg-zinc-800 border border-zinc-700 text-success px-1.5 py-0.5 rounded font-mono [overflow-wrap:anywhere]">
-      {children}
-    </code>
-  );
-}
-
-function FormulaRow({
-  name,
-  syntax,
-  description,
+export function DocsTab({
+  onNavigate,
 }: {
-  name: string;
-  syntax: string;
-  description: string;
+  onNavigate: (tab: Destination) => void;
 }) {
-  return (
-    <tr
-      role="row"
-      className="border-b border-zinc-800/50 last:border-0 max-lg:grid max-lg:gap-1.5 max-lg:py-3"
-    >
-      <th
-        scope="row"
-        role="rowheader"
-        className="py-2.5 pr-3 text-left font-medium text-zinc-200 max-lg:p-0 lg:whitespace-nowrap"
-      >
-        {name}
-      </th>
-      <td role="cell" className="py-2.5 pr-3 max-lg:p-0">
-        <Code>{syntax}</Code>
-      </td>
-      <td role="cell" className="py-2.5 text-zinc-400 max-lg:p-0">
-        {description}
-      </td>
-    </tr>
+  const article = useRef<HTMLElement>(null);
+  const [selected, select] = useState(guide[0]);
+  const [query, search] = useState("");
+  const term = query.trim().toLowerCase();
+  const matches = guide.filter((t) =>
+    [t.title, t.intro, ...t.items.flatMap((i) => [i.title, i.text, i.formula])]
+      .join(" ")
+      .toLowerCase()
+      .includes(term),
   );
-}
-
-export function DocsTab() {
+  const topic = matches.includes(selected) ? selected : matches[0];
+  const start = topic === guide[0];
   return (
-    <div className="max-w-4xl space-y-3 lg:space-y-6">
-      {/* Overview */}
-      <Section title="How Crop History Works" icon={BookOpen}>
-        <p className="text-zinc-300">
-          This module lets you track crop yields, prices, and revenue across
-          multiple areas and time periods — just like a spreadsheet, but with
-          automatic calculations and analytics.
-        </p>
-        <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4 space-y-2 mt-2">
-          <p className="text-zinc-300 font-medium">Quick Start:</p>
-          <ol className="list-decimal list-inside space-y-1.5 text-zinc-400 ml-1">
-            <li>
-              Go to <strong className="text-zinc-300">Settings</strong> and add
-              your <strong className="text-zinc-300">Areas</strong> (land/plots)
-            </li>
-            <li>
-              Create a <strong className="text-zinc-300">Crop Type</strong> with
-              fields and formulas
-            </li>
-            <li>
-              Switch to <strong className="text-zinc-300">Spreadsheet</strong>{" "}
-              to enter data period by period
-            </li>
-            <li>
-              View <strong className="text-zinc-300">Analytics</strong> for
-              trends and comparisons
-            </li>
-          </ol>
-        </div>
-      </Section>
-
-      <Section title="Downloading records" icon={Table}>
-        <p>
-          Use <strong className="text-zinc-300">Download</strong> in the
-          spreadsheet header to create an Excel workbook, printable PDF, or
-          standalone HTML report for the selected crop.
-        </p>
-        <ul className="list-disc list-inside space-y-1.5">
-          <li>
-            Choose all saved periods or select a subset in the current order.
-          </li>
-          <li>
-            Include notes when weather and field observations should travel with
-            the report.
-          </li>
-          <li>
-            Save edits before downloading so every format uses the same data.
-          </li>
-          <li>
-            Use Excel or HTML for names and notes written in scripts the PDF
-            font cannot display.
-          </li>
-        </ul>
-      </Section>
-
-      {/* Areas */}
-      <Section title="Areas" icon={MapPin}>
-        <p>
-          Areas represent your land plots or locations. For example:{" "}
-          <Code>Old Home</Code>, <Code>Balehalli Thota</Code>,{" "}
-          <Code>Raki Mane</Code>.
-        </p>
-        <p>
-          Each area gets its own row in the spreadsheet. Per-area fields (like
-          weight or outturn) are entered separately for each area, so you can
-          track performance per plot.
-        </p>
-        <p className="text-zinc-500">
-          Areas are shared across all crop types — you define them once and
-          reuse for Coffee, Areca, Pepper, etc.
-        </p>
-      </Section>
-
-      {/* Crop Configuration */}
-      <Section title="Crop Configuration" icon={Wheat}>
-        <p className="text-zinc-300 font-medium mb-2">
-          Each crop type has three kinds of fields:
-        </p>
-
-        <div className="space-y-4">
-          <div className="bg-accent/5 border border-accent/10 rounded-lg p-3.5">
-            <p className="text-accent font-medium mb-1">1. Per-Area Fields</p>
-            <p>
-              Values entered for each area, each period. The system can
-              aggregate these across areas using formulas.
-            </p>
-            <p className="text-zinc-500 mt-1">
-              Example: <Code>Undried</Code> (kg) — the raw harvest weight per
-              area. <Code>OT</Code> (%) — outturn percentage per area.
-            </p>
+    <div className="@container [overflow-wrap:anywhere]">
+      <div className="grid items-start gap-3 @3xl:grid-cols-[14rem_minmax(0,1fr)] @5xl:grid-cols-[16rem_minmax(0,1fr)]">
+        <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900 p-3 shadow-sm @3xl:p-4">
+          <h2 className="mb-4 hidden items-center gap-2 text-lg font-semibold tracking-tight text-zinc-50 @3xl:flex">
+            <BookOpen className="size-5 text-success" />
+            Field guide
+          </h2>
+          <div className="flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 focus-within:border-success">
+            <Search className="size-4 shrink-0 text-zinc-400" />
+            <input
+              aria-label="Search the field guide"
+              placeholder="Search the guide"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-base text-zinc-100 placeholder:text-zinc-400 focus:outline-none lg:text-sm"
+            />
+            {query && (
+              <button
+                aria-label="Clear search"
+                className="grid size-11 shrink-0 place-items-center"
+                onClick={() => search("")}
+              >
+                <X className="size-4" />
+              </button>
+            )}
           </div>
-
-          <div className="bg-success/5 border border-success/10 rounded-lg p-3.5">
-            <p className="text-success font-medium mb-1">
-              2. Period-Level Fields
-            </p>
-            <p>
-              Values entered once per period (not per area). Shared across all
-              areas for that period.
-            </p>
-            <p className="text-zinc-500 mt-1">
-              Example: <Code>Average Price</Code> (₹/50kg bag) — the market
-              price that period.
-            </p>
+          {topic && (
+            <>
+              <nav
+                aria-label="Guide topics"
+                className="mt-4 hidden space-y-1 @3xl:block"
+              >
+                {matches.map((t) => (
+                  <button
+                    key={t.title}
+                    aria-current={t === topic ? "page" : undefined}
+                    onClick={() => select(t)}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-medium text-zinc-300 hover:bg-zinc-800 aria-[current=page]:bg-success/12 aria-[current=page]:font-semibold aria-[current=page]:text-zinc-50"
+                  >
+                    <t.icon className="size-4 shrink-0" />
+                    {t.title}
+                    {t === topic && <ChevronRight className="ml-auto size-4" />}
+                  </button>
+                ))}
+              </nav>
+              <select
+                className="mt-2 min-h-11 w-full rounded-xl bg-success/10 px-3 text-base font-medium text-zinc-100 @3xl:hidden"
+                aria-label="Guide topic"
+                value={topic.title}
+                onChange={(e) =>
+                  select(
+                    guide.find((t) => t.title === e.target.value) ?? guide[0],
+                  )
+                }
+              >
+                {matches.map((t) => (
+                  <option className="bg-zinc-900" key={t.title}>
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </div>
+        {!topic ? (
+          <div
+            role="status"
+            className="rounded-2xl border border-zinc-800 bg-zinc-900 p-8 text-sm text-zinc-300"
+          >
+            No topics found. Try “yield”, “price” or “SUM”.
           </div>
-
-          <div className="bg-accent/5 border border-accent/10 rounded-lg p-3.5">
-            <p className="text-accent font-medium mb-1">3. Calculated Fields</p>
-            <p>
-              Auto-computed from the above fields using formulas. These appear
-              as read-only rows in the spreadsheet.
-            </p>
-            <p className="text-zinc-500 mt-1">
-              Example: <Code>Total Weight = SUM(undried)</Code>,{" "}
-              <Code>Approx Income = SUM(undried) * avg_price</Code>
-            </p>
-          </div>
-        </div>
-      </Section>
-
-      {/* Formula Reference */}
-      <Section title="Formula Reference" icon={Calculator}>
-        <p className="text-zinc-300 mb-3">
-          Formulas let you automatically compute values from your data. You can
-          use <strong>functions</strong> (aggregate across areas),{" "}
-          <strong>variables</strong> (reference fields), and{" "}
-          <strong>math operators</strong>.
-        </p>
-
-        <div className="lg:overflow-x-auto">
-          <table role="table" className="w-full text-sm max-lg:block">
-            <thead className="max-lg:sr-only">
-              <tr className="border-b border-zinc-700">
-                <th className="text-left py-2 pr-3 text-zinc-300 font-medium">
-                  Function
-                </th>
-                <th className="text-left py-2 pr-3 text-zinc-300 font-medium">
-                  Syntax
-                </th>
-                <th className="text-left py-2 text-zinc-300 font-medium">
-                  What it does
-                </th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup" className="max-lg:block">
-              <FormulaRow
-                name="SUM"
-                syntax="SUM(field)"
-                description="Adds up a per-area field across all areas. e.g. SUM(undried) = total undried weight from all plots."
-              />
-              <FormulaRow
-                name="AVG"
-                syntax="AVG(field)"
-                description="Simple average of a per-area field. e.g. AVG(ot) = arithmetic mean of OT across areas."
-              />
-              <FormulaRow
-                name="WEIGHTED_AVG"
-                syntax="WEIGHTED_AVG(value, weight)"
-                description="Weighted average. e.g. WEIGHTED_AVG(ot, undried) = OT averaged by each area's undried weight."
-              />
-              <FormulaRow
-                name="MIN"
-                syntax="MIN(field)"
-                description="Lowest value of a per-area field across all areas."
-              />
-              <FormulaRow
-                name="MAX"
-                syntax="MAX(field)"
-                description="Highest value of a per-area field across all areas."
-              />
-              <FormulaRow
-                name="COUNT"
-                syntax="COUNT()"
-                description="Number of areas configured."
-              />
-              <FormulaRow
-                name="ROUND"
-                syntax="ROUND(expr, decimals)"
-                description="Rounds a value to N decimal places. e.g. ROUND(SUM(undried) / 120, 1) = bags with 1 decimal."
-              />
-            </tbody>
-          </table>
-        </div>
-
-        <div className="mt-4 bg-zinc-950 border border-zinc-800 rounded-xl p-4">
-          <p className="text-zinc-300 font-medium mb-2">Variables</p>
-          <ul className="space-y-1.5 text-zinc-400">
-            <li>
-              <Code>total_fieldname</Code> — same as <Code>SUM(fieldname)</Code>
-              , sum of a per-area field
-            </li>
-            <li>
-              <Code>fieldname</Code> — for period-level fields, references that
-              field directly
-            </li>
-            <li>
-              <Code>calc_field_id</Code> — reference a previously defined
-              calculated field
-            </li>
-            <li>
-              <Code>CONSTANT_NAME</Code> — reference a constant defined in the
-              crop config (e.g. <Code>BAG_SIZE</Code>)
-            </li>
-          </ul>
-        </div>
-
-        <div className="mt-4 bg-zinc-950 border border-zinc-800 rounded-xl p-4">
-          <p className="text-zinc-300 font-medium mb-2">Constants</p>
-          <p className="text-zinc-400 mb-1.5">
-            Constants are fixed values you define per crop (e.g. conversion
-            factors, bag sizes). They can be referenced by name in any formula.
-          </p>
-          <ul className="space-y-1.5 text-zinc-400">
-            <li>
-              Define in{" "}
-              <strong className="text-zinc-300">
-                Settings &gt; Crop &gt; Step 3: Constants
-              </strong>
-            </li>
-            <li>
-              Names must be UPPERCASE_WITH_UNDERSCORES (e.g.{" "}
-              <Code>BAG_SIZE</Code>, <Code>UNDRIED_TO_BAG_CONVERT</Code>)
-            </li>
-            <li>
-              Example: If <Code>BAG_SIZE = 120</Code>, then{" "}
-              <Code>SUM(undried) / BAG_SIZE</Code> computes bags from total
-              weight
-            </li>
-          </ul>
-        </div>
-
-        <div className="mt-4 bg-zinc-950 border border-zinc-800 rounded-xl p-4">
-          <p className="text-zinc-300 font-medium mb-2">Math Operators</p>
-          <div className="flex flex-wrap gap-x-3 gap-y-2 text-zinc-400">
-            <span>
-              <Code>+</Code> Add
-            </span>
-            <span>
-              <Code>-</Code> Subtract
-            </span>
-            <span>
-              <Code>*</Code> Multiply
-            </span>
-            <span>
-              <Code>/</Code> Divide
-            </span>
-            <span>
-              <Code>( )</Code> Grouping
-            </span>
-          </div>
-        </div>
-      </Section>
-
-      {/* Examples */}
-      <Section title="Real Examples" icon={Zap}>
-        <div className="space-y-5">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
-            <p className="text-zinc-200 font-medium mb-3">Coffee Crop Setup</p>
-            <div className="space-y-2 text-zinc-400">
-              <p>
-                <strong className="text-accent">Per-Area Fields:</strong>{" "}
-                Undried (kg), OT (%)
-              </p>
-              <p>
-                <strong className="text-success">Period Fields:</strong> Avg
-                Price (₹/50kg bag)
-              </p>
-              <p>
-                <strong className="text-warning">Constants:</strong>{" "}
-                <Code>UNDRIED_TO_BAG_CONVERT = 120</Code>
-              </p>
-              <p>
-                <strong className="text-accent">Calculated Fields:</strong>
-              </p>
-              <ul className="ml-4 space-y-1">
-                <li>
-                  Total Weight = <Code>SUM(undried)</Code>{" "}
-                  <span className="text-zinc-600">→ Number, kg</span>
-                </li>
-                <li>
-                  Average OT = <Code>WEIGHTED_AVG(ot, undried)</Code>{" "}
-                  <span className="text-zinc-600">→ Number, %</span>
-                </li>
-                <li>
-                  Approx Bags ={" "}
-                  <Code>ROUND(SUM(undried) / UNDRIED_TO_BAG_CONVERT, 1)</Code>{" "}
-                  <span className="text-zinc-600">→ Number</span>
-                </li>
-                <li>
-                  Approx Income = <Code>approx_bags * avg_price</Code>{" "}
-                  <span className="text-zinc-600">→ Currency</span>
-                </li>
-              </ul>
+        ) : (
+          <article
+            ref={article}
+            className="min-w-0 scroll-mt-16 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-800 bg-linear-to-r from-success/10 to-success/5 p-4 sm:p-6">
+              <div>
+                <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-zinc-300">
+                  <topic.icon className="size-4 text-success" />
+                  Crop History guide
+                </p>
+                <h2 className="text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
+                  {topic.title}
+                </h2>
+                <p className="mt-2 max-w-prose text-sm leading-6 text-zinc-300">
+                  {topic.intro}
+                </p>
+              </div>
+              <div
+                aria-hidden="true"
+                className="shrink-0 [&>*]:w-14! @xl:[&>*]:w-24!"
+              >
+                <CropIcon name={start ? "Coffee" : "Areca"} />
+              </div>
             </div>
-          </div>
-
-          <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
-            <p className="text-zinc-200 font-medium mb-3">Areca Crop Setup</p>
-            <div className="space-y-2 text-zinc-400">
-              <p>
-                <strong className="text-accent">Per-Area Fields:</strong> Weight
-                (kg)
-              </p>
-              <p>
-                <strong className="text-success">Period Fields:</strong> Avg
-                Price (₹/kg)
-              </p>
-              <p>
-                <strong className="text-accent">Calculated Fields:</strong>
-              </p>
-              <ul className="ml-4 space-y-1">
-                <li>
-                  Total Weight = <Code>SUM(weight)</Code>{" "}
-                  <span className="text-zinc-600">→ Number, kg</span>
-                </li>
-                <li>
-                  Total Amount = <Code>SUM(weight) * avg_price</Code>{" "}
-                  <span className="text-zinc-600">→ Currency</span>
-                </li>
-                <li>
-                  Best Area Yield = <Code>MAX(weight)</Code>{" "}
-                  <span className="text-zinc-600">→ Number, kg</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </Section>
-
-      {/* Tips */}
-      <Section title="Tips" icon={Table}>
-        <ul className="space-y-2 text-zinc-400">
-          <li>
-            <strong className="text-zinc-300">
-              Order matters for calculated fields
-            </strong>{" "}
-            — later fields can reference earlier ones. Put &quot;Total
-            Weight&quot; before &quot;Approx Income&quot; if income uses total
-            weight.
-          </li>
-          <li>
-            <strong className="text-zinc-300">
-              Use WEIGHTED_AVG for percentages
-            </strong>{" "}
-            — if each area has a different weight, a simple average of
-            percentages is misleading. <Code>WEIGHTED_AVG(ot, undried)</Code>{" "}
-            gives the correct overall OT.
-          </li>
-          <li>
-            <strong className="text-zinc-300">
-              Units are for display only
-            </strong>{" "}
-            — they appear as labels in the spreadsheet and don&apos;t affect
-            calculations.
-          </li>
-          <li>
-            <strong className="text-zinc-300">Add notes per period</strong> —
-            the Notes row at the bottom of the spreadsheet lets you record
-            context (weather, delays, etc.).
-          </li>
-          <li>
-            <strong className="text-zinc-300">Save All</strong> — saves all
-            periods at once. You can also save individual period columns.
-          </li>
-        </ul>
-      </Section>
+            {topic === examples ? (
+              <div className="p-4 sm:p-6">
+                <HarvestExample />
+              </div>
+            ) : (
+              <ol className="divide-y divide-zinc-800 px-4 sm:px-6">
+                {topic.items.map((item, index) => {
+                  const destination = item.to;
+                  return (
+                    <li key={item.title} className="py-4 sm:py-5">
+                      {destination ? (
+                        <button
+                          onClick={() => onNavigate(destination)}
+                          className="group flex w-full items-start gap-3 rounded-xl text-left sm:gap-4"
+                        >
+                          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-success/12 text-sm font-semibold text-zinc-100 group-hover:bg-success/25">
+                            {index + 1}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-base font-semibold text-zinc-100 group-hover:underline">
+                              {item.title}
+                            </span>
+                            <span className="mt-1 block max-w-prose text-sm leading-6 text-zinc-300">
+                              {item.text}
+                            </span>
+                          </span>
+                          <ArrowRight className="mt-1 size-4 shrink-0 text-zinc-400 group-hover:text-success" />
+                        </button>
+                      ) : (
+                        <div>
+                          <h3 className="text-base font-semibold text-zinc-100">
+                            {item.title}
+                          </h3>
+                          <p className="mt-1 max-w-prose text-sm leading-6 text-zinc-300">
+                            {item.text}
+                          </p>
+                          {item.formula && <Formula value={item.formula} />}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+            {start && (
+              <button
+                className="flex min-h-14 w-full items-center gap-2 border-t border-zinc-800 bg-zinc-950/60 px-4 text-left text-sm font-semibold text-zinc-200 hover:bg-success/10 sm:px-6"
+                onClick={() => {
+                  search("");
+                  select(examples);
+                  article.current?.scrollIntoView?.({ block: "start" });
+                }}
+              >
+                <Calculator className="size-5 text-success" />
+                Try a harvest calculation
+                <ChevronRight className="ml-auto size-4" />
+              </button>
+            )}
+          </article>
+        )}
+      </div>
     </div>
   );
 }

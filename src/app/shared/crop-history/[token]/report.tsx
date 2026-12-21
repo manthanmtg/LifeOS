@@ -70,6 +70,10 @@ export default async function ReportPage(
   return mode ? (
     <SharedCropHistoryEasyRead report={report} base={base} />
   ) : (
-    <SharedCropHistorySpreadsheet report={report} base={base} />
+    <SharedCropHistorySpreadsheet
+      report={report}
+      base={base}
+      selectedSeason={first("through")}
+    />
   );
 }

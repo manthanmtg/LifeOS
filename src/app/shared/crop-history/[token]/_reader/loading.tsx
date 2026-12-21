@@ -3,7 +3,7 @@ export default function Loading() {
     <div
       role="status"
       aria-label="Loading crop history"
-      className="mx-auto max-w-[44rem] space-y-4 motion-safe:animate-pulse"
+      className="mx-auto max-w-[72rem] space-y-4 motion-safe:animate-pulse"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">

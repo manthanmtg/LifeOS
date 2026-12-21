@@ -401,7 +401,12 @@ export function SharedCropAnalyticsCharts({
             role="img"
             aria-label={`${metric.name} trend across ${periods.length} seasons`}
           >
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+              minWidth={0}
+              initialDimension={{ width: 320, height: 200 }}
+            >
               <AreaChart
                 data={trendData}
                 margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
@@ -492,7 +497,12 @@ export function SharedCropAnalyticsCharts({
             role="img"
             aria-label={`Season-to-season change for ${metric.name}`}
           >
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+              minWidth={0}
+              initialDimension={{ width: 320, height: 200 }}
+            >
               <BarChart
                 data={growthData}
                 margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
@@ -566,7 +576,12 @@ export function SharedCropAnalyticsCharts({
             role="img"
             aria-label="Latest vs average yield by area"
           >
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+              minWidth={0}
+              initialDimension={{ width: 320, height: 200 }}
+            >
               <BarChart
                 data={areaComparisonData}
                 layout="vertical"
@@ -651,7 +666,12 @@ export function SharedCropAnalyticsCharts({
                 role="img"
                 aria-label="Area yield trends over time"
               >
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                <ResponsiveContainer
+                  width="100%"
+                  height="100%"
+                  minWidth={0}
+                  initialDimension={{ width: 320, height: 200 }}
+                >
                   <AreaChart
                     data={areaTrendData}
                     margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
