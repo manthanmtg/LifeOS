@@ -195,14 +195,14 @@
       "category": "performance",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 87,
+      "totalSelected": 88,
       "totalCompleted": 72,
-      "totalNoop": 9,
+      "totalNoop": 10,
       "totalFailed": 4,
-      "lastSelectedAt": "2026-12-21T02:35:58.648Z",
-      "lastCompletedAt": "2026-12-21T02:37:10.457Z",
-      "lastOutcome": "completed",
-      "updatedAt": "2026-12-21T02:37:10.457Z"
+      "lastSelectedAt": "2026-12-21T09:36:20.910Z",
+      "lastCompletedAt": "2026-12-21T09:36:42.613Z",
+      "lastOutcome": "noop",
+      "updatedAt": "2026-12-21T09:36:42.613Z"
     },
     "prompts_optimizer.md": {
       "id": "prompts-optimizer",
@@ -388,15 +388,15 @@
       "category": "verification",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 71,
+      "totalSelected": 72,
       "totalCompleted": 61,
-      "totalNoop": 6,
+      "totalNoop": 7,
       "totalFailed": 5,
-      "lastCompletedAt": "2026-12-21T07:37:25.413Z",
-      "lastOutcome": "completed",
-      "lastSelectedAt": "2026-12-21T07:35:59.367Z",
-      "updatedAt": "2026-12-21T07:37:25.413Z"
+      "lastCompletedAt": "2026-12-21T09:36:20.900Z",
+      "lastOutcome": "noop",
+      "lastSelectedAt": "2026-12-21T09:35:44.534Z",
+      "updatedAt": "2026-12-21T09:36:20.900Z"
     }
   },
-  "updatedAt": "2026-12-21T09:22:57.460Z"
+  "updatedAt": "2026-12-21T09:36:42.613Z"
 }
