@@ -43,23 +43,33 @@ A specific rainfall measurement for an area.
 
 ### Creating an Area and Logging an Entry via API
 
-If you are programmatically pushing sensor data, you can interact with the general content API:
+Create an area with an authenticated admin session by sending a `POST` to
+`/api/content` with this JSON body:
 
 ```json
-// POST /api/content?module_type=rain_area
 {
-  "name": "Garden Gauge",
-  "location": "Backyard",
-  "is_active": true
+  "module_type": "rain_area",
+  "payload": {
+    "name": "Garden Gauge",
+    "location": "Backyard",
+    "is_active": true
+  }
 }
+```
 
-// POST /api/content?module_type=rain_entry
+Then send another `POST` to `/api/content`, replacing `AREA_ID` with the
+created area's ID:
+
+```json
 {
-  "area_id": "area_12345",
-  "rainfall_amount": 12.5,
-  "rainfall_unit": "mm",
-  "date": "2026-06-14T08:00:00.000Z",
-  "source": "sensor"
+  "module_type": "rain_entry",
+  "payload": {
+    "area_id": "AREA_ID",
+    "rainfall_amount": 12.5,
+    "rainfall_unit": "mm",
+    "date": "2026-06-14T08:00:00.000Z",
+    "source": "sensor"
+  }
 }
 ```
 
