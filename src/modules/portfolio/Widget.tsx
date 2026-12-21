@@ -110,16 +110,6 @@ export default function PortfolioWidget() {
       icon={User}
       loading={loading}
       href="/admin/portfolio"
-      footer={
-        p && (
-          <div className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            <span>
-              {readiness?.completed ?? 0}/{readiness?.total ?? 0} checks
-              complete
-            </span>
-          </div>
-        )
-      }
     >
       {p ? (
         <motion.div
