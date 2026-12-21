@@ -46,6 +46,15 @@ const DEFAULT_PORTFOLIO_PROFILE = {
   available_for_hire: false,
 };
 
+function collectObjectFields(items: unknown, keys: string[]): unknown[] {
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const record = item as Record<string, unknown>;
+    return keys.map((key) => record[key]);
+  });
+}
+
 export function createPortfolioAdapter() {
   const crud = createContentAdapter({
     resource: "portfolio",
@@ -101,7 +110,21 @@ export function createPortfolioAdapter() {
         const p = (record.payload ?? {}) as Record<string, unknown>;
         const skills = Array.isArray(p.skills) ? (p.skills as unknown[]) : [];
         return matchesSearchFields(
-          [p.full_name, p.hero_title, p.sub_headline, p.bio, ...skills],
+          [
+            p.full_name,
+            p.hero_title,
+            p.sub_headline,
+            p.bio,
+            ...skills,
+            ...collectObjectFields(p.social_links, ["platform", "url"]),
+            ...collectObjectFields(p.projects, ["title", "summary"]),
+            ...collectObjectFields(p.experience, [
+              "title",
+              "period",
+              "summary",
+            ]),
+            ...collectObjectFields(p.highlights, ["title", "summary"]),
+          ],
           filters.search,
         );
       });

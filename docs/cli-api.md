@@ -331,7 +331,7 @@ another configured crop return 409 (`CONFLICT`).
 
 ### Portfolio, Recurring Expenses, Expense Spaces, EMI Tracker, Lending, Calculators
 
-- `portfolio` (`portfolio_profile`): CRUD (`available_for_hire`, `search` filters) plus idempotent `initialize`. Search matches the name, hero title, sub-headline, bio, and skills.
+- `portfolio` (`portfolio_profile`): CRUD (`available_for_hire`, `search` filters) plus idempotent `initialize`. Search matches the name, hero title, sub-headline, bio, skills, social links, projects, experience, and highlights.
 - `recurring-expenses` (`recurring_expense`): CRUD (`active`, `cycle`, `category`, `currency`, `auto_post`, `search`) plus `renew`, `undo-renew`, `shift-renewal`, `duplicate`, and `reorder`.
 - `expense-spaces` (`expense_space`) and `expense-spaces.entries` (`expense_space_entry`): CRUD, cascade delete, taxonomy/currency guards, `analytics`, and `report-download`.
 - `emi-tracker` (`emi_loan`): CRUD plus `schedule`, `simulate`, `record-payment`, `record-prepayment`, `record-rate-change`, and `export-schedule`.

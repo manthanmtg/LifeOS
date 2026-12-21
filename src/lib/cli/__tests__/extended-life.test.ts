@@ -72,6 +72,66 @@ describe("extended CLI life & media adapters", () => {
     ]);
   });
 
+  it("finds portfolio profiles by social links, projects, experience, and highlights", async () => {
+    const adapter = createPortfolioAdapter();
+    await adapter.initialize({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          social_links: [
+            { platform: "GitHub", url: "https://github.com/lifeos-demo" },
+          ],
+          projects: [
+            {
+              title: "Solar Telemetry",
+              summary: "Offline-first rooftop energy monitor.",
+            },
+          ],
+          experience: [
+            {
+              title: "Staff Engineer",
+              period: "2023–Present",
+              summary: "Led distributed observability tooling.",
+            },
+          ],
+          highlights: [
+            {
+              title: "Open Source Maintainer",
+              summary: "Maintained high-reliability TypeScript CLIs.",
+            },
+          ],
+        },
+      },
+    });
+
+    for (const term of [
+      "github",
+      "lifeos-demo",
+      "solar telemetry",
+      "rooftop energy",
+      "staff engineer",
+      "2023–present",
+      "observability",
+      "open source maintainer",
+      "typescript clis",
+    ]) {
+      const result = await adapter.list({
+        db,
+        query: new URLSearchParams({ search: term }),
+        body: null,
+      });
+      expect(result.data, `expected match for "${term}"`).toHaveLength(1);
+    }
+
+    const unmatched = await adapter.list({
+      db,
+      query: new URLSearchParams({ search: "quantum toaster" }),
+      body: null,
+    });
+    expect(unmatched.data).toHaveLength(0);
+  });
+
   it("tracks analytics events in metrics collection and builds summaries", async () => {
     const adapter = createAnalyticsAdapter();
     const created = await adapter.create({
