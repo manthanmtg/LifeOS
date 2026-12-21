@@ -10,6 +10,7 @@ describe("PortfolioWidget", () => {
 
   it("shows the empty state when the summary endpoint has no profile payload", async () => {
     global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: () =>
         Promise.resolve({
           data: {},
@@ -28,6 +29,7 @@ describe("PortfolioWidget", () => {
 
   it("shows profile readiness from the portfolio summary", async () => {
     global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: () =>
         Promise.resolve({
           data: {
@@ -55,5 +57,47 @@ describe("PortfolioWidget", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("6/6 checks complete")).not.toBeInTheDocument();
+  });
+
+  it("shows a warning state when the summary response fails", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: () => Promise.resolve({ error: "Internal Server Error" }),
+    });
+
+    render(React.createElement(PortfolioWidget));
+
+    expect(
+      await screen.findByText("Unable to load portfolio summary"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Open Portfolio to retry")).toBeInTheDocument();
+    expect(screen.queryByText("No profile yet")).not.toBeInTheDocument();
+  });
+
+  it("shows a warning state when the summary request rejects", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("Network error"));
+
+    render(React.createElement(PortfolioWidget));
+
+    expect(
+      await screen.findByText("Unable to load portfolio summary"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Open Portfolio to retry")).toBeInTheDocument();
+    expect(screen.queryByText("No profile yet")).not.toBeInTheDocument();
+  });
+
+  it("shows a warning state when the summary payload is missing", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
+
+    render(React.createElement(PortfolioWidget));
+
+    expect(
+      await screen.findByText("Unable to load portfolio summary"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No profile yet")).not.toBeInTheDocument();
   });
 });
