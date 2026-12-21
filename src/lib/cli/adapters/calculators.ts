@@ -91,8 +91,16 @@ export function createCalculatorsAdapter() {
         const enabled = isCalculatorEnabled(def.id, def.categoryId, settings);
         if (enabledFilter !== undefined && enabled !== enabledFilter)
           return false;
+        const categoryName = categoryMap.get(def.categoryId) ?? def.categoryId;
         return matchesSearchFields(
-          [def.id, def.name, def.shortName, def.description, def.categoryId],
+          [
+            def.id,
+            def.name,
+            def.shortName,
+            def.description,
+            def.categoryId,
+            categoryName,
+          ],
           filters.search,
         );
       }).map((def) => ({
@@ -165,6 +173,7 @@ export function createCalculatorsAdapter() {
           id: def.id,
           name: def.name,
           categoryId: def.categoryId,
+          categoryName: categoryMap.get(def.categoryId) ?? def.categoryId,
           inputsUsed,
           result,
         },

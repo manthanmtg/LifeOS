@@ -543,6 +543,25 @@ describe("cli catalog", () => {
     }
   });
 
+  it("publishes human-readable table columns and examples for calculators", () => {
+    const list = getCliAction("calculators", "list");
+    expect(list?.tableColumns).toEqual([
+      "id",
+      "name",
+      "categoryName",
+      "enabled",
+      "description",
+    ]);
+    expect(list?.filters?.map((f) => f.name)).toEqual([
+      "category",
+      "enabled",
+      "search",
+    ]);
+    const searchFilter = list?.filters?.find((f) => f.name === "search");
+    expect(searchFilter?.description).toContain("category");
+    expect(list?.examples?.length).toBeGreaterThanOrEqual(2);
+  });
+
   it("resolves unknown resources without throwing", () => {
     expect(listCliResourceNames()).toContain("expenses");
     expect(getCliAction("expenses", "nonexistent")).toBeUndefined();

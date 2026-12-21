@@ -615,7 +615,7 @@ export const calculatorsResource: CliResourceDescriptor = {
       method: "GET",
       outputKind: "list",
       state: "available",
-      tableColumns: ["id", "name", "categoryId", "enabled", "description"],
+      tableColumns: ["id", "name", "categoryName", "enabled", "description"],
       filters: [
         {
           name: "category",
@@ -631,7 +631,8 @@ export const calculatorsResource: CliResourceDescriptor = {
         },
         {
           name: "search",
-          description: "Search calculator id, name, description",
+          description:
+            "Search calculator id, name, short name, description, or category",
           type: "string",
         },
       ],
@@ -639,6 +640,11 @@ export const calculatorsResource: CliResourceDescriptor = {
         {
           title: "List all calculators",
           command: "lifeos list calculators --format json",
+        },
+        {
+          title: "List enabled core calculators",
+          command:
+            "lifeos list calculators --filter category core --filter enabled true",
         },
       ],
     },

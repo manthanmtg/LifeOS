@@ -341,6 +341,13 @@ describe("extended CLI finance adapters", () => {
     });
     expect(listRes.data.some((c: any) => c.id === "sip")).toBe(true);
 
+    const byCategoryName = await adapter.list({
+      db,
+      query: new URLSearchParams({ search: "investing & planning" }),
+      body: null,
+    });
+    expect(byCategoryName.data.some((c: any) => c.id === "sip")).toBe(true);
+
     const detail = await adapter.get({
       db,
       id: "sip",
@@ -357,6 +364,8 @@ describe("extended CLI finance adapters", () => {
         input: { monthlyInvestment: "5000", annualReturn: "8", years: "10" },
       },
     });
+    expect(calc.data.categoryId).toBe("core");
+    expect(calc.data.categoryName).toBe("Investing & Planning");
     expect(calc.data.inputsUsed).toEqual({
       monthlyInvestment: "5000",
       annualReturn: "8",
