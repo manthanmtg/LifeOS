@@ -6,7 +6,7 @@ import {
 } from "../components/types";
 import { ACCOUNTS, type AccountName, CURRENCIES } from "./format";
 
-export const THEME_IDS: ExpenseThemeId[] = ["calm", "ledger", "ops"];
+const THEME_IDS: ExpenseThemeId[] = ["calm", "ledger", "ops"];
 
 /**
  * Bump whenever DEFAULT_CATEGORIES gain new categories or subcategories that

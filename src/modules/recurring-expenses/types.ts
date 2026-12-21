@@ -1,19 +1,6 @@
 import type { NumberFormat } from "@/lib/formatters";
 import type { NotificationPreferences } from "@/lib/notifications/contracts";
 
-export const RECURRING_SORT_MODES = [
-  "custom",
-  "name-asc",
-  "name-desc",
-  "cost-asc",
-  "cost-desc",
-  "monthly-eq-asc",
-  "monthly-eq-desc",
-  "renewal-asc",
-  "renewal-desc",
-  "category",
-] as const;
-
 export const BILLING_CYCLE_VALUES = [
   "monthly",
   "yearly",
@@ -23,7 +10,17 @@ export const BILLING_CYCLE_VALUES = [
 ] as const;
 
 export type BillingCycle = (typeof BILLING_CYCLE_VALUES)[number];
-export type RecurringSortMode = (typeof RECURRING_SORT_MODES)[number];
+export type RecurringSortMode =
+  | "custom"
+  | "name-asc"
+  | "name-desc"
+  | "cost-asc"
+  | "cost-desc"
+  | "monthly-eq-asc"
+  | "monthly-eq-desc"
+  | "renewal-asc"
+  | "renewal-desc"
+  | "category";
 
 export interface RecurringExpensePayload {
   name: string;
