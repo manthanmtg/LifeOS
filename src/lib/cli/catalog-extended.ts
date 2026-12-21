@@ -165,7 +165,8 @@ export const portfolioResource: CliResourceDescriptor = {
   name: "portfolio",
   owner: "portfolio",
   contentType: "portfolio_profile",
-  summary: "Profile, skills, bio, and public links.",
+  summary:
+    "Profile, skills, projects, experience, highlights, and public links.",
   actions: [
     ...availableCrudActions({
       resource: "portfolio",
@@ -187,7 +188,7 @@ export const portfolioResource: CliResourceDescriptor = {
         {
           name: "search",
           description:
-            "Search across name, hero title, sub-headline, bio, and skills",
+            "Search across name, hero title, sub-headline, bio, skills, social links, projects, experience, and highlights",
           type: "string",
         },
       ],
