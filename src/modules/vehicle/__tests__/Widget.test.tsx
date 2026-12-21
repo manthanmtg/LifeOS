@@ -24,6 +24,24 @@ describe("VehicleWidget", () => {
     expect(
       await screen.findByText("No fuel logs this month · No service logs yet"),
     ).toBeInTheDocument();
+    expect(screen.getByText("vehicle tracked")).toBeInTheDocument();
     expect(screen.getByText("All vehicles are up to date")).toBeInTheDocument();
+  });
+
+  it("uses plural label when multiple vehicles are tracked", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      json: async () => ({
+        data: {
+          total: 2,
+          alertCount: 0,
+          latestService: null,
+          fuelCostThisMonth: 0,
+        },
+      }),
+    });
+
+    render(<VehicleWidget />);
+
+    expect(await screen.findByText("vehicles tracked")).toBeInTheDocument();
   });
 });
