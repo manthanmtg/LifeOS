@@ -280,4 +280,70 @@ describe("RainTrackerAdminView", () => {
       within(dialog).getByRole("button", { name: "Save area" }),
     ).toBeVisible();
   });
+
+  it("shows a dismissible error when deleting a reading fails", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(global, "fetch").mockImplementation((url, options) => {
+      if (options?.method === "DELETE") {
+        return Promise.resolve({
+          ok: false,
+          json: () =>
+            Promise.resolve({ error: { message: "Could not delete reading" } }),
+        } as Response);
+      }
+      if (url.toString().includes("module_type=rain_area")) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              data: [
+                {
+                  _id: "area-1",
+                  payload: { name: "Backyard Garden", is_active: true },
+                },
+              ],
+            }),
+        } as Response);
+      }
+      if (url.toString().includes("module_type=rain_entry")) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              data: [
+                {
+                  _id: "entry-1",
+                  payload: {
+                    area_id: "area-1",
+                    rainfall_amount: 12,
+                    rainfall_unit: "mm",
+                    date: new Date().toISOString(),
+                    source: "manual",
+                  },
+                },
+              ],
+            }),
+        } as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ data: [] }),
+      } as Response);
+    });
+
+    render(<RainTrackerAdminView />);
+
+    const deleteButton = await screen.findByRole("button", {
+      name: /^Delete reading/,
+    });
+    fireEvent.click(deleteButton);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not delete reading");
+
+    fireEvent.click(
+      within(alert).getByRole("button", { name: "Dismiss error" }),
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
