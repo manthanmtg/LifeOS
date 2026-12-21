@@ -4,7 +4,7 @@ import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Briefcase, User } from "lucide-react";
+import { AlertTriangle, Briefcase, User } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetStat,
@@ -82,13 +82,34 @@ function getReadiness(profile: Profile["payload"]) {
 export default function PortfolioWidget() {
   const [profile, setProfile] = useState<Profile["payload"] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    fetchWidgetSummary("/api/widgets/summary?module_type=portfolio_profile")
-      .then((r) => r.json())
-      .then((d) => setProfile(toProfilePayload(d.data)))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    const controller = new AbortController();
+
+    fetchWidgetSummary("/api/widgets/summary?module_type=portfolio_profile", {
+      signal: controller.signal,
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error("Portfolio summary request failed");
+        return r.json();
+      })
+      .then((d) => {
+        if (!d?.data || typeof d.data !== "object") {
+          throw new Error("Portfolio summary missing");
+        }
+        if (controller.signal.aborted) return;
+        setProfile(toProfilePayload(d.data));
+        setHasError(false);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setHasError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
   }, []);
 
   const p = profile;
@@ -111,7 +132,22 @@ export default function PortfolioWidget() {
       loading={loading}
       href="/admin/portfolio"
     >
-      {p ? (
+      {hasError ? (
+        <motion.div
+          initial={{ opacity: 0, y: 3 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className="space-y-3"
+        >
+          <WidgetStat value="—" label="portfolio summary unavailable" />
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Unable to load portfolio summary"
+            subtext="Open Portfolio to retry"
+            variant="warning"
+          />
+        </motion.div>
+      ) : p ? (
         <motion.div
           initial={{ opacity: 0, y: 3 }}
           animate={{ opacity: 1, y: 0 }}
