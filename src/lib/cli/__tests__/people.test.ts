@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
+import type { Db } from "mongodb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPeopleAdapter } from "../adapters/people";
 import { MockCollection, mockDb } from "./mongo-mock";
@@ -11,13 +11,13 @@ vi.mock("@/lib/mongodb", () => ({
 
 describe("people adapter", () => {
   let content: MockCollection;
-  let db: any;
+  let db: Db;
   let adapter: ReturnType<typeof createPeopleAdapter>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     content = new MockCollection();
-    db = mockDb({ content }) as any;
+    db = mockDb({ content }) as unknown as Db;
     adapter = createPeopleAdapter();
   });
 
@@ -40,7 +40,7 @@ describe("people adapter", () => {
       },
     });
     expect(person.status).toBe(201);
-    expect((person.data.payload as any).last_contacted).toBe("2026-11-15");
+    expect(person.data.payload).toMatchObject({ last_contacted: "2026-11-15" });
 
     await adapter.create({
       db,
@@ -64,7 +64,7 @@ describe("people adapter", () => {
       body: null,
     });
     expect(filtered.data).toHaveLength(1);
-    expect((filtered.data[0].payload as any).name).toBe("Alex Rivera");
+    expect(filtered.data[0].payload).toMatchObject({ name: "Alex Rivera" });
 
     const byTag = await adapter.list({
       db,
