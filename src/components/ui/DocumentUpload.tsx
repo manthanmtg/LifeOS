@@ -11,7 +11,7 @@ import {
 import { AlertCircle, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const DOCUMENT_MAX_FILE_SIZE = 5 * 1024 * 1024;
+const DOCUMENT_MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 interface DocumentUploadProps {
   onUpload: (file: {

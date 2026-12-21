@@ -59,7 +59,7 @@ function fuzzyScore(candidate: string, query: string) {
   return directScore === null ? wordScore : Math.min(directScore, wordScore);
 }
 
-export function rankFuzzySuggestions(
+function rankFuzzySuggestions(
   suggestions: string[],
   query: string,
   excluded: string[] = [],

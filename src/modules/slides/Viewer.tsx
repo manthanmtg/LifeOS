@@ -26,7 +26,7 @@ interface Props {
 }
 const control =
   "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl hover:bg-(--ink-text)/10 focus-visible:outline-(--ink-chart) disabled:opacity-35";
-export function ViewerLoading() {
+function ViewerLoading() {
   return (
     <div
       role="status"
