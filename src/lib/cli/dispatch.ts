@@ -84,7 +84,7 @@ const HEALTH_BODY_LIMIT_BYTES = 15 * 1024 * 1024;
 
 export const CLI_API_VERSION = 1 as const;
 /** Header carrying the client's API major version. */
-export const CLI_VERSION_HEADER = "x-lifeos-cli-version";
+const CLI_VERSION_HEADER = "x-lifeos-cli-version";
 
 export function isCliEnabled(): boolean {
   // On by default; deployments explicitly opt out with "false".
@@ -316,7 +316,7 @@ export function parseCliBody(text: string | null): ParsedCliBody {
 }
 
 /** Validate module enablement using the existing admin toggle semantics. */
-export async function assertModulesEnabled(
+async function assertModulesEnabled(
   db: Awaited<ReturnType<typeof getDb>>,
   slugs: string[],
 ): Promise<void> {
