@@ -467,6 +467,21 @@ export default function RecurringExpensesAdminView() {
     }),
   };
 
+  const trimmedNewCat = newCat.trim();
+  const isDuplicateCategory =
+    trimmedNewCat.length > 0 &&
+    settings.categories.some(
+      (c) => c.toLowerCase() === trimmedNewCat.toLowerCase(),
+    );
+
+  function addCategory() {
+    if (!trimmedNewCat || isDuplicateCategory) return;
+    updateSettings({
+      categories: [...settings.categories, trimmedNewCat],
+    });
+    setNewCat("");
+  }
+
   function changeSort(value: RecurringSortMode) {
     setSortBy(value);
     void updateSettings({ defaultSort: value });
@@ -689,7 +704,10 @@ export default function RecurringExpensesAdminView() {
                 value={settings.renewalWarningDays}
                 onChange={(e) =>
                   updateSettings({
-                    renewalWarningDays: parseInt(e.target.value) || 7,
+                    renewalWarningDays: Math.min(
+                      30,
+                      Math.max(1, parseInt(e.target.value, 10) || 7),
+                    ),
                   })
                 }
                 className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
@@ -725,7 +743,10 @@ export default function RecurringExpensesAdminView() {
             />
           </div>
           <div>
-            <label className="block text-xs text-zinc-500 mb-2">
+            <label
+              htmlFor="new-category-input"
+              className="block text-xs text-zinc-500 mb-2"
+            >
               Categories
             </label>
             <div className="flex flex-wrap gap-2 mb-3">
@@ -736,6 +757,8 @@ export default function RecurringExpensesAdminView() {
                 >
                   {cat}
                   <button
+                    type="button"
+                    aria-label={`Remove ${cat} category`}
                     onClick={() =>
                       updateSettings({
                         categories: settings.categories.filter(
@@ -743,9 +766,9 @@ export default function RecurringExpensesAdminView() {
                         ),
                       })
                     }
-                    className="text-zinc-500 hover:text-danger ml-0.5"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded text-zinc-500 hover:text-danger ml-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3 h-3" aria-hidden="true" />
                   </button>
                 </span>
               ))}
@@ -759,35 +782,34 @@ export default function RecurringExpensesAdminView() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    if (newCat.trim()) {
-                      const trimmedCat = newCat.trim();
-                      updateSettings({
-                        categories: [...settings.categories, trimmedCat],
-                      });
-                      setNewCat("");
-                    }
+                    addCategory();
                   }
                 }}
                 placeholder="New category..."
-                aria-label="New expense category"
+                aria-invalid={isDuplicateCategory || undefined}
+                aria-describedby={
+                  isDuplicateCategory ? "new-category-error" : undefined
+                }
                 className="flex-1 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
               />
               <button
-                onClick={() => {
-                  if (newCat.trim()) {
-                    const trimmedCat = newCat.trim();
-                    updateSettings({
-                      categories: [...settings.categories, trimmedCat],
-                    });
-                    setNewCat("");
-                  }
-                }}
-                disabled={!newCat.trim()}
+                type="button"
+                onClick={addCategory}
+                disabled={!trimmedNewCat || isDuplicateCategory}
                 className="px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-40 text-zinc-50 rounded-lg text-sm font-medium transition-colors"
               >
                 Add
               </button>
             </div>
+            {isDuplicateCategory && (
+              <p
+                id="new-category-error"
+                role="status"
+                className="mt-1.5 text-xs text-warning"
+              >
+                Category already exists.
+              </p>
+            )}
           </div>
         </div>
       )}

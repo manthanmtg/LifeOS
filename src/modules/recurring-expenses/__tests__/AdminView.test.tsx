@@ -532,4 +532,52 @@ describe("RecurringExpensesAdminView", () => {
     expect(screen.getByRole("button", { name: "Add expense" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Custom" })).toBeNull();
   });
+
+  it("guards duplicate categories, exposes remove labels, and clamps renewal warning days", async () => {
+    render(<RecurringExpensesAdminView />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Recurring expense settings" }),
+    );
+
+    const input = screen.getByLabelText("Categories");
+    const addButton = screen.getByRole("button", { name: "Add" });
+
+    fireEvent.change(input, { target: { value: "  streaming  " } });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Category already exists.",
+    );
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(addButton).toBeDisabled();
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(
+      vi
+        .mocked(global.fetch)
+        .mock.calls.filter(
+          ([url, options]) =>
+            String(url) === "/api/system" && options?.method === "PUT",
+        ),
+    ).toHaveLength(0);
+
+    fireEvent.change(input, { target: { value: "  Travel  " } });
+    expect(addButton).toBeEnabled();
+    fireEvent.click(addButton);
+    expect(
+      screen.getByRole("button", { name: "Remove Travel category" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove Travel category" }),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Remove Travel category" }),
+    ).toBeNull();
+
+    const warningInput = screen.getByLabelText("Renewal Warning (days)");
+    fireEvent.change(warningInput, { target: { value: "99" } });
+    expect(warningInput).toHaveValue(30);
+    fireEvent.change(warningInput, { target: { value: "-5" } });
+    expect(warningInput).toHaveValue(1);
+  });
 });
