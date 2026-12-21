@@ -141,6 +141,35 @@ describe("schemas", () => {
       const result = ExpenseSchema.safeParse(expense);
       expect(result.success).toBe(false);
     });
+
+    it("rejects non-HTTP(S) receipt URLs and accepts HTTP(S) URLs", () => {
+      const base = {
+        amount: 100,
+        currency: "USD",
+        description: "Test Expense",
+        category: "Food",
+        date: new Date().toISOString(),
+      };
+
+      expect(
+        ExpenseSchema.safeParse({
+          ...base,
+          receipt_url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        ExpenseSchema.safeParse({
+          ...base,
+          receipt_url: "data:text/html,<script>alert(1)</script>",
+        }).success,
+      ).toBe(false);
+      expect(
+        ExpenseSchema.safeParse({
+          ...base,
+          receipt_url: "https://example.com/receipt.pdf",
+        }).success,
+      ).toBe(true);
+    });
   });
 
   describe("Expense Spaces schemas", () => {
@@ -287,6 +316,36 @@ describe("schemas", () => {
       expect(parsed.tags).toEqual(["Pet Care", "Health"]);
       expect(parsed).not.toHaveProperty("space_key");
       expect(parsed).not.toHaveProperty("currency");
+    });
+
+    it("rejects non-HTTP(S) entry receipt URLs and accepts HTTP(S) URLs", () => {
+      const base = {
+        amount: 10,
+        description: "Vet visit",
+        paid_to: "Clinic",
+        category_id: categoryId,
+        date: "2026-08-19",
+        tags: [],
+      };
+
+      expect(
+        ExpenseSpaceEntryInputSchema.safeParse({
+          ...base,
+          receipt_url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        ExpenseSpaceEntryInputSchema.safeParse({
+          ...base,
+          receipt_url: "ftp://example.com/receipt.pdf",
+        }).success,
+      ).toBe(false);
+      expect(
+        ExpenseSpaceEntryInputSchema.safeParse({
+          ...base,
+          receipt_url: "https://example.com/receipt.pdf",
+        }).success,
+      ).toBe(true);
     });
 
     it("accepts multiple receipt attachments for an expense entry", () => {
@@ -494,6 +553,44 @@ describe("schemas", () => {
       const result = EmiLoanSchema.safeParse(loan);
 
       expect(result.success).toBe(false);
+    });
+
+    it("rejects non-HTTP(S) payment receipt URLs and accepts HTTP(S) URLs", () => {
+      const base = {
+        title: "Home Loan",
+        principal: 5000000,
+        tenure_months: 240,
+        annual_interest_rate: 8.5,
+        monthly_emi: 43391,
+        interest_type: "floating",
+        start_date: new Date().toISOString(),
+      };
+      const payment = {
+        date: new Date().toISOString(),
+        amount: 43391,
+        kind: "emi",
+      };
+
+      expect(
+        EmiLoanSchema.safeParse({
+          ...base,
+          payments: [{ ...payment, receipt_url: "javascript:alert(1)" }],
+        }).success,
+      ).toBe(false);
+      expect(
+        EmiLoanSchema.safeParse({
+          ...base,
+          payments: [{ ...payment, receipt_url: "data:text/plain,receipt" }],
+        }).success,
+      ).toBe(false);
+      expect(
+        EmiLoanSchema.safeParse({
+          ...base,
+          payments: [
+            { ...payment, receipt_url: "https://example.com/emi-receipt.pdf" },
+          ],
+        }).success,
+      ).toBe(true);
     });
   });
 
