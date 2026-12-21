@@ -41,4 +41,31 @@ describe("ReadingWidget", () => {
     render(<ReadingWidget />);
     expect(await screen.findByText("Queue empty")).toBeInTheDocument();
   });
+
+  it("omits the extra summary footer to stay within the widget contract", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            data: {
+              unreadCount: 4,
+              readCount: 12,
+              highPriorityCount: 2,
+              typeCount: 3,
+              topPriority: { title: "Designing Data-Intensive Applications" },
+            },
+          }),
+      }),
+    );
+    render(<ReadingWidget />);
+    expect(
+      await screen.findByText("Designing Data-Intensive Applications"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("2 high priority items")).toBeInTheDocument();
+    expect(screen.queryByText("12 absorbed")).not.toBeInTheDocument();
+    expect(screen.queryByText("3 types")).not.toBeInTheDocument();
+  });
 });

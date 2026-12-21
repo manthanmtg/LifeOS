@@ -3,13 +3,7 @@
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useState, useEffect } from "react";
-import {
-  BookOpen,
-  ArrowUpCircle,
-  Sparkles,
-  Inbox,
-  AlertTriangle,
-} from "lucide-react";
+import { BookOpen, ArrowUpCircle, Inbox, AlertTriangle } from "lucide-react";
 import { motion } from "framer-motion";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
@@ -19,17 +13,13 @@ import {
 
 interface ReadingSummary {
   unreadCount: number;
-  readCount: number;
   highPriorityCount: number;
-  typeCount: number;
   topPriority: { title: string } | null;
 }
 
 const EMPTY_SUMMARY: ReadingSummary = {
   unreadCount: 0,
-  readCount: 0,
   highPriorityCount: 0,
-  typeCount: 0,
   topPriority: null,
 };
 
@@ -66,16 +56,6 @@ export default function ReadingWidget() {
       icon={BookOpen}
       loading={loading}
       href="/admin/reading"
-      footer={
-        !hasError && (
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-500">
-            <span className="flex items-center gap-1.5 text-success/80">
-              <Sparkles className="w-3 h-3" /> {summary.readCount} absorbed
-            </span>
-            <span>{summary.typeCount} types</span>
-          </div>
-        )
-      }
     >
       <motion.div
         initial={{ opacity: 0, y: 6 }}
