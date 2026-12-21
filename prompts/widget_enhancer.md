@@ -23,7 +23,7 @@ Select a random module and ensure its dashboard widget (`Widget.tsx`) is a high-
 
 - **Data Parity**: Does the widget reflect the most important data points available in the module?
 - **User Value**: From a user's perspective, does the widget show what they need to see _right now_? (e.g., for `expenses`, current month total; for `habits`, today's progress).
-- **Visual Polish**: Does it use the "LifeOS Premium" aesthetic (glassmorphism, semantic colors, Lucide icons, smooth transitions)?
+- **Visual Polish**: Does it use the "LifeOS Premium" aesthetic (glassmorphism, semantic colors, Lucide icons) while letting `WidgetCard` handle hover transitions?
 - **Empty States**: Does it handle "no data" or "loading" states gracefully with shimmer/skeletons?
 - **Contract Fit**: Does the widget already use one of the approved `WidgetStat`/`WidgetHighlight`/`WidgetMiniStats`/`WidgetList` layouts and the `/api/widgets/summary` endpoint?
 - **Navigation**: Does the outer `WidgetCard` route to the correct module via `href`? Do not add internal quick actions.
@@ -32,7 +32,7 @@ Select a random module and ensure its dashboard widget (`Widget.tsx`) is a high-
 
 - Make **one targeted improvement** per run. Don't redesign the whole widget.
 - Examples of single improvements: add a loading skeleton, fix a missing semantic color, add one meaningful metric, improve empty state copy.
-- Use `framer-motion` for subtle animations.
+- Keep animations minimal; `WidgetCard` handles hover transitions (do not add `framer-motion` unless the widget already uses it meaningfully).
 - Use semantic colors (`success`, `warning`, `danger`, `accent`).
 - Respect the Widget Contract: keep exactly one hero metric plus at most one detail element, use the approved `Widget*` primitives, fetch compact data from `/api/widgets/summary`, and avoid internal `<button>`, `<input>`, form, or standalone link elements. The whole card is the action.
 - If the widget is already polished, check up to 2 more modules. If all are good, **no-op** — log "all widgets look great" and stop.
