@@ -38,18 +38,18 @@ The API may store additional fields that are derived server-side (`is_admin`, `s
 
 `src/modules/analytics/AdminView.tsx` includes:
 
-- Loading state and admin-facing skeleton rendering via `AdminModuleSkeleton`.
+- Loading state and admin-facing skeleton rendering via `AdminModuleSkeleton`, plus an error banner (`role="alert"`) when fetching fails.
 - Metric cards for total events, unique sessions, average session duration, active modules, and today-vs-yesterday trend.
+- Lazily loaded (`next/dynamic`, `ssr: false`) engagement trend (`TrendChart.tsx`) and public-vs-admin daily stacked area (`TrafficSplitChart.tsx`) charts, reusing a memoized `Intl.DateTimeFormat` formatter for day labels.
 - Module leaderboard and device split chart.
 - Live event feed with action/module/path details.
 - Action intelligence list by module/action pair.
 - Hourly activity heatmap and referrer intelligence.
-- Public vs admin daily stacked area chart.
-- Controls for:
-  - module filter (`all` / module name),
+- Responsive filter controls (collapsed behind a mobile `Filters` toggle using `aria-expanded` / `aria-controls="analytics-filters"` on small viewports):
+  - module filter (`all` or any observed module sorted by event count; preserves the active selection),
   - traffic source (`all`, `admin`, `public`),
-  - metric type (`visitation`, `actions`, `combined`),
-  - date range (`7D`, `30D`, `90D`).
+  - metric type (`views`, `actions`, `all` — labeled `Visitation`, `Actions`, `Combined`),
+  - date range (`7D`, `30D`, `90D`), with stale-response suppression via a `requestId` ref.
 
 The admin dashboard fetches events through:
 
@@ -59,13 +59,13 @@ await fetch(`/api/metrics?days=${dateRange}`);
 
 ## Widget Summary
 
-`src/modules/analytics/Widget.tsx` follows the widget contract and uses:
+`src/modules/analytics/Widget.tsx` follows the widget contract and uses `fetchWidgetSummary` with an `AbortController` signal to call:
 
 ```ts
 /api/widgets/summary?module_type=analytics
 ```
 
-The API returns:
+The API compares the current UTC day through now against the same elapsed window 24 hours earlier (UTC) and returns:
 
 ```ts
 interface AnalyticsSummary {
@@ -74,7 +74,7 @@ interface AnalyticsSummary {
 }
 ```
 
-`AnalyticsWidget` renders the current-day engagement count plus a trend highlight comparing yesterday.
+`AnalyticsWidget` renders `todayCount` plus a UTC same-window trend highlight comparing yesterday, an empty state when both counts are `0` (`No recent engagement`), and a warning fallback state (`analytics summary unavailable`) if the summary request fails.
 
 ## Tracking Pipeline
 
