@@ -576,7 +576,13 @@ export const BlogPostSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
   excerpt: z.string().trim().max(280).optional(),
   cover_image_alt: z.string().trim().max(200).optional(),
-  cover_image_url: z.string().trim().url().max(2048).optional(),
+  cover_image_url: z
+    .string()
+    .trim()
+    .url("Must be a valid URL")
+    .max(2048)
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
+    .optional(),
   estimated_reading_time: z
     .number()
     .int()
@@ -651,7 +657,13 @@ export const BookSchema = z.object({
   title: z.string().trim().min(1, "Book title is required").max(300),
   author: z.string().trim().min(1, "Author is required").max(200),
   isbn: z.string().trim().min(1).max(20).optional(),
-  cover_url: z.string().trim().url().max(2048).optional(),
+  cover_url: z
+    .string()
+    .trim()
+    .url("Must be a valid URL")
+    .max(2048)
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
+    .optional(),
   status: z
     .enum(["want_to_read", "reading", "completed", "abandoned"])
     .default("want_to_read"),
@@ -1846,7 +1858,13 @@ export const BingeItemSchema = z.object({
   genre: z.string().trim().max(100).optional(),
   platform: z.string().trim().max(100).optional(),
   year: z.number().int().min(1900).max(2100).optional(),
-  poster_url: z.string().trim().url().max(500).optional(),
+  poster_url: z
+    .string()
+    .trim()
+    .url("Must be a valid URL")
+    .max(500)
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
+    .optional(),
   recommended_by: z.string().trim().max(100).optional(),
   rewatched: z.boolean().default(false),
   rewatch_count: z.number().int().min(0).max(999).default(0),
