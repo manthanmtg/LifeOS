@@ -7,7 +7,7 @@ describe("VehicleWidget", () => {
     vi.resetAllMocks();
   });
 
-  it("shows the missing fuel log footer as a neutral state", async () => {
+  it("shows a compact status for an up-to-date vehicle", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       json: async () => ({
         data: {
@@ -21,10 +21,10 @@ describe("VehicleWidget", () => {
 
     render(<VehicleWidget />);
 
+    expect(await screen.findByText("vehicle tracked")).toBeInTheDocument();
     expect(
-      await screen.findByText("No fuel logs this month · No service logs yet"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("vehicle tracked")).toBeInTheDocument();
+      screen.queryByText(/fuel logs|service logs/i),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("All vehicles are up to date")).toBeInTheDocument();
   });
 
