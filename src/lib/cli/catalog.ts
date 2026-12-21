@@ -2462,7 +2462,74 @@ export const cliResources: CliResourceDescriptor[] = [
         resource: "habits",
         contentType: "habit",
         summary: "Habit records.",
-      }).actions,
+      }).actions.map((action) => {
+        if (action.name === "list") {
+          return {
+            ...action,
+            tableColumns: [
+              "id",
+              "payload.name",
+              "payload.frequency",
+              "payload.target_count",
+              "updated_at",
+            ],
+            examples: [
+              {
+                title: "List all habits",
+                command: "lifeos list habits --format json",
+              },
+            ],
+          };
+        }
+        if (action.name === "get") {
+          return {
+            ...action,
+            examples: [
+              {
+                title: "Inspect a habit and its completion history",
+                command: 'lifeos get habits "$habit_id" --format json',
+              },
+            ],
+          };
+        }
+        if (action.name === "create") {
+          return {
+            ...action,
+            examples: [
+              {
+                title: "Create a daily habit with typed flags",
+                command:
+                  'lifeos create habits --name "Drink water" --frequency daily --target-count 8',
+              },
+            ],
+          };
+        }
+        if (action.name === "update") {
+          return {
+            ...action,
+            examples: [
+              {
+                title: "Update a habit's target count",
+                command:
+                  'lifeos update habits "$habit_id" --version "$version" --target-count 6',
+              },
+            ],
+          };
+        }
+        if (action.name === "delete") {
+          return {
+            ...action,
+            examples: [
+              {
+                title: "Delete a habit",
+                command:
+                  'lifeos delete habits "$habit_id" --version "$version" --yes',
+              },
+            ],
+          };
+        }
+        return action;
+      }),
       {
         name: "metrics",
         verb: "run",
@@ -2471,6 +2538,13 @@ export const cliResources: CliResourceDescriptor[] = [
         outputKind: "record",
         state: "available",
         inputSchema: toJsonSchemaSafe(HabitCheckInSchema),
+        examples: [
+          {
+            title: "Compute habit metrics for a date",
+            command:
+              "lifeos run habits metrics --date 2026-12-21 --format json",
+          },
+        ],
       },
       ...(["check-in", "undo-check-in"] as const).map((name) => ({
         name,
@@ -2482,6 +2556,15 @@ export const cliResources: CliResourceDescriptor[] = [
         requiresId: true,
         requiresVersion: true,
         inputSchema: toJsonSchemaSafe(HabitCheckInSchema),
+        examples: [
+          {
+            title:
+              name === "check-in"
+                ? "Log a habit completion for a date"
+                : "Remove a habit completion for a date",
+            command: `lifeos run habits ${name} "$habit_id" --version "$version" --date 2026-12-21`,
+          },
+        ],
       })),
       {
         name: "settings-get",
@@ -2490,6 +2573,12 @@ export const cliResources: CliResourceDescriptor[] = [
         method: "POST",
         outputKind: "record",
         state: "available",
+        examples: [
+          {
+            title: "Read habit defaults and settings version",
+            command: "lifeos run habits settings-get --format json",
+          },
+        ],
       },
       {
         name: "settings-update",
@@ -2500,6 +2589,13 @@ export const cliResources: CliResourceDescriptor[] = [
         state: "available",
         requiresVersion: true,
         inputSchema: toJsonSchemaSafe(HabitSettingsSchema),
+        examples: [
+          {
+            title: "Update habit defaults",
+            command:
+              'lifeos run habits settings-update --version "$version" --input settings.json',
+          },
+        ],
       },
     ],
   },

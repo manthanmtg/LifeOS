@@ -318,6 +318,30 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("move kanban card", "move task column", "mark task done"),
     ),
     FuzzyCommand(
+        "lifeos list habits",
+        ("habits", "routines", "streaks", "daily habits"),
+    ),
+    FuzzyCommand(
+        'lifeos create habits --name "<TEXT>" --frequency <FREQUENCY> --target-count <INT>',
+        ("new habit", "add habit", "track routine"),
+    ),
+    FuzzyCommand(
+        "lifeos run habits check-in <ID> --version <VERSION> --date <YYYY-MM-DD>",
+        ("log habit", "complete habit", "habit check in", "done today"),
+    ),
+    FuzzyCommand(
+        "lifeos run habits undo-check-in <ID> --version <VERSION> --date <YYYY-MM-DD>",
+        ("undo habit", "uncheck habit", "remove completion"),
+    ),
+    FuzzyCommand(
+        "lifeos run habits metrics --date <YYYY-MM-DD>",
+        ("habit metrics", "habit stats", "streak summary", "habit progress"),
+    ),
+    FuzzyCommand(
+        "lifeos run habits settings-get",
+        ("habit settings", "habit defaults", "habit preferences"),
+    ),
+    FuzzyCommand(
         "lifeos list ideas",
         ("ideas", "brainstorm", "concepts", "notes"),
     ),

@@ -91,6 +91,9 @@ def _rich_table_cell(
     if tail == "activity":
         return Text(human_enum(cleaned), style="cyan")
 
+    if tail == "frequency":
+        return Text(human_enum(cleaned), style="cyan")
+
     if tail == "estimated_reading_time" and cleaned.isdigit():
         return Text(f"{cleaned} min", style="cyan")
 
