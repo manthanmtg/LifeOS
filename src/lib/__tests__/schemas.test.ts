@@ -17,6 +17,9 @@ import {
   BillFolderSchema,
   RecurringExpenseSchema,
   ReadingItemSchema,
+  BlogPostSchema,
+  BookSchema,
+  BingeItemSchema,
   WishlistItemSchema,
   ExpenseSpaceSchema,
   ExpenseSpaceCreateInputSchema,
@@ -1383,6 +1386,90 @@ describe("schemas", () => {
           title: "Keyboard",
           url: "https://example.com/keyboard",
           image_url: "https://cdn.example.com/keyboard.png",
+        }).success,
+      ).toBe(true);
+    });
+  });
+
+  describe("BlogPostSchema", () => {
+    it("rejects non-HTTP(S) cover image URLs and accepts HTTP(S) URLs", () => {
+      const base = {
+        title: "Field Notes",
+        slug: "field-notes",
+        content: "Hello world.",
+      };
+
+      expect(
+        BlogPostSchema.safeParse({
+          ...base,
+          cover_image_url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        BlogPostSchema.safeParse({
+          ...base,
+          cover_image_url: "ftp://example.com/cover.jpg",
+        }).success,
+      ).toBe(false);
+      expect(
+        BlogPostSchema.safeParse({
+          ...base,
+          cover_image_url: "https://example.com/cover.jpg",
+        }).success,
+      ).toBe(true);
+    });
+  });
+
+  describe("BookSchema", () => {
+    it("rejects non-HTTP(S) cover URLs and accepts HTTP(S) URLs", () => {
+      const base = {
+        title: "The Pragmatic Programmer",
+        author: "Andrew Hunt",
+      };
+
+      expect(
+        BookSchema.safeParse({
+          ...base,
+          cover_url: "data:image/svg+xml,<svg></svg>",
+        }).success,
+      ).toBe(false);
+      expect(
+        BookSchema.safeParse({
+          ...base,
+          cover_url: "ftp://example.com/cover.jpg",
+        }).success,
+      ).toBe(false);
+      expect(
+        BookSchema.safeParse({
+          ...base,
+          cover_url: "https://example.com/cover.jpg",
+        }).success,
+      ).toBe(true);
+    });
+  });
+
+  describe("BingeItemSchema", () => {
+    it("rejects non-HTTP(S) poster URLs and accepts HTTP(S) URLs", () => {
+      const base = {
+        title: "Severance",
+      };
+
+      expect(
+        BingeItemSchema.safeParse({
+          ...base,
+          poster_url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        BingeItemSchema.safeParse({
+          ...base,
+          poster_url: "data:text/html,<script>alert(1)</script>",
+        }).success,
+      ).toBe(false);
+      expect(
+        BingeItemSchema.safeParse({
+          ...base,
+          poster_url: "https://image.tmdb.org/t/p/w500/x.jpg",
         }).success,
       ).toBe(true);
     });
