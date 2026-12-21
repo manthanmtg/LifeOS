@@ -137,7 +137,7 @@ export function createWhiteboardAdapter() {
         body: {
           input: {
             ...payload,
-            name: `Copy of ${payload.name}`,
+            name: `Copy of ${payload.name}`.slice(0, 100),
             is_favorite: false,
           },
         },

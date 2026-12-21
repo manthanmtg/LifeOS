@@ -89,4 +89,40 @@ describe("whiteboard adapter", () => {
       failure: { status: 400, code: "INVALID_INPUT" },
     });
   });
+
+  it("truncates duplicated whiteboard names to 100 chars and resets favorite/public", async () => {
+    const longName = "A".repeat(100);
+    const created = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          name: longName,
+          color_label: "green",
+          is_favorite: true,
+        },
+      },
+    });
+    await adapter["set-visibility"]({
+      db,
+      id: created.data.id,
+      query: new URLSearchParams(),
+      body: { version: created.data.version, input: { is_public: true } },
+    });
+
+    const copy = await adapter.duplicate({
+      db,
+      id: created.data.id,
+      query: new URLSearchParams(),
+      body: null,
+    });
+    expect(copy.data.is_public).toBe(false);
+    expect((copy.data.payload as { is_favorite: boolean }).is_favorite).toBe(
+      false,
+    );
+    expect((copy.data.payload as { name: string }).name).toBe(
+      `Copy of ${longName}`.slice(0, 100),
+    );
+    expect((copy.data.payload as { name: string }).name).toHaveLength(100);
+  });
 });
