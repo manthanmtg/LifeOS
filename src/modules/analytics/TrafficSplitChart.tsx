@@ -10,7 +10,7 @@ import {
   YAxis,
 } from "recharts";
 
-export interface TrafficSplitPoint {
+interface TrafficSplitPoint {
   date: string;
   displayDate: string;
   admin: number;

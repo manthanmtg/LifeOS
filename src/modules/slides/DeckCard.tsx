@@ -13,7 +13,7 @@ import { button, modified, panel, visibility } from "./library";
 import { FORMAT_LABELS, VISIBILITY_LABELS, type DeckItem } from "./types";
 import DeckCover from "./DeckCover";
 
-export type DeckActions = {
+type DeckActions = {
   edit: (item: DeckItem) => void;
   manage: (item: DeckItem) => void;
 };

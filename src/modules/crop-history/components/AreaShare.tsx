@@ -4,7 +4,7 @@ import type { AreaDef } from "../AdminView";
 import type { Cell, Metric } from "../lib/analytics-data";
 import { formatMetric } from "../lib/analytics-format";
 
-export type AreaRow = {
+type AreaRow = {
   area: AreaDef;
   index: number;
   current?: Cell;

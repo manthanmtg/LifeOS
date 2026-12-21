@@ -26,7 +26,7 @@ function getFocusableElements(container: HTMLElement) {
   );
 }
 
-export interface UseDialogAccessibilityOptions {
+interface UseDialogAccessibilityOptions {
   isOpen: boolean;
   onClose: () => void;
   initialFocusRef?: RefObject<HTMLElement | null>;

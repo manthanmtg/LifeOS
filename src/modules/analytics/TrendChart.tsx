@@ -10,7 +10,7 @@ import {
   YAxis,
 } from "recharts";
 
-export interface AnalyticsTrendPoint {
+interface AnalyticsTrendPoint {
   date: string;
   displayDate: string;
   count: number;
