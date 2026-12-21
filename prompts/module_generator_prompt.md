@@ -24,6 +24,7 @@ Generate a complete, standard-compliant LifeOS module based on a user-provided n
    - `PublicView.tsx` (if `is_public` is true).
 4. **Integration**: Update `src/app/admin/page.tsx` with a dynamic import for the new Widget.
 5. **Sidebar**: Add the module icon to `IconMap` in `src/components/shell/AdminSidebar.tsx`.
+6. **CLI Catalog**: Add a catalog entry in `src/lib/cli/catalog.ts` in the same change (`src/lib/cli/__tests__/catalog.test.ts` enforces parity with `src/registry.ts` in both directions).
 
 ## Design Guidelines
 
