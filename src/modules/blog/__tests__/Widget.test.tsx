@@ -10,6 +10,7 @@ describe("BlogWidget", () => {
 
   it("surfaces draft backlog when no posts are published", async () => {
     global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: () =>
         Promise.resolve({
           data: {
@@ -31,5 +32,33 @@ describe("BlogWidget", () => {
     expect(
       screen.queryByText("No published posts yet"),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows an unavailable warning when the summary response fails", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: () => Promise.resolve({ error: "Internal Server Error" }),
+    });
+
+    render(React.createElement(BlogWidget));
+
+    expect(
+      await screen.findByText("Blog summary unavailable"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Open Blog to retry")).toBeInTheDocument();
+    expect(screen.queryByText("No posts yet")).not.toBeInTheDocument();
+  });
+
+  it("shows an unavailable warning when the summary request rejects", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("Network error"));
+
+    render(React.createElement(BlogWidget));
+
+    expect(
+      await screen.findByText("Blog summary unavailable"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Open Blog to retry")).toBeInTheDocument();
+    expect(screen.queryByText("No posts yet")).not.toBeInTheDocument();
   });
 });
