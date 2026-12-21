@@ -169,7 +169,7 @@ function PrimaryDetailCard({ detail }: { detail: PrimaryDetail }) {
         {detail.label}
       </dt>
       <dd
-        className="mt-3 min-h-8 break-all font-mono text-2xl font-semibold tabular-nums text-zinc-50"
+        className="mt-3 min-h-8 break-words font-mono text-2xl font-semibold tabular-nums text-zinc-50"
         title={detail.title}
         aria-label={detail.ariaLabel}
       >
