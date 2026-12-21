@@ -46,12 +46,11 @@ Check for these common gaps:
 
 ### 5. Verify
 
-- Run `pnpm build` to ensure type bindings and builds function correctly (specifically validating the dynamic import syntax).
-- Run `pnpm check`.
+- Run `pnpm check` (includes `pnpm build` to validate dynamic import syntax and type bindings) instead of running `pnpm build` separately first.
 
 ### 6. Commit
 
-- Commit with a message like: `perf(crm): inject AdminModuleSkeleton during initial chunk load`
+- Commit with a message like: `perf(people): inject AdminModuleSkeleton during initial chunk load`
 
 ## Issue Cleanup
 
