@@ -98,14 +98,14 @@
       "category": "documentation",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 70,
-      "totalCompleted": 65,
+      "totalSelected": 71,
+      "totalCompleted": 66,
       "totalNoop": 3,
       "totalFailed": 1,
-      "lastCompletedAt": "2026-12-21T18:41:13.732Z",
+      "lastCompletedAt": "2026-12-21T23:36:29.321Z",
       "lastOutcome": "completed",
-      "lastSelectedAt": "2026-12-21T18:40:32.685Z",
-      "updatedAt": "2026-12-21T18:41:13.732Z"
+      "lastSelectedAt": "2026-12-21T23:36:01.255Z",
+      "updatedAt": "2026-12-21T23:36:29.321Z"
     },
     "issue_resolver.md": {
       "id": "issue-resolver",
@@ -388,15 +388,15 @@
       "category": "verification",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 74,
+      "totalSelected": 75,
       "totalCompleted": 63,
-      "totalNoop": 7,
+      "totalNoop": 8,
       "totalFailed": 5,
-      "lastCompletedAt": "2026-12-21T17:21:24.737Z",
-      "lastOutcome": "completed",
-      "lastSelectedAt": "2026-12-21T17:20:40.690Z",
-      "updatedAt": "2026-12-21T17:21:24.737Z"
+      "lastCompletedAt": "2026-12-21T23:35:57.436Z",
+      "lastOutcome": "noop",
+      "lastSelectedAt": "2026-12-21T23:35:42.016Z",
+      "updatedAt": "2026-12-21T23:35:57.436Z"
     }
   },
-  "updatedAt": "2026-12-21T23:21:06.281Z"
+  "updatedAt": "2026-12-21T23:36:29.321Z"
 }

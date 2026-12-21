@@ -55,7 +55,7 @@ Energy is $E=mc^2$.
 
 ## Data schema
 
-`DeckSchema` (`src/lib/schemas.ts`) enforces constraints used by `/api/content` writes (`DeckUrlMaxLength = 14 * 1024 * 1024` chars to fit base64-encoded 10 MB uploads).
+`DeckSchema` (`src/lib/schemas.ts`) enforces constraints used by `/api/content` writes (`DeckUrlMaxLength = 14 * 1024 * 1024` chars to fit base64-encoded 10 MB uploads). For `marp` decks, `deck_url` must contain non-empty UTF-8 Markdown encoded as a base64 data URL.
 
 | Field           | Type                                                                             | Notes                                                           |
 | --------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -75,13 +75,20 @@ Energy is $E=mc^2$.
 
 ## Widget summary
 
-`Widget.tsx` consumes the compact dashboard endpoint:
+`Widget.tsx` consumes the compact dashboard endpoint through the shared batching helper:
 
 ```ts
-await fetch("/api/widgets/summary?module_type=deck");
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+
+const response = await fetchWidgetSummary(
+  "/api/widgets/summary?module_type=deck",
+);
+const { data } = await response.json();
 ```
 
-Expected response shape:
+The tile shows the total deck count and the latest deck title and format. The helper batches concurrent widget requests and falls back to individual requests if batching fails.
+
+The response’s `data` field has this shape:
 
 ```ts
 interface DeckSummary {
