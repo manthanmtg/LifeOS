@@ -79,7 +79,7 @@ export function AiUsageLogTab({ entries }: { entries: AiUsageEntry[] }) {
             className="w-full h-10 pl-10 pr-4 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 text-sm placeholder:text-zinc-600 focus:outline-none focus:border-zinc-700"
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <div className="relative">
             <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-600" />
             <select
@@ -197,7 +197,7 @@ export function AiUsageLogTab({ entries }: { entries: AiUsageEntry[] }) {
                         {meta.name}
                       </span>
                       <span className="text-zinc-700">/</span>
-                      <span className="text-sm text-zinc-200 font-medium">
+                      <span className="text-sm text-zinc-200 font-medium break-all">
                         {entry.payload.model}
                       </span>
                       {entry.payload.synced && (
