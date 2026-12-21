@@ -55,14 +55,14 @@ export default function Details({
       <div className={cn(panel, "overflow-hidden")}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2">
           <button className={button} onClick={close}>
-            <ArrowLeft className="size-4" />
+            <ArrowLeft className="size-4" aria-hidden="true" />
             Inventory
           </button>
           <button
             className={button}
             onClick={() => edit({ kind: "item", item })}
           >
-            <Pencil className="size-4" />
+            <Pencil className="size-4" aria-hidden="true" />
             Edit details
           </button>
         </div>
@@ -104,9 +104,15 @@ export default function Details({
           )}
         </div>
       </div>
-      <section className={cn(panel, "px-4 py-3 sm:px-5")}>
-        <h3 className={cn(heading, "flex items-center gap-2")}>
-          <ShieldCheck className="size-5 text-accent" />
+      <section
+        aria-labelledby="warranty-coverage-heading"
+        className={cn(panel, "px-4 py-3 sm:px-5")}
+      >
+        <h3
+          id="warranty-coverage-heading"
+          className={cn(heading, "flex items-center gap-2")}
+        >
+          <ShieldCheck className="size-5 text-accent" aria-hidden="true" />
           Coverage
         </h3>
         {!periods.length ? (
@@ -114,19 +120,25 @@ export default function Details({
             className={button}
             onClick={() => edit({ kind: "item", item })}
           >
-            <Plus className="size-4" />
+            <Plus className="size-4" aria-hidden="true" />
             Add coverage
           </button>
         ) : (
           <ul className="divide-y divide-zinc-800">
             {periods.map((c) => {
               const { status, daysRemaining } = getCoverageStatus(c, today);
+              const hasRange = Boolean(
+                daysRemaining !== null && c.start_date && c.end_date,
+              );
               const remaining =
                 daysRemaining !== null && c.start_date && c.end_date
                   ? Math.min(
                       100,
-                      (100 * daysRemaining) /
-                        Math.max(1, distance(c.start_date, c.end_date)),
+                      Math.max(
+                        0,
+                        (100 * daysRemaining) /
+                          Math.max(1, distance(c.start_date, c.end_date)),
+                      ),
                     )
                   : 0;
               return (
@@ -153,7 +165,18 @@ export default function Details({
                   </div>
                   {c.provider && <p className="text-zinc-300">{c.provider}</p>}
                   {(status === "active" || status === "expiring") && (
-                    <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                    <div
+                      {...(hasRange
+                        ? {
+                            role: "progressbar",
+                            "aria-label": c.label + " remaining",
+                            "aria-valuemin": 0,
+                            "aria-valuemax": 100,
+                            "aria-valuenow": Math.round(remaining),
+                          }
+                        : { "aria-hidden": true })}
+                      className="h-1.5 overflow-hidden rounded-full bg-zinc-800"
+                    >
                       <div
                         className={cn(
                           "h-full rounded-full",
@@ -182,7 +205,7 @@ export default function Details({
                     p.ownership_status !== "owned" ||
                     status === "unknown") && (
                     <p className="flex items-center gap-1.5 text-xs text-zinc-400">
-                      <BellOff className="size-3.5" />
+                      <BellOff className="size-3.5" aria-hidden="true" />
                       {status === "unknown"
                         ? "Both dates are needed for reminders"
                         : "Reminders off"}
@@ -195,10 +218,16 @@ export default function Details({
         )}
       </section>
       <Documents key={item._id} selected={item} />
-      <section className={cn(panel, "px-4 py-3 sm:px-5")}>
+      <section
+        aria-labelledby="warranty-service-history-heading"
+        className={cn(panel, "px-4 py-3 sm:px-5")}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className={cn(heading, "flex items-center gap-2")}>
-            <Wrench className="size-5 text-accent" />
+          <h3
+            id="warranty-service-history-heading"
+            className={cn(heading, "flex items-center gap-2")}
+          >
+            <Wrench className="size-5 text-accent" aria-hidden="true" />
             Service history
           </h3>
           <button
@@ -206,7 +235,7 @@ export default function Details({
             disabled={p.service_history.length >= 200}
             onClick={() => edit({ kind: "service", item })}
           >
-            <Plus className="size-4" />
+            <Plus className="size-4" aria-hidden="true" />
             Add service
           </button>
         </div>
@@ -235,7 +264,7 @@ export default function Details({
                   className={button}
                   onClick={() => edit({ kind: "service", item, entry: s })}
                 >
-                  <Pencil className="size-4" />
+                  <Pencil className="size-4" aria-hidden="true" />
                 </button>
               </li>
             ))}
