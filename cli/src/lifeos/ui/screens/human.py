@@ -437,6 +437,16 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     if source.get("is_favorite") is True:
         hero.append("  ★ Favorite", style="yellow")
 
+    color_label = source.get("color_label")
+    if isinstance(color_label, str):
+        cleaned_color = color_label.strip().lower()
+        if cleaned_color and cleaned_color != "none":
+            hero.append("  ·  ")
+            hero.append(
+                f"● {cleaned_color.capitalize()}",
+                style=COLOR_LABEL_STYLE.get(cleaned_color, ""),
+            )
+
     if isinstance(record.get("is_public"), bool):
         hero.append("  ·  ")
         hero.append(
@@ -705,6 +715,20 @@ def resource_summary(
             summary.append("   ·   ", style="dim")
             summary.append(f"{n} {human_enum(key)}", style="cyan")
 
+    elif resource == "whiteboard":
+        fav_count = sum(
+            1
+            for r in records
+            if isinstance(r.get("payload"), dict) and r["payload"].get("is_favorite") is True
+        )
+        public_count = sum(1 for r in records if r.get("is_public") is True)
+        if fav_count:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"★ {fav_count} Favorite", style="yellow")
+        if public_count:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{public_count} Public", style="green")
+
     if filters:
         active = "  ·  ".join(
             f"{table_header_label(k)}={v}" for k, v in sorted(filters.items())
@@ -773,17 +797,20 @@ def _canvas_elements_summary(value: list[Any]) -> str:
             shape = item["type"].strip()
             counts[shape] = counts.get(shape, 0) + 1
     total = len(value)
+    unit = "element" if total == 1 else "elements"
     if counts:
         ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
         breakdown = ", ".join(f"{n} {shape}" for shape, n in ranked)
-        return f"(canvas with {total} elements: {breakdown})"
-    return f"(canvas with {total} elements)"
+        return f"(canvas with {total} {unit}: {breakdown})"
+    return f"(canvas with {total} {unit})"
 
 
 def _canvas_state_summary(tail: str, value: dict[str, Any]) -> str:
     """One human line for the canvas app-state settings or embedded files."""
     if tail == "app_state":
-        return f"(saved canvas state, {len(value)} settings)"
+        count = len(value)
+        unit = "setting" if count == 1 else "settings"
+        return f"(saved canvas state, {count} {unit})"
     total_kb = 0.0
     for item in value.values():
         if not isinstance(item, dict):
@@ -793,7 +820,9 @@ def _canvas_state_summary(tail: str, value: dict[str, Any]) -> str:
             separator = data.find(",")
             if separator != -1:
                 total_kb += (len(data) - separator - 1) * 3 / 4 / 1024
-    return f"({len(value)} embedded files, {total_kb:,.1f} KB)"
+    count = len(value)
+    unit = "file" if count == 1 else "files"
+    return f"({count} embedded {unit}, {total_kb:,.1f} KB)"
 
 
 def _format_exercise_sets(sets: list[Any]) -> str:

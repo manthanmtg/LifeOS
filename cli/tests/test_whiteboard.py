@@ -12,7 +12,7 @@ from lifeos.http import CliHttpClient
 from lifeos.ui.app import LifeosApp
 from lifeos.ui.context import AppContext
 from lifeos.ui.screens.form import FormScreen
-from lifeos.ui.screens.human import detail_rows
+from lifeos.ui.screens.human import detail_rows, record_hero, resource_summary
 from lifeos.ui.screens.records import _generic_cells
 
 
@@ -81,7 +81,54 @@ def test_detail_rows_summarize_whiteboard_canvas_blobs() -> None:
     assert state_rows == ["payload.app_state"]
     assert rows["payload.app_state"] == "(saved canvas state, 2 settings)"
     assert file_rows == ["payload.files"]
-    assert "(1 embedded files," in rows["payload.files"]
+    assert "(1 embedded file," in rows["payload.files"]
+
+
+def test_detail_rows_singular_whiteboard_canvas_summaries() -> None:
+    record = {
+        "id": "w3",
+        "payload": {
+            "name": "Single",
+            "elements": [{"type": "rectangle"}],
+            "app_state": {"gridSize": None},
+            "files": {},
+        },
+    }
+    rows = dict(detail_rows(record))
+    assert rows["payload.elements"] == "(canvas with 1 element: 1 rectangle)"
+    assert rows["payload.app_state"] == "(saved canvas state, 1 setting)"
+
+
+def test_whiteboard_hero_and_resource_summary() -> None:
+    board = {
+        "id": "w1",
+        "is_public": True,
+        "payload": {
+            "name": "Architecture",
+            "color_label": "blue",
+            "is_favorite": True,
+        },
+    }
+    hero = record_hero("whiteboard", board).plain
+    assert "● Blue" in hero
+    assert "★ Favorite" in hero
+    assert "Public" in hero
+
+    uncolored = {
+        "id": "w2",
+        "is_public": False,
+        "payload": {
+            "name": "Scratchpad",
+            "color_label": "none",
+            "is_favorite": False,
+        },
+    }
+    assert "●" not in record_hero("whiteboard", uncolored).plain
+
+    summary = resource_summary("whiteboard", [board, uncolored], {}).plain
+    assert "2 items" in summary
+    assert "★ 1 Favorite" in summary
+    assert "1 Public" in summary
 
 
 def test_detail_rows_skip_empty_whiteboard_canvas_collections() -> None:
