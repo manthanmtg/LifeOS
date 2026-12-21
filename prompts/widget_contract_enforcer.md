@@ -14,7 +14,7 @@ Pick one random dashboard widget from `src/modules/[module]/Widget.tsx` and ruth
 
 ## Philosophy
 
-Widgets are dashboard tiles—not mini-applications. They must abide by a strict 280px vertical footprint to prevent the home dashboard from turning into a cluttered scroll-fest. Simplicity and glanceability are paramount.
+Widgets are dashboard tiles—not mini-applications. `WidgetCard` grows with enlarged text instead of enforcing a fixed pixel cap or clipping overflow, so widgets stay compact through strict content limits rather than height caps. Simplicity and glanceability are paramount.
 
 ## Workflow
 
@@ -26,7 +26,7 @@ Widgets are dashboard tiles—not mini-applications. They must abide by a strict
 
 Evaluate the widget code against the Widget Contract rules:
 
-- **Height constraint**: Does the widget visually exceed the 280px `WIDGET_MAX_HEIGHT` constraint natively or load oversized data?
+- **Compact footprint**: Does the widget stay compact with a single hero metric and at most one detail element, without clipping overflow or loading oversized data?
 - **Restricted Primitives**: Is it using undocumented layout structures, instead of exactly ONE recommended combo (e.g. `WidgetStat` + `WidgetHighlight`, `WidgetStat` + `WidgetMiniStats`, `WidgetStat` + `WidgetList`, or standalone `WidgetStat`)?
 - **Data Fetching**: Is it querying `/api/content?module_type=X` to pull down the entire DB collection, instead of efficiently hitting `/api/widgets/summary`?
 - **Interactivity**: Does the widget contain internal `<button>`, `<input>`, or standalone links? (Only the outer `WidgetCard` should route via `href`).
@@ -46,7 +46,7 @@ Evaluate the widget code against the Widget Contract rules:
 ### 5. Verify
 
 - Run `pnpm check` to verify imports and props.
-- If the app is running, observe the `/admin` dashboard. If there is a red ring/warning banner on your widget, it means it's overflowing the 280px limit.
+- If the app is running, observe the `/admin` dashboard to verify the widget renders compactly without clipped content, horizontal overflow, or stretched cards at enlarged text sizes.
 
 ### 6. Commit
 
