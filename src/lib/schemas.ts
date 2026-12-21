@@ -244,6 +244,7 @@ export const ExpenseSchema = z.object({
     .trim()
     .url("Must be a valid URL")
     .max(2048, "Receipt URL is too long")
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
     .optional(),
 });
 
@@ -512,7 +513,13 @@ const ExpenseSpaceEntryInputFields = {
   reference: z.string().trim().min(1).max(120).optional(),
   notes: z.string().trim().min(1).max(2000).optional(),
   tags: ExpenseSpaceTagsSchema,
-  receipt_url: z.string().trim().url().max(2048).optional(),
+  receipt_url: z
+    .string()
+    .trim()
+    .url()
+    .max(2048)
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
+    .optional(),
   receipt: ExpenseSpaceReceiptAttachmentSchema.optional(),
   receipts: ExpenseSpaceReceiptsSchema.optional(),
 };
@@ -808,6 +815,7 @@ export const EmiLoanSchema = z.object({
           .trim()
           .url()
           .max(2048, "Receipt URL is too long")
+          .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
           .optional(),
       }),
     )

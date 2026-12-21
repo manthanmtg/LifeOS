@@ -96,8 +96,12 @@ export function validateRow(row: BulkRow) {
   if (!input.category_id) return "Choose a category.";
   if (input.tags.length > 20 || input.tags.some((tag) => tag.length > 50))
     return "Use up to 20 tags of 50 characters each.";
-  if (input.receipt_url && !URL.canParse(input.receipt_url))
-    return "Enter a valid receipt URL.";
+  if (
+    input.receipt_url &&
+    (!URL.canParse(input.receipt_url) ||
+      !/^https?:\/\//i.test(input.receipt_url))
+  )
+    return "Enter a valid HTTP or HTTPS receipt URL.";
   if (row.draft.added.length || row.draft.removed.length) {
     const receipts = row.entry.payload.receipts
       .filter((_, index) => !row.draft.removed.includes(index))
