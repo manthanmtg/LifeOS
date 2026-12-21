@@ -1455,6 +1455,7 @@
     justify-content: center;
   }
   .report [data-preset] {
+    min-width: 2.75rem;
     padding: 0 0.5rem;
   }
   .report [data-presets] {
