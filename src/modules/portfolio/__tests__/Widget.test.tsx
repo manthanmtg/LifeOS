@@ -54,6 +54,6 @@ describe("PortfolioWidget", () => {
         "Building thoughtful operating systems. • open to opportunities",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("6/6 checks complete")).toBeInTheDocument();
+    expect(screen.queryByText("6/6 checks complete")).not.toBeInTheDocument();
   });
 });
