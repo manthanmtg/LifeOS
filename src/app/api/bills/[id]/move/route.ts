@@ -34,20 +34,26 @@ export async function PUT(
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
 
-    const existing = await contentColl.findOne({
-      _id: new ObjectId(id),
-      module_type: "bill",
-    });
+    const existing = await contentColl.findOne(
+      {
+        _id: new ObjectId(id),
+        module_type: "bill",
+      },
+      { projection: { _id: 1 } },
+    );
     if (!existing) return ApiNotFound();
 
     // Validate target folder exists (if not moving to root)
     if (folder_id) {
       if (!ObjectId.isValid(folder_id))
         return ApiError("Invalid folder ID", 400);
-      const folder = await contentColl.findOne({
-        _id: new ObjectId(folder_id),
-        module_type: "bill_folder",
-      });
+      const folder = await contentColl.findOne(
+        {
+          _id: new ObjectId(folder_id),
+          module_type: "bill_folder",
+        },
+        { projection: { _id: 1 } },
+      );
       if (!folder) return ApiError("Target folder not found", 404);
     }
 

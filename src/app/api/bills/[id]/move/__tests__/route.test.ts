@@ -108,10 +108,13 @@ describe("PUT /api/bills/[id]/move", () => {
 
     expect(response.status).toBe(404);
     expect(body.error).toBe("Resource not found");
-    expect(mockFindOne).toHaveBeenCalledWith({
-      _id: expect.any(ObjectId),
-      module_type: "bill",
-    });
+    expect(mockFindOne).toHaveBeenCalledWith(
+      {
+        _id: expect.any(ObjectId),
+        module_type: "bill",
+      },
+      { projection: { _id: 1 } },
+    );
     expect(mockUpdateOne).not.toHaveBeenCalled();
   });
 
@@ -144,10 +147,13 @@ describe("PUT /api/bills/[id]/move", () => {
 
     expect(response.status).toBe(404);
     expect(body.error).toBe("Target folder not found");
-    expect(mockFindOne).toHaveBeenLastCalledWith({
-      _id: expect.any(ObjectId),
-      module_type: "bill_folder",
-    });
+    expect(mockFindOne).toHaveBeenLastCalledWith(
+      {
+        _id: expect.any(ObjectId),
+        module_type: "bill_folder",
+      },
+      { projection: { _id: 1 } },
+    );
     expect(mockUpdateOne).not.toHaveBeenCalled();
   });
 
