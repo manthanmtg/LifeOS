@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCcw,
   Settings2,
+  X,
 } from "lucide-react";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
@@ -277,12 +278,23 @@ export default function RainTrackerAdminView() {
         </div>
       )}
       {actionError && (
-        <p
+        <div
           role="alert"
-          className="rounded-xl border border-danger/30 bg-danger-muted/20 p-4 text-sm text-danger"
+          className="flex items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger-muted/20 px-4 py-3 text-sm text-danger"
         >
-          {actionError}
-        </p>
+          <span className="min-w-0 flex-1 break-words">{actionError}</span>
+          <button
+            type="button"
+            aria-label="Dismiss error"
+            onClick={() => setActionError("")}
+            className={cn(
+              iconActionClass,
+              "-my-1.5 -mr-1.5 text-danger hover:bg-danger/10 hover:text-danger",
+            )}
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
       )}
 
       {selectedArea && (
