@@ -559,6 +559,26 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("groceries", "shopping list", "buy list"),
     ),
     FuzzyCommand(
+        "lifeos list shopping-list --filter completed false",
+        ("open shopping lists", "active groceries", "pending shopping list"),
+    ),
+    FuzzyCommand(
+        'lifeos list shopping-list --filter search "<TEXT>"',
+        ("search shopping list", "find grocery item", "find shopping list"),
+    ),
+    FuzzyCommand(
+        "lifeos run shopping-list duplicate <ID>",
+        ("copy shopping list", "duplicate groceries", "clone shopping list"),
+    ),
+    FuzzyCommand(
+        "lifeos run shopping-list add-item <ID>",
+        ("add grocery item", "add shopping item", "add to shopping list"),
+    ),
+    FuzzyCommand(
+        "lifeos run shopping-list check-item <ID>",
+        ("check off grocery", "mark purchased", "toggle shopping item"),
+    ),
+    FuzzyCommand(
         "lifeos list ai-usage",
         ("llm tokens", "openai cost", "anthropic usage", "ai spend"),
     ),

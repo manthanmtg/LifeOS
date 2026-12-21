@@ -404,6 +404,16 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
 
     hero = Text(record_title(record), style="bold")
     is_habit = resource == "habits" or record.get("module_type") == "habit"
+    is_shopping = (
+        resource == "shopping-list" or record.get("module_type") == "shopping_list"
+    )
+    completed_flag = (
+        source.get("completed")
+        if isinstance(source.get("completed"), bool)
+        else source.get("is_completed")
+        if isinstance(source.get("is_completed"), bool)
+        else None
+    )
     status = (
         source.get("status")
         or source.get("type")
@@ -417,12 +427,11 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     elif is_habit and isinstance(source.get("frequency"), str) and source["frequency"].strip():
         hero.append("   ")
         hero.append(f" {human_enum(source['frequency'])} ", style="cyan")
-    elif isinstance(source.get("completed"), bool):
-        done = source["completed"]
+    elif completed_flag is not None:
         hero.append("   ")
         hero.append(
-            " Completed " if done else " Open ",
-            style=DOMAIN_STATUS_STYLE["completed"] if done else "bold yellow",
+            " Completed " if completed_flag else " Open ",
+            style=DOMAIN_STATUS_STYLE["completed"] if completed_flag else "bold yellow",
         )
 
     if source.get("archived") is True:
@@ -553,11 +562,20 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
             )
             meta_parts.append(f"{done_count}/{len(checklist_items)} done")
     if (
-        source.get("completed") is True
+        completed_flag is True
         and isinstance(source.get("completed_at"), str)
         and source["completed_at"].strip()
     ):
         meta_parts.append(f"Completed {human_date(source['completed_at'])}")
+    if is_shopping:
+        items = source.get("items")
+        if isinstance(items, list) and items:
+            shopping_items = [item for item in items if isinstance(item, dict)]
+            if shopping_items:
+                purchased_count = sum(
+                    1 for item in shopping_items if item.get("purchased") is True
+                )
+                meta_parts.append(f"{purchased_count}/{len(shopping_items)} purchased")
     if is_habit:
         target = source.get("target_count")
         if isinstance(target, int) and not isinstance(target, bool) and target > 0:
@@ -604,6 +622,12 @@ def resource_summary(
         elif isinstance(payload.get("completed"), bool):
             has_completed_flag = True
             if payload["completed"]:
+                bool_done += 1
+            else:
+                bool_open += 1
+        elif isinstance(payload.get("is_completed"), bool):
+            has_completed_flag = True
+            if payload["is_completed"]:
                 bool_done += 1
             else:
                 bool_open += 1
