@@ -251,6 +251,7 @@ export default function BookForm({
             <input
               id="book-title"
               type="text"
+              maxLength={300}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Book title"
@@ -271,6 +272,7 @@ export default function BookForm({
             <input
               id="book-author"
               type="text"
+              maxLength={200}
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
               placeholder="Author"
