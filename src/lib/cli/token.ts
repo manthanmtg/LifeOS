@@ -23,13 +23,13 @@ import {
 } from "node:crypto";
 import { getDb } from "@/lib/mongodb";
 
-export const CLI_CREDENTIALS_COLLECTION = "cli_credentials";
-export const CLI_CREDENTIAL_ID = "admin";
+const CLI_CREDENTIALS_COLLECTION = "cli_credentials";
+const CLI_CREDENTIAL_ID = "admin";
 export const CLI_TOKEN_PREFIX = "lifeos_pat_";
 /** 32 random bytes encoded as base64url (43 characters, no padding). */
 export const CLI_TOKEN_SECRET_LENGTH = 43;
 export const CLI_TOKEN_MAX_COUNT = 10;
-export const CLI_TOKEN_NAME_MAX_LENGTH = 64;
+const CLI_TOKEN_NAME_MAX_LENGTH = 64;
 
 export type CliCredentialMode = "read" | "write";
 export type CliCredentialState = "active" | "expired" | "revoked" | "absent";
