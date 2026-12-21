@@ -38,6 +38,7 @@ import {
   toPeriod,
 } from "../lib/stats";
 import { cn } from "@/lib/utils";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { resolveTimeZone } from "../lib/timezone";
 
 import { chartColors } from "../components/SpendingOverview";
@@ -182,6 +183,15 @@ export default function AnalyticsTab({
         ] as const)
       : []),
   ] as const;
+
+  if (loading && expenses.length === 0) {
+    return (
+      <AnalyticsLoadingSkeleton
+        trackIncome={trackIncome}
+        currency={settings.defaultCurrency}
+      />
+    );
+  }
 
   return (
     <div className="min-w-0 space-y-3 lg:space-y-6 lg:pb-8">
@@ -848,12 +858,109 @@ export default function AnalyticsTab({
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
 
-      {loading && expenses.length === 0 && (
-        <p className="text-center text-xs font-semibold tracking-normal text-zinc-600">
-          Loading analytics…
-        </p>
-      )}
+const ANALYTICS_SUMMARY_KEYS = ["income", "spending", "net", "rate"] as const;
+const ANALYTICS_MOM_KEYS = ["income", "expense", "net"] as const;
+const ANALYTICS_DETAIL_KEYS = ["avg", "top", "share"] as const;
+
+function AnalyticsLoadingSkeleton({
+  trackIncome,
+  currency,
+}: {
+  trackIncome: boolean;
+  currency: string;
+}) {
+  const summaryKeys = trackIncome ? ANALYTICS_SUMMARY_KEYS : ["spending"];
+  const momKeys = trackIncome ? ANALYTICS_MOM_KEYS : ["expense"];
+
+  return (
+    <div
+      role="status"
+      aria-label="Loading spending analytics"
+      aria-busy="true"
+      className="min-w-0 space-y-3 lg:space-y-6 lg:pb-8 motion-safe:animate-pulse"
+    >
+      <div className="flex items-baseline gap-2">
+        <h2 className="font-semibold text-xl text-zinc-50 lg:text-2xl">
+          Spending analytics
+        </h2>
+        <span className="font-sans text-sm text-zinc-400">{currency}</span>
+      </div>
+
+      {/* Controls bar */}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-2 lg:gap-4 lg:p-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-lg:w-full lg:gap-3">
+          <SkeletonBlock className="h-11 w-28 rounded-xl lg:h-9 lg:rounded-2xl" />
+          <SkeletonBlock className="h-11 w-full rounded-xl lg:h-9 lg:w-64 lg:rounded-2xl" />
+        </div>
+        <SkeletonBlock className="hidden h-8 w-24 rounded-2xl lg:block" />
+      </div>
+
+      {/* Summary + MoM cards */}
+      <div className={trackIncome ? "space-y-4" : "grid gap-3 sm:grid-cols-2"}>
+        <div
+          className={
+            trackIncome
+              ? "grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4"
+              : "grid"
+          }
+        >
+          {summaryKeys.map((key) => (
+            <div
+              key={key}
+              className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 sm:p-5"
+            >
+              <SkeletonBlock className="h-4 w-24" />
+              <SkeletonBlock className="mt-3 h-7 w-28 sm:h-9 sm:w-32" />
+            </div>
+          ))}
+        </div>
+
+        <div
+          className={
+            trackIncome
+              ? "grid grid-cols-1 gap-2 sm:grid-cols-3 lg:gap-4"
+              : "grid"
+          }
+        >
+          {momKeys.map((key) => (
+            <div
+              key={key}
+              className="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900 p-3 lg:rounded-2xl lg:p-4"
+            >
+              <SkeletonBlock className="h-3 w-28" />
+              <SkeletonBlock className="mt-2 h-5 w-20 lg:h-6 lg:w-24" />
+              <SkeletonBlock className="mt-1.5 h-3 w-16" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Chart + summary panel */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="min-w-0 surface p-4 sm:p-5 lg:col-span-2">
+          <SkeletonBlock className="h-6 w-44" />
+          <SkeletonBlock className="mt-2 h-3 w-52" />
+          <SkeletonBlock className="mt-6 h-[260px] w-full rounded-xl lg:h-[320px]" />
+        </div>
+
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
+          <SkeletonBlock className="h-6 w-40" />
+          <SkeletonBlock className="mt-2 h-3 w-48" />
+          <div className="mt-8 space-y-6">
+            {ANALYTICS_DETAIL_KEYS.map((key) => (
+              <div key={key} className="space-y-2">
+                <SkeletonBlock className="h-3 w-24" />
+                <SkeletonBlock className="h-6 w-32" />
+                <SkeletonBlock className="h-1.5 w-full rounded-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
