@@ -184,6 +184,7 @@ export async function POST(req: NextRequest) {
       if (noteNames.has(key))
         return ApiError("Backup contains duplicate note names.", 409);
       noteNames.add(key);
+      delete document.noteShare;
       Object.assign(document, { payload, noteKey: key, is_public: false });
     }
 

@@ -12,7 +12,16 @@ import { getBranding } from "@/lib/branding";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  if ((await headers()).get("x-lifeos-crop-reader") === "1")
+  const requestHeaders = await headers();
+  if (requestHeaders.get("x-lifeos-note-reader") === "1")
+    return {
+      title: "Shared note",
+      description: "Read-only note",
+      robots: { index: false, follow: false },
+      referrer: "no-referrer",
+      icons: { icon: "/favicon.ico" },
+    };
+  if (requestHeaders.get("x-lifeos-crop-reader") === "1")
     return {
       title: "Crop history",
       description: "Read-only crop history",
@@ -67,7 +76,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  if ((await headers()).get("x-lifeos-crop-reader") === "1")
+  const requestHeaders = await headers();
+  if (
+    requestHeaders.get("x-lifeos-crop-reader") === "1" ||
+    requestHeaders.get("x-lifeos-note-reader") === "1"
+  )
     return (
       <html lang="en" className="light" data-theme="minimal-light">
         <body className="font-sans antialiased">{children}</body>

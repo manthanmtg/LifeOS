@@ -153,7 +153,11 @@ describe("ensureSystemConfig", () => {
 
     await ensureSystemConfig();
 
-    expect(mocks.contentCreateIndex).toHaveBeenCalledTimes(9);
+    expect(mocks.contentCreateIndex).toHaveBeenCalledTimes(10);
+    expect(mocks.contentCreateIndex).toHaveBeenCalledWith(
+      { "noteShare.tokenHash": 1 },
+      { sparse: true },
+    );
     expect(mocks.contentCreateIndex).toHaveBeenCalledWith({
       module_type: 1,
       "payload.crop_id": 1,

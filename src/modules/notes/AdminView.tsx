@@ -14,6 +14,7 @@ import {
   Paperclip,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import Toast from "@/components/ui/Toast";
 import Dialog from "@/components/ui/Dialog";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import { button, field, primary, request, sendNote } from "./client";
@@ -26,6 +27,9 @@ export default function NotesAdmin() {
   const [rows, setRows] = useState<NoteRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deleted, setDeleted] = useState<NoteRecord | null>(null);
+  const dismissUndo = useCallback(() => setDeleted(null), []);
+  const [undoError, setUndoError] = useState("");
   const [selected, setSelected] = useState("");
   const [newNoteId, setNewNoteId] = useState("");
   const [query, setQuery] = useState("");
@@ -64,7 +68,10 @@ export default function NotesAdmin() {
       setRows((previous) =>
         previous.length === next.length &&
         previous.every(
-          (row, i) => row.id === next[i].id && row.version === next[i].version,
+          (row, i) =>
+            row.id === next[i].id &&
+            row.version === next[i].version &&
+            row.sharedUntil === next[i].sharedUntil,
         )
           ? previous
           : next,
@@ -100,11 +107,35 @@ export default function NotesAdmin() {
   const save = useCallback((saved: NoteRecord) => {
     // A read started before this write may still contain the older version.
     read.current?.abort();
+    if (saved.payload.trashed) {
+      setDeleted(saved);
+      setSelected("");
+      setFocus(false);
+    } else {
+      setDeleted((previous) => (previous?.id === saved.id ? null : previous));
+    }
     setRows((previous) => [
-      saved,
+      saved.payload.trashed
+        ? saved
+        : {
+            ...saved,
+            sharedUntil: previous.find((row) => row.id === saved.id)
+              ?.sharedUntil,
+          },
       ...previous.filter((row) => row.id !== saved.id),
     ]);
   }, []);
+  async function undo(note: NoteRecord) {
+    setUndoError("");
+    try {
+      const restored = await sendNote({ action: "restore" }, note);
+      handle.current?.reconcile([restored]);
+      save(restored);
+    } catch {
+      setUndoError("Could not undo. Open Trash to check the note.");
+    }
+  }
+
   useEffect(() => {
     const capture = (event: Event) =>
       save((event as CustomEvent<NoteRecord>).detail);
@@ -305,6 +336,14 @@ export default function NotesAdmin() {
             initiallyEditing={newNoteId === current.id}
             rows={rows}
             save={save}
+            onShareChange={(sharedUntil) => {
+              read.current?.abort();
+              setRows((previous) =>
+                previous.map((row) =>
+                  row.id === current.id ? { ...row, sharedUntil } : row,
+                ),
+              );
+            }}
             back={() => open()}
             select={(row) => open(row, "All")}
             focus={focus}
@@ -338,6 +377,25 @@ export default function NotesAdmin() {
           </div>
         )}
       </div>
+      {deleted && (
+        <Toast
+          key={deleted.id + deleted.version}
+          type="info"
+          message="Note moved to Trash"
+          isVisible
+          duration={8000}
+          onClose={dismissUndo}
+          action={{ label: "Undo", onClick: () => void undo(deleted) }}
+        />
+      )}
+      {undoError && (
+        <Toast
+          type="error"
+          message={undoError}
+          isVisible
+          onClose={() => setUndoError("")}
+        />
+      )}
       <Dialog
         isOpen={creating}
         onClose={() => {

@@ -54,7 +54,7 @@ export async function GET(
     const contentColl = db.collection<ContentDocument>("content");
     const result = await contentColl.findOne(
       { _id: contentObjectId },
-      { projection: { blobs: 0, revisions: 0 } },
+      { projection: { blobs: 0, revisions: 0, noteShare: 0 } },
     );
 
     if (!result || result.module_type === EXPENSE_SCHEDULE_TYPE)

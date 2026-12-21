@@ -18,7 +18,8 @@ export default function MetricsTracker() {
     if (
       pathname === "/portfolio-preview" ||
       pathname.startsWith("/shared/expense-space/") ||
-      pathname.startsWith("/shared/crop-history/")
+      pathname.startsWith("/shared/crop-history/") ||
+      pathname.startsWith("/shared/notes/")
     )
       return;
     const recordPageView = async () => {
@@ -57,7 +58,8 @@ export default function MetricsTracker() {
       if (
         window.location.pathname === "/portfolio-preview" ||
         window.location.pathname.startsWith("/shared/expense-space/") ||
-        window.location.pathname.startsWith("/shared/crop-history/")
+        window.location.pathname.startsWith("/shared/crop-history/") ||
+        window.location.pathname.startsWith("/shared/notes/")
       )
         return;
       const duration = Date.now() - sessionStart.current;

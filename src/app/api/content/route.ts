@@ -91,11 +91,26 @@ export async function GET(request: Request) {
     const contentColl = db.collection<ContentDocument>("content");
     if (module_type === "note") {
       const rows = await notes(db)
-        .find(query, { projection: compact })
+        .find(query, {
+          projection: {
+            blobs: 0,
+            revisions: 0,
+            "noteShare.revision": 0,
+            "noteShare.tokenHash": 0,
+          },
+        })
         .sort({ "payload.pinned": -1, updated_at: -1 })
         .toArray();
       return ApiSuccess(
-        rows.map((row) => ({ ...present(row), _id: row._id, module_type })),
+        rows.map((row) => ({
+          ...present(row),
+          _id: row._id,
+          module_type,
+          sharedUntil:
+            row.noteShare && Date.parse(row.noteShare.expiresAt) > Date.now()
+              ? row.noteShare.expiresAt
+              : undefined,
+        })),
       );
     }
     if (

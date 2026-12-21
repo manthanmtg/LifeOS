@@ -44,7 +44,7 @@ Document-level fields managed by `src/modules/notes/store.ts` (excluded from com
 
 ### Guarded API lifecycle
 
-`src/proxy.ts` gates `/api/notes` behind admin auth. Generic `/api/content` hides `note` records from unauthenticated `GET` requests (omits `blobs`/`revisions` and attaches `version` for authenticated reads) and rejects `POST`/`PUT`/`PATCH`/`DELETE` with `400` (`"Use the Notes API."`). All mutations require an exact `If-Match` version digest (`conditionFilter` optimistic concurrency) and return `409` on stale versions or name conflicts.
+`src/proxy.ts` gates `/api/notes` behind admin auth. Generic `/api/content` hides `note` records from unauthenticated `GET` requests (omits `blobs`/`revisions` and attaches `version` for authenticated reads) and rejects `POST`/`PUT`/`PATCH`/`DELETE` with `400` (`"Use the Notes API."`). Updates to existing note content require an exact `If-Match` version digest (`conditionFilter` optimistic concurrency) and return `409` on stale versions or name conflicts.
 
 ```mermaid
 flowchart LR
@@ -55,6 +55,12 @@ flowchart LR
   NotesAPI -->|"namedWrite + conditionFilter"| DB[("MongoDB content")]
   CLI["lifeos CLI"] -->|"createNotesAdapter()"| DB
 ```
+
+## Read-only sharing
+
+A signed-in admin can create one active link per note. `/api/notes/shares?id=<id>` accepts GET to retrieve the current link, POST with `If-Match` and a future ISO `expiresAt`, and DELETE with the link's `revision`. The UI defaults to 24 hours. The server derives the URL using `JWT_SECRET` and stores only a revision, expiry and token hash in `noteShare`. Sharing leaves the note private and does not change its autosave version.
+
+The public route `/shared/notes/[token]` checks the token, expiration, module and trash state on each request. It renders the current title and body. It omits attachments, tags and revision history. Wiki references remain plain text. Keep bearer URLs out of access logs. Backups omit sharing state and imports discard it. Trashing a note clears its link in the same database update. The eight-second **Undo** action restores only the note.
 
 ## Features
 

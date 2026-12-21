@@ -111,5 +111,6 @@ async function initializeSystemConfig() {
     }),
     ensureNotificationIndexes(db),
     contentColl.createIndex({ "payload.slug": 1 }, blogSlugIndexOptions),
+    contentColl.createIndex({ "noteShare.tokenHash": 1 }, { sparse: true }),
   ]);
 }

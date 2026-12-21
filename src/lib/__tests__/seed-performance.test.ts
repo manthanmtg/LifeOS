@@ -23,7 +23,7 @@ describe("system initialization", () => {
     await Promise.all([ensureSystemConfig(), ensureSystemConfig()]);
     await ensureSystemConfig();
     expect(getDb).toHaveBeenCalledTimes(1);
-    expect(createIndex).toHaveBeenCalledTimes(17);
+    expect(createIndex).toHaveBeenCalledTimes(18);
   });
 
   it("retries after initialization fails", async () => {

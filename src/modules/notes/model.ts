@@ -66,6 +66,7 @@ export type Note = z.infer<typeof NoteSchema>;
 export type NoteRecord = {
   id: string;
   version: string;
+  sharedUntil?: string;
   updated_at: string;
   payload: Note;
 };

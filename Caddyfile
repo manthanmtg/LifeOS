@@ -7,14 +7,14 @@
         format filter {
             wrap json
             fields {
-                request>uri regexp "^/shared/crop-history/.*" "/shared/crop-history/[redacted]"
+                request>uri regexp "^/shared/(crop-history|notes)/.*" "/shared/[redacted]"
             }
         }
     }
 }
 
 {$DOMAIN} {
-    @general not path /shared/crop-history/* /shared/expense-space/*
+    @general not path /shared/crop-history/* /shared/expense-space/* /shared/notes/*
     header @general Referrer-Policy "strict-origin-when-cross-origin"
     reverse_proxy app:3000
 

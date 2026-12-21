@@ -8,7 +8,11 @@ const buildInfo = resolveBuildInfo({
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  logging: { incomingRequests: { ignore: [/^\/shared\/crop-history\//] } },
+  logging: {
+    incomingRequests: {
+      ignore: [/^\/shared\/crop-history\//, /^\/shared\/notes\//],
+    },
+  },
   env: {
     NEXT_PUBLIC_LIFEOS_VERSION: buildInfo.version,
     NEXT_PUBLIC_LIFEOS_COMMIT_SHA: buildInfo.commitSha ?? "",

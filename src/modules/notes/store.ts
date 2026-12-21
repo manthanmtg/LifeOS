@@ -29,11 +29,12 @@ export interface NoteDocument {
   updated_at: string;
   payload: Note;
   noteKey: string;
+  noteShare?: { revision: string; expiresAt: string; tokenHash: string } | null;
   revisions?: Revision[];
   blobs?: Record<string, string>;
 }
 export const notes = (db: Db) => db.collection<NoteDocument>("content");
-export const compact = { blobs: 0, revisions: 0 };
+export const compact = { blobs: 0, revisions: 0, noteShare: 0 };
 export const activeNotes = {
   module_type: "note",
   "payload.trashed": false,
@@ -141,6 +142,7 @@ export async function changeNote(
     case "trash":
     case "restore":
       next.trashed = change.action === "trash";
+      fields.noteShare = null;
       break;
     case "attach": {
       const file = change.file;

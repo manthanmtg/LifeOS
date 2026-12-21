@@ -375,3 +375,24 @@ it("keeps the share boundary independent of dev auth and rejects foreign origins
     vi.unstubAllEnvs();
   }
 });
+
+it("protects note sharing and serves the reader without tracking or writes", async () => {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("DEV_BYPASS_AUTH", "true");
+  try {
+    const url = "http://localhost/shared/notes/example";
+    const read = await proxy(new NextRequest(url));
+    expect(read.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(read.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(read.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    expect((await proxy(new NextRequest(url, { method: "POST" }))).status).toBe(
+      405,
+    );
+    expect(
+      (await proxy(new NextRequest("http://localhost/api/notes/shares")))
+        .status,
+    ).toBe(401);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

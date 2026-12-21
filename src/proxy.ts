@@ -6,11 +6,13 @@ export default async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   const cropReader = path.startsWith("/shared/crop-history/");
-  if (cropReader || path.startsWith("/shared/expense-space/")) {
+  const noteReader = path.startsWith("/shared/notes/");
+  if (noteReader || cropReader || path.startsWith("/shared/expense-space/")) {
     const headers = new Headers(request.headers);
+    if (noteReader) headers.set("x-lifeos-note-reader", "1");
     if (cropReader) headers.set("x-lifeos-crop-reader", "1");
     const response =
-      cropReader && !["GET", "HEAD"].includes(request.method)
+      (cropReader || noteReader) && !["GET", "HEAD"].includes(request.method)
         ? new NextResponse(null, { status: 405 })
         : NextResponse.next({ request: { headers } });
     response.headers.set("X-Content-Type-Options", "nosniff");
@@ -57,7 +59,8 @@ export default async function proxy(request: NextRequest) {
     }
   }
 
-  const shares = path === "/api/crop-history/shares";
+  const shares =
+    path === "/api/crop-history/shares" || path === "/api/notes/shares";
   const denied = (status: number, error: string) =>
     NextResponse.json(
       { error, ...(shares ? { success: false } : {}) },
@@ -210,5 +213,6 @@ export const config = {
     "/api/:path*",
     "/shared/expense-space/:path*",
     "/shared/crop-history/:path*",
+    "/shared/notes/:path*",
   ],
 };

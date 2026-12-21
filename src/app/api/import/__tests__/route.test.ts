@@ -195,6 +195,11 @@ it("restores valid payloads for registered module types", async () => {
                 title: "Water the plants",
               },
             },
+            {
+              module_type: "note",
+              payload: { name: "Plan" },
+              noteShare: { tokenHash: "old" },
+            },
           ],
         },
       }),
@@ -203,9 +208,10 @@ it("restores valid payloads for registered module types", async () => {
 
   expect(response.status).toBe(200);
   await expect(response.json()).resolves.toMatchObject({
-    data: { success: true, restored: { content: 1 } },
+    data: { success: true, restored: { content: 2 } },
   });
   expect(insertMany).toHaveBeenCalledTimes(1);
+  expect(insertMany.mock.calls[0][0][1]).not.toHaveProperty("noteShare");
 });
 
 it("strips imported links and epochs and leaves metrics-only imports alone", async () => {

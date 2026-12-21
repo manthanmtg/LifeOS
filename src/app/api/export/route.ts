@@ -8,7 +8,10 @@ export async function GET() {
     const db = await getDb();
     const [system, content, metrics] = await Promise.all([
       db.collection("system").find({}).toArray(),
-      db.collection("content").find({}).toArray(),
+      db
+        .collection("content")
+        .find({}, { projection: { noteShare: 0 } })
+        .toArray(),
       db.collection("metrics").find({}).toArray(),
     ]);
 

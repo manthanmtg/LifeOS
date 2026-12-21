@@ -1,9 +1,11 @@
 "use client";
 import { useImperativeHandle, useState, type Ref } from "react";
+import ShareNote from "./ShareNote";
 import ReadNote from "./ReadNote";
 import dynamic from "next/dynamic";
 import {
   ArrowLeft,
+  Share2,
   Check,
   Pencil,
   Pin,
@@ -59,6 +61,7 @@ export default function Editor({
   ref,
   record,
   initiallyEditing,
+  onShareChange,
   rows,
   save,
   select,
@@ -69,6 +72,7 @@ export default function Editor({
   ref: Ref<EditorHandle>;
   record: NoteRecord;
   initiallyEditing: boolean;
+  onShareChange: (expiresAt?: string) => void;
   rows: NoteRecord[];
   save: (saved: NoteRecord) => void;
   select: (row: NoteRecord) => void;
@@ -88,6 +92,7 @@ export default function Editor({
     refresh,
   } = useDraft(record, save);
   useImperativeHandle(ref, () => ({ flush, reconcile }), [flush, reconcile]);
+  const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(initiallyEditing);
   const [markdown, setMarkdown] = useState(false);
   const [history, setHistory] = useState<Revision[] | null>();
@@ -148,7 +153,13 @@ export default function Editor({
           >
             <ArrowLeft size={18} />
           </button>
-          <span className="px-1 text-xs text-zinc-400" role="status">
+          <span
+            className={cn(
+              "px-1 text-xs text-zinc-400",
+              !editable && !trashed && "max-[359px]:sr-only",
+            )}
+            role="status"
+          >
             {trashed
               ? "In trash"
               : busy
@@ -179,6 +190,19 @@ export default function Editor({
             </div>
           ) : (
             <div className="flex flex-wrap items-center">
+              {!editable && (
+                <button
+                  className={cn(
+                    iconButton,
+                    record.sharedUntil && "text-accent bg-accent/10",
+                  )}
+                  aria-label="Share note"
+                  title="Share note"
+                  onClick={() => setSharing(true)}
+                >
+                  <Share2 size={17} />
+                </button>
+              )}
               <button
                 className={iconButton}
                 aria-label="Version history"
@@ -213,6 +237,12 @@ export default function Editor({
             </div>
           )}
         </div>
+        {record.sharedUntil && !trashed && (
+          <p className="mx-5 rounded-lg bg-accent/10 px-3 py-2 text-xs text-accent sm:mx-8">
+            Shared until {new Date(record.sharedUntil).toLocaleString()}. Edits
+            are visible to link holders.
+          </p>
+        )}
         {error && (
           <div
             role="alert"
@@ -406,7 +436,13 @@ export default function Editor({
                   title="Move to trash"
                   disabled={busy}
                   onClick={() => {
-                    if (window.confirm("Move this note to Trash?"))
+                    if (
+                      window.confirm(
+                        record.sharedUntil
+                          ? "Move this note to Trash? Its shared link will be revoked even if you undo."
+                          : "Move this note to Trash?",
+                      )
+                    )
                       void action({ action: "trash" });
                   }}
                 >
@@ -417,6 +453,13 @@ export default function Editor({
           </div>
         )}
       </div>
+      {sharing && !trashed && (
+        <ShareNote
+          record={record}
+          changed={onShareChange}
+          close={() => setSharing(false)}
+        />
+      )}
       <Dialog
         isOpen={history !== undefined}
         onClose={() => setHistory(undefined)}
