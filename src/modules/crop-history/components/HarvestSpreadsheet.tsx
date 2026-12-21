@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useCallback,
   useMemo,
   useId,
   useRef,
@@ -28,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
+import { confirmDiscard, useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { cn } from "@/lib/utils";
 import { CropPicker } from "./CropArtwork";
 import { HarvestRecords, SeasonSummary } from "./HarvestOverview";
@@ -36,11 +38,26 @@ import type { AreaDef, CropConfig, CropRecord, FieldDef } from "../AdminView";
 import { aggregateSourceValues, usesAverage } from "../lib/source-aggregates";
 import {
   emptyPeriod,
+  periodChanged,
   formatCalcValue,
   formatNum,
   withSourceValue,
   type PeriodData,
 } from "../lib/period-data";
+
+// Going back from a reader to its list retains all drafts for the crop.
+function keepsPeriodDrafts(
+  from: URL,
+  to: URL,
+  cropId: string,
+  defaultId?: string,
+) {
+  return (
+    from.pathname === to.pathname &&
+    (to.searchParams.get("tab") ?? "spreadsheet") === "spreadsheet" &&
+    cropId === (to.searchParams.get("crop") ?? defaultId)
+  );
+}
 
 const button =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-success disabled:opacity-50";
@@ -131,6 +148,18 @@ export function HarvestSpreadsheet({
   const selected = navigation.period;
   const selectedDraft = selected ? drafts.get(selected) : undefined;
   const duplicate = ordered.includes(newPeriod.trim());
+  const dirty = (period: string) => {
+    const draft = drafts.get(period);
+    return Boolean(draft && periodChanged(draft, data[period]));
+  };
+  const hasChanges =
+    [...drafts.keys()].some(dirty) || Boolean(newPeriod.trim());
+  const defaultId = crops[0]?.id;
+  const keepsDrafts = useCallback(
+    (from: URL, to: URL) => keepsPeriodDrafts(from, to, crop.id, defaultId),
+    [crop.id, defaultId],
+  );
+  useUnsavedChanges(hasChanges, keepsDrafts);
 
   const updateDraft = (period: string, draft?: PeriodData) => {
     setDrafts((current) => {
@@ -212,7 +241,7 @@ export function HarvestSpreadsheet({
             <button
               type="button"
               className={secondary}
-              disabled={drafts.size > 0}
+              disabled={hasChanges}
               onClick={openMatrix}
             >
               <Table2 className="size-4" />
@@ -283,11 +312,11 @@ export function HarvestSpreadsheet({
         rows={shown.map((name) => ({
           name,
           record: drafts.get(name) ?? data[name] ?? emptyPeriod(),
-          period: drafts.has(name) ? undefined : byPeriod.get(name),
-          draft: drafts.has(name),
+          period: dirty(name) ? undefined : byPeriod.get(name),
+          draft: dirty(name),
           locked: lockedPeriods.has(name),
         }))}
-        download={renderDownload(drafts.size > 0)}
+        download={renderDownload(hasChanges)}
         open={navigation.openPeriod}
       />
       {!shown.length && (
@@ -427,6 +456,7 @@ function PeriodReader({
 
   const current = draft ?? saved ?? emptyPeriod();
   const editing = Boolean(draft) && !locked;
+  const changed = !!draft && periodChanged(draft, saved);
   const busy = saving || changingLock;
   const results = calculate(current);
   const areaIds = areas.map(({ id }) => id);
@@ -710,6 +740,7 @@ function PeriodReader({
                   className={secondary}
                   disabled={busy}
                   onClick={() => {
+                    if (changed && !confirmDiscard()) return;
                     onDraft();
                     if (!saved?._id) onClose();
                     else back.current?.focus();
@@ -721,7 +752,10 @@ function PeriodReader({
                   type="button"
                   className={cn(primary, "flex-1")}
                   disabled={
-                    busy || Boolean(recordsError) || lockStatus !== "ready"
+                    busy ||
+                    !changed ||
+                    Boolean(recordsError) ||
+                    lockStatus !== "ready"
                   }
                   onClick={async () => {
                     if (await onSave(draft)) back.current?.focus();

@@ -88,7 +88,11 @@ const guide: Topic[] = [
       },
       {
         title: "Calculated fields",
-        text: "Add a name, display format and formula. The spreadsheet calculates these fields for you. Define bags before income if the income formula uses the bag count.",
+        text: "Select Add field to create a formula. Define bags before income if income uses the bag count. Tap the format badge to switch between Number, Percentage and Currency. Percentage displays 25 as 25%.",
+      },
+      {
+        title: "Editing fields",
+        text: "Use the pencil to change a field or constant. Renaming keeps its original ID, so existing records and formulas stay linked. Select Save field or Save constant, then Save Crop Type to apply your changes.",
       },
     ],
   },

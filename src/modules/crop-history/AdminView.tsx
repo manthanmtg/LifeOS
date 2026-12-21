@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { canNavigate } from "@/hooks/useUnsavedChanges";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 
@@ -179,8 +180,10 @@ export default function CropHistoryAdminView({
   const [editor, setEditor] = useState<"edit" | "add">();
   const activePeriod = params?.get("period") ?? null;
   const selectTab = (tab: Tab) => {
-    if (tab !== activeTab) setEditor(undefined);
-    if (tab !== activeTab) updateCropHistoryUrl({ tab, period: null });
+    if (tab === activeTab || !canNavigate()) return false;
+    setEditor(undefined);
+    updateCropHistoryUrl({ tab, period: null });
+    return true;
   };
 
   useEffect(() => {
@@ -205,8 +208,10 @@ export default function CropHistoryAdminView({
   const [recordsError, setRecordsError] = useState<string | null>(null);
 
   const activeCropId = params?.get("crop") ?? null;
-  const setActiveCropId = (crop: string) =>
-    updateCropHistoryUrl({ crop, period: null });
+  const setActiveCropId = (crop: string) => {
+    if (crop !== resolvedCropId && canNavigate())
+      updateCropHistoryUrl({ crop, period: null });
+  };
   const closePeriod = () => {
     if (window.history.state?.cropHistoryReader) window.history.back();
     else updateCropHistoryUrl({ period: null }, "replace");
@@ -459,6 +464,7 @@ export default function CropHistoryAdminView({
               </div>
             )}
             <SpreadsheetTab
+              key={resolvedCropId}
               activeCrop={activeCrop}
               crops={settings.crops}
               areas={areas}
@@ -472,8 +478,7 @@ export default function CropHistoryAdminView({
               orderSaving={settingsSaving}
               openSettings={() => selectTab("settings")}
               onConfigure={(mode) => {
-                selectTab("settings");
-                setEditor(mode);
+                if (selectTab("settings")) setEditor(mode);
               }}
               compact={mobile}
               navigation={{

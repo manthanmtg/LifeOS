@@ -117,6 +117,40 @@ function renderSpreadsheet() {
 describe("SpreadsheetTab", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("saves only changed columns and keeps the others editable after a single save", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => Response.json({ data: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderSpreadsheet();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const all = screen.getByRole("button", { name: "Save All" });
+    const [first, second] = screen.getAllByTitle("Save this period");
+    const price = await screen.findByLabelText("Avg Price for 2025-26");
+    expect(all).toBeDisabled();
+    expect(first).toBeDisabled();
+    fireEvent.change(price, { target: { value: "4000" } });
+    expect(first).toBeEnabled();
+    expect(second).toBeDisabled();
+    fireEvent.change(price, { target: { value: "3800" } });
+    expect(all).toBeDisabled();
+    fireEvent.change(price, { target: { value: "4100" } });
+    fireEvent.change(screen.getByLabelText("Avg Price for 2026-27"), {
+      target: { value: "8100" },
+    });
+    fireEvent.click(first);
+    await waitFor(() => expect(second).toBeEnabled());
+    expect(all).toBeEnabled();
+    expect(first).toBeDisabled();
+    fireEvent.click(all);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(fetchMock.mock.calls.slice(1).map((call) => call[0])).toEqual([
+      "/api/content/record-2025",
+      "/api/content/record-2026",
+    ]);
+    expect(all).toBeDisabled();
+  });
+
   it("shows averages beside legacy sums and distinguishes blank entries from zero", async () => {
     const fetchMock = vi
       .fn()

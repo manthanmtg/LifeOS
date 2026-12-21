@@ -1,4 +1,5 @@
 "use client";
+import { confirmDiscard, useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -61,6 +62,11 @@ export function CropShareDialog({
   const [message, setMessage] = useState("");
   const [fallback, setFallback] = useState("");
   const [confirm, setConfirm] = useState<"notes" | "remove" | null>(null);
+  const changed = notes !== (share?.includeNotes ?? false);
+  useUnsavedChanges(changed);
+  const closeDialog = () => {
+    if (!changed || confirmDiscard()) close();
+  };
   const request = useRef<AbortController | null>(null);
   const load = useCallback(async function send(
     method = "GET",
@@ -141,7 +147,7 @@ export function CropShareDialog({
     <>
       <Dialog
         isOpen
-        onClose={close}
+        onClose={closeDialog}
         aria-label={title}
         className="max-h-[90dvh] overflow-y-auto max-w-xl p-4 sm:p-6 space-y-4 text-sm text-zinc-200 [overflow-wrap:anywhere]"
       >
@@ -150,7 +156,7 @@ export function CropShareDialog({
           <button
             aria-label="Close sharing"
             className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-zinc-800"
-            onClick={close}
+            onClick={closeDialog}
           >
             <X size={20} />
           </button>
@@ -183,7 +189,18 @@ export function CropShareDialog({
         <p>
           Choose the yield field for each crop in{" "}
           <Link
-            onClick={close}
+            onClick={(e) => {
+              if (
+                e.currentTarget.pathname === location.pathname &&
+                e.currentTarget.search === location.search &&
+                changed &&
+                !confirmDiscard()
+              ) {
+                e.preventDefault();
+                return;
+              }
+              close();
+            }}
             href="/admin/crop-history?tab=settings"
             className="underline"
           >
@@ -320,21 +337,19 @@ export function CropShareDialog({
             {!share && !hasRecords && (
               <p>Save at least one season before creating links.</p>
             )}
-            {(!share || share.includeNotes !== notes) && (
-              <Button
-                className={button}
-                disabled={busy || blocked || (!share && !hasRecords)}
-                onClick={() => (notes ? setConfirm("notes") : save())}
-              >
-                {share ? "Save sharing settings" : "Create links"}
-              </Button>
-            )}
+            <Button
+              className={button}
+              disabled={busy || blocked || (share ? !changed : !hasRecords)}
+              onClick={() => (notes ? setConfirm("notes") : save())}
+            >
+              {share ? "Save sharing settings" : "Create links"}
+            </Button>
             {share && (
               <div className="flex flex-wrap justify-between gap-2 border-t border-zinc-800 pt-3">
                 <Button
                   className={button}
                   variant="outline"
-                  disabled={busy}
+                  disabled={busy || changed}
                   onClick={() =>
                     void load("PATCH", {
                       revision: share.revision,

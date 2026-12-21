@@ -46,6 +46,9 @@ it("creates links after notes confirmation, offers manual copy, and restores foc
   expect(fetch).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByText("Share notes"));
   fireEvent.click(await screen.findByText("Copy Easy Read link"));
+  expect(
+    screen.getByRole("button", { name: "Save sharing settings" }),
+  ).toBeDisabled();
   expect(await screen.findByLabelText("Select and copy this link")).toHaveValue(
     window.location.origin + "/example/easy",
   );

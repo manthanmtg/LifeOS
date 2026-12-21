@@ -1,5 +1,7 @@
 "use client";
 
+import { canNavigate } from "@/hooks/useUnsavedChanges";
+
 import { fetchSystem } from "@/lib/fetch-system";
 
 import Link from "next/link";
@@ -231,7 +233,7 @@ export default function GlobalModuleSearch({
 
                 if (event.key === "Enter" && showResults && selectedResult) {
                   event.preventDefault();
-                  router.push(selectedResult.item.href);
+                  if (canNavigate()) router.push(selectedResult.item.href);
                   onSelect?.();
                 }
               }}

@@ -100,7 +100,14 @@ describe("Harvest overview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Choose columns" }));
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getAllByRole("checkbox", { checked: true })).toHaveLength(5);
-    fireEvent.click(dialog.getByLabelText("Price"));
+    const saveColumns = () =>
+      screen.getByRole("button", { name: "Save columns" });
+    expect(saveColumns()).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Price"));
+    expect(saveColumns()).toBeEnabled();
+    fireEvent.click(screen.getByLabelText("Price"));
+    expect(saveColumns()).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Price"));
     fireEvent.click(screen.getByRole("button", { name: "Save columns" }));
     expect(fetch).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

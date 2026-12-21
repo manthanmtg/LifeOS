@@ -49,3 +49,30 @@ export function formatCalcValue(
   if (format === "percentage") return `${formatNum(value)}%`;
   return unit ? `${formatNum(value)} ${unit}` : formatNum(value);
 }
+
+// Clearing a previously empty input can leave an empty key or area behind.
+// Ignore those placeholders, but retain zero (it counts toward an average).
+export function periodChanged(draft: PeriodData, saved?: PeriodData) {
+  if (!saved) return true;
+  if (draft === saved) return false;
+  const sameValues = (
+    a: PeriodData["summary_data"] = {},
+    b: PeriodData["summary_data"] = {},
+  ) =>
+    [...new Set([...Object.keys(a), ...Object.keys(b)])].every(
+      (key) => String(a[key] ?? "") === String(b[key] ?? ""),
+    );
+  if (
+    (draft.notes ?? "") !== (saved.notes ?? "") ||
+    !sameValues(draft.summary_data, saved.summary_data)
+  )
+    return true;
+  return [
+    ...new Set([
+      ...Object.keys(draft.source_data),
+      ...Object.keys(saved.source_data),
+    ]),
+  ].some(
+    (area) => !sameValues(draft.source_data[area], saved.source_data[area]),
+  );
+}

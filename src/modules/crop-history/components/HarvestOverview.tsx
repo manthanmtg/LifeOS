@@ -10,6 +10,7 @@ import {
   Lock,
   X,
 } from "lucide-react";
+import { useUnsavedChanges, confirmDiscard } from "@/hooks/useUnsavedChanges";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import Dialog from "@/components/ui/Dialog";
@@ -293,6 +294,12 @@ export function HarvestRecords({
   const { settings, updateSettings, loaded, saving, error, updateResult } =
     useModuleSettings("cropHistoryDisplaySettings", defaults);
   const [draft, setDraft] = useState<string[] | null>(null);
+  const [initialHidden, setInitialHidden] = useState<string[]>([]);
+  const changed =
+    draft !== null &&
+    (initialHidden.length !== draft.length ||
+      initialHidden.some((id) => !draft.includes(id)));
+  useUnsavedChanges(changed);
   if (!loaded)
     return (
       <div className="space-y-2">
@@ -311,15 +318,18 @@ export function HarvestRecords({
     if (last && c.area && c.area === last[0].area) last.push(c);
     else groups.push([c]);
   }
-  const close = () => setDraft(null);
+  const close = () => {
+    if (!changed || confirmDiscard()) setDraft(null);
+  };
   const save = async () => {
     if (
+      changed &&
       draft &&
       (await updateSettings({
         hidden: { ...settings.hidden, [crop.id]: draft },
       }))
     )
-      close();
+      setDraft(null);
   };
   return (
     <section
@@ -343,7 +353,11 @@ export function HarvestRecords({
             title="Choose columns"
             aria-label="Choose columns"
             className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl text-sm text-zinc-300 hover:bg-zinc-800"
-            onClick={() => setDraft(visible === columns ? [] : hidden)}
+            onClick={() => {
+              const initial = visible === columns ? [] : hidden;
+              setInitialHidden(initial);
+              setDraft(initial);
+            }}
           >
             <Funnel className="size-4" />
             {columns.length > visible.length && columns.length - visible.length}
@@ -413,7 +427,11 @@ export function HarvestRecords({
               <button
                 type="button"
                 className="flex min-h-11 items-center gap-2 rounded-xl bg-success/20 px-4 font-semibold disabled:opacity-50"
-                disabled={saving || columns.every((c) => draft.includes(c.id))}
+                disabled={
+                  !changed ||
+                  saving ||
+                  columns.every((c) => draft.includes(c.id))
+                }
                 onClick={save}
               >
                 <Check className="size-4" />

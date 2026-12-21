@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { X, Calculator, HelpCircle, Check, Edit3 } from "lucide-react";
+import { X, Calculator, HelpCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConstantDef, FieldDef, CalcFieldDef } from "../AdminView";
 
@@ -156,13 +156,15 @@ export function FormulaBuilder({
   const hasContent = sourceFields.length > 0 || summaryFields.length > 0;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 [&_button]:max-w-full [&_button]:[overflow-wrap:anywhere] max-lg:[&_button]:min-h-10">
       {/* Formula Input */}
       <div>
         <div className="flex items-center gap-2 mb-1.5">
           <label className="text-xs text-zinc-500 font-medium">Formula</label>
           <button
             type="button"
+            aria-label="Formula help"
+            aria-expanded={showHelp}
             onClick={() => setShowHelp(!showHelp)}
             className="text-zinc-600 hover:text-zinc-400 transition-colors"
           >
@@ -172,6 +174,7 @@ export function FormulaBuilder({
         <div className="flex items-center gap-2 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 focus-within:border-success/50 focus-within:ring-1 focus-within:ring-success/20 transition-all">
           <Calculator className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
           <input
+            aria-label="Formula"
             value={formula}
             onChange={(e) => onFormulaChange(e.target.value)}
             className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 font-mono outline-none placeholder-zinc-600"
@@ -180,6 +183,7 @@ export function FormulaBuilder({
           {formula && (
             <button
               type="button"
+              aria-label="Clear formula"
               onClick={() => onFormulaChange("")}
               className="text-zinc-600 hover:text-zinc-400 shrink-0"
             >
@@ -380,205 +384,6 @@ export function FormulaBuilder({
           </code>
         </div>
       )}
-    </div>
-  );
-}
-
-// --- Field Add Form (with type + unit) ---
-export function FieldAddForm({
-  onAdd,
-  placeholder,
-  fieldNameValue,
-  onFieldNameChange,
-}: {
-  onAdd: (name: string, type: "number" | "text", unit: string) => void;
-  placeholder: string;
-  fieldNameValue: string;
-  onFieldNameChange: (v: string) => void;
-}) {
-  const [fieldType, setFieldType] = useState<"number" | "text">("number");
-  const [unit, setUnit] = useState("");
-
-  const handleAdd = () => {
-    if (!fieldNameValue.trim()) return;
-    onAdd(fieldNameValue.trim(), fieldType, unit.trim());
-    onFieldNameChange("");
-    setUnit("");
-    setFieldType("number");
-  };
-
-  return (
-    <div className="grid grid-cols-2 items-end gap-2 lg:flex">
-      <div className="col-span-2 min-w-0 flex-1">
-        <input
-          value={fieldNameValue}
-          onChange={(e) => onFieldNameChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              handleAdd();
-            }
-          }}
-          className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100"
-          placeholder={placeholder}
-        />
-      </div>
-      <div className="min-w-0 lg:w-24">
-        <select
-          value={fieldType}
-          onChange={(e) => setFieldType(e.target.value as "number" | "text")}
-          className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-2 text-xs text-zinc-300"
-          title="Field type"
-        >
-          <option value="number">Number</option>
-          <option value="text">Text</option>
-        </select>
-      </div>
-      <div className="min-w-0 lg:w-28">
-        <input
-          value={unit}
-          onChange={(e) => setUnit(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              handleAdd();
-            }
-          }}
-          className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-2 text-xs text-zinc-300"
-          placeholder="Unit (kg, %)"
-        />
-      </div>
-      <button
-        onClick={handleAdd}
-        className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-4 py-2 rounded-lg text-sm transition-colors shrink-0 max-lg:min-h-11 max-lg:col-span-2"
-      >
-        Add
-      </button>
-    </div>
-  );
-}
-
-// --- Field Chip (click to edit inline) ---
-export function FieldChip({
-  field,
-  color,
-  onRemove,
-  onUpdate,
-}: {
-  field: FieldDef;
-  color: string;
-  onRemove: () => void;
-  onUpdate: (updated: FieldDef) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [editName, setEditName] = useState(field.name);
-  const [editUnit, setEditUnit] = useState(field.unit || "");
-  const [editType, setEditType] = useState(field.type || "number");
-
-  const handleSave = () => {
-    if (!editName.trim()) return;
-    onUpdate({
-      ...field,
-      name: editName.trim(),
-      id: editName
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "_"),
-      type: editType as "number" | "text",
-      unit: editUnit.trim() || undefined,
-    });
-    setEditing(false);
-  };
-
-  if (editing) {
-    return (
-      <div className="grid max-w-full scroll-mb-40 scroll-mt-16 grid-cols-[minmax(4rem,1fr)_minmax(3rem,1fr)_auto_auto] items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950 p-1 text-xs sm:flex">
-        <input
-          autoFocus
-          onFocus={(e) =>
-            e.currentTarget.parentElement?.scrollIntoView?.({
-              block: "nearest",
-            })
-          }
-          value={editName}
-          onChange={(e) => setEditName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleSave();
-            if (e.key === "Escape") setEditing(false);
-          }}
-          aria-label="Field name"
-          className="col-span-full min-w-0 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-2 text-sm text-zinc-100 sm:w-32"
-          placeholder="Name"
-        />
-        <select
-          value={editType}
-          onChange={(e) => setEditType(e.target.value as "number" | "text")}
-          aria-label="Field type"
-          className="rounded-lg bg-zinc-900 p-1 text-sm text-zinc-200"
-        >
-          <option value="number">Num</option>
-          <option value="text">Text</option>
-        </select>
-        <input
-          value={editUnit}
-          onChange={(e) => setEditUnit(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleSave();
-            if (e.key === "Escape") setEditing(false);
-          }}
-          aria-label="Field unit"
-          className="min-w-0 rounded-lg bg-zinc-900 p-1 text-sm text-zinc-200 sm:w-16"
-          placeholder="unit"
-        />
-        <button
-          onClick={handleSave}
-          aria-label="Apply field changes"
-          className="grid size-11 place-items-center rounded-lg text-success hover:bg-success/10"
-        >
-          <Check className="size-4" />
-        </button>
-        <button
-          onClick={() => setEditing(false)}
-          aria-label="Cancel field changes"
-          className="grid size-11 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-800"
-        >
-          <X className="size-4" />
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={cn(
-        "flex max-w-full items-center rounded-xl border text-sm",
-        color,
-      )}
-    >
-      <button
-        type="button"
-        aria-label={`Edit field ${field.name}`}
-        className="flex min-h-11 min-w-0 flex-wrap items-center gap-1.5 px-3 text-left"
-        onClick={() => {
-          setEditName(field.name);
-          setEditType(field.type || "number");
-          setEditUnit(field.unit || "");
-          setEditing(true);
-        }}
-      >
-        {field.name}
-        {field.unit && <span className="text-xs">({field.unit})</span>}
-        {field.type === "text" && <span className="text-xs">[text]</span>}
-        <Edit3 className="size-3.5 shrink-0" />
-      </button>
-      <button
-        type="button"
-        className="grid size-11 shrink-0 place-items-center rounded-xl text-zinc-400 hover:bg-danger/10 hover:text-danger"
-        aria-label={`Remove field ${field.name}`}
-        onClick={onRemove}
-      >
-        <X className="size-4" />
-      </button>
     </div>
   );
 }

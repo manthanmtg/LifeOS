@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Reorder } from "framer-motion";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { cn } from "@/lib/utils";
 import { calculatePeriod } from "./lib/period-values";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -32,6 +33,7 @@ import { HarvestSpreadsheet } from "./components/HarvestSpreadsheet";
 import { CropPicker } from "./components/CropArtwork";
 import {
   emptyPeriod,
+  periodChanged,
   formatCalcValue,
   formatNum,
   withSourceValue,
@@ -134,13 +136,12 @@ export function SpreadsheetTab({
   const harvestNavigation =
     compact || !matrix || navigation?.period ? navigation : undefined;
   const [mode, setMode] = useState<"view" | "edit">("view");
-  const [localData, setLocalData] = useState<LocalData>({});
+  const [drafts, setDrafts] = useState<LocalData>({});
   const [isSaving, setIsSaving] = useState(false);
   const [savingPeriod, setSavingPeriod] = useState<string | null>(null);
   const [showAddPeriod, setShowAddPeriod] = useState(false);
   const [newPeriodValue, setNewPeriodValue] = useState("");
-  const [localPeriods, setLocalPeriods] = useState<string[]>([]);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
   const [lockStatus, setLockStatus] = useState<{
     cropId: string;
     periods: string[] | null;
@@ -216,12 +217,9 @@ export function SpreadsheetTab({
     return () => controller.abort();
   }, [cropId, lockRefresh]);
 
-  useEffect(() => {
-    setLocalPeriods([...externalPeriods]);
-  }, [externalPeriods]);
-  const schedulePeriods = localPeriods;
-
-  useEffect(() => {
+  // Overlay only changed columns, so refreshing a saved period never erases
+  // edits in the other columns.
+  const savedData = useMemo(() => {
     const newData: LocalData = {};
     records.forEach((r: CropRecord) => {
       newData[r.payload.schedule_period] = {
@@ -231,8 +229,32 @@ export function SpreadsheetTab({
         notes: r.payload.notes || "",
       };
     });
-    setLocalData(newData);
+    return newData;
   }, [records]);
+  const localData = { ...savedData, ...drafts };
+  const schedulePeriods = useMemo(() => {
+    const added = Object.keys(drafts).filter(
+      (period) => !externalPeriods.includes(period),
+    );
+    return added.length
+      ? [...externalPeriods, ...added].sort()
+      : externalPeriods;
+  }, [externalPeriods, drafts]);
+  const changedPeriods = Object.keys(drafts);
+  const hasUnsavedChanges = changedPeriods.length > 0;
+  const canSaveAll = changedPeriods.some(
+    (period) => !lockedPeriods.has(period),
+  );
+  useUnsavedChanges(hasUnsavedChanges || Boolean(newPeriodValue.trim()));
+
+  function updateDraft(period: string, data?: PeriodData) {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      if (data && periodChanged(data, savedData[period])) next[period] = data;
+      else delete next[period];
+      return next;
+    });
+  }
 
   const showHarvest = Boolean(harvestNavigation);
 
@@ -242,7 +264,7 @@ export function SpreadsheetTab({
       scrollContainerRef.current.scrollLeft =
         scrollContainerRef.current.scrollWidth;
     }
-  }, [schedulePeriods, activeCrop, showHarvest]);
+  }, [schedulePeriods.length, activeCrop, showHarvest]);
 
   const areaIds = useMemo(
     () => (areas || []).map((a: AreaDef) => a.id),
@@ -342,16 +364,10 @@ export function SpreadsheetTab({
     field: SourceFieldDef,
     value: string,
   ) => {
-    setHasUnsavedChanges(true);
-    setLocalData((prev) => ({
-      ...prev,
-      [period]: withSourceValue(
-        prev[period] ?? emptyPeriod(),
-        areaId,
-        field,
-        value,
-      ),
-    }));
+    updateDraft(
+      period,
+      withSourceValue(localData[period] ?? emptyPeriod(), areaId, field, value),
+    );
   };
 
   const handleSummaryChange = (
@@ -359,44 +375,35 @@ export function SpreadsheetTab({
     fieldId: string,
     value: string,
   ) => {
-    setHasUnsavedChanges(true);
-    setLocalData((prev: LocalData) => {
-      const periodData = prev[period] || {
-        source_data: {},
-        summary_data: {},
-        notes: "",
-      };
-      return {
-        ...prev,
-        [period]: {
-          ...periodData,
-          summary_data: {
-            ...periodData.summary_data,
-            [fieldId]: value === "" ? "" : Number(value),
-          },
-        },
-      };
+    const data = localData[period] ?? emptyPeriod();
+    updateDraft(period, {
+      ...data,
+      summary_data: {
+        ...data.summary_data,
+        [fieldId]: value === "" ? "" : Number(value),
+      },
     });
   };
 
   const handleNotesChange = (period: string, notes: string) => {
-    setHasUnsavedChanges(true);
-    setLocalData((prev: LocalData) => {
-      const periodData = prev[period] || {
-        source_data: {},
-        summary_data: {},
-        notes: "",
-      };
-      return { ...prev, [period]: { ...periodData, notes } };
-    });
+    updateDraft(period, { ...(localData[period] ?? emptyPeriod()), notes });
   };
 
-  const handleSavePeriod = async (period: string, draft?: PeriodData) => {
-    if (lockedPeriods.has(period)) return false;
+  const handleSavePeriod = async (
+    period: string,
+    draft?: PeriodData,
+    batch = false,
+  ) => {
+    const periodData = draft ?? drafts[period];
+    if (
+      !periodData ||
+      lockedPeriods.has(period) ||
+      !periodChanged(periodData, savedData[period])
+    )
+      return false;
     setSavingPeriod(period);
     setIsSaving(true);
     try {
-      const periodData = draft ?? localData[period] ?? emptyPeriod();
       const payload = {
         crop_id: activeCrop.id,
         schedule_period: period,
@@ -418,7 +425,13 @@ export function SpreadsheetTab({
       });
       await requireSuccessfulWrite(res, "Failed to save records.");
       await onRefresh();
-      setHasUnsavedChanges(false);
+      if (!draft)
+        setDrafts((current) => {
+          if (current[period] !== periodData) return current;
+          const next = { ...current };
+          delete next[period];
+          return next;
+        });
       showToast(`Saved ${period} successfully`);
       return true;
     } catch (e) {
@@ -429,7 +442,7 @@ export function SpreadsheetTab({
       );
       return false;
     } finally {
-      setIsSaving(false);
+      if (!batch) setIsSaving(false);
       setSavingPeriod(null);
     }
   };
@@ -437,9 +450,12 @@ export function SpreadsheetTab({
   const handleSaveAll = async () => {
     setIsSaving(true);
     try {
-      for (const period of schedulePeriods) {
-        if (localData[period] && !lockedPeriods.has(period))
-          await handleSavePeriod(period);
+      for (const period of changedPeriods) {
+        if (
+          !lockedPeriods.has(period) &&
+          !(await handleSavePeriod(period, undefined, true))
+        )
+          break;
       }
     } finally {
       setIsSaving(false);
@@ -449,12 +465,7 @@ export function SpreadsheetTab({
   const handleAddPeriod = () => {
     const val = newPeriodValue.trim();
     if (val && !schedulePeriods.includes(val)) {
-      setHasUnsavedChanges(true);
-      setLocalPeriods((prev) => [...prev, val].sort());
-      setLocalData((prev: LocalData) => ({
-        ...prev,
-        [val]: { source_data: {}, summary_data: {}, notes: "" },
-      }));
+      updateDraft(val, emptyPeriod());
     }
     setNewPeriodValue("");
     setShowAddPeriod(false);
@@ -476,7 +487,6 @@ export function SpreadsheetTab({
             });
             await requireSuccessfulWrite(res, "Failed to delete period.");
             await onRefresh();
-            setHasUnsavedChanges(false);
             showToast(`Deleted period ${period}`);
           } catch (e) {
             console.error("Delete failed", e);
@@ -489,12 +499,7 @@ export function SpreadsheetTab({
             setIsSaving(false);
           }
         }
-        setLocalPeriods((prev) => prev.filter((p) => p !== period));
-        setLocalData((prev: LocalData) => {
-          const next = { ...prev };
-          delete next[period];
-          return next;
-        });
+        updateDraft(period);
         onDeleted?.();
       },
       variant: "danger",
@@ -632,7 +637,7 @@ export function SpreadsheetTab({
               <>
                 <button
                   onClick={handleSaveAll}
-                  disabled={isSaving}
+                  disabled={isSaving || !canSaveAll}
                   className="text-xs md:text-sm font-medium bg-success-muted hover:bg-success text-zinc-50 px-3 md:px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-50"
                 >
                   {isSaving && !savingPeriod ? (
@@ -752,8 +757,8 @@ export function SpreadsheetTab({
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => handleSavePeriod(period)}
-                            disabled={isSaving}
-                            className="text-success hover:text-success p-1"
+                            disabled={isSaving || !drafts[period]}
+                            className="text-success hover:text-success p-1 disabled:opacity-40"
                             title="Save this period"
                           >
                             {savingPeriod === period ? (

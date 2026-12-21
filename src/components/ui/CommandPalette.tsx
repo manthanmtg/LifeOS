@@ -1,5 +1,7 @@
 "use client";
 
+import { canNavigate } from "@/hooks/useUnsavedChanges";
+
 import QuickCapture from "@/modules/notes/QuickCapture";
 import { fetchSystem } from "@/lib/fetch-system";
 
@@ -121,7 +123,7 @@ export default function CommandPalette() {
         id: "nav-dashboard",
         label: "Go to Dashboard",
         icon: LayoutDashboard,
-        action: () => router.push("/admin"),
+        action: () => canNavigate() && router.push("/admin"),
       },
       ...(modules.some((mod) => mod.key === "notes")
         ? [
@@ -139,20 +141,20 @@ export default function CommandPalette() {
         label: `Go to ${module.name}`,
         description: module.description,
         icon: IconMap[module.icon] || User,
-        action: () => router.push(module.href),
+        action: () => canNavigate() && router.push(module.href),
       })),
       {
         id: "nav-settings",
         label: "Go to Settings",
         icon: Settings,
-        action: () => router.push("/admin/settings"),
+        action: () => canNavigate() && router.push("/admin/settings"),
       },
       {
         id: "action-theme",
         label: "Change Theme",
         description: "Open theme gallery",
         icon: Palette,
-        action: () => router.push("/admin/settings"),
+        action: () => canNavigate() && router.push("/admin/settings"),
       },
     ];
   }, [config, router]);

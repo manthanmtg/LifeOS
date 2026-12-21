@@ -3,18 +3,10 @@
 import { CropLibrary } from "./components/CropLibrary";
 import { CropIcon, cropNames } from "./components/CropArtwork";
 import { useEffect, useRef, useState } from "react";
-import {
-  CalendarDays,
-  MapPin,
-  Variable,
-  Calculator,
-  ChartColumn,
-  Plus,
-  Trash2,
-  Save,
-  X,
-  RefreshCw,
-} from "lucide-react";
+import { ChartColumn, Save, X, RefreshCw } from "lucide-react";
+
+import { confirmDiscard, useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { cropChanged } from "./lib/crop-draft";
 import { cn } from "@/lib/utils";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Toast, { ToastType } from "@/components/ui/Toast";
@@ -23,16 +15,11 @@ import {
   AreaDef,
   CropConfig,
   ModuleSettings as Settings,
-  ConstantDef,
   FieldDef,
   CalcFieldDef,
 } from "./AdminView";
 
-import {
-  FormulaBuilder,
-  FieldAddForm,
-  FieldChip,
-} from "./components/SettingsFieldHelpers";
+import { CropFields, type FieldEditorTarget } from "./components/CropFields";
 
 // --- Main Settings Tab ---
 export function SettingsTab({
@@ -71,19 +58,23 @@ export function SettingsTab({
       analyticsConfig: {},
     },
   );
-  // Id of the crop being edited, before any user edits ("" when creating).
-  const [editingOriginalId, setEditingOriginalId] = useState(
-    initialCrop?.id ?? "",
-  );
-  const [newConstName, setNewConstName] = useState("");
-  const [newConstValue, setNewConstValue] = useState("");
+  // Keep the baseline independent of optimistic settings updates and failed saves.
+  const [originalCrop, setOriginalCrop] = useState(cropForm);
+  const editingOriginalId = originalCrop.id;
+  const [editor, setEditor] = useState<FieldEditorTarget | null>(null);
+  const [fieldDirty, setFieldDirty] = useState(false);
+  const changed = isEditingCrop && cropChanged(originalCrop, cropForm);
+  const areaDirty = isEditingArea && Boolean(areaName.trim() || areaId);
+  const canSave =
+    changed && !editor && !saving && Boolean(cropForm.name.trim());
+  useUnsavedChanges(changed || fieldDirty || areaDirty);
 
-  const [newSourceField, setNewSourceField] = useState("");
-  const [newSummaryField, setNewSummaryField] = useState("");
-  const [newCalcName, setNewCalcName] = useState("");
-  const [newCalcFormula, setNewCalcFormula] = useState("");
-  const [newCalcFormat, setNewCalcFormat] = useState("number");
-  const [newCalcUnit, setNewCalcUnit] = useState("");
+  function closeCrop() {
+    if ((changed || fieldDirty) && !confirmDiscard()) return;
+    setEditor(null);
+    setFieldDirty(false);
+    setIsEditingCrop(false);
+  }
 
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
@@ -110,17 +101,6 @@ export function SettingsTab({
 
   const showToast = (message: string, type: ToastType = "success") => {
     setToastState({ isVisible: true, message, type });
-  };
-
-  const resetNewFields = () => {
-    setNewConstName("");
-    setNewConstValue("");
-    setNewSourceField("");
-    setNewSummaryField("");
-    setNewCalcName("");
-    setNewCalcFormula("");
-    setNewCalcFormat("number");
-    setNewCalcUnit("");
   };
 
   const handleAddArea = async () => {
@@ -162,7 +142,7 @@ export function SettingsTab({
   };
 
   const handleSaveCrop = async () => {
-    if (!cropForm.name) return;
+    if (!canSave) return;
     const name = cropForm.name.trim();
     const originalId = editingOriginalId;
     const editingExisting =
@@ -228,18 +208,7 @@ export function SettingsTab({
       );
     }
     setIsEditingCrop(false);
-    setCropForm({
-      id: "",
-      name: "",
-      scheduleType: "yearly",
-      sourceFields: [],
-      summaryFields: [],
-      calculatedFields: [],
-      constants: [],
-      analyticsConfig: {},
-    });
-    setEditingOriginalId("");
-    resetNewFields();
+    setEditor(null);
     showToast(existingIndex >= 0 ? "Crop type updated" : "Crop type created");
   };
 
@@ -262,33 +231,9 @@ export function SettingsTab({
 
   const handleEditCrop = (crop: CropConfig) => {
     setCropForm(crop);
-    setEditingOriginalId(crop.id);
-    resetNewFields();
+    setOriginalCrop(crop);
+    setEditor(null);
     setIsEditingCrop(true);
-  };
-
-  const addCalcField = () => {
-    if (!newCalcName.trim() || !newCalcFormula.trim()) return;
-    setCropForm({
-      ...cropForm,
-      calculatedFields: [
-        ...cropForm.calculatedFields,
-        {
-          id: newCalcName
-            .trim()
-            .toLowerCase()
-            .replace(/[^a-z0-9]/g, "_"),
-          name: newCalcName.trim(),
-          formula: newCalcFormula.trim(),
-          format: newCalcFormat as "number" | "currency" | "percentage",
-          unit: newCalcUnit.trim() || undefined,
-        },
-      ],
-    });
-    setNewCalcName("");
-    setNewCalcFormula("");
-    setNewCalcFormat("number");
-    setNewCalcUnit("");
   };
 
   return (
@@ -301,7 +246,7 @@ export function SettingsTab({
           settings={settings}
           onEdit={handleEditCrop}
           onAdd={() => {
-            setCropForm({
+            handleEditCrop({
               id: "",
               name: "",
               scheduleType: "yearly",
@@ -311,9 +256,6 @@ export function SettingsTab({
               constants: [],
               analyticsConfig: {},
             });
-            setEditingOriginalId("");
-            resetNewFields();
-            setIsEditingCrop(true);
           }}
           onDelete={handleDeleteCrop}
           onArea={() => setIsEditingArea(true)}
@@ -378,6 +320,7 @@ export function SettingsTab({
                 </button>
                 <button
                   onClick={() => {
+                    if (areaDirty && !confirmDiscard()) return;
                     setIsEditingArea(false);
                     setAreaName("");
                     setAreaId("");
@@ -409,7 +352,7 @@ export function SettingsTab({
                 </h2>
               </div>
               <button
-                onClick={() => setIsEditingCrop(false)}
+                onClick={closeCrop}
                 aria-label="Close crop editor"
                 className="grid place-items-center rounded-lg text-zinc-500 hover:text-zinc-300 max-lg:min-h-11 max-lg:min-w-11"
               >
@@ -528,392 +471,13 @@ export function SettingsTab({
               </div>
             </div>
           </section>
-          {/* Step 1: Per-Area Fields */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-100">
-              <MapPin className="size-5 text-success" />
-              Per-area fields
-            </h3>
-            <p className="mb-4 mt-1 text-sm text-zinc-400">
-              Record values for each plot, such as weight in kg or outturn in %.
-            </p>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {cropForm.sourceFields.map((field, index) => (
-                <div
-                  key={index}
-                  className="flex flex-wrap items-center gap-1.5"
-                >
-                  <FieldChip
-                    field={field}
-                    color="bg-accent/10 border-accent/20 text-accent"
-                    onRemove={() =>
-                      setCropForm({
-                        ...cropForm,
-                        sourceFields: cropForm.sourceFields.filter(
-                          (_, fieldIndex) => fieldIndex !== index,
-                        ),
-                      })
-                    }
-                    onUpdate={(updated) => {
-                      const next = [...cropForm.sourceFields];
-                      next[index] = { ...field, ...updated };
-                      setCropForm({ ...cropForm, sourceFields: next });
-                    }}
-                  />
-                  {field.type === "number" && (
-                    <label className="flex items-center gap-1 text-xs text-zinc-400">
-                      Totals
-                      <select
-                        aria-label={`Totals calculation for ${field.name}`}
-                        value={
-                          field.totalsAggregation === "average"
-                            ? "average"
-                            : "sum"
-                        }
-                        onChange={(event) => {
-                          const totalsAggregation =
-                            event.currentTarget.value === "average"
-                              ? "average"
-                              : "sum";
-                          const next = [...cropForm.sourceFields];
-                          next[index] = { ...field, totalsAggregation };
-                          setCropForm({ ...cropForm, sourceFields: next });
-                        }}
-                        className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-100"
-                      >
-                        <option value="sum">Sum</option>
-                        <option value="average">Average</option>
-                      </select>
-                    </label>
-                  )}
-                </div>
-              ))}
-            </div>
-            <FieldAddForm
-              placeholder="Field name (e.g. Undried)"
-              fieldNameValue={newSourceField}
-              onFieldNameChange={setNewSourceField}
-              onAdd={(name, type, unit) => {
-                setCropForm({
-                  ...cropForm,
-                  sourceFields: [
-                    ...cropForm.sourceFields,
-                    {
-                      id: name.toLowerCase().replace(/[^a-z0-9]/g, "_"),
-                      name,
-                      type: type as "number" | "text",
-                      unit: unit || undefined,
-                    },
-                  ],
-                });
-                setNewSourceField("");
-              }}
-            />
-          </div>
-
-          {/* Step 2: Period-Level Fields */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-100">
-              <CalendarDays className="size-5 text-success" />
-              Period fields
-            </h3>
-            <p className="mb-4 mt-1 text-sm text-zinc-400">
-              Enter one value for all areas each period, such as the price per
-              bag.
-            </p>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {cropForm.summaryFields.map((f: FieldDef, i: number) => (
-                <FieldChip
-                  key={i}
-                  field={f}
-                  color="bg-success/10 border-success/20 text-success"
-                  onRemove={() =>
-                    setCropForm({
-                      ...cropForm,
-                      summaryFields: cropForm.summaryFields.filter(
-                        (_: FieldDef, idx: number) => idx !== i,
-                      ),
-                    })
-                  }
-                  onUpdate={(updated) => {
-                    const next = [...cropForm.summaryFields];
-                    next[i] = updated;
-                    setCropForm({ ...cropForm, summaryFields: next });
-                  }}
-                />
-              ))}
-            </div>
-            <FieldAddForm
-              placeholder="Field name (e.g. Average Price)"
-              fieldNameValue={newSummaryField}
-              onFieldNameChange={setNewSummaryField}
-              onAdd={(name, type, unit) => {
-                setCropForm({
-                  ...cropForm,
-                  summaryFields: [
-                    ...cropForm.summaryFields,
-                    {
-                      id: name.toLowerCase().replace(/[^a-z0-9]/g, "_"),
-                      name,
-                      type: type as "number" | "text",
-                      unit: unit || undefined,
-                    },
-                  ],
-                });
-                setNewSummaryField("");
-              }}
-            />
-          </div>
-
-          {/* Step 3: Constants */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-100">
-              <Variable className="size-5 text-success" />
-              Constants
-            </h3>
-            <p className="mb-4 mt-1 text-sm text-zinc-400">
-              Define fixed values such as the weight of a bag to reuse in
-              formulas.
-            </p>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {(cropForm.constants || []).map((c: ConstantDef, i: number) => (
-                <span
-                  key={i}
-                  className="max-w-full text-xs bg-warning/10 border border-warning/20 text-warning pl-3 rounded-xl flex items-center gap-1.5"
-                >
-                  {c.name} <span className="text-warning/60">=</span>{" "}
-                  <span className="font-mono">{c.value}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove constant ${c.name}`}
-                    className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-danger/10 hover:text-danger"
-                    onClick={() =>
-                      setCropForm({
-                        ...cropForm,
-                        constants: (cropForm.constants || []).filter(
-                          (_: ConstantDef, idx: number) => idx !== i,
-                        ),
-                      })
-                    }
-                  >
-                    <X className="size-4" />
-                  </button>
-                </span>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-2 items-end lg:flex">
-              <div className="flex-1">
-                <input
-                  value={newConstName}
-                  onChange={(e) =>
-                    setNewConstName(
-                      e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"),
-                    )
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && newConstName && newConstValue) {
-                      e.preventDefault();
-                      setCropForm({
-                        ...cropForm,
-                        constants: [
-                          ...(cropForm.constants || []),
-                          {
-                            id: newConstName,
-                            name: newConstName,
-                            value: Number(newConstValue),
-                          },
-                        ],
-                      });
-                      setNewConstName("");
-                      setNewConstValue("");
-                    }
-                  }}
-                  className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 font-mono"
-                  placeholder="CONSTANT_NAME (e.g. BAG_SIZE)"
-                />
-              </div>
-              <div className="min-w-0 lg:w-28">
-                <input
-                  type="number"
-                  value={newConstValue}
-                  onChange={(e) => setNewConstValue(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && newConstName && newConstValue) {
-                      e.preventDefault();
-                      setCropForm({
-                        ...cropForm,
-                        constants: [
-                          ...(cropForm.constants || []),
-                          {
-                            id: newConstName,
-                            name: newConstName,
-                            value: Number(newConstValue),
-                          },
-                        ],
-                      });
-                      setNewConstName("");
-                      setNewConstValue("");
-                    }
-                  }}
-                  className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  placeholder="Value"
-                />
-              </div>
-              <button
-                onClick={() => {
-                  if (newConstName && newConstValue) {
-                    setCropForm({
-                      ...cropForm,
-                      constants: [
-                        ...(cropForm.constants || []),
-                        {
-                          id: newConstName,
-                          name: newConstName,
-                          value: Number(newConstValue),
-                        },
-                      ],
-                    });
-                    setNewConstName("");
-                    setNewConstValue("");
-                  }
-                }}
-                className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-4 py-2 rounded-lg text-sm transition-colors shrink-0 max-lg:min-h-11"
-              >
-                Add
-              </button>
-            </div>
-          </div>
-
-          {/* Step 4: Calculated Fields */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-100">
-              <Calculator className="size-5 text-success" />
-              Calculated fields
-            </h3>
-            <p className="mb-4 mt-1 text-sm text-zinc-400">
-              Build formulas from your fields and constants. Later formulas can
-              use earlier results.
-            </p>
-            {/* Existing calculated fields */}
-            {cropForm.calculatedFields.length > 0 && (
-              <div className="flex flex-col gap-2 mb-4">
-                {cropForm.calculatedFields.map((f: CalcFieldDef, i: number) => (
-                  <div
-                    key={i}
-                    className="bg-zinc-800/50 border border-zinc-800 px-3 py-2.5 rounded-lg flex justify-between items-center group"
-                  >
-                    <div className="flex min-w-0 items-center gap-2 flex-wrap">
-                      <span className="text-xs font-medium text-accent">
-                        {f.name}
-                      </span>
-                      {f.unit && (
-                        <span className="text-xs text-zinc-300">
-                          ({f.unit})
-                        </span>
-                      )}
-                      <span className="text-zinc-600">=</span>
-                      <code className="text-xs text-zinc-400 font-mono [overflow-wrap:anywhere] bg-zinc-950/20 px-2 py-0.5 rounded">
-                        {f.formula}
-                      </code>
-                      <span
-                        className={cn(
-                          "text-xs px-1.5 py-0.5 rounded",
-                          f.format === "currency"
-                            ? "bg-success/15 text-success"
-                            : f.format === "percentage"
-                              ? "bg-warning/15 text-warning"
-                              : "bg-zinc-800 text-zinc-400",
-                        )}
-                      >
-                        {f.format || "number"}
-                      </span>
-                    </div>
-                    <button
-                      aria-label={`Remove ${f.name}`}
-                      onClick={() =>
-                        setCropForm({
-                          ...cropForm,
-                          calculatedFields: cropForm.calculatedFields.filter(
-                            (_: CalcFieldDef, idx: number) => idx !== i,
-                          ),
-                        })
-                      }
-                      className="grid shrink-0 place-items-center rounded-lg text-zinc-500 hover:text-danger transition-colors size-11 hover:bg-danger/10"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* New calculated field form */}
-            <div className="space-y-3 rounded-xl border border-dashed border-zinc-700 bg-zinc-900 p-3 lg:p-4">
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-[1fr_auto_auto] lg:gap-3">
-                <div className="col-span-2 min-w-0 lg:col-span-1">
-                  <label className="text-xs text-zinc-300 mb-1 block">
-                    Field Name
-                  </label>
-                  <input
-                    value={newCalcName}
-                    onChange={(e) => setNewCalcName(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600"
-                    placeholder="e.g. Total Weight, Average OT, Approx Income"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-zinc-300 mb-1 block">
-                    Display as
-                  </label>
-                  <select
-                    value={newCalcFormat}
-                    onChange={(e) =>
-                      setNewCalcFormat(
-                        e.target.value as "number" | "currency" | "percentage",
-                      )
-                    }
-                    className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 h-[38px] max-lg:w-full"
-                  >
-                    <option value="number">Number</option>
-                    <option value="currency">Currency (₹)</option>
-                    <option value="percentage">Percentage</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs text-zinc-300 mb-1 block">
-                    Unit
-                  </label>
-                  <input
-                    value={newCalcUnit}
-                    onChange={(e) => setNewCalcUnit(e.target.value)}
-                    className="w-full bg-zinc-950 lg:w-20 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100 placeholder-zinc-600"
-                    placeholder="kg, %"
-                  />
-                </div>
-              </div>
-
-              <FormulaBuilder
-                formula={newCalcFormula}
-                onFormulaChange={setNewCalcFormula}
-                sourceFields={cropForm.sourceFields}
-                summaryFields={cropForm.summaryFields}
-                calculatedFields={cropForm.calculatedFields}
-                constants={cropForm.constants || []}
-              />
-
-              <div className="flex justify-end pt-1">
-                <button
-                  onClick={addCalcField}
-                  disabled={!newCalcName.trim() || !newCalcFormula.trim()}
-                  className="bg-zinc-50 min-h-11 disabled:opacity-40 text-zinc-950 px-5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
-                >
-                  <Plus className="w-4 h-4" /> Add Calculated Field
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Step 5: Analytics Config */}
+          <CropFields
+            crop={cropForm}
+            onChange={setCropForm}
+            editor={editor}
+            setEditor={setEditor}
+            onDirtyChange={setFieldDirty}
+          />
           {(cropForm.sourceFields.length > 0 ||
             cropForm.calculatedFields.length > 0) && (
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
@@ -979,16 +543,36 @@ export function SettingsTab({
               </div>
             </div>
           )}
-          <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap justify-end gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/95 p-2 shadow-lg backdrop-blur lg:bottom-2">
-            <button
-              onClick={() => setIsEditingCrop(false)}
-              className="min-h-11 lg:min-h-0 px-4 lg:px-5 py-2.5 rounded-lg text-sm text-zinc-400 hover:bg-zinc-800 transition-colors"
-            >
-              Cancel
-            </button>
+          <div
+            className={cn(
+              "flex flex-wrap justify-end gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/95 p-2 shadow-lg backdrop-blur",
+              !editor &&
+                "sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 lg:bottom-2",
+            )}
+          >
+            {editor ? (
+              <button
+                type="button"
+                className="min-h-11 px-3 text-sm font-medium text-accent"
+                onClick={() =>
+                  document
+                    .getElementById("crop-field-editor")
+                    ?.scrollIntoView({ block: "start" })
+                }
+              >
+                Return to field
+              </button>
+            ) : (
+              <button
+                onClick={closeCrop}
+                className="min-h-11 lg:min-h-0 px-4 lg:px-5 py-2.5 rounded-lg text-sm text-zinc-400 hover:bg-zinc-800 transition-colors"
+              >
+                Cancel
+              </button>
+            )}
             <button
               onClick={handleSaveCrop}
-              disabled={saving || !cropForm.name.trim()}
+              disabled={!canSave}
               className="min-h-11 bg-zinc-50 text-zinc-950 hover:opacity-90 disabled:opacity-40 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
             >
               <Save className="w-4 h-4" /> Save Crop Type
