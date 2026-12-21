@@ -82,11 +82,11 @@ export default function CalculatorCard({
           <p className="text-xs uppercase tracking-[0.16em] text-zinc-500">
             {result.primaryLabel}
           </p>
-          <p className="text-2xl sm:text-3xl font-bold text-zinc-50 mt-1">
+          <p className="text-2xl sm:text-3xl font-bold text-zinc-50 mt-1 tabular-nums">
             {result.primaryValue}
           </p>
           {result.secondaryValue && (
-            <p className="text-xs sm:text-sm text-zinc-400 mt-1">
+            <p className="text-xs sm:text-sm text-zinc-400 mt-1 tabular-nums">
               {result.secondaryValue}
             </p>
           )}
@@ -195,7 +195,7 @@ export default function CalculatorCard({
                         const next = event.target.value;
                         setValues((prev) => ({ ...prev, [input.key]: next }));
                       }}
-                      className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/35"
+                      className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 tabular-nums focus:outline-none focus:ring-2 focus:ring-accent/35"
                     />
                     {input.unit && (
                       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">
@@ -226,7 +226,7 @@ export default function CalculatorCard({
                   <p className="text-xs text-zinc-500">{metric.label}</p>
                   <p
                     className={cn(
-                      "text-sm font-medium mt-1",
+                      "text-sm font-medium mt-1 tabular-nums",
                       metricToneClass(metric.tone),
                     )}
                   >
