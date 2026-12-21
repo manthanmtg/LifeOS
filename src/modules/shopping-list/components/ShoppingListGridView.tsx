@@ -1,3 +1,4 @@
+"use client";
 import React from "react";
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
@@ -47,7 +48,7 @@ export default function ShoppingListGridView({
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <form
           onSubmit={handleCreateSubmit}
-          className="group relative lg:col-span-2"
+          className="group relative flex items-center gap-2 lg:col-span-2"
         >
           <Plus
             aria-hidden="true"
@@ -63,10 +64,17 @@ export default function ShoppingListGridView({
             aria-label="Create a new shopping list"
             value={newListTitle}
             onChange={(event) => setNewListTitle(event.target.value)}
-            placeholder="Create a new shopping list..."
-            className="w-full rounded-2xl border border-zinc-800 bg-zinc-900 py-4 pl-11 pr-4 text-sm text-zinc-50 outline-none transition-colors placeholder:text-zinc-600 focus:border-accent/40 focus:ring-1 focus:ring-accent/30"
+            placeholder="List name"
+            className="min-w-0 flex-1 rounded-2xl border border-zinc-800 bg-zinc-900 py-4 pl-11 pr-4 text-sm text-zinc-50 outline-none transition-colors placeholder:text-zinc-600 focus:border-accent/40 focus:ring-1 focus:ring-accent/30"
             disabled={isSaving}
           />
+          <button
+            type="submit"
+            className="min-h-11 shrink-0 rounded-xl bg-accent px-3 text-sm font-medium text-zinc-50 hover:bg-accent-hover disabled:opacity-60"
+            disabled={isSaving || !newListTitle.trim()}
+          >
+            Create list
+          </button>
         </form>
 
         <div className="relative">
@@ -112,19 +120,23 @@ export default function ShoppingListGridView({
           </AnimatePresence>
         </div>
       ) : (
-        <div className="rounded-3xl border-2 border-dashed border-zinc-800 bg-zinc-900/20 px-6 py-20 text-center">
+        <div className="rounded-3xl border-2 border-dashed border-zinc-800 bg-zinc-900/20 px-6 py-10 sm:py-16 text-center">
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-zinc-900">
             <ShoppingBag aria-hidden="true" className="h-8 w-8 text-zinc-700" />
           </div>
           <h2 className="text-lg font-semibold text-zinc-200">
-            {activeTab === "active"
-              ? "No active lists yet"
-              : "No completed lists"}
+            {searchQuery.trim()
+              ? "No matching lists"
+              : activeTab === "active"
+                ? "No active lists yet"
+                : "No completed lists"}
           </h2>
           <p className="mt-2 text-sm text-zinc-500">
-            {activeTab === "active"
-              ? "Create a list to start tracking what you need."
-              : "Completed lists will appear here once you finish them."}
+            {searchQuery.trim()
+              ? "Try a different list name."
+              : activeTab === "active"
+                ? "Start with a name like Weekly groceries, then add items as you go."
+                : "Completed lists will appear here once you finish them."}
           </p>
         </div>
       )}

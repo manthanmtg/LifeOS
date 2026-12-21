@@ -237,7 +237,7 @@ export function NotificationSettingsTab() {
   }
 
   return (
-    <section className="space-y-6" aria-label="Notifications">
+    <section className="space-y-3 md:space-y-6" aria-label="Notifications">
       <div className="flex items-center gap-3">
         <div className="rounded-xl border border-accent/20 bg-accent/10 p-2">
           <Bell className="h-5 w-5 text-accent" />
@@ -269,7 +269,23 @@ export function NotificationSettingsTab() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <p
+        role="status"
+        className="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm text-zinc-200"
+      >
+        {error
+          ? "Delivery status is unknown. Retry to check your settings."
+          : !overview.settings.enabled
+            ? "Global delivery is off. No reminders will be sent, even through enabled channels."
+            : !enabledChannels
+              ? "No reminders will be sent until you enable a channel."
+              : !overview.encryption_ready
+                ? "Set up encryption before sending reminders."
+                : !overview.sources.some((source) => source.eligible_count > 0)
+                  ? "Delivery is on, but no items are enabled for reminders."
+                  : "Delivery is on. Due reminders will go to enabled channels at the scheduled hour."}
+      </p>
+      <div className="grid grid-cols-2 gap-2 md:gap-4 md:grid-cols-4">
         {[
           {
             label: "Global",
@@ -289,12 +305,12 @@ export function NotificationSettingsTab() {
         ].map((item) => (
           <div
             key={item.label}
-            className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4"
+            className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-2.5 md:p-4"
           >
             <p className="text-xs uppercase tracking-wider text-zinc-500">
               {item.label}
             </p>
-            <p className="mt-2 text-lg font-semibold text-zinc-50">
+            <p className="mt-1 text-sm md:text-lg font-semibold text-zinc-50 [overflow-wrap:anywhere]">
               {item.value}
             </p>
           </div>

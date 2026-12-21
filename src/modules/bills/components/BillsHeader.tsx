@@ -33,7 +33,7 @@ export default function BillsHeader({
   onAddFolder,
 }: BillsHeaderProps) {
   return (
-    <div className="flex flex-col gap-6 mb-8">
+    <div className="flex flex-col gap-3 mb-4 sm:gap-6 sm:mb-8">
       {/* Top Bar: Breadcrumb + Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <nav

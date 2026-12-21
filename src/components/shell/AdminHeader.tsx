@@ -37,6 +37,9 @@ import {
   Menu,
   WalletCards,
   HandCoins,
+  Receipt,
+  ShieldCheck,
+  Gift,
   type LucideIcon,
 } from "lucide-react";
 
@@ -68,6 +71,9 @@ const IconMap: Record<string, LucideIcon> = {
   Presentation,
   WalletCards,
   HandCoins,
+  Receipt,
+  ShieldCheck,
+  Gift,
 };
 
 interface SystemConfig {
@@ -205,7 +211,7 @@ export default function AdminHeader() {
             : "hidden lg:block pb-3 mb-5 border-b border-zinc-800"
         }
       >
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex min-h-10 items-center justify-between gap-4">
           {/* Quick Access Modules */}
           <nav
             className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 py-1"

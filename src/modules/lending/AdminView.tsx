@@ -61,7 +61,10 @@ export default function LendingAdminView() {
           </p>
         </div>
         {borrowers.length > 0 && (
-          <Button onClick={() => setDialog("new")} className="gap-2">
+          <Button
+            onClick={() => setDialog("new")}
+            className="h-11 gap-2 text-sm normal-case tracking-normal"
+          >
             <Plus aria-hidden="true" className="size-4" /> Record loan
           </Button>
         )}

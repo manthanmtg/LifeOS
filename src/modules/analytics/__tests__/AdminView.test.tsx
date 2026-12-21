@@ -48,6 +48,13 @@ describe("AnalyticsAdminView", () => {
     );
 
     expect(screen.getByText(/OS Analytics/i)).toBeDefined();
+    const filters = screen.getByRole("button", { name: /filters/i });
+    expect(filters).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(filters);
+    expect(filters).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Public Only" }));
+    fireEvent.click(filters);
+    expect(filters).toHaveTextContent("public");
   });
 
   it("shows an admin skeleton while metrics are loading", () => {

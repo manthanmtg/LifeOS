@@ -98,7 +98,12 @@ export default function LoanCard({
             {repayments.length === 1 ? "repayment" : "repayments"}
           </p>
           {onRepay && !settled && (
-            <Button type="button" variant="outline" size="sm" onClick={onRepay}>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full text-sm normal-case tracking-normal sm:w-auto"
+              onClick={onRepay}
+            >
               Record repayment
             </Button>
           )}

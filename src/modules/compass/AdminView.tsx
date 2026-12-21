@@ -95,7 +95,11 @@ export default function CompassAdminView() {
   const [today, setToday] = useState(todayKey);
   const [workspace, open] = useState<CompassTask | null>(null);
   const [scope, setScope] = useState<Scope>("all");
-  const [list, setList] = useState(false);
+  const [list, setList] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      !!window.matchMedia?.("(max-width: 639px)")?.matches,
+  );
   const [filters, filter] = useState(initialFilters);
   const [expanded, expand] = useState(false);
   const [title, setTitle] = useState("");
@@ -475,7 +479,7 @@ export default function CompassAdminView() {
             const Icon = icons[col.id];
             if (
               (focus && col.id !== "in_progress") ||
-              (list && !items.length && limited)
+              (list && !items.length && (limited || visible.length > 0))
             )
               return null;
             return (

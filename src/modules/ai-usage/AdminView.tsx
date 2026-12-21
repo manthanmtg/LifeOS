@@ -615,36 +615,11 @@ export default function AiUsageAdminView() {
     return map;
   }, [dateFilteredEntries]);
 
-  // ─── Loading ─────────────────────────────────────────────────────────────
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <SkeletonBlock className="h-10 w-1/3" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[0, 1].map((i) => (
-            <SkeletonBlock key={i} className="h-40 w-full rounded-2xl" />
-          ))}
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((i) => (
-            <SkeletonBlock key={i} className="h-24 w-full rounded-2xl" />
-          ))}
-        </div>
-        <div className="space-y-3">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <SkeletonBlock key={i} className="h-16 w-full rounded-xl" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   const activeProviders = providers.filter((p) => p.is_active);
   const hasProviders = providers.length > 0;
 
   return (
-    <div className="space-y-6 animate-fade-in-up">
+    <div className="space-y-6">
       {/* Header */}
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -654,29 +629,32 @@ export default function AiUsageAdminView() {
             </div>
             AI Usage Tracker
           </h1>
-          <p className="text-zinc-500 text-sm">
-            {hasProviders
-              ? `${activeProviders.length} provider${activeProviders.length !== 1 ? "s" : ""} connected · Auto-synced usage tracking`
-              : "Connect your AI providers to start tracking usage automatically"}
+          <p className="min-h-5 text-zinc-500 text-sm">
+            {loading
+              ? "Checking connected providers…"
+              : hasProviders
+                ? `${activeProviders.length} provider${activeProviders.length !== 1 ? "s" : ""} connected · Auto-synced usage tracking`
+                : "Connect your AI providers to start tracking usage automatically"}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <select
+            aria-label="Usage date range"
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value as typeof dateRange)}
-            className="h-9 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 text-sm focus:outline-none"
+            className="h-11 px-3 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 text-sm"
           >
             <option value="7d">Last 7 days</option>
             <option value="30d">Last 30 days</option>
             <option value="90d">Last 90 days</option>
             <option value="all">All time</option>
           </select>
-          {hasProviders && (
+          {!loading && hasProviders && (
             <button
               onClick={() => handleSync()}
               disabled={syncing || activeProviders.length === 0}
               className={cn(
-                "h-9 px-4 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all",
+                "h-11 px-4 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all",
                 syncing
                   ? "bg-zinc-800 text-zinc-500"
                   : "bg-accent text-zinc-950 hover:opacity-90",
@@ -761,7 +739,11 @@ export default function AiUsageAdminView() {
       </AnimatePresence>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-zinc-900/50 rounded-xl border border-zinc-800/50 w-fit">
+      <div
+        role="group"
+        aria-label="AI usage sections"
+        className="grid grid-cols-2 sm:flex sm:flex-wrap sm:w-fit gap-1 p-1 bg-zinc-900/50 rounded-xl border border-zinc-800/50"
+      >
         {(
           [
             { id: "dashboard", label: "Dashboard", icon: BarChart3 },
@@ -782,16 +764,18 @@ export default function AiUsageAdminView() {
         ).map(({ id, label, icon: Icon, badge }) => (
           <button
             key={id}
+            aria-label={label}
+            aria-pressed={tab === id}
             onClick={() => setTab(id)}
             className={cn(
-              "px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2",
+              "min-h-11 px-2 sm:px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2",
               tab === id
                 ? "bg-zinc-800 text-zinc-50 shadow-lg shadow-zinc-900/50"
                 : "text-zinc-500 hover:text-zinc-300",
             )}
           >
             <Icon className="w-4 h-4" />
-            <span className="hidden sm:inline">{label}</span>
+            <span>{label}</span>
             {badge !== undefined && badge > 0 && (
               <span className="text-xs bg-accent/20 text-accent px-1.5 py-0.5 rounded-md font-bold">
                 {badge}
@@ -801,9 +785,28 @@ export default function AiUsageAdminView() {
         ))}
       </div>
 
-      <AnimatePresence mode="wait">
+      {loading && (
+        <div
+          role="status"
+          aria-label="Loading AI usage"
+          className="min-h-[28rem] space-y-6"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[0, 1].map((i) => (
+              <SkeletonBlock key={i} className="h-40 w-full rounded-2xl" />
+            ))}
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((i) => (
+              <SkeletonBlock key={i} className="h-24 w-full rounded-2xl" />
+            ))}
+          </div>
+          <SkeletonBlock className="h-40 w-full rounded-xl" />
+        </div>
+      )}
+      <AnimatePresence mode="wait" initial={false}>
         {/* ─── DASHBOARD ──────────────────────────────────────────── */}
-        {tab === "dashboard" && (
+        {!loading && tab === "dashboard" && (
           <motion.div
             key="dash"
             initial={{ opacity: 0, y: 10 }}
@@ -973,7 +976,10 @@ export default function AiUsageAdminView() {
                                 <motion.div
                                   initial={{ width: 0 }}
                                   animate={{ width: `${budgetPct}%` }}
-                                  transition={{ duration: 1, ease: "easeOut" }}
+                                  transition={{
+                                    duration: 1,
+                                    ease: "easeOut",
+                                  }}
                                   className={cn(
                                     "h-full rounded-full transition-colors",
                                     budgetPct > 80
@@ -1218,7 +1224,10 @@ export default function AiUsageAdminView() {
                               <motion.div
                                 initial={{ width: 0 }}
                                 animate={{ width: `${pct}%` }}
-                                transition={{ duration: 0.8, ease: "easeOut" }}
+                                transition={{
+                                  duration: 0.8,
+                                  ease: "easeOut",
+                                }}
                                 className="h-full rounded-full"
                                 style={{
                                   backgroundColor: m.colorHex,
@@ -1353,7 +1362,7 @@ export default function AiUsageAdminView() {
         )}
 
         {/* ─── PROVIDERS ──────────────────────────────────────────── */}
-        {tab === "providers" && (
+        {!loading && tab === "providers" && (
           <motion.div
             key="prov"
             initial={{ opacity: 0, y: 10 }}
@@ -1650,7 +1659,10 @@ export default function AiUsageAdminView() {
                       type="text"
                       value={providerForm.name}
                       onChange={(e) =>
-                        setProviderForm((f) => ({ ...f, name: e.target.value }))
+                        setProviderForm((f) => ({
+                          ...f,
+                          name: e.target.value,
+                        }))
                       }
                       placeholder={`e.g. Manthan's Personal`}
                       className="w-full h-10 px-4 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-200 text-sm placeholder:text-zinc-700 focus:outline-none focus:border-zinc-700"
@@ -1684,7 +1696,10 @@ export default function AiUsageAdminView() {
                     <select
                       value={providerForm.plan}
                       onChange={(e) =>
-                        setProviderForm((f) => ({ ...f, plan: e.target.value }))
+                        setProviderForm((f) => ({
+                          ...f,
+                          plan: e.target.value,
+                        }))
                       }
                       className="w-full h-10 px-4 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-200 text-sm focus:outline-none focus:border-zinc-700"
                     >
@@ -1838,10 +1853,12 @@ export default function AiUsageAdminView() {
         )}
 
         {/* ─── USAGE LOG ──────────────────────────────────────────── */}
-        {tab === "log" && <AiUsageLogTab entries={dateFilteredEntries} />}
+        {!loading && tab === "log" && (
+          <AiUsageLogTab entries={dateFilteredEntries} />
+        )}
 
         {/* ─── SETUP GUIDES ───────────────────────────────────────── */}
-        {tab === "guides" && (
+        {!loading && tab === "guides" && (
           <motion.div
             key="guides"
             initial={{ opacity: 0, y: 10 }}

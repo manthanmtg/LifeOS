@@ -189,6 +189,33 @@ describe("/api/content/[id] route", () => {
     expect(mockUpdateOne).not.toHaveBeenCalled();
   });
 
+  it("keeps, replaces or removes a Health photo when editing compact profiles", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    const picture = { data: "YWJj", content_type: "image/jpeg" };
+    const replacement = { data: "eHl6", content_type: "image/png" };
+    mockFindOne.mockResolvedValue({
+      _id: id,
+      module_type: "health_profile",
+      payload: { name: "Milo", profile_pic: picture },
+    });
+    for (const [keepProfilePhoto, profile_pic, expected] of [
+      [true, { content_type: "image/jpeg" }, picture],
+      [false, replacement, replacement],
+      [false, undefined, undefined],
+    ] as const) {
+      const response = await PUT(
+        createJsonRequest({
+          payload: { name: "Max", profile_pic },
+          keepProfilePhoto,
+        }),
+        { params: Promise.resolve({ id }) },
+      );
+      expect(response.status).toBe(200);
+      const { payload } = mockUpdateOne.mock.lastCall[1].$set;
+      expect(payload.name).toBe("Max");
+      expect(payload.profile_pic).toEqual(expected);
+    }
+  });
   it("patches only supplied payload fields after validating the merged payload", async () => {
     mockFindOne.mockResolvedValue({
       _id: "507f1f77bcf86cd799439011",

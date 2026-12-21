@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type RefObject, type ClipboardEvent } from "react";
+import Link from "next/link";
 import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ReadingItem, ReadingPayload, Priority } from "../types";
@@ -108,6 +109,19 @@ export function ReadingForm({
           <X className="size-5" />
         </button>
       </div>
+      {!original && !url && (
+        <p className="text-sm text-zinc-400">
+          Save web links here. For books and reading progress, use{" "}
+          <Link
+            prefetch={false}
+            className="text-accent underline underline-offset-2"
+            href="/admin/bookshelf"
+          >
+            Bookshelf
+          </Link>
+          .
+        </p>
+      )}
       <fieldset
         disabled={isSubmitting}
         className="grid min-w-0 gap-4 text-sm text-zinc-300 [&_label]:min-w-0 [&_:is(input,textarea,select)]:mt-1.5 [&_:is(input,textarea,select)]:min-h-11 [&_:is(input,textarea,select)]:w-full [&_:is(input,textarea,select)]:rounded-xl [&_:is(input,textarea,select)]:border [&_:is(input,textarea,select)]:border-zinc-800 [&_:is(input,textarea,select)]:bg-zinc-950 [&_:is(input,textarea,select)]:px-3 [&_:is(input,textarea,select)]:py-2 [&_:is(input,textarea,select)]:text-base [&_:is(input,textarea,select)]:text-zinc-100"

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { Check, Eye, Settings2, RefreshCw } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowDown, Check, Eye, Settings2, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
@@ -34,6 +34,8 @@ function normalizeSettings(
 }
 
 export default function CalculatorsAdminView() {
+  const [categoryId, setCategoryId] = useState("all");
+  const [search, setSearch] = useState("");
   const { settings, updateSettings, saving, loaded } =
     useModuleSettings<CalculatorsModuleSettings>(
       "calculatorsSettings",
@@ -57,6 +59,22 @@ export default function CalculatorsAdminView() {
     }
     return map;
   }, []);
+
+  const query = search.trim().toLowerCase();
+  const shownCalculators = CALCULATOR_DEFINITIONS.filter(
+    (calc) =>
+      (categoryId === "all" || calc.categoryId === categoryId) &&
+      [calc.shortName, calc.name, calc.description].some((label) =>
+        label.toLowerCase().includes(query),
+      ),
+  );
+  const shownCategories = CALCULATOR_CATEGORIES.filter(
+    (category) =>
+      (categoryId === "all" || category.id === categoryId) &&
+      (!query ||
+        shownCalculators.some((calc) => calc.categoryId === category.id)),
+  );
+  const filtered = Boolean(query) || categoryId !== "all";
 
   if (!loaded) {
     return (
@@ -171,30 +189,63 @@ export default function CalculatorsAdminView() {
             <span className="text-xs text-zinc-500">Public scope</span>
           </div>
 
+          <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-2 z-10 space-y-2 bg-zinc-900 py-2">
+            <div className="flex gap-2">
+              <select
+                value={categoryId}
+                onChange={(event) => setCategoryId(event.target.value)}
+                aria-label="Filter settings by category"
+                className="min-w-0 flex-1 min-h-11 rounded-xl border border-zinc-700 bg-zinc-950 px-2 text-sm text-zinc-100"
+              >
+                <option value="all">All categories</option>
+                {CALCULATOR_CATEGORIES.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+              <a
+                href="#calculator-preview"
+                className="flex min-h-11 items-center rounded-xl border border-zinc-700 px-3 text-sm text-accent xl:hidden"
+              >
+                Preview <ArrowDown aria-hidden className="ml-1 size-4" />
+              </a>
+            </div>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search calculators"
+              aria-label="Search calculator settings"
+              className="block min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
+            />
+          </div>
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap gap-2 items-center justify-between">
               <p className="text-xs uppercase tracking-[0.14em] text-zinc-500">
                 Categories
               </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAllCategories(true)}
-                  className="text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
-                >
-                  Enable all
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAllCategories(false)}
-                  className="text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
-                >
-                  Disable all
-                </button>
-              </div>
+              {!filtered && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAllCategories(true)}
+                    className="min-h-11 text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
+                  >
+                    Enable all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAllCategories(false)}
+                    className="min-h-11 text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
+                  >
+                    Disable all
+                  </button>
+                </div>
+              )}
             </div>
 
-            {CALCULATOR_CATEGORIES.map((category) => {
+            {shownCategories.map((category) => {
               const enabled =
                 normalized.enabledCategories[category.id] !== false;
               const count = groupedAll[category.id]?.length || 0;
@@ -240,30 +291,37 @@ export default function CalculatorsAdminView() {
           </div>
 
           <div className="space-y-2 pt-1">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap gap-2 items-center justify-between">
               <p className="text-xs uppercase tracking-[0.14em] text-zinc-500">
                 Calculators
               </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAllCalculators(true)}
-                  className="text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
-                >
-                  Enable all
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAllCalculators(false)}
-                  className="text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
-                >
-                  Disable all
-                </button>
-              </div>
+              {!filtered && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAllCalculators(true)}
+                    className="min-h-11 text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
+                  >
+                    Enable all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAllCalculators(false)}
+                    className="min-h-11 text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
+                  >
+                    Disable all
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="max-h-[380px] overflow-y-auto space-y-2 pr-1">
-              {CALCULATOR_DEFINITIONS.map((calculator) => {
+              {!shownCalculators.length && (
+                <p role="status" className="text-sm text-zinc-400">
+                  No matching calculators.
+                </p>
+              )}
+              {shownCalculators.map((calculator) => {
                 const enabled =
                   normalized.enabledCalculators[calculator.id] !== false;
                 const categoryEnabled =
@@ -311,7 +369,11 @@ export default function CalculatorsAdminView() {
           </div>
         </div>
 
-        <div className="xl:col-span-2 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 space-y-4">
+        <div
+          id="calculator-preview"
+          tabIndex={-1}
+          className="scroll-mt-[calc(4rem+env(safe-area-inset-top))] min-w-0 xl:col-span-2 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 space-y-4"
+        >
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-zinc-50 inline-flex items-center gap-2">
               <Eye className="w-4 h-4 text-accent" /> Public Preview

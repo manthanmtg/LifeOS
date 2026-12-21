@@ -1,3 +1,4 @@
+import { invalidateSystem } from "@/lib/fetch-system";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminDashboard from "../page";
@@ -42,6 +43,7 @@ vi.mock("@/registry", () => ({
 
 describe("AdminDashboard", () => {
   beforeEach(() => {
+    invalidateSystem();
     global.fetch = vi.fn().mockResolvedValue({
       json: async () => ({
         data: {
@@ -59,6 +61,23 @@ describe("AdminDashboard", () => {
         },
       }),
     } as Response);
+  });
+
+  it("shares settings with search and exposes all dashboard views on mobile", async () => {
+    render(<AdminDashboard />);
+    const picker = await screen.findByRole("combobox", {
+      name: "Dashboard view",
+    });
+    expect(picker.querySelectorAll("option")).toHaveLength(6);
+    fireEvent.change(picker, { target: { value: "4" } });
+    expect(
+      screen.getByRole("button", { name: "Productivity" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      vi
+        .mocked(global.fetch)
+        .mock.calls.filter(([url]) => url === "/api/system"),
+    ).toHaveLength(1);
   });
 
   it("gives dashboard customization switches accessible names", async () => {

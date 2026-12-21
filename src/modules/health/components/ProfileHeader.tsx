@@ -20,8 +20,8 @@ import {
 import { cn } from "@/lib/utils";
 import ActionMenu from "@/components/ui/ActionMenu";
 import { PROFILE_TYPE_CONFIG } from "./constants";
-import { getInitials } from "./helpers";
-import type { DetailTab, HealthPayload } from "./types";
+import { getInitials, profilePhotoUrl } from "./helpers";
+import type { DetailTab, HealthProfile } from "./types";
 
 const sections = [
   { key: "overview", label: "Overview", icon: HeartPulse, record: "Condition" },
@@ -54,7 +54,7 @@ const sections = [
 ] as const;
 
 interface Props {
-  payload: HealthPayload;
+  profile: HealthProfile;
   activeTab: DetailTab;
   onTab: (tab: DetailTab) => void;
   onAdd: (tab: DetailTab) => void;
@@ -65,7 +65,7 @@ interface Props {
 }
 
 export default function ProfileHeader({
-  payload: p,
+  profile,
   activeTab,
   onTab,
   onBack,
@@ -74,10 +74,10 @@ export default function ProfileHeader({
   onDelete,
   onAdd,
 }: Props) {
+  const p = profile.payload;
   const type = PROFILE_TYPE_CONFIG[p.type];
-  const photo =
-    p.profile_pic &&
-    `data:${p.profile_pic.content_type};base64,${p.profile_pic.data}`;
+  const photo = profilePhotoUrl(profile, "avatar");
+  const preview = profilePhotoUrl(profile, "original");
   const mobileSection = activeTab === "overview" ? "vaccinations" : activeTab;
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -137,7 +137,7 @@ export default function ProfileHeader({
         <button
           disabled={!photo}
           aria-label={`Preview photo of ${p.name}`}
-          onClick={() => photo && onPreview(photo)}
+          onClick={() => preview && onPreview(preview)}
           className={cn(
             "relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-full text-2xl font-bold text-zinc-100 ring-4 ring-accent/10 enabled:hover:ring-accent/30 sm:size-24",
             type.bg,

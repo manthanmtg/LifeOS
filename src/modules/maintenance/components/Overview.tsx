@@ -58,6 +58,10 @@ export default function Overview({
   const [offset, move] = useState(0);
   const week = Array.from({ length: 7 }, (_, i) => shift(today, i + offset));
   const count = data.overdue + data.dueToday;
+  const later = data.rows.filter(
+    ({ scheduled, remaining }) =>
+      scheduled && remaining !== null && remaining > 0 && remaining <= 6,
+  ).length;
   return (
     <div className="grid gap-3 sm:gap-4 @4xl:grid-cols-[1fr_1.16fr]">
       <section className="relative isolate flex min-h-36 sm:min-h-44 flex-col justify-between overflow-hidden rounded-2xl bg-(--ink-panel) p-4 text-(--ink-text) sm:p-6">
@@ -75,6 +79,9 @@ export default function Overview({
             </span>
             <ArrowUpRight className="size-5 self-center text-(--ink-chart) group-hover:scale-110" />
           </button>
+          <p className="mb-2 text-sm font-medium text-(--ink-text)/90">
+            {later} due over the next 6 days
+          </p>
         </div>
         <div className="flex gap-4 text-xs text-(--ink-text)/80 sm:gap-6">
           {(

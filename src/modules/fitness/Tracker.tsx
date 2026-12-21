@@ -301,7 +301,9 @@ export function HealthTracker({
           </ul>
         </section>
         <section className={panel}>
-          <h2 className="font-semibold text-zinc-100">BCA scans</h2>
+          <h2 className="font-semibold text-zinc-100">
+            Body composition analysis (BCA) scans
+          </h2>
           {scans.length === 0 && (
             <p className="mt-3 text-sm text-zinc-400">
               No body composition scans recorded.

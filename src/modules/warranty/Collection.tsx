@@ -11,6 +11,7 @@ import {
   Package,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
   WashingMachine,
 } from "lucide-react";
@@ -224,6 +225,8 @@ export function Collection({
   change: (f: Filters) => void;
 }) {
   const { search, status, category } = filters;
+  const [showFilters, setShowFilters] = useState(false);
+  const selectedCount = Number(Boolean(status)) + Number(Boolean(category));
   const query = search.toLowerCase().trim();
   const rows = data.rows.filter(
     (row) =>
@@ -239,7 +242,7 @@ export function Collection({
     <div className="min-w-0 space-y-3">
       <div
         className={cn(
-          "grid grid-cols-2 items-center gap-2",
+          "grid grid-cols-2 items-center gap-2 max-sm:grid-cols-[minmax(0,1fr)_auto]",
           !selected && "@3xl:grid-cols-[1fr_15rem_10rem_10rem]",
         )}
       >
@@ -257,7 +260,7 @@ export function Collection({
         </h2>
         <label
           className={cn(
-            "relative col-span-full",
+            "relative sm:col-span-full",
             !selected && "@3xl:col-span-1",
           )}
         >
@@ -274,32 +277,52 @@ export function Collection({
             )}
           />
         </label>
-        <select
-          aria-label="Filter status"
-          className={filter}
-          value={status}
-          onChange={(e) => change({ ...filters, status: e.target.value })}
+        <button
+          type="button"
+          aria-expanded={showFilters}
+          className={cn(
+            filter,
+            "flex items-center gap-1.5 sm:hidden",
+            selectedCount && "border-accent text-accent",
+          )}
+          onClick={() => setShowFilters(!showFilters)}
         >
-          <option value="">All statuses</option>
-          {Object.entries(statuses).map(([key, text]) => (
-            <option key={key} value={key}>
-              {text}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter category"
-          className={filter}
-          value={category}
-          onChange={(e) => change({ ...filters, category: e.target.value })}
+          <SlidersHorizontal className="size-4" />
+          Filters{selectedCount ? ` (${selectedCount})` : ""}
+        </button>
+        <div
+          className={cn(
+            "col-span-full grid grid-cols-2 gap-2 sm:contents",
+            !showFilters && "max-sm:hidden",
+          )}
         >
-          <option value="">All categories</option>
-          {Object.entries(categories).map(([key, text]) => (
-            <option key={key} value={key}>
-              {text}
-            </option>
-          ))}
-        </select>
+          <select
+            aria-label="Filter status"
+            className={filter}
+            value={status}
+            onChange={(e) => change({ ...filters, status: e.target.value })}
+          >
+            <option value="">All statuses</option>
+            {Object.entries(statuses).map(([key, text]) => (
+              <option key={key} value={key}>
+                {text}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter category"
+            className={filter}
+            value={category}
+            onChange={(e) => change({ ...filters, category: e.target.value })}
+          >
+            <option value="">All categories</option>
+            {Object.entries(categories).map(([key, text]) => (
+              <option key={key} value={key}>
+                {text}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <div className={cn(panel, "overflow-hidden")}>
         {!rows.length ? (

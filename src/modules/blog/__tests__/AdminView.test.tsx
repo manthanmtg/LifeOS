@@ -357,11 +357,11 @@ describe("BlogAdminView", () => {
       expect(screen.getByText("First Post")).toBeInTheDocument();
     });
 
-    // The BlogPostGrid component renders a delete button (trash icon).
-    // We can find it by aria-label or title if provided, or by closest match
-    // Let's assume there's a button with an aria-label "Delete" or similar
-    // Since we don't have BlogPostGrid code, let's search for buttons inside the card
-    const deleteButton = screen.getByRole("button", { name: /delete/i });
+    expect(screen.queryByRole("button", { name: /delete post/i })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: /more actions for first post/i }),
+    );
+    const deleteButton = screen.getByRole("button", { name: /delete post/i });
     fireEvent.click(deleteButton);
 
     await waitFor(() => {
@@ -400,7 +400,11 @@ describe("BlogAdminView", () => {
       expect(screen.getByText("First Post")).toBeInTheDocument();
     });
 
-    const deleteButton = screen.getByRole("button", { name: /delete/i });
+    expect(screen.queryByRole("button", { name: /delete post/i })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: /more actions for first post/i }),
+    );
+    const deleteButton = screen.getByRole("button", { name: /delete post/i });
     fireEvent.click(deleteButton);
 
     await waitFor(() => {

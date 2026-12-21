@@ -44,8 +44,16 @@ export interface Actions {
   remove: (editor: Editor) => void;
 }
 
-export function Expenses({ vehicles }: { vehicles: Vehicle[] }) {
+export function Expenses({
+  vehicles,
+  edit,
+}: {
+  vehicles: Vehicle[];
+  edit: Actions["edit"];
+}) {
   const totals = useMemo(() => spending(vehicles), [vehicles]);
+  const [vehicleId, setVehicleId] = useState("");
+  const vehicle = vehicles.find((v) => v._id === vehicleId) ?? vehicles[0];
   const [currency, setCurrency] = useState("");
   const total = totals.find((v) => v.currency === currency) ?? totals[0];
   const amount = total ? total.service + total.fuel : 0;
@@ -96,9 +104,31 @@ export function Expenses({ vehicles }: { vehicles: Vehicle[] }) {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-(--ink-text)/80">
-            Log a fill or service to start tracking costs.
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {vehicles.length > 1 && (
+              <select
+                aria-label="Vehicle for fuel log"
+                className="min-h-11 w-full rounded-lg border border-(--ink-text)/30 bg-(--ink-panel) px-2 text-sm"
+                value={vehicle._id}
+                onChange={(e) => setVehicleId(e.target.value)}
+              >
+                {vehicles.map(({ _id, payload }) => (
+                  <option key={_id} value={_id}>
+                    {payload.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              className={cn(
+                primary,
+                "bg-(--ink-text) text-(--ink-panel) hover:bg-(--ink-chart)",
+              )}
+              onClick={() => edit({ kind: "fuel_logs", vehicle })}
+            >
+              <Fuel className="size-4" /> Log fuel
+            </button>
+          </div>
         )}
       </div>
     </section>
@@ -283,7 +313,7 @@ export function Garage({
   return (
     <>
       <div className="grid gap-4 @4xl:grid-cols-[1.12fr_1fr]">
-        <Expenses vehicles={vehicles} />
+        <Expenses vehicles={vehicles} edit={edit} />
         <Schedule items={alerts} edit={edit} today={today} />
       </div>
       <div className="flex flex-wrap items-center gap-2">

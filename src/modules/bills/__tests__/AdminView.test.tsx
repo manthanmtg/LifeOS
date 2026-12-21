@@ -53,21 +53,24 @@ const mockBills = [
   },
 ];
 
-const mockCompactBills = mockBills.map((bill) => ({
-  ...bill,
-  payload: {
-    ...bill.payload,
-    attachments: bill.payload.attachments.map(
-      ({ id, filename, content_type, size, uploaded_at }) => ({
-        id,
-        filename,
-        content_type,
-        size,
-        uploaded_at,
-      }),
-    ),
-  },
-}));
+// Match the newest-first order returned by GET /api/bills.
+const mockCompactBills = [...mockBills]
+  .sort((a, b) => b.created_at.localeCompare(a.created_at))
+  .map((bill) => ({
+    ...bill,
+    payload: {
+      ...bill.payload,
+      attachments: bill.payload.attachments.map(
+        ({ id, filename, content_type, size, uploaded_at }) => ({
+          id,
+          filename,
+          content_type,
+          size,
+          uploaded_at,
+        }),
+      ),
+    },
+  }));
 
 const mockFolders = [
   {
@@ -124,6 +127,23 @@ describe("BillsAdminView", () => {
       expect(screen.getByText("Electricity Bill January")).toBeDefined();
     });
     expect(screen.getByText("Internet Bill February")).toBeDefined();
+  });
+
+  it("shows recently added files first, ahead of folders and without duplicates", async () => {
+    render(<BillsAdminView />);
+    const recent = await screen.findByRole("heading", { name: "Recent files" });
+    const newer = screen.getByText("Internet Bill February");
+    const older = screen.getByText("Electricity Bill January");
+    const folders = screen.getByRole("heading", { name: "Folders" });
+    expect(
+      recent.compareDocumentPosition(newer) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      newer.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      older.compareDocumentPosition(folders) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("renders folder names in content area", async () => {

@@ -221,7 +221,7 @@ export default function VehicleDetails({
       {tab === "overview" ? (
         <>
           <div className="grid gap-4 @4xl:grid-cols-[1.12fr_1fr]">
-            <Expenses vehicles={[vehicle]} />
+            <Expenses vehicles={[vehicle]} edit={edit} />
             <Schedule
               items={schedule(vehicle, today)}
               today={today}

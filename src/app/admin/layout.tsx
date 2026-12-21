@@ -4,6 +4,7 @@ import AdminSidebar from "@/components/shell/AdminSidebar";
 import AdminHeader from "@/components/shell/AdminHeader";
 import CommandPalette from "@/components/ui/CommandPalette";
 import ZenModeProvider from "@/components/ZenMode";
+import { preload } from "react-dom";
 import { usePathname } from "next/navigation";
 import { motion, MotionConfig } from "framer-motion";
 
@@ -19,13 +20,16 @@ export default function AdminLayout({
     return <>{children}</>;
   }
 
+  // Start the shared authenticated read while the admin bundle hydrates.
+  preload("/api/system", { as: "fetch", crossOrigin: "anonymous" });
+
   return (
     <MotionConfig reducedMotion="user">
       <ZenModeProvider>
         <div className="workspace flex h-dvh bg-zinc-950 text-zinc-50 font-sans overflow-hidden">
           <AdminSidebar />
           <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-950 relative">
-            <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full [padding-top:calc(3.5rem+env(safe-area-inset-top))] lg:pt-4 [padding-bottom:max(1.5rem,env(safe-area-inset-bottom))]">
+            <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-[calc(3.5rem+env(safe-area-inset-top))] lg:pt-4 [padding-bottom:max(1.5rem,env(safe-area-inset-bottom))]">
               <AdminHeader />
               <motion.div
                 key={pathname}

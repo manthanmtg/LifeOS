@@ -40,6 +40,10 @@ export async function GET(request: Request) {
     const module_type = searchParams.get("module_type");
     const requested_is_public = searchParams.get("is_public");
 
+    const compactHealth =
+      module_type === "health_profile" &&
+      searchParams.get("view") === "compact";
+
     // Authentication check
     const cookieStore = await cookies();
     const token = cookieStore.get("lifeos_token")?.value;
@@ -48,7 +52,8 @@ export async function GET(request: Request) {
     if (
       !isAdmin &&
       module_type &&
-      (module_type === "note" ||
+      (compactHealth ||
+        module_type === "note" ||
         module_type === "crop_history" ||
         module_type === LENDING_TYPE ||
         isFitnessContent(module_type) ||
@@ -122,6 +127,14 @@ export async function GET(request: Request) {
         .sort({ updated_at: -1 })
         .toArray();
       return ApiSuccess(rows.map(compactBoard));
+    }
+    if (compactHealth) {
+      // Keep the MIME type to distinguish existing photos from absent ones.
+      const profiles = await contentColl
+        .find(query, { projection: { "payload.profile_pic.data": 0 } })
+        .sort({ created_at: -1 })
+        .toArray();
+      return ApiSuccess(profiles);
     }
     // The gallery opens individual decks by id. Keep multi-megabyte inline
     // uploads out of its initial response and leave standard GETs unchanged.

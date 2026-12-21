@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   Archive,
+  Ellipsis,
   ArrowUpRight,
   BarChart3,
   CalendarDays,
@@ -12,6 +13,7 @@ import {
   WalletCards,
   Layers,
 } from "lucide-react";
+import ActionMenu from "@/components/ui/ActionMenu";
 import { Button } from "@/components/ui/Button";
 import { Contours } from "./SpaceSummary";
 import { ShareDialog } from "./ExpenseSpaceShareManager";
@@ -52,8 +54,28 @@ export default function ExpenseSpacesOverview({
   const active = spaces.filter(
     (space) => space.payload.status === "active",
   ).length;
+  const secondaryActions = (
+    <>
+      <Button
+        variant="outline"
+        onClick={() => setSharesOpen(true)}
+        aria-haspopup="dialog"
+      >
+        <Link2 size={17} className="mr-2" />
+        Public shares
+      </Button>
+      <Button
+        variant="outline"
+        onClick={onOpenAnalytics}
+        disabled={!spaces.length}
+      >
+        <BarChart3 size={17} className="mr-2" />
+        All analytics
+      </Button>
+    </>
+  );
   return (
-    <div className="@container space-y-6">
+    <div className="@container space-y-4 sm:space-y-6">
       <header className="flex flex-col gap-5 @4xl:flex-row @4xl:items-center @4xl:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-zinc-50 @xl:text-4xl">
@@ -64,30 +86,20 @@ export default function ExpenseSpacesOverview({
             {active} active · {spaces.length - active} archived
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2 @xl:flex @xl:flex-wrap [&_button]:h-11 [&_button]:px-3 [&_button]:text-sm [&_button]:normal-case [&_button]:tracking-normal">
-          <Button
-            variant="outline"
-            onClick={() => setSharesOpen(true)}
-            aria-haspopup="dialog"
-          >
-            <Link2 size={17} className="mr-2" />
-            Public shares
-          </Button>
-          <Button
-            variant="outline"
-            onClick={onOpenAnalytics}
-            disabled={!spaces.length}
-          >
-            <BarChart3 size={17} className="mr-2" />
-            All analytics
-          </Button>
+        <div className="flex gap-2 @xl:flex-wrap [&_button]:h-11 [&_button]:px-3 [&_button]:text-sm [&_button]:normal-case [&_button]:tracking-normal">
+          <div className="hidden @xl:contents">{secondaryActions}</div>
           <Button
             onClick={onCreate}
-            className="col-span-2 bg-accent hover:bg-accent-hover"
+            className="flex-1 @xl:flex-none bg-accent hover:bg-accent-hover"
           >
             <Plus size={18} className="mr-2" />
             New expense space
           </Button>
+          <div className="@xl:hidden">
+            <ActionMenu icon={Ellipsis} label="More space actions">
+              <div className="grid gap-1">{secondaryActions}</div>
+            </ActionMenu>
+          </div>
         </div>
       </header>
       {sharesOpen && (

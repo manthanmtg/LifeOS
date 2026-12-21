@@ -11,6 +11,7 @@ import {
 } from "@/modules/fitness/model";
 import { LendingLoanSchema } from "@/modules/lending/model";
 import { z } from "zod";
+import { validSiteIcon } from "./site-icon-format";
 import { NotificationPreferencesSchema } from "@/lib/notifications/schemas";
 
 export const CalendarDateSchema = z
@@ -1755,7 +1756,15 @@ export const SystemUpdateSchema = z
     active_theme: AppThemeSchema.optional(),
     color_mode: z.enum(["light", "dark"]).optional(),
     site_title: z.string().trim().min(1).max(100).optional(),
-    site_icon: z.string().trim().min(1).max(200).optional(),
+    site_icon: z
+      .string()
+      .trim()
+      .min(1)
+      .refine(
+        validSiteIcon,
+        "Use a URL up to 200 characters or a supported image up to 500 KiB.",
+      )
+      .optional(),
     bio: z.string().trim().max(1000).optional(),
     moduleRegistry: z
       .record(

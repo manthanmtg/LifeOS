@@ -1,3 +1,4 @@
+import { siteIconUrl } from "@/lib/site-icon";
 import { stripSharing } from "@/lib/crop-history-sharing/state";
 import { z } from "zod";
 import { getDb } from "@/lib/mongodb";
@@ -14,10 +15,10 @@ export async function GET() {
 
     if (!result) return ApiError("Not initialized", 404);
 
-    // Inject the dynamically aggregated memory-cached visits
-    result.tieredVisits = await getTieredVisits();
-
-    return ApiSuccess(stripSharing(result));
+    const config = stripSharing(result);
+    config.tieredVisits = await getTieredVisits();
+    if (config.site_icon) config.site_icon = siteIconUrl(config.site_icon);
+    return ApiSuccess(config);
   } catch (err: unknown) {
     console.error("GET /api/system failed:", err);
     return ApiError("Internal engine error", 500);
@@ -47,9 +48,12 @@ export async function PUT(request: Request) {
       "visitSortScope",
     ];
 
+    // Echoing a read URL must never replace the embedded icon in backups.
+    const keepIcon = parsed.data.site_icon?.startsWith("/api/site-icon?v=");
     const updateData: Record<string, unknown> = {};
 
     for (const [key, value] of Object.entries(parsed.data)) {
+      if (key === "site_icon" && keepIcon) continue;
       if (baseFields.includes(key)) {
         updateData[key] = value;
       } else if (
@@ -69,6 +73,7 @@ export async function PUT(request: Request) {
     }
 
     if (Object.keys(updateData).length === 0) {
+      if (keepIcon) return ApiSuccess({ success: true });
       return ApiError("No valid fields to update", 400);
     }
 
@@ -98,7 +103,12 @@ export async function PUT(request: Request) {
     }
     await systemColl.updateOne({ _id: "global" }, { $set: updateData });
 
-    return ApiSuccess({ success: true });
+    return ApiSuccess({
+      success: true,
+      ...(typeof updateData.site_icon === "string"
+        ? { site_icon: siteIconUrl(updateData.site_icon) }
+        : {}),
+    });
   } catch (err: unknown) {
     console.error("PUT /api/system failed:", err);
     return ApiError("Failed to update system settings", 500);

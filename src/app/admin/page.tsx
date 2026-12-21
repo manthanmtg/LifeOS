@@ -1,7 +1,7 @@
 "use client";
 
 import { resolveTimeZone } from "@/modules/expenses/lib/timezone";
-import { fetchSystem } from "@/lib/fetch-system";
+import { fetchSystem, invalidateSystem } from "@/lib/fetch-system";
 
 import {
   Fragment,
@@ -265,7 +265,7 @@ export default function AdminDashboard() {
       }
     };
     document.addEventListener("visibilitychange", onVisible);
-    fetchSystem()
+    fetchSystem({ reuse: true })
       .then(async (r) => {
         const { data } = await r.json();
         if (r.ok === false || !data) throw Error();
@@ -456,7 +456,7 @@ export default function AdminDashboard() {
           <SkeletonBlock className="h-12 flex-1" />
           {customize}
         </div>
-        <SkeletonBlock className="h-48 rounded-2xl" />
+        <SkeletonBlock className="h-32 sm:h-52 rounded-2xl" />
         <DashboardSkeleton />
       </div>
     );
@@ -476,6 +476,7 @@ export default function AdminDashboard() {
             body: JSON.stringify(patch),
           });
           if (!res.ok) throw Error();
+          invalidateSystem();
           configure({ ...config, ...patch });
           select(next);
           edit(false);
@@ -536,9 +537,16 @@ export default function AdminDashboard() {
           budget={money?.trackBudgets === false ? 0 : money?.monthlyBudget || 0}
         />
       ) : (
-        <WidgetSkeleton />
+        <div className="grid min-h-80">
+          <WidgetSkeleton />
+        </div>
       );
-    if (!data) return <WidgetSkeleton />;
+    if (!data)
+      return (
+        <div className={k === "review" ? "grid min-h-52" : "grid min-h-80"}>
+          <WidgetSkeleton />
+        </div>
+      );
     if (k === "recent") return <Recent data={data} />;
     if (k === "review") return <Review data={data} modules={enabled} />;
     return (
@@ -552,10 +560,10 @@ export default function AdminDashboard() {
     );
   }
   return (
-    <div className="space-y-5 pb-6">
+    <div className="space-y-3 sm:space-y-5 pb-6">
       <div className="flex gap-2 items-center">
         <div className="hidden lg:block mr-auto">
-          <GlobalModuleSearch variant="header" />
+          <GlobalModuleSearch variant="header" initialConfig={config} />
         </div>
         <span className="lg:hidden mr-auto font-semibold text-sm">
           Command Center
@@ -580,23 +588,23 @@ export default function AdminDashboard() {
         {!masked && customize}
       </div>
       <header
-        className="relative isolate overflow-hidden rounded-3xl px-5 py-5 sm:px-8 sm:py-6"
+        className="relative isolate overflow-hidden rounded-2xl px-4 py-4 sm:rounded-3xl sm:px-8 sm:py-6"
         style={{ color: "#fafaff" }}
       >
         <Sky hour={hour} />
-        <div className="relative">
-          <p className="text-sm font-medium opacity-90">
+        <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 sm:block">
+          <p className="col-span-full text-xs sm:text-sm font-medium opacity-90">
             {now.toLocaleDateString(undefined, {
               weekday: "long",
               day: "numeric",
               month: "long",
             })}
           </p>
-          <h1 className="max-w-[72%] sm:max-w-full text-2xl sm:text-4xl tracking-tight font-semibold mt-1.5 mb-2 break-words">
+          <h1 className="col-span-full text-xl sm:text-4xl tracking-tight font-semibold mt-1 mb-1 sm:mb-2 break-words">
             Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}
             {!masked && name ? ", " + name : ""}.
           </h1>
-          <p className="text-sm font-medium min-h-5 max-w-[68%] break-words line-clamp-3">
+          <p className="text-sm font-medium min-h-5 sm:max-w-[68%] break-words line-clamp-3">
             {masked
               ? "Privacy mode is on"
               : facts ||
@@ -608,7 +616,7 @@ export default function AdminDashboard() {
           </p>
           {!masked && canAdd && (
             <button
-              className="inline-flex items-center gap-1.5 rounded-xl px-4 h-11 mt-5 text-sm font-semibold hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-xl px-3 h-11 sm:mt-5 text-sm font-semibold hover:opacity-90"
               style={{ color: "#191d3e", background: "#fafaff" }}
               onClick={() => add(true)}
               title="Quick add (Alt+N)"
@@ -658,9 +666,23 @@ export default function AdminDashboard() {
           </button>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className={cn(control, "flex-1 min-w-0 min-h-11 md:hidden")}>
+          <span className="sr-only">Dashboard view</span>
+          <select
+            className="w-full min-w-0 h-11 bg-transparent"
+            value={index}
+            onChange={(event) => select(Number(event.target.value))}
+          >
+            {settings.views.map((v, i) => (
+              <option key={i} value={i}>
+                {masked ? "View " + (i + 1) : v.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <nav
-          className="flex gap-1 max-w-full overflow-x-auto no-scrollbar"
+          className="hidden md:flex flex-wrap gap-1 max-w-full"
           aria-label="Dashboard views"
         >
           {settings.views.map((v, i) => (
@@ -678,10 +700,10 @@ export default function AdminDashboard() {
           ))}
         </nav>
         {hasPeriod && !masked && (
-          <label className={control}>
+          <label className={cn(control, "min-h-11 max-w-full")}>
             <CalendarDays size={16} />
             <select
-              className="bg-transparent"
+              className="bg-transparent min-w-0 h-11"
               aria-label="Spending and activity period"
               value={rangeName}
               onChange={(e) => choose(e.target.value)}

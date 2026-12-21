@@ -350,39 +350,43 @@ export default function PortfolioAdminView() {
               Publish appearance changes in Themes.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
-            <span
-              className={cn(
-                "text-xs px-2.5 py-1 rounded-full border",
-                isDirty
-                  ? "bg-warning/10 text-warning border-warning/20"
-                  : "bg-success/10 text-success border-success/20",
-              )}
-            >
-              {isDirty ? "Unsaved changes" : "All changes saved"}
-            </span>
-            <button
-              onClick={handleReset}
-              disabled={!isDirty || saving}
-              aria-label="Reset profile changes"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-40 transition-colors text-sm"
-            >
-              <RefreshCw className="w-3.5 h-3.5" /> Reset
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={saving || !isDirty}
-              aria-label="Save profile changes"
-              className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50"
-            >
-              {saving ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              {saving ? "Saving..." : "Save"}
-            </button>
-          </div>
+        </div>
+      </div>
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-2 z-20 rounded-2xl border border-zinc-800 bg-zinc-900 p-2 shadow-lg">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            aria-live="polite"
+            className={cn(
+              "mr-auto text-xs px-2 py-1 rounded-full border",
+              isDirty
+                ? "bg-warning/10 text-warning border-warning/20"
+                : "bg-success/10 text-success border-success/20",
+            )}
+          >
+            {isDirty ? "Unsaved changes" : "All changes saved"}
+          </span>
+          <button
+            onClick={handleReset}
+            disabled={!isDirty || saving}
+            aria-label="Reset profile changes"
+            className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 px-2 py-2 rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-40 transition-colors text-sm"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />{" "}
+            <span className="hidden sm:inline">Reset</span>
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving || !isDirty}
+            aria-label="Save profile changes"
+            className="inline-flex min-h-11 items-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50"
+          >
+            {saving ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            {saving ? "Saving..." : "Save"}
+          </button>
         </div>
         {status && (
           <div
@@ -712,7 +716,7 @@ export default function PortfolioAdminView() {
             </div>
           </div>
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 sticky top-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 xl:sticky xl:top-24">
             <h3 className="text-xs font-medium text-zinc-500 uppercase tracking-wider">
               Profile summary
             </h3>

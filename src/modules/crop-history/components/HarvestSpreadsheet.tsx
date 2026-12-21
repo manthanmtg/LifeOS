@@ -272,6 +272,11 @@ export function HarvestSpreadsheet({
         </button>
       )}
 
+      {shown.length > 0 && (
+        <p className="text-xs text-zinc-400">
+          Open a period to review records or edit unlocked entries.
+        </p>
+      )}
       <HarvestRecords
         crop={crop}
         areas={areas}

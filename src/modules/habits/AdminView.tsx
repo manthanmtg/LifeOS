@@ -281,14 +281,25 @@ export default function HabitsAdminView() {
         <AdminModuleSkeleton />
       ) : loadError && habits.length === 0 ? null : habits.length === 0 ? (
         <motion.div
-          className="text-center text-zinc-500 py-16"
+          className="surface p-8 text-center text-zinc-400"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          <Target className="w-12 h-12 mx-auto mb-3 opacity-20" />
+          <Target className="w-10 h-10 mx-auto mb-3 text-accent" />
           <p className="text-lg font-medium">No habits yet</p>
-          <p className="text-sm mt-1">Start building consistency!</p>
+          <p className="text-sm mt-1">
+            Try a short walk after lunch or ten minutes of reading each day.
+          </p>
+          {!showForm && (
+            <button
+              className="mt-4 min-h-11 rounded-xl border border-zinc-700 px-4 text-sm font-medium text-zinc-100 hover:bg-zinc-800"
+              type="button"
+              onClick={handleOpenForm}
+            >
+              Create your first habit
+            </button>
+          )}
         </motion.div>
       ) : (
         <div className="space-y-3">

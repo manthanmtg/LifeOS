@@ -17,7 +17,7 @@ import ActionMenu from "@/components/ui/ActionMenu";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { PROFILE_TYPE_CONFIG } from "./constants";
-import { getInitials, formatDate } from "./helpers";
+import { getInitials, formatDate, profilePhotoUrl } from "./helpers";
 import { getProfileOverviewSnapshot, getProfileAlerts } from "./selectors";
 import type { HealthProfile } from "./types";
 
@@ -34,22 +34,13 @@ export default function ProfileCard({
   onAdd,
   onSaveCover,
 }: ProfileCardProps) {
-  const {
-    name,
-    type,
-    relation,
-    profile_pic,
-    blood_group,
-    vaccinations,
-    visits,
-  } = profile.payload;
+  const { name, type, relation, blood_group, vaccinations, visits } =
+    profile.payload;
   const [positioning, setPositioning] = useState(false);
   const position = profile.payload.cover_position ?? 50;
   const pet = type === "pet";
   const config = PROFILE_TYPE_CONFIG[type];
-  const photo =
-    profile_pic &&
-    `data:${profile_pic.content_type};base64,${profile_pic.data}`;
+  const photo = profilePhotoUrl(profile, pet ? "cover" : "avatar");
   const {
     activeConditionCount,
     activeMedicationCount,

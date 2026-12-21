@@ -334,7 +334,7 @@ export default function CropHistoryAdminView({
       )}
     >
       <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 px-3 sm:px-5">
-        <div className="relative isolate flex min-h-24 items-center justify-between gap-2 sm:min-h-32">
+        <div className="relative isolate flex min-h-20 items-center justify-between gap-2 lg:min-h-32">
           <CropCover name={activeCrop?.name ?? ""} />
           <div className="relative">
             <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-zinc-50 sm:text-3xl">

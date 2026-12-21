@@ -379,6 +379,16 @@ export default function SlidesAdminView() {
               })}
             </div>
           </div>
+          {!showFilters && (
+            <p className="text-xs text-zinc-400 @4xl:hidden">
+              Sorted by{" "}
+              {sort === "created"
+                ? "newest first"
+                : sort === "title"
+                  ? "title A–Z"
+                  : "last update"}
+            </p>
+          )}
           {(query || selected > 0) && (
             <div className="flex items-center justify-between text-sm text-zinc-400">
               <span aria-live="polite">

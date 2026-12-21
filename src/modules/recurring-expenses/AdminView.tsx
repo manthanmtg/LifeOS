@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import ExpenseEditor from "./components/ExpenseEditor";
 import dynamic from "next/dynamic";
@@ -566,6 +568,16 @@ export default function RecurringExpensesAdminView() {
           </button>
         </div>
       </div>
+      <p className="text-sm text-zinc-400">
+        Track renewals and costs here, or use{" "}
+        <Link
+          className="font-medium text-accent underline underline-offset-2"
+          href="/admin/expenses?tab=schedules"
+        >
+          Schedules in Expenses
+        </Link>{" "}
+        to post transactions automatically.
+      </p>
       {subs.length > 0 && (
         <RecurringOverview
           expenses={subs}

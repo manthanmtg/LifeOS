@@ -115,6 +115,7 @@ export default function AnalyticsAdminView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [dateRange, setDateRange] = useState("30");
   const [selectedModule, setSelectedModule] = useState<string>("all");
   const [trafficSource, setTrafficSource] = useState<
@@ -406,7 +407,7 @@ export default function AnalyticsAdminView() {
   }
 
   return (
-    <div className="animate-fade-in space-y-8 pb-12">
+    <div className="animate-fade-in space-y-4 sm:space-y-8 pb-12">
       {error && (
         <div
           role="alert"
@@ -418,117 +419,141 @@ export default function AnalyticsAdminView() {
       )}
 
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-6">
         <div>
           <h1 className="text-4xl font-black tracking-tight text-zinc-50 mb-2">
             OS Analytics
           </h1>
-          <p className="text-zinc-500 font-medium">
+          <p className="hidden sm:block text-zinc-500 font-medium">
             Real-time usage patterns and system intelligence.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <select
-            aria-label="Filter by module"
-            value={selectedModule}
-            onChange={(e) => setSelectedModule(e.target.value)}
-            className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-300 focus:outline-none focus:ring-2 focus:ring-accent/40 min-w-40 transition-all cursor-pointer"
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+          <button
+            type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="analytics-filters"
+            className="flex-1 min-w-0 min-h-11 rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-left text-sm sm:hidden"
+            onClick={() => setFiltersOpen(!filtersOpen)}
           >
-            <option value="all">Global System</option>
-            {availableModules.map((moduleName) => (
-              <option key={moduleName} value={moduleName}>
-                {moduleName.charAt(0).toUpperCase() + moduleName.slice(1)}
-              </option>
-            ))}
-          </select>
-
+            <span className="block truncate font-semibold text-zinc-100">
+              Filters ·{" "}
+              {selectedModule === "all" ? "All modules" : selectedModule}
+            </span>
+            <span className="block truncate text-xs text-zinc-400">
+              {dateRange} days ·{" "}
+              {trafficSource === "all" ? "All traffic" : trafficSource} ·{" "}
+              {metricType === "all" ? "Combined" : metricType}
+            </span>
+          </button>
           <div
-            role="group"
-            aria-label="Traffic source filter"
-            className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1"
+            id="analytics-filters"
+            className={cn(
+              "order-last w-full gap-2 sm:contents",
+              filtersOpen ? "grid grid-cols-1" : "hidden",
+            )}
           >
-            {[
-              { id: "all", label: "All Traffic" },
-              { id: "admin", label: "Admin Only" },
-              { id: "public", label: "Public Only" },
-            ].map((source) => (
-              <button
-                key={source.id}
-                type="button"
-                aria-pressed={trafficSource === source.id}
-                onClick={() =>
-                  setTrafficSource(source.id as "all" | "admin" | "public")
-                }
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap",
-                  trafficSource === source.id
-                    ? "bg-zinc-800 text-accent shadow-lg"
-                    : "text-zinc-500 hover:text-zinc-300",
-                )}
-              >
-                {source.label}
-              </button>
-            ))}
-          </div>
+            <select
+              aria-label="Filter by module"
+              value={selectedModule}
+              onChange={(e) => setSelectedModule(e.target.value)}
+              className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-300 focus:outline-none focus:ring-2 focus:ring-accent/40 min-w-40 transition-all cursor-pointer"
+            >
+              <option value="all">Global System</option>
+              {availableModules.map((moduleName) => (
+                <option key={moduleName} value={moduleName}>
+                  {moduleName.charAt(0).toUpperCase() + moduleName.slice(1)}
+                </option>
+              ))}
+            </select>
 
-          <div
-            role="group"
-            aria-label="Metric type filter"
-            className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1"
-          >
-            {[
-              { id: "views", label: "Visitation" },
-              { id: "actions", label: "Actions" },
-              { id: "all", label: "Combined" },
-            ].map((type) => (
-              <button
-                key={type.id}
-                type="button"
-                aria-pressed={metricType === type.id}
-                onClick={() =>
-                  setMetricType(type.id as "all" | "views" | "actions")
-                }
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap",
-                  metricType === type.id
-                    ? "bg-zinc-800 text-accent shadow-lg"
-                    : "text-zinc-500 hover:text-zinc-300",
-                )}
-              >
-                {type.label}
-              </button>
-            ))}
-          </div>
+            <div
+              role="group"
+              aria-label="Traffic source filter"
+              className="grid grid-cols-3 sm:flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1"
+            >
+              {[
+                { id: "all", label: "All Traffic" },
+                { id: "admin", label: "Admin Only" },
+                { id: "public", label: "Public Only" },
+              ].map((source) => (
+                <button
+                  key={source.id}
+                  type="button"
+                  aria-pressed={trafficSource === source.id}
+                  onClick={() =>
+                    setTrafficSource(source.id as "all" | "admin" | "public")
+                  }
+                  className={cn(
+                    "min-h-11 sm:min-h-0 px-1 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all sm:whitespace-nowrap",
+                    trafficSource === source.id
+                      ? "bg-zinc-800 text-accent shadow-lg"
+                      : "text-zinc-500 hover:text-zinc-300",
+                  )}
+                >
+                  {source.label}
+                </button>
+              ))}
+            </div>
 
-          <div
-            role="group"
-            aria-label="Date range filter"
-            className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1"
-          >
-            {["7", "30", "90"].map((range) => (
-              <button
-                key={range}
-                type="button"
-                aria-pressed={dateRange === range}
-                onClick={() => setDateRange(range)}
-                className={cn(
-                  "px-4 py-1.5 rounded-lg text-xs font-bold transition-all",
-                  dateRange === range
-                    ? "bg-zinc-800 text-accent shadow-lg"
-                    : "text-zinc-500 hover:text-zinc-300",
-                )}
-              >
-                {range}D
-              </button>
-            ))}
-          </div>
+            <div
+              role="group"
+              aria-label="Metric type filter"
+              className="grid grid-cols-3 sm:flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1"
+            >
+              {[
+                { id: "views", label: "Visitation" },
+                { id: "actions", label: "Actions" },
+                { id: "all", label: "Combined" },
+              ].map((type) => (
+                <button
+                  key={type.id}
+                  type="button"
+                  aria-pressed={metricType === type.id}
+                  onClick={() =>
+                    setMetricType(type.id as "all" | "views" | "actions")
+                  }
+                  className={cn(
+                    "min-h-11 sm:min-h-0 px-1 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all sm:whitespace-nowrap",
+                    metricType === type.id
+                      ? "bg-zinc-800 text-accent shadow-lg"
+                      : "text-zinc-500 hover:text-zinc-300",
+                  )}
+                >
+                  {type.label}
+                </button>
+              ))}
+            </div>
 
+            <div
+              role="group"
+              aria-label="Date range filter"
+              className="grid grid-cols-3 sm:flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1"
+            >
+              {["7", "30", "90"].map((range) => (
+                <button
+                  key={range}
+                  type="button"
+                  aria-pressed={dateRange === range}
+                  onClick={() => setDateRange(range)}
+                  className={cn(
+                    "min-h-11 sm:min-h-0 px-4 py-1.5 rounded-lg text-xs font-bold transition-all",
+                    dateRange === range
+                      ? "bg-zinc-800 text-accent shadow-lg"
+                      : "text-zinc-500 hover:text-zinc-300",
+                  )}
+                >
+                  {range}D
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             onClick={fetchMetrics}
             disabled={loading}
             type="button"
             aria-label="Refresh analytics metrics"
-            className="p-2.5 bg-zinc-900 text-zinc-400 rounded-xl hover:text-accent hover:border-accent/40 border border-zinc-800 transition-all disabled:opacity-50"
+            className="p-2.5 min-h-11 min-w-11 bg-zinc-900 text-zinc-400 rounded-xl hover:text-accent hover:border-accent/40 border border-zinc-800 transition-all disabled:opacity-50"
           >
             <RefreshCw className={cn("w-5 h-5", loading && "animate-spin")} />
           </button>
@@ -536,7 +561,7 @@ export default function AnalyticsAdminView() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5">
+      <div className="grid grid-cols-2 xl:grid-cols-5 gap-2 sm:gap-5">
         {[
           {
             label: "Total Events",
@@ -578,10 +603,10 @@ export default function AnalyticsAdminView() {
         ].map((card, i) => (
           <div
             key={i}
-            className="bg-zinc-950 border border-zinc-900 rounded-2xl p-6 shadow-xl hover:border-zinc-800 transition-all group"
+            className="bg-zinc-950 border border-zinc-900 rounded-2xl p-3 sm:p-5 shadow-xl hover:border-zinc-800 transition-all group last:col-span-2 xl:last:col-span-1"
           >
-            <div className="flex items-center justify-between mb-4">
-              <div className={cn("p-2.5 rounded-xl", card.bg)}>
+            <div className="float-right sm:float-none flex items-center justify-between sm:mb-4">
+              <div className={cn("hidden sm:block p-2.5 rounded-xl", card.bg)}>
                 <card.icon className={cn("w-5 h-5", card.color)} />
               </div>
               {card.trend !== undefined && card.trend !== 0 && (
@@ -602,10 +627,10 @@ export default function AnalyticsAdminView() {
                 </span>
               )}
             </div>
-            <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-1">
+            <p className="text-xs font-bold text-zinc-400 sm:uppercase sm:tracking-wider mb-1">
               {card.label}
             </p>
-            <p className="text-3xl font-black text-zinc-50">
+            <p className="text-xl sm:text-3xl font-black text-zinc-50 [overflow-wrap:anywhere]">
               {"isText" in card && card.isText
                 ? card.value
                 : typeof card.value === "number"
@@ -618,7 +643,7 @@ export default function AnalyticsAdminView() {
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Main Chart */}
-        <div className="xl:col-span-8 bg-zinc-950 border border-zinc-900 rounded-3xl p-8 shadow-2xl">
+        <div className="xl:col-span-8 bg-zinc-950 border border-zinc-900 rounded-3xl p-4 sm:p-8 shadow-2xl">
           <div className="flex items-center justify-between mb-8">
             <div>
               <h3 className="text-xl font-bold text-zinc-50 mb-1">

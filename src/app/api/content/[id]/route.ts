@@ -155,6 +155,16 @@ export async function PUT(
       return ApiError("Unknown module_type for existing content", 400);
     }
     let input = payload;
+    // Compact Health profiles include a photo descriptor. Restore only the
+    // current record's bytes, and keep ordinary PUT removal/replacement intact.
+    if (
+      existing.module_type === "health_profile" &&
+      body.keepProfilePhoto === true &&
+      isRecord(payload) &&
+      isRecord(existing.payload)
+    ) {
+      input = { ...payload, profile_pic: existing.payload.profile_pic };
+    }
     if (existing.module_type === "expense" && isRecord(payload)) {
       const source = isRecord(existing.payload)
         ? existing.payload.recurring_source_id

@@ -149,7 +149,7 @@ export default function BingeFilters({
   );
 
   return (
-    <div className="space-y-2">
+    <div className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-20 space-y-2 bg-zinc-950 pt-1 lg:top-0 [@media(max-height:500px)]:static">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
         <h1 className="mr-auto text-2xl font-bold tracking-tight @xl:text-3xl">
           Binge

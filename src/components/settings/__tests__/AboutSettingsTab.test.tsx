@@ -65,7 +65,7 @@ describe("AboutSettingsTab", () => {
     expect(html).toContain("Formatting deployment time");
   });
 
-  it("uses explicit unavailable values for missing metadata", async () => {
+  it("omits missing metadata and provides one useful fallback", async () => {
     render(
       <AboutSettingsTab
         buildInfo={{
@@ -87,6 +87,8 @@ describe("AboutSettingsTab", () => {
       expect(screen.queryByRole("status")).not.toBeInTheDocument(),
     );
 
-    expect(screen.getAllByText("Unavailable").length).toBeGreaterThanOrEqual(6);
+    expect(screen.queryByText("Unavailable")).not.toBeInTheDocument();
+    expect(screen.queryByText("Revision")).not.toBeInTheDocument();
+    expect(screen.getByText(/No build details/)).toBeVisible();
   });
 });

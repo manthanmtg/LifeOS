@@ -94,10 +94,7 @@ export default function HealthAdminView() {
   );
   const [formData, setFormData] = useState<HealthPayload>(emptyPayload());
   const [allergyInput, setAllergyInput] = useState("");
-  const [cropFileState, setCropFileState] = useState<{
-    url: string;
-    type: string;
-  } | null>(null);
+  const [cropUrl, setCropUrl] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<{
     src: string;
     name: string;
@@ -182,9 +179,17 @@ export default function HealthAdminView() {
 
   const fetchProfiles = useCallback(async () => {
     try {
-      const r = await fetch("/api/content?module_type=health_profile");
-      const d = await r.json();
-      setProfiles(d.data || []);
+      const r = await fetch(
+        "/api/content?module_type=health_profile&view=compact",
+      );
+      if (!r.ok) throw new Error("Failed to load profiles");
+      const { data }: { data: HealthProfile[] } = await r.json();
+      setProfiles(data);
+      setSelectedProfile(
+        (current) =>
+          current &&
+          (data.find((profile) => profile._id === current._id) ?? null),
+      );
     } catch {
       showToast("Failed to load health profiles", "error");
     } finally {
@@ -207,7 +212,7 @@ export default function HealthAdminView() {
     }
     try {
       const url = URL.createObjectURL(file);
-      setCropFileState({ url, type: file.type });
+      setCropUrl(url);
     } catch (err) {
       console.error("Blob generation failed", err);
       showToast("Failed to process image", "error");
@@ -220,13 +225,12 @@ export default function HealthAdminView() {
       cover_position: undefined,
       profile_pic: { data: base64Data, content_type: mimeType },
     }));
-    if (cropFileState?.url) URL.revokeObjectURL(cropFileState.url);
-    setCropFileState(null);
+    closeCropper();
   };
 
   const closeCropper = () => {
-    if (cropFileState?.url) URL.revokeObjectURL(cropFileState.url);
-    setCropFileState(null);
+    if (cropUrl) URL.revokeObjectURL(cropUrl);
+    setCropUrl(null);
   };
 
   const saveProfile = async () => {
@@ -235,17 +239,19 @@ export default function HealthAdminView() {
       return;
     }
     setSaving(true);
-    const profileId = editingProfile?._id;
     try {
       if (editingProfile) {
-        await fetch(`/api/content/${editingProfile._id}`, {
+        const keepProfilePhoto =
+          formData.profile_pic && !formData.profile_pic.data;
+        const response = await fetch(`/api/content/${editingProfile._id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ payload: formData }),
+          body: JSON.stringify({ payload: formData, keepProfilePhoto }),
         });
+        if (!response.ok) throw new Error("Profile update failed");
         showToast("Profile updated");
       } else {
-        await fetch("/api/content", {
+        const response = await fetch("/api/content", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -254,17 +260,13 @@ export default function HealthAdminView() {
             payload: formData,
           }),
         });
+        if (!response.ok) throw new Error("Profile creation failed");
         showToast("Profile added");
       }
       setShowProfileForm(false);
       setEditingProfile(null);
       setFormData(emptyPayload());
       await fetchProfiles();
-      if (profileId && selectedProfile?._id === profileId) {
-        const r = await fetch(`/api/content/${profileId}`);
-        const d = await r.json();
-        if (d.data) setSelectedProfile(d.data);
-      }
     } catch {
       showToast("Failed to save profile", "error");
     } finally {
@@ -301,9 +303,6 @@ export default function HealthAdminView() {
   ) => {
     await patchProfile(profile, payloadPatch);
     await fetchProfiles();
-    const r = await fetch(`/api/content/${profile._id}`);
-    const d = await r.json();
-    if (d.data) setSelectedProfile(d.data);
   };
 
   // ─── Sub-record CRUD helpers ─────────────────────────────────────────────
@@ -528,9 +527,6 @@ export default function HealthAdminView() {
         }),
       );
       await fetchProfiles();
-      const response = await fetch(`/api/content/${selectedProfile._id}`);
-      const data = await response.json();
-      if (data.data) setSelectedProfile(data.data);
       showToast(
         targets.length === 1
           ? repeatingVaccination
@@ -858,7 +854,7 @@ export default function HealthAdminView() {
     return (
       <div className="animate-fade-in-up space-y-6">
         <ProfileHeader
-          payload={p}
+          profile={selectedProfile}
           activeTab={activeTab}
           onTab={setActiveTab}
           onBack={() => {
@@ -1871,10 +1867,9 @@ export default function HealthAdminView() {
           onClose={() => setToast((t) => ({ ...t, visible: false }))}
         />
 
-        {cropFileState && (
+        {cropUrl && (
           <ImageCropper
-            imageSrc={cropFileState.url}
-            mimeType={cropFileState.type}
+            imageSrc={cropUrl}
             onClose={closeCropper}
             onCropComplete={handleCropComplete}
           />
@@ -2089,10 +2084,9 @@ export default function HealthAdminView() {
         onClose={() => setToast((t) => ({ ...t, visible: false }))}
       />
 
-      {cropFileState && (
+      {cropUrl && (
         <ImageCropper
-          imageSrc={cropFileState.url}
-          mimeType={cropFileState.type}
+          imageSrc={cropUrl}
           onClose={closeCropper}
           onCropComplete={handleCropComplete}
         />

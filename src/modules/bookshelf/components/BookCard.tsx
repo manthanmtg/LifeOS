@@ -205,7 +205,7 @@ function BookCard({
 
         {/* Actions */}
         {(onEdit || onDelete) && (
-          <div className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1 shrink-0 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+          <div className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1 shrink-0 opacity-100 transition-opacity lg:pointer-fine:opacity-0 lg:pointer-fine:group-hover:opacity-100 lg:pointer-fine:focus-within:opacity-100">
             {onEdit && (
               <button
                 type="button"
@@ -213,7 +213,7 @@ function BookCard({
                 disabled={isDeleting}
                 aria-label="Edit book"
                 title="Edit book"
-                className="flex h-11 w-11 items-center justify-center rounded-md text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 disabled:opacity-50 transition-colors sm:h-auto sm:w-auto sm:p-1.5"
+                className="flex h-11 w-11 items-center justify-center rounded-md text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 disabled:opacity-50 transition-colors lg:pointer-fine:size-9"
               >
                 <Edit3 className="w-3.5 h-3.5" />
               </button>
@@ -225,7 +225,7 @@ function BookCard({
                 disabled={isDeleting}
                 aria-label="Delete book"
                 title="Delete book"
-                className="flex h-11 w-11 items-center justify-center rounded-md text-zinc-500 hover:text-danger hover:bg-zinc-800 disabled:opacity-50 transition-colors sm:h-auto sm:w-auto sm:p-1.5"
+                className="flex h-11 w-11 items-center justify-center rounded-md text-zinc-500 hover:text-danger hover:bg-zinc-800 disabled:opacity-50 transition-colors lg:pointer-fine:size-9"
               >
                 {isDeleting ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />

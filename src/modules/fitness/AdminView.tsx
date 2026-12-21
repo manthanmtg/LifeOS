@@ -71,7 +71,10 @@ type FitnessData = {
 const titles = {
   [FITNESS_WORKOUT]: { create: "Log workout", update: "Edit workout" },
   [FITNESS_WEIGH_IN]: { create: "Log weight", update: "Edit weigh-in" },
-  [FITNESS_BCA]: { create: "Add BCA", update: "Edit BCA scan" },
+  [FITNESS_BCA]: {
+    create: "Add body composition analysis (BCA)",
+    update: "Edit body composition analysis (BCA)",
+  },
 };
 
 function errorMessage(error: unknown) {

@@ -3,22 +3,20 @@
 import { useMemo } from "react";
 import { CheckCircle2, Flame, Gift, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { computeWishlistMetrics, formatWishlistMoney } from "../helpers";
-import type { WishlistItem, WishlistList, WishlistSettings } from "../types";
+import { type WishlistAggregateMetrics, formatWishlistMoney } from "../helpers";
+import type { WishlistList, WishlistSettings } from "../types";
 
 interface WishlistMetricsProps {
-  items: WishlistItem[];
+  metrics: WishlistAggregateMetrics;
   activeList: WishlistList | null;
   settings: WishlistSettings;
 }
 
 export default function WishlistMetrics({
-  items,
+  metrics,
   activeList,
   settings,
 }: WishlistMetricsProps) {
-  const metrics = useMemo(() => computeWishlistMetrics(items), [items]);
-
   const primaryCurrency =
     activeList?.payload.currency ?? settings.defaultCurrency;
   const currencyEntries = Object.entries(metrics.totalsByCurrency).sort(
@@ -109,28 +107,40 @@ export default function WishlistMetrics({
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-      {cards.map((card) => {
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+      {cards.map((card, index) => {
         const Icon = card.icon;
         return (
           <div
             key={card.label}
-            className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 flex items-start justify-between gap-3"
+            className={cn(
+              "rounded-xl border border-zinc-800 bg-zinc-900/60 p-2.5 sm:p-4 flex items-start justify-between gap-3",
+              index >= 2 && "max-sm:hidden",
+            )}
           >
             <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+              <p className="text-xs font-medium sm:uppercase sm:tracking-wider text-zinc-400">
                 {card.label}
               </p>
-              <p className="mt-1.5 text-2xl font-bold text-zinc-50 truncate">
+              <p className="mt-1 text-lg sm:text-2xl font-bold text-zinc-50 [overflow-wrap:anywhere]">
                 {card.value}
               </p>
-              <p className="mt-1 text-xs text-zinc-500 truncate">
+              <p
+                className={cn(
+                  "mt-1 text-xs text-zinc-400 [overflow-wrap:anywhere]",
+                  (index === 0 ||
+                    (!budgetInfo &&
+                      !otherCurrencies.length &&
+                      !metrics.dealTargetsCount)) &&
+                    "max-sm:hidden",
+                )}
+              >
                 {card.subtext}
               </p>
             </div>
             <div
               className={cn(
-                "w-9 h-9 rounded-lg flex items-center justify-center shrink-0",
+                "w-9 h-9 rounded-lg hidden sm:flex items-center justify-center shrink-0",
                 card.tone,
               )}
             >

@@ -226,7 +226,12 @@ export default function NotesAdmin() {
           {error}
         </p>
       )}
-      <div className="flex min-h-[65dvh] rounded-2xl border border-zinc-800 bg-zinc-950">
+      <div
+        className={cn(
+          "flex md:min-h-[65dvh] rounded-2xl border border-zinc-800 bg-zinc-950",
+          current && "min-h-[65dvh]",
+        )}
+      >
         <aside
           className={cn(
             "min-w-0 w-full rounded-l-2xl bg-zinc-900/40 p-3 md:block md:w-64 md:shrink-0 md:border-r md:border-zinc-800 lg:w-72",
@@ -301,7 +306,7 @@ export default function NotesAdmin() {
                       <Paperclip size={13} className="shrink-0 text-zinc-400" />
                     )}
                   </span>
-                  <span className="mt-1 block truncate text-xs text-zinc-400">
+                  <span className="mt-1 line-clamp-3 break-words text-sm text-zinc-400 md:line-clamp-1 md:text-xs">
                     {p.body.trim() || "Empty note"}
                   </span>
                   <span className="mt-2 flex gap-2 text-xs text-zinc-500">

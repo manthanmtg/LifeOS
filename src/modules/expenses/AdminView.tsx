@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   RefreshCw,
   BookText,
-  Ellipsis,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -112,7 +111,22 @@ export default function ExpensesAdminView() {
 
   const data = useExpenseData();
   const { refetch } = data;
-  const sweep = useRecurringSweep(settingsLoaded);
+  // Let the first read settle before starting the independent auto-post check.
+  const sweep = useRecurringSweep(settingsLoaded && !data.loading);
+  useEffect(() => {
+    if (activeTab !== "dashboard" || data.loading) return;
+    const preload = () => {
+      void import("./tabs/LedgerTab").catch(() => {
+        // The dynamic tab loader will try again when opened.
+      });
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(preload, { timeout: 1200 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(preload, 150);
+    return () => window.clearTimeout(id);
+  }, [activeTab, data.loading]);
 
   // When income tracking is disabled, income entries are hidden entirely:
   // ledger, dashboards and analytics only ever see expenses.
@@ -137,7 +151,7 @@ export default function ExpensesAdminView() {
   );
 
   useEffect(() => {
-    if (sweep.result) void refetch();
+    if (sweep.result && sweep.result.created > 0) void refetch();
   }, [refetch, sweep.result]);
 
   // One-time persistence of the category seed migration: merge default
@@ -261,6 +275,7 @@ export default function ExpensesAdminView() {
                 type="button"
                 aria-haspopup="dialog"
                 aria-expanded={moreOpen}
+                title="Schedules and Settings"
                 aria-current={inMore ? "page" : undefined}
                 onClick={() => setMoreOpen(true)}
                 className={cn(
@@ -268,11 +283,14 @@ export default function ExpensesAdminView() {
                   inMore ? "bg-accent/12 text-zinc-50" : "text-zinc-400",
                 )}
               >
-                <Ellipsis
-                  className={cn("size-[19px]", inMore && "text-accent")}
+                <span
+                  className={cn("flex gap-1", inMore && "text-accent")}
                   aria-hidden="true"
-                />
-                More
+                >
+                  <CalendarClock className="size-[19px]" />
+                  <SettingsIcon className="size-[19px]" />
+                </span>
+                {inMore ? selectedTab.label : "More"}
               </button>
             </div>
           </nav>,

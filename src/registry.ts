@@ -152,12 +152,12 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     tags: ["weather", "rain", "areas", "monitoring"],
   },
   todo: {
-    name: "Todo",
+    name: "Tasks",
     icon: "CheckSquare",
     defaultPublic: false,
     contentType: "todo",
     description: "Task capture, prioritization, and completion flow.",
-    tags: ["tasks", "checklist", "productivity", "planning"],
+    tags: ["todo", "tasks", "checklist", "productivity", "planning"],
   },
   "shopping-list": {
     name: "Shopping List",

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import AiUsageAdminView from "../AdminView";
 
@@ -38,5 +38,17 @@ describe("AiUsageAdminView", () => {
     );
 
     expect(screen.getByText(/AI Usage Tracker/i)).toBeDefined();
+    for (const name of [
+      "Dashboard",
+      "Providers",
+      "Usage Log",
+      "Setup Guides",
+    ]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    }
   });
 });

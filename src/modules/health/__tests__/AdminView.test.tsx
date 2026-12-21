@@ -185,6 +185,43 @@ describe("HealthAdminView", () => {
     },
   );
 
+  it("shows a private thumbnail and retains its bytes when editing a compact profile", async () => {
+    const profile = {
+      _id: "profile-1",
+      updated_at: "v1",
+      payload: {
+        ...emptyPayload(),
+        name: "Sam",
+        profile_pic: { content_type: "image/png" },
+      },
+    };
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(Response.json({ data: [profile] }))
+      .mockResolvedValueOnce(Response.json({ success: true }))
+      .mockResolvedValueOnce(Response.json({ data: [profile] }));
+    const { container } = render(<HealthAdminView />);
+    const open = await screen.findByRole("button", { name: "Open Sam" });
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/content?module_type=health_profile&view=compact",
+    );
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      "/api/health/profile-1/photo?size=avatar&v=v1",
+    );
+    fireEvent.click(open);
+    fireEvent.click(screen.getByRole("button", { name: "Profile actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
+    fireEvent.click(screen.getByRole("button", { name: /Update Profile/i }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    const init = vi.mocked(fetch).mock.calls[1][1];
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      keepProfilePhoto: true,
+    });
+    expect(fetch).toHaveBeenLastCalledWith(
+      "/api/content?module_type=health_profile&view=compact",
+    );
+  });
   it("saves only the pet cover position and keeps photo preview inside the profile", async () => {
     const profile = {
       _id: "pet-1",

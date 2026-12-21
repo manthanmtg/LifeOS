@@ -40,6 +40,8 @@ import {
   WalletCards,
   HandCoins,
   ShieldCheck,
+  Receipt,
+  Gift,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -82,6 +84,8 @@ const IconMap: Record<string, LucideIcon> = {
   WalletCards,
   HandCoins,
   ShieldCheck,
+  Receipt,
+  Gift,
 };
 
 const HighlightedText = memo(function HighlightedText({
@@ -110,9 +114,11 @@ const HighlightedText = memo(function HighlightedText({
 });
 
 export default function GlobalModuleSearch({
+  initialConfig,
   variant = "default",
   onSelect,
 }: {
+  initialConfig?: SystemConfig | null;
   onSelect?: () => void;
   variant?: "default" | "sidebar" | "header";
 }) {
@@ -134,13 +140,17 @@ export default function GlobalModuleSearch({
   }
 
   useEffect(() => {
+    if (initialConfig !== undefined) return;
     fetchSystem()
       .then((response) => response.json())
       .then((data) => setConfig((data.data || null) as SystemConfig | null))
       .catch(() => setConfig(null));
-  }, []);
+  }, [initialConfig]);
 
-  const modules = useMemo(() => getOrderedAdminModules(config), [config]);
+  const modules = useMemo(
+    () => getOrderedAdminModules(initialConfig ?? config),
+    [initialConfig, config],
+  );
   const hasQuery = query.trim().length > 0;
   const results = useMemo(
     () => getModuleSearchResults(modules, query).slice(0, hasQuery ? 8 : 6),

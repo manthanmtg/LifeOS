@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchSystem } from "../fetch-system";
+import { fetchSystem, invalidateSystem } from "../fetch-system";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  invalidateSystem();
+  vi.restoreAllMocks();
+});
 
 describe("fetchSystem", () => {
   it("shares concurrent requests while allowing each caller to read the body", async () => {
@@ -17,6 +20,30 @@ describe("fetchSystem", () => {
     expect(await (await first).json()).toEqual(await (await second).json());
     await fetchSystem();
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("reuses a complete shell read for late hydration and refreshes after a write", async () => {
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json({ data: {} }));
+    await (await fetchSystem()).json();
+    expect(await (await fetchSystem({ reuse: true })).json()).toEqual({
+      data: {},
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+    invalidateSystem();
+    await fetchSystem({ reuse: true });
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not reuse HTTP failures", async () => {
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ data: {} }));
+    expect((await fetchSystem()).status).toBe(503);
+    expect((await fetchSystem({ reuse: true })).status).toBe(200);
+    expect(spy).toHaveBeenCalledTimes(2);
   });
 
   it("retries after a failed request", async () => {

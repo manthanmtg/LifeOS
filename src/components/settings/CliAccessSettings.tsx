@@ -423,14 +423,17 @@ export function CliAccessSettings() {
                 key={cmd.key}
                 className="flex items-center gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-3"
               >
-                <code className="flex-1 font-mono text-xs text-zinc-300 overflow-x-auto no-scrollbar whitespace-nowrap">
+                <code
+                  tabIndex={0}
+                  className="min-w-0 flex-1 font-mono text-xs text-zinc-300 overflow-x-auto whitespace-nowrap"
+                >
                   {cmd.text}
                 </code>
                 <button
                   type="button"
                   onClick={() => void copyText(cmd.key, cmd.text)}
                   aria-label={`Copy ${cmd.key} command`}
-                  className="p-2 rounded-lg text-zinc-400 hover:text-accent shrink-0"
+                  className="size-11 flex items-center justify-center rounded-lg text-zinc-400 hover:text-accent shrink-0"
                 >
                   {copiedKey === cmd.key ? (
                     <CheckCircle2 className="w-4 h-4 text-success" />
@@ -654,7 +657,7 @@ export function CliAccessSettings() {
                     )
                   }
                   aria-label="Copy login example"
-                  className="p-1 rounded-md text-zinc-400 hover:text-accent shrink-0"
+                  className="size-11 flex items-center justify-center rounded-md text-zinc-400 hover:text-accent shrink-0"
                 >
                   {copiedKey === "login-example" ? (
                     <CheckCircle2 className="w-3.5 h-3.5 text-success" />
@@ -663,12 +666,14 @@ export function CliAccessSettings() {
                   )}
                 </button>
               </p>
-              <p>
-                lifeos auth login --server {window.location.origin}{" "}
-                --token-stdin {"<<'EOF'"}
-              </p>
-              <p className="select-text">{revealed.token}</p>
-              <p>EOF</p>
+              <div tabIndex={0} className="overflow-x-auto whitespace-nowrap">
+                <p>
+                  lifeos auth login --server {window.location.origin}{" "}
+                  --token-stdin {"<<'EOF'"}
+                </p>
+                <p className="select-text">{revealed.token}</p>
+                <p>EOF</p>
+              </div>
             </div>
           </div>
         )}
@@ -734,7 +739,14 @@ function TokenRow({
             {formatDate(token.lastUsedAt)}
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div
+          role="group"
+          aria-label={`Manage token ${token.name}`}
+          className="flex w-full flex-wrap items-center gap-2 border-t border-zinc-800 pt-3"
+        >
+          <span className="mr-auto text-xs font-medium text-zinc-400">
+            Token actions
+          </span>
           {isActive ? (
             <>
               <button
@@ -742,7 +754,7 @@ function TokenRow({
                 onClick={() => onPending({ tokenId, kind: "rotate" })}
                 disabled={busy || isPending}
                 aria-label={`Rotate token ${token.name}`}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border bg-zinc-950/50 border-zinc-800/80 text-zinc-300 hover:text-zinc-50 disabled:opacity-60"
+                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border bg-zinc-950/50 border-zinc-800/80 text-zinc-300 hover:text-zinc-50 disabled:opacity-60"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Rotate
@@ -752,7 +764,7 @@ function TokenRow({
                 onClick={() => onPending({ tokenId, kind: "revoke" })}
                 disabled={busy || isPending}
                 aria-label={`Revoke token ${token.name}`}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border bg-zinc-950/50 border-zinc-800/80 text-zinc-400 hover:text-danger hover:border-danger/30 disabled:opacity-60"
+                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border bg-zinc-950/50 border-zinc-800/80 text-zinc-400 hover:text-danger hover:border-danger/30 disabled:opacity-60"
               >
                 <ShieldOff className="w-3.5 h-3.5" />
                 Revoke
@@ -764,7 +776,7 @@ function TokenRow({
               onClick={() => onPending({ tokenId, kind: "delete" })}
               disabled={busy || isPending}
               aria-label={`Delete token ${token.name}`}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border bg-zinc-950/50 border-zinc-800/80 text-zinc-400 hover:text-danger hover:border-danger/30 disabled:opacity-60"
+              className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border bg-zinc-950/50 border-zinc-800/80 text-zinc-400 hover:text-danger hover:border-danger/30 disabled:opacity-60"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Delete
@@ -931,7 +943,10 @@ function CliHelpModal({
                 key={`${section.title}-${index}`}
                 className="flex items-center gap-2 bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-2.5"
               >
-                <code className="flex-1 font-mono text-xs text-zinc-300 overflow-x-auto no-scrollbar whitespace-nowrap">
+                <code
+                  tabIndex={0}
+                  className="min-w-0 flex-1 font-mono text-xs text-zinc-300 overflow-x-auto whitespace-nowrap"
+                >
                   {step}
                 </code>
                 <button

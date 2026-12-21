@@ -6,10 +6,11 @@ import {
   Send,
   PenLine,
   Trash2,
+  Ellipsis,
   RefreshCw,
 } from "lucide-react";
 import StoryCover from "./StoryCover";
-import { memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { BlogPost, PostStatus } from "@/modules/blog/types";
@@ -42,6 +43,17 @@ function BlogPostGrid({
   onToggleStatus,
   onMakePublic,
 }: BlogPostGridProps) {
+  const [actionsId, setActionsId] = useState<string | null>(null);
+  const openActions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!actionsId) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!openActions.current?.contains(event.target as Node))
+        setActionsId(null);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [actionsId]);
   if (loading) {
     return (
       <div className="animate-pulse grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -63,7 +75,7 @@ function BlogPostGrid({
   }
 
   const actionClass =
-    "inline-flex size-10 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50";
+    "inline-flex size-11 lg:size-10 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50";
   return (
     <div className="divide-y divide-zinc-800">
       {posts.map((post) => {
@@ -172,18 +184,47 @@ function BlogPostGrid({
                   <Action size={16} />
                 )}
               </button>
-              <button
-                aria-label="Delete post"
-                title="Delete post"
-                disabled={busy}
-                onClick={() => onDelete(id)}
-                className={cn(
-                  actionClass,
-                  "hover:bg-danger/10 hover:text-danger",
-                )}
+              <div
+                ref={actionsId === id ? openActions : null}
+                className="relative"
+                onBlur={(event) => {
+                  if (
+                    event.relatedTarget &&
+                    !event.currentTarget.contains(event.relatedTarget)
+                  )
+                    setActionsId(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setActionsId(null);
+                    event.currentTarget.querySelector("button")?.focus();
+                  }
+                }}
               >
-                <Trash2 size={16} />
-              </button>
+                <button
+                  type="button"
+                  aria-label={`More actions for ${p.title}`}
+                  aria-expanded={actionsId === id}
+                  disabled={busy}
+                  className={actionClass}
+                  onClick={() => setActionsId(actionsId === id ? null : id)}
+                >
+                  <Ellipsis size={18} />
+                </button>
+                {actionsId === id && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setActionsId(null);
+                      onDelete(id);
+                    }}
+                    className="absolute right-0 bottom-full z-10 flex min-h-11 w-max items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 text-sm font-semibold text-danger shadow-lg hover:bg-zinc-800"
+                  >
+                    <Trash2 size={16} /> Delete post
+                  </button>
+                )}
+              </div>
             </div>
           </article>
         );

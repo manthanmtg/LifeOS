@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { invalidateSystem } from "@/lib/fetch-system";
 import { navigationState } from "@/test/mocks/navigation";
 import SettingsPage from "../page";
 
@@ -54,6 +55,7 @@ const systemConfig = {
 
 describe("SettingsPage", () => {
   beforeEach(() => {
+    invalidateSystem();
     setTheme.mockClear();
     global.fetch = vi.fn((input: RequestInfo | URL) => {
       const url = input.toString();
@@ -70,12 +72,10 @@ describe("SettingsPage", () => {
     });
   });
 
-  it("registers About as the sixth settings tab with ARIA tab semantics", () => {
-    global.fetch = vi.fn(() => new Promise<Response>(() => {}));
-
+  it("registers About as the last settings tab with ARIA tab semantics", async () => {
     render(<SettingsPage />);
 
-    const tabList = screen.getByRole("tablist", {
+    const tabList = await screen.findByRole("tablist", {
       name: /settings sections/i,
     });
     const tabs = within(tabList).getAllByRole("tab");
@@ -114,15 +114,115 @@ describe("SettingsPage", () => {
     expect(global.fetch).not.toHaveBeenCalledWith("/api/db-stats");
   });
 
+  it("syncs section selections with the URL and responds to history navigation", async () => {
+    navigationState.searchParams = new URLSearchParams("tab=modules&keep=1");
+    const { rerender } = render(<SettingsPage />);
+    const picker = screen.getByRole("combobox", { name: "Settings section" });
+    expect(picker).toHaveValue("modules");
+    const search = screen.getByRole("searchbox", { name: "Search modules" });
+    fireEvent.change(search, { target: { value: "unmatched" } });
+    expect(await screen.findByText(/No modules match/)).toBeVisible();
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "finance" },
+    });
+    expect(
+      screen.getByRole("button", { name: "Disable Expenses module" }),
+    ).toBeVisible();
+    fireEvent.change(picker, { target: { value: "about" } });
+    expect(window.location.search).toBe("?tab=about&keep=1");
+    navigationState.searchParams = new URLSearchParams(window.location.search);
+    rerender(<SettingsPage />);
+    expect(picker).toHaveValue("about");
+    navigationState.searchParams = new URLSearchParams();
+    rerender(<SettingsPage />);
+    expect(picker).toHaveValue("themes");
+  });
+
+  it("resizes icon uploads and previews the server URL without treating it as custom input", async () => {
+    navigationState.searchParams = new URLSearchParams("tab=branding");
+    const storedIcon = "/api/site-icon?v=123456";
+    const png = "data:image/png;base64,AQID";
+    const drawImage = vi.fn();
+    const revoke = vi.fn();
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static createObjectURL = () => "blob:test";
+        static revokeObjectURL = revoke;
+      },
+    );
+    vi.stubGlobal(
+      "Image",
+      class {
+        naturalWidth = 900;
+        naturalHeight = 450;
+        decode = async () => {};
+      },
+    );
+    const context = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    const encode = vi
+      .spyOn(HTMLCanvasElement.prototype, "toDataURL")
+      .mockReturnValue(png);
+    try {
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(response({ data: systemConfig }))
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            data: { ...systemConfig, site_icon: storedIcon },
+          }),
+        } as Response);
+      render(<SettingsPage />);
+      await screen.findByDisplayValue("Life OS");
+      fireEvent.drop(
+        screen.getByRole("button", { name: "Upload custom icon" }),
+        {
+          dataTransfer: {
+            files: [new File(["logo"], "logo.svg", { type: "image/svg+xml" })],
+          },
+        },
+      );
+      await waitFor(() =>
+        expect(global.fetch).toHaveBeenCalledWith(
+          "/api/system",
+          expect.objectContaining({
+            method: "PUT",
+            body: JSON.stringify({ site_icon: png }),
+          }),
+        ),
+      );
+      expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 45, 180, 90);
+      expect(revoke).toHaveBeenCalledWith("blob:test");
+      await waitFor(() =>
+        expect(screen.getByAltText("Current favicon")).toHaveAttribute(
+          "src",
+          storedIcon,
+        ),
+      );
+      expect(screen.getByLabelText("Or paste image URL")).toHaveValue("");
+    } finally {
+      context.mockRestore();
+      encode.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps database statistics isolated to the Data tab", async () => {
-    render(<SettingsPage />);
+    const { rerender } = render(<SettingsPage />);
 
     fireEvent.click(screen.getByRole("tab", { name: "Data" }));
+    expect(window.location.search).toBe("?tab=data");
+    navigationState.searchParams = new URLSearchParams(window.location.search);
+    rerender(<SettingsPage />);
 
     await waitFor(() =>
       expect(global.fetch).toHaveBeenCalledWith("/api/db-stats"),
     );
     fireEvent.click(screen.getByRole("tab", { name: "About" }));
+    navigationState.searchParams = new URLSearchParams(window.location.search);
+    rerender(<SettingsPage />);
 
     expect(
       vi

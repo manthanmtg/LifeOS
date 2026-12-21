@@ -2,7 +2,18 @@
 
 import { dueDay } from "@/lib/dashboard/reminders";
 import { distance } from "@/lib/dashboard/period";
-import type { Vaccination } from "./types";
+import type { HealthPayload, HealthProfile, Vaccination } from "./types";
+
+export function profilePhotoUrl(
+  profile: HealthProfile | null,
+  size: "avatar" | "cover" | "original",
+  photo: HealthPayload["profile_pic"] = profile?.payload.profile_pic,
+) {
+  if (!photo) return;
+  if (photo.data) return `data:${photo.content_type};base64,${photo.data}`;
+  if (profile)
+    return `/api/health/${profile._id}/photo?size=${size}&v=${encodeURIComponent(profile.updated_at)}`;
+}
 
 function daysInMonth(year: number, monthIndex: number) {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();

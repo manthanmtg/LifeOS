@@ -155,7 +155,10 @@ export default function WhiteboardAdminView() {
   const deleting = confirm?.mode === "delete";
   return (
     <>
-      <div inert={!!active} className="@container space-y-5 text-zinc-50">
+      <div
+        inert={!!active}
+        className="@container flex flex-col gap-5 text-zinc-50"
+      >
         <header className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Whiteboard
@@ -169,7 +172,9 @@ export default function WhiteboardAdminView() {
             New board
           </button>
         </header>
-        <Starters disabled={busy} start={(starter) => edit({ starter })} />
+        <div className={boards.length ? "order-last md:order-none" : undefined}>
+          <Starters disabled={busy} start={(starter) => edit({ starter })} />
+        </div>
         <div className="pt-2">
           <Gallery boards={boards} openBoard={openBoard} actions={actions} />
         </div>

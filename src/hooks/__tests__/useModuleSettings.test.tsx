@@ -1,3 +1,4 @@
+import { fetchSystem } from "@/lib/fetch-system";
 import { renderHook, waitFor } from "@testing-library/react";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,21 @@ describe("useModuleSettings", () => {
     vi.useRealTimers();
     global.fetch = vi.fn();
     _resetSystemCache();
+  });
+
+  it("shares an in-flight shell read with the module hook", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce(
+      Response.json({ data: { exampleSettings: { active: true } } }),
+    );
+    const shell = fetchSystem();
+    const { result } = renderHook(() =>
+      useModuleSettings("exampleSettings", { active: false }),
+    );
+    expect(await (await shell).json()).toEqual({
+      data: { exampleSettings: { active: true } },
+    });
+    await waitFor(() => expect(result.current.settings.active).toBe(true));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
   it("loads stored settings and merges them with defaults", async () => {

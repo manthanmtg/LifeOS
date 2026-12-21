@@ -100,24 +100,24 @@ export default function BillsMetrics({ bills }: BillsMetricsProps) {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+    <div className="grid grid-cols-[1fr_1fr_1.5fr] gap-1 mb-4 sm:grid-cols-3 sm:gap-4 sm:mb-8">
       {cards.map((card, i) => (
         <motion.div
           key={i}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: i * 0.1 }}
-          className="relative overflow-hidden bg-zinc-900/40 backdrop-blur-md border border-zinc-800/50 p-5 rounded-3xl"
+          className="relative overflow-hidden bg-zinc-900/40 backdrop-blur-md border border-zinc-800/50 p-2 rounded-xl sm:p-5 sm:rounded-3xl"
         >
           <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-1">
+            <div className="min-w-0">
+              <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-widest text-zinc-400 mb-1">
                 {card.label}
               </p>
-              <h3 className="text-2xl font-black text-zinc-100 italic">
+              <h3 className="text-base font-bold text-zinc-100 tabular-nums [overflow-wrap:anywhere] sm:text-2xl sm:font-black sm:italic">
                 {card.value}
               </h3>
-              <div className="mt-2 flex items-center gap-1.5">
+              <div className="mt-2 hidden sm:flex items-center gap-1.5">
                 {card.trend !== undefined ? (
                   <>
                     {card.trend >= 0 ? (
@@ -145,7 +145,9 @@ export default function BillsMetrics({ bills }: BillsMetricsProps) {
                 )}
               </div>
             </div>
-            <div className={`p-3 rounded-2xl ${card.bgColor} ${card.color}`}>
+            <div
+              className={`hidden md:block p-3 rounded-2xl ${card.bgColor} ${card.color}`}
+            >
               <card.icon className="w-5 h-5" />
             </div>
           </div>

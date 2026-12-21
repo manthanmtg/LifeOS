@@ -1,5 +1,13 @@
 "use client";
-import { Columns3, List, ScanSearch, Search, X } from "lucide-react";
+import { useState, useId } from "react";
+import {
+  SlidersHorizontal,
+  Columns3,
+  List,
+  ScanSearch,
+  Search,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { button, field, panel, type View } from "../ui";
 import { IDEA_STATUS_LABELS } from "../shared";
@@ -26,6 +34,13 @@ export default function IdeaFilters({
   count: number;
   reviewCount: number;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const activeCount = [
+    filters.statusFilter,
+    filters.priorityFilter,
+    filters.categoryFilter,
+  ].filter((value) => value !== "all").length;
   const active = Object.entries(initialFilters).some(
     ([k, v]) => filters[k as keyof typeof initialFilters] !== v,
   );
@@ -60,7 +75,7 @@ export default function IdeaFilters({
             </button>
           ))}
         </div>
-        <label className="relative min-w-0 flex-1 basis-44">
+        <label className="relative min-w-0 flex-1 basis-32">
           <Search className="absolute left-3 top-3.5 size-4 text-zinc-400" />
           <input
             aria-label="Search ideas"
@@ -73,7 +88,23 @@ export default function IdeaFilters({
             }
           />
         </label>
-        <div className="grid w-full grid-cols-3 gap-1 @4xl:w-auto @4xl:gap-2">
+        <button
+          type="button"
+          className={cn(button, "@xl:hidden border border-zinc-800 px-3 gap-2")}
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <SlidersHorizontal className="size-4" aria-hidden="true" /> Filters
+          {activeCount > 0 && ` (${activeCount})`}
+        </button>
+        <div
+          id={id}
+          className={cn(
+            "w-full grid-cols-1 @xs:grid-cols-3 gap-2 @xl:grid @4xl:w-auto",
+            expanded ? "grid" : "hidden",
+          )}
+        >
           <select
             aria-label="Filter by status"
             className={cn(field, "px-1 text-sm @md:px-2 @4xl:w-32")}

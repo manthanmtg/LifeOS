@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { PUT } from "../route";
+import { GET, PUT } from "../route";
 
+vi.mock("@/lib/metrics-cache", () => ({ getTieredVisits: async () => ({}) }));
 vi.mock("@/lib/mongodb", () => ({
   getDb: vi.fn(),
 }));
@@ -53,6 +54,41 @@ describe("PUT /api/system", () => {
       ).status,
     ).toBe(400);
     expect(mockUpdateOne).toHaveBeenCalledTimes(1);
+  });
+  it("returns a small versioned URL without losing the stored upload on round trip", async () => {
+    const original =
+      "data:image/png;base64," + Buffer.alloc(500 * 1024).toString("base64");
+    const stored = { site_icon: original };
+    mockCollection.mockReturnValue({
+      updateOne: mockUpdateOne,
+      findOne: async () => stored,
+    });
+    const write = await PUT(createRequest(stored));
+    expect(write.status).toBe(200);
+    expect(mockUpdateOne).toHaveBeenCalledWith(
+      { _id: "global" },
+      { $set: stored },
+    );
+    const { data } = await (await GET()).json();
+    expect(data.site_icon).toMatch(/^\/api\/site-icon\?v=[0-9a-f]{24}$/);
+    expect((await write.json()).data.site_icon).toBe(data.site_icon);
+    expect(stored.site_icon).toBe(original);
+    await PUT(createRequest({ site_icon: data.site_icon, color_mode: "dark" }));
+    expect(mockUpdateOne).toHaveBeenLastCalledWith(
+      { _id: "global" },
+      { $set: { color_mode: "dark" } },
+    );
+    expect(
+      (
+        await PUT(
+          createRequest({
+            site_icon:
+              "data:image/png;base64," +
+              Buffer.alloc(500 * 1024 + 1).toString("base64"),
+          }),
+        )
+      ).status,
+    ).toBe(400);
   });
   it("updates allowed fields", async () => {
     const request = createRequest({

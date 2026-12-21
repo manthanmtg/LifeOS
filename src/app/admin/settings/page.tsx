@@ -39,6 +39,7 @@ import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { AboutSettingsTab } from "@/components/settings/AboutSettingsTab";
 import { NotificationSettingsTab } from "@/components/settings/NotificationSettingsTab";
 import { CliAccessSettings } from "@/components/settings/CliAccessSettings";
+import { fetchSystem, invalidateSystem } from "@/lib/fetch-system";
 import { cn } from "@/lib/utils";
 import { moduleRegistry } from "@/registry";
 import { motion, AnimatePresence, Reorder } from "framer-motion";
@@ -202,7 +203,16 @@ export default function SettingsPage() {
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [themeSwitched, setThemeSwitched] = useState(false);
-  const [activeTab, setActiveTab] = useState<SettingsTab>("themes");
+  const [moduleQuery, setModuleQuery] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const activeTab =
+    TABS.find((tab) => tab.id === searchParams.get("tab"))?.id ?? "themes";
+  const selectTab = (id: string) => {
+    if (id === activeTab || !TABS.some((tab) => tab.id === id)) return;
+    const params = new URLSearchParams(searchParams);
+    params.set("tab", id);
+    window.history.pushState(null, "", `?${params}${window.location.hash}`);
+  };
   const [dbStats, setDbStats] = useState<DbStats | null>(null);
   const [dbStatsLoading, setDbStatsLoading] = useState(false);
   const [dbStatsError, setDbStatsError] = useState<string | null>(null);
@@ -215,7 +225,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setMounted(true);
-    fetch("/api/system")
+    fetchSystem({ reuse: true })
       .then((r) => r.json())
       .then((d) => {
         const conf = d.data as SystemConfig;
@@ -233,13 +243,6 @@ export default function SettingsPage() {
       })
       .catch(console.error);
   }, []);
-
-  useEffect(() => {
-    const requestedTab = searchParams.get("tab");
-    if (TABS.some((tab) => tab.id === requestedTab)) {
-      setActiveTab(requestedTab as SettingsTab);
-    }
-  }, [searchParams]);
 
   const sortedModuleKeys = (() => {
     if (!config) return moduleOrder;
@@ -286,6 +289,17 @@ export default function SettingsPage() {
     return moduleOrder;
   })();
 
+  const query = moduleQuery.trim().toLowerCase();
+  const matchingModules = sortedModuleKeys.filter((key) => {
+    const mod = moduleRegistry[key];
+    return (
+      mod &&
+      [key, mod.name, ...(mod.tags ?? [])].some((value) =>
+        value.toLowerCase().includes(query),
+      )
+    );
+  });
+
   const handleReorderEnd = () => {
     saveConfig({ moduleOrder });
   };
@@ -293,32 +307,77 @@ export default function SettingsPage() {
   const saveConfig = async (updates: Partial<SystemConfig>, silent = false) => {
     if (!silent) setSaving(true);
     try {
-      await fetch("/api/system", {
+      setSaveError("");
+      const response = await fetch("/api/system", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates),
       });
-      setConfig((prev) => (prev ? { ...prev, ...updates } : prev));
-    } catch (e) {
-      console.error(e);
+      if (!response.ok) throw new Error("Unable to save settings");
+      invalidateSystem();
+      const icon = updates.site_icon?.startsWith("data:")
+        ? (await response.json()).data?.site_icon
+        : undefined;
+      setConfig((prev) =>
+        prev
+          ? { ...prev, ...updates, ...(icon ? { site_icon: icon } : {}) }
+          : prev,
+      );
+      return true;
+    } catch {
+      setSaveError(
+        "Settings could not be saved. Check your changes and try again.",
+      );
+      return false;
     } finally {
       if (!silent) setTimeout(() => setSaving(false), 600);
     }
   };
 
-  const processIconFile = (file: File) => {
-    if (file.size > 500 * 1024) {
-      alert("Icon file too large. Please use an image under 500KB.");
+  const processIconFile = async (file: File) => {
+    if (
+      !/^image\/(png|jpeg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon)$/.test(
+        file.type,
+      )
+    ) {
+      setSaveError("Choose a PNG, JPG, GIF, SVG, WebP or ICO image.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64 = event.target?.result as string;
-      saveConfig({ site_icon: base64 });
+    if (file.size > 500 * 1024) {
+      setSaveError("Choose an icon no larger than 500 KB.");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      // Decode SVG in an isolated image. Store only the static favicon.
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const side = 180;
+      const scale = side / Math.max(image.naturalWidth, image.naturalHeight);
+      const width = image.naturalWidth * scale;
+      const height = image.naturalHeight * scale;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = side;
+      const context = canvas.getContext("2d");
+      if (!context || !width || !height) throw new Error("Invalid image");
+      context.imageSmoothingQuality = "high";
+      context.drawImage(
+        image,
+        (side - width) / 2,
+        (side - height) / 2,
+        width,
+        height,
+      );
+      if (!(await saveConfig({ site_icon: canvas.toDataURL("image/png") })))
+        return;
       setUploadSuccess(true);
       setTimeout(() => setUploadSuccess(false), 3000);
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setSaveError("Could not read this image. Try a different icon.");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   };
 
   const handleIconUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -468,7 +527,10 @@ export default function SettingsPage() {
   const isCustomIcon =
     config?.site_icon &&
     !ICON_PRESETS.some((p) => p.value === config.site_icon);
-  const isCustomUrl = isCustomIcon && !config?.site_icon?.startsWith("data:");
+  const isCustomUrl =
+    isCustomIcon &&
+    !config?.site_icon?.startsWith("data:") &&
+    !config?.site_icon?.startsWith("/api/site-icon?v=");
 
   return (
     <div className="animate-fade-in-up pb-20">
@@ -482,11 +544,25 @@ export default function SettingsPage() {
         </p>
       </header>
 
+      <label className="mb-5 block text-sm font-medium text-zinc-300 lg:hidden">
+        Settings section
+        <select
+          className="mt-1 block min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-50"
+          value={activeTab}
+          onChange={(event) => selectTab(event.target.value)}
+        >
+          {TABS.map((tab) => (
+            <option key={tab.id} value={tab.id}>
+              {tab.label}
+            </option>
+          ))}
+        </select>
+      </label>
       {/* Tab bar */}
       <div
         role="tablist"
         aria-label="Settings sections"
-        className="flex items-center gap-1 bg-zinc-950/50 border border-zinc-800/80 p-1 rounded-2xl mb-8 w-full sm:w-fit overflow-x-auto no-scrollbar"
+        className="hidden lg:flex flex-wrap items-center gap-1 bg-zinc-950/50 border border-zinc-800/80 p-1 rounded-2xl mb-8 w-fit max-w-full"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -501,7 +577,7 @@ export default function SettingsPage() {
               role="tab"
               aria-selected={isActive}
               aria-controls={panelId}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
               className={cn(
                 "relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
                 isActive ? "text-accent" : "text-zinc-500 hover:text-zinc-300",
@@ -521,6 +597,14 @@ export default function SettingsPage() {
         })}
       </div>
 
+      {saveError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl bg-danger-muted p-3 text-sm text-danger"
+        >
+          {saveError}
+        </p>
+      )}
       {/* Tab content */}
       <AnimatePresence mode="wait">
         <motion.div
@@ -543,40 +627,44 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <h2 className="text-xl font-semibold text-zinc-50 tracking-tight">
-                      Theme Engine
+                      Appearance
                     </h2>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Select a unified color palette for your entire workspace.
+                      Mode sets the brightness. The palette sets the accent and
+                      background colors.
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-zinc-300">
+                    Mode
+                  </span>
                   <div className="flex items-center gap-1 bg-zinc-950/50 border border-zinc-800/80 p-1 rounded-xl shadow-inner">
                     <button
                       onClick={() => handleModeChange("light")}
-                      aria-label="Switch to light theme"
-                      title="Switch to light theme"
+                      aria-pressed={(config?.color_mode ?? "dark") === "light"}
+                      title="Switch to light mode"
                       className={cn(
-                        "p-2 rounded-lg transition-all",
+                        "flex min-h-11 items-center gap-1.5 px-3 text-sm rounded-lg transition-all",
                         config?.color_mode === "light"
-                          ? "bg-zinc-800 text-warning shadow-sm"
+                          ? "bg-zinc-800 text-zinc-50 shadow-sm"
                           : "text-zinc-500 hover:text-zinc-300",
                       )}
                     >
-                      <Sun className="w-4 h-4" />
+                      <Sun className="w-4 h-4" /> Light
                     </button>
                     <button
                       onClick={() => handleModeChange("dark")}
-                      aria-label="Switch to dark theme"
-                      title="Switch to dark theme"
+                      aria-pressed={(config?.color_mode ?? "dark") === "dark"}
+                      title="Switch to dark mode"
                       className={cn(
-                        "p-2 rounded-lg transition-all",
+                        "flex min-h-11 items-center gap-1.5 px-3 text-sm rounded-lg transition-all",
                         !config?.color_mode || config?.color_mode === "dark"
-                          ? "bg-zinc-800 text-accent shadow-sm"
+                          ? "bg-zinc-800 text-zinc-50 shadow-sm"
                           : "text-zinc-500 hover:text-zinc-300",
                       )}
                     >
-                      <Moon className="w-4 h-4" />
+                      <Moon className="w-4 h-4" /> Dark
                     </button>
                   </div>
                   <AnimatePresence>
@@ -595,6 +683,22 @@ export default function SettingsPage() {
                 </div>
               </div>
 
+              <div className="rounded-2xl border border-zinc-700 bg-zinc-900 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  Workspace preview
+                </p>
+                <p className="mt-1 text-base font-semibold text-zinc-100">
+                  {config?.color_mode === "light" ? "Light" : "Dark"} mode ·{" "}
+                  <span className="text-accent">
+                    {mounted && theme
+                      ? THEME_META[theme]?.label
+                      : "Current palette"}
+                  </span>
+                </p>
+              </div>
+              <h3 className="text-sm font-medium text-zinc-300">
+                Color palette
+              </h3>
               <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-3 sm:gap-4 bg-zinc-950/30 p-4 sm:p-6 rounded-3xl border border-zinc-400/20 shadow-inner">
                 {THEMES.map((t) => {
                   const meta = THEME_META[t];
@@ -602,9 +706,10 @@ export default function SettingsPage() {
                   return (
                     <button
                       key={t}
+                      aria-pressed={isActive}
                       onClick={() => handleThemeChange(t)}
                       className={cn(
-                        "relative group flex flex-col items-center gap-3 focus:outline-none",
+                        "relative group flex flex-col items-center gap-3 rounded-xl focus-visible:ring-2 focus-visible:ring-accent",
                       )}
                     >
                       <div
@@ -765,6 +870,16 @@ export default function SettingsPage() {
                 </div>
               </div>
 
+              <label className="block text-sm font-medium text-zinc-300">
+                Search modules
+                <input
+                  type="search"
+                  value={moduleQuery}
+                  onChange={(event) => setModuleQuery(event.target.value)}
+                  placeholder="Name or tag"
+                  className="mt-1 block min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
+                />
+              </label>
               {!config ? (
                 <div className="space-y-3">
                   {[1, 2, 3, 4].map((i) => (
@@ -774,8 +889,13 @@ export default function SettingsPage() {
                     />
                   ))}
                 </div>
-              ) : config.orderingStrategy === "custom" ||
-                !config.orderingStrategy ? (
+              ) : !matchingModules.length ? (
+                <p role="status" className="text-sm text-zinc-400">
+                  No modules match this search.
+                </p>
+              ) : !query &&
+                (config.orderingStrategy === "custom" ||
+                  !config.orderingStrategy) ? (
                 <Reorder.Group
                   axis="y"
                   values={moduleOrder}
@@ -798,7 +918,7 @@ export default function SettingsPage() {
                         value={key}
                         onDragEnd={handleReorderEnd}
                         className={cn(
-                          "bg-zinc-900/80 backdrop-blur-sm border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between gap-4 cursor-grab active:cursor-grabbing shadow-sm transition-all",
+                          "bg-zinc-900/80 backdrop-blur-sm border border-zinc-800/80 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 cursor-grab active:cursor-grabbing shadow-sm transition-all",
                           state.enabled
                             ? "hover:border-zinc-700"
                             : "opacity-50",
@@ -807,29 +927,30 @@ export default function SettingsPage() {
                         <div className="text-zinc-500 hover:text-zinc-50 transition-colors shrink-0 p-1">
                           <GripVertical className="w-5 h-5" />
                         </div>
-                        <div
-                          className="flex-1 cursor-pointer group/info"
+                        <button
+                          type="button"
+                          className="text-left flex-1 cursor-pointer group/info"
                           onPointerDown={(e) => e.stopPropagation()}
                           onClick={() => openModuleInfo(key)}
                         >
-                          <p
+                          <span
                             className={cn(
-                              "text-sm font-semibold mb-0.5 group-hover/info:text-accent transition-colors",
+                              "block text-sm font-semibold mb-0.5 group-hover/info:text-accent transition-colors",
                               state.enabled ? "text-zinc-300" : "text-zinc-500",
                             )}
                           >
                             {mod.name}
                             <Info className="w-3 h-3 inline-block ml-1.5 text-zinc-600 group-hover/info:text-accent/60" />
-                          </p>
-                          <p className="text-xs font-medium text-zinc-500">
+                          </span>
+                          <span className="block text-xs font-medium text-zinc-500">
                             {!state.enabled
                               ? "Disabled — hidden everywhere"
                               : state.isPublic
                                 ? "Visible to public visitors"
                                 : "Only visible to Admin"}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                          </span>
+                        </button>
+                        <div className="grid grid-cols-2 gap-4 w-full sm:flex sm:w-auto shrink-0">
                           <button
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => toggleModule(key, "isPublic")}
@@ -842,11 +963,11 @@ export default function SettingsPage() {
                                   : `Show ${mod.name} to public visitors`
                             }
                             className={cn(
-                              "flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",
+                              "flex min-h-11 min-w-11 items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",
                               !state.enabled
                                 ? "bg-zinc-950 text-zinc-600 border border-zinc-800/50 cursor-not-allowed"
                                 : state.isPublic
-                                  ? "bg-success/10 text-success border border-success/20"
+                                  ? "bg-success/10 text-zinc-100 border border-success/20"
                                   : "bg-zinc-950 text-zinc-500 border border-zinc-800/80",
                             )}
                           >
@@ -855,9 +976,7 @@ export default function SettingsPage() {
                             ) : (
                               <EyeOff className="w-3.5 h-3.5" />
                             )}
-                            <span className="hidden sm:inline">
-                              {state.isPublic ? "Public" : "Private"}
-                            </span>
+                            <span>{state.isPublic ? "Public" : "Private"}</span>
                           </button>
                           <button
                             onPointerDown={(e) => e.stopPropagation()}
@@ -868,16 +987,14 @@ export default function SettingsPage() {
                                 : `Enable ${mod.name} module`
                             }
                             className={cn(
-                              "flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",
+                              "flex min-h-11 min-w-11 items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",
                               state.enabled
-                                ? "bg-accent/10 text-accent border border-accent/20"
+                                ? "bg-accent/10 text-zinc-100 border border-accent/20"
                                 : "bg-zinc-950 text-zinc-500 border border-zinc-800/80",
                             )}
                           >
                             <Power className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">
-                              {state.enabled ? "Active" : "Off"}
-                            </span>
+                            <span>{state.enabled ? "Active" : "Off"}</span>
                           </button>
                         </div>
                       </Reorder.Item>
@@ -886,7 +1003,7 @@ export default function SettingsPage() {
                 </Reorder.Group>
               ) : (
                 <div className="space-y-3">
-                  {sortedModuleKeys.map((key) => {
+                  {matchingModules.map((key) => {
                     const mod = moduleRegistry[key];
                     if (!mod) return null;
                     const state = {
@@ -900,26 +1017,27 @@ export default function SettingsPage() {
                       <div
                         key={key}
                         className={cn(
-                          "bg-zinc-900/80 backdrop-blur-sm border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm transition-all",
+                          "bg-zinc-900/80 backdrop-blur-sm border border-zinc-800/80 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-sm transition-all",
                           state.enabled
                             ? "hover:border-zinc-700"
                             : "opacity-50",
                         )}
                       >
-                        <div
-                          className="flex-1 ml-2 cursor-pointer group/info"
+                        <button
+                          type="button"
+                          className="text-left flex-1 ml-2 cursor-pointer group/info"
                           onClick={() => openModuleInfo(key)}
                         >
-                          <p
+                          <span
                             className={cn(
-                              "text-sm font-semibold mb-0.5 group-hover/info:text-accent transition-colors",
+                              "block text-sm font-semibold mb-0.5 group-hover/info:text-accent transition-colors",
                               state.enabled ? "text-zinc-300" : "text-zinc-500",
                             )}
                           >
                             {mod.name}
                             <Info className="w-3 h-3 inline-block ml-1.5 text-zinc-600 group-hover/info:text-accent/60" />
-                          </p>
-                          <p className="text-xs font-medium text-zinc-500">
+                          </span>
+                          <span className="block text-xs font-medium text-zinc-500">
                             {!state.enabled
                               ? "Disabled — hidden everywhere"
                               : state.isPublic
@@ -947,9 +1065,9 @@ export default function SettingsPage() {
                                       : adminV + publicV;
                                 return ` • ${count} ${scope === "all" ? "total" : scope} visits (90d)`;
                               })()}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                          </span>
+                        </button>
+                        <div className="grid grid-cols-2 gap-4 w-full sm:flex sm:w-auto shrink-0">
                           <button
                             onClick={() => toggleModule(key, "isPublic")}
                             disabled={!state.enabled || mod.adminOnly}
@@ -961,11 +1079,11 @@ export default function SettingsPage() {
                                   : `Show ${mod.name} to public visitors`
                             }
                             className={cn(
-                              "flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",
+                              "flex min-h-11 min-w-11 items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",
                               !state.enabled
                                 ? "bg-zinc-950 text-zinc-600 border border-zinc-800/50 cursor-not-allowed"
                                 : state.isPublic
-                                  ? "bg-success/10 text-success border border-success/20"
+                                  ? "bg-success/10 text-zinc-100 border border-success/20"
                                   : "bg-zinc-950 text-zinc-500 border border-zinc-800/80",
                             )}
                           >
@@ -974,9 +1092,7 @@ export default function SettingsPage() {
                             ) : (
                               <EyeOff className="w-3.5 h-3.5" />
                             )}
-                            <span className="hidden sm:inline">
-                              {state.isPublic ? "Public" : "Private"}
-                            </span>
+                            <span>{state.isPublic ? "Public" : "Private"}</span>
                           </button>
                           <button
                             onClick={() => toggleModule(key, "enabled")}
@@ -986,16 +1102,14 @@ export default function SettingsPage() {
                                 : `Enable ${mod.name} module`
                             }
                             className={cn(
-                              "flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",
+                              "flex min-h-11 min-w-11 items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all justify-center",
                               state.enabled
-                                ? "bg-accent/10 text-accent border border-accent/20"
+                                ? "bg-accent/10 text-zinc-100 border border-accent/20"
                                 : "bg-zinc-950 text-zinc-500 border border-zinc-800/80",
                             )}
                           >
                             <Power className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">
-                              {state.enabled ? "Active" : "Off"}
-                            </span>
+                            <span>{state.enabled ? "Active" : "Off"}</span>
                           </button>
                         </div>
                       </div>
@@ -1037,7 +1151,8 @@ export default function SettingsPage() {
                   className="w-full max-w-lg bg-zinc-950/50 border border-zinc-800/80 rounded-xl px-4 py-3 text-sm text-zinc-50 focus:outline-none focus:ring-1 focus:ring-accent/50 shadow-inner"
                 />
                 <p className="text-xs text-zinc-500 mt-2 font-medium">
-                  Overrides title tags, but falls back to Portfolio name if set.
+                  Used in browser tabs and bookmarks when your portfolio has no
+                  full name. Pages with their own title may override it.
                 </p>
               </div>
 
@@ -1331,19 +1446,20 @@ export default function SettingsPage() {
                                   ? "Drop to upload..."
                                   : "Drop an image here, or click to browse"}
                               </p>
-                              <p className="text-xs text-zinc-600 mt-0.5">
-                                PNG, JPG, SVG, ICO — max 500 KB
+                              <p className="text-xs text-zinc-400 mt-0.5">
+                                PNG, JPG, GIF, SVG, WebP or ICO · max 500 KB.
+                                Saved as a static 180 × 180 PNG.
                               </p>
                             </div>
                           </div>
-                          <input
-                            ref={iconFileRef}
-                            type="file"
-                            accept="image/png,image/jpeg,image/svg+xml,image/x-icon,image/gif,image/webp"
-                            onChange={handleIconUpload}
-                            className="hidden"
-                          />
                         </button>
+                        <input
+                          ref={iconFileRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/gif,image/webp"
+                          onChange={handleIconUpload}
+                          className="hidden"
+                        />
                         <AnimatePresence>
                           {uploadSuccess && (
                             <motion.div
@@ -1648,19 +1764,19 @@ export default function SettingsPage() {
                           Collection Breakdown
                         </h3>
                       </div>
-                      <div className="max-h-48 overflow-y-auto">
+                      <div className="max-h-64 overflow-y-auto">
                         {dbStats.collections.map((col, idx) => (
                           <div
                             key={col.name}
                             className={cn(
-                              "flex items-center justify-between px-5 py-3",
+                              "flex flex-col gap-1 sm:flex-row sm:items-center justify-between px-4 py-3",
                               idx !== dbStats.collections.length - 1 &&
                                 "border-b border-zinc-800/20",
                             )}
                           >
                             <div className="flex items-center gap-3">
-                              <div className="w-2 h-2 rounded-full bg-accent/60" />
-                              <span className="text-sm font-medium text-zinc-400">
+                              <div className="shrink-0 w-2 h-2 rounded-full bg-accent/60" />
+                              <span className="text-sm font-medium text-zinc-300 [overflow-wrap:anywhere]">
                                 {col.name}
                               </span>
                             </div>
@@ -1691,7 +1807,7 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-8">
                 <div className="bg-zinc-900/60 border border-zinc-400/20 rounded-2xl p-6 flex flex-col items-start gap-4 hover:bg-zinc-900/80 transition-colors">
                   <div>
                     <h3 className="text-base font-semibold text-zinc-300">
@@ -1710,11 +1826,11 @@ export default function SettingsPage() {
                   </button>
                 </div>
 
-                <div className="bg-zinc-900/60 border border-danger/10 rounded-2xl p-6 flex flex-col items-start gap-4 hover:bg-zinc-900/80 transition-colors relative overflow-hidden">
+                <div className="bg-danger/5 border border-danger/40 rounded-2xl p-6 flex flex-col items-start gap-4 relative overflow-hidden">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-danger/5 rounded-full blur-3xl pointer-events-none" />
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <h3 className="text-base font-semibold text-zinc-300">
+                      <h3 className="text-base font-semibold text-danger">
                         Restore System
                       </h3>
                       <AlertTriangle className="w-4 h-4 text-danger" />
@@ -1725,7 +1841,7 @@ export default function SettingsPage() {
                       content data also revokes all Crop History links.
                     </p>
                   </div>
-                  <label className="mt-auto flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-danger font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors cursor-pointer w-fit shadow-sm relative z-10">
+                  <label className="mt-auto focus-within:ring-2 focus-within:ring-danger flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-danger font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors cursor-pointer w-fit shadow-sm relative z-10">
                     <Upload className="w-4 h-4 text-danger" />{" "}
                     {importing ? "Importing Data..." : "Upload JSON Backup"}
                     <input
@@ -1733,7 +1849,7 @@ export default function SettingsPage() {
                       type="file"
                       accept=".json"
                       onChange={handleImport}
-                      className="hidden"
+                      className="sr-only"
                       disabled={importing}
                     />
                   </label>

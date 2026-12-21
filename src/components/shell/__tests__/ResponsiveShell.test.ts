@@ -14,6 +14,10 @@ describe("responsive admin shell", () => {
     expect(layout).toContain("h-dvh");
     expect(layout).toContain("env(safe-area-inset-top)");
     expect(layout).not.toContain("h-screen");
+    expect(layout).toContain(
+      "pt-[calc(3.5rem+env(safe-area-inset-top))] lg:pt-4",
+    );
+    expect(layout).not.toMatch(/(?:sm|md):p(?:t|y)?-/);
   });
 
   it("protects the fixed mobile header and drawer from display cutouts", () => {

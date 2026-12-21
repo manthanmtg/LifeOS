@@ -107,7 +107,7 @@ export default function BookshelfFilters({
 
       {/* Status filter chips */}
       <div
-        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap"
+        className="flex flex-wrap items-center gap-1.5 [&>button]:min-h-11"
         role="group"
         aria-label="Filter books by status"
       >

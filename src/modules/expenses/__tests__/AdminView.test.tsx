@@ -56,6 +56,32 @@ describe("ExpenseAdminView", () => {
     });
   });
 
+  it.each([0, 2])(
+    "refreshes only when auto-post creates entries (%i created)",
+    async (created) => {
+      const calls: string[] = [];
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        calls.push(url);
+        const data =
+          url === "/api/expenses/auto-post"
+            ? { created, skipped: 1 }
+            : url === "/api/system"
+              ? {}
+              : [];
+        return { ok: true, json: async () => ({ data }) };
+      });
+      render(<ExpenseAdminView />);
+      await waitFor(() => expect(calls).toContain("/api/expenses/schedules"));
+      const reads = calls.filter(
+        (url) => url === "/api/content?module_type=expense",
+      );
+      expect(reads).toHaveLength(created > 0 ? 2 : 1);
+      expect(
+        calls.filter((url) => url === "/api/expenses/auto-post"),
+      ).toHaveLength(1);
+    },
+  );
+
   it("renders the Expense Tracker view", async () => {
     render(<ExpenseAdminView />);
     await waitFor(() => {

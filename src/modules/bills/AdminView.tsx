@@ -182,6 +182,18 @@ export default function BillsAdminView() {
     return list;
   }, [bills, currentFolderId, searchQuery]);
 
+  const recentCount =
+    !currentFolderId &&
+    !searchQuery.trim() &&
+    currentSubfolders.length > 0 &&
+    !showNewFolder
+      ? 2
+      : 0;
+  // The API returns newest first and local creates prepend to that order.
+  const remainingBills = recentCount
+    ? displayedBills.slice(recentCount)
+    : displayedBills;
+
   const hasContent =
     currentSubfolders.length > 0 || displayedBills.length > 0 || showNewFolder;
 
@@ -387,8 +399,51 @@ export default function BillsAdminView() {
 
   if (loading) return <AdminModuleSkeleton />;
 
+  function renderDocuments(title: string, documents: Bill[]) {
+    return (
+      <section>
+        <h3 className="text-xs font-black text-zinc-600 uppercase tracking-[0.2em] mb-4 flex items-center gap-3">
+          <span>{title}</span>
+          <div className="h-px bg-zinc-800/50 flex-1" />
+        </h3>
+
+        {viewMode === "grid" ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <AnimatePresence mode="popLayout">
+              {documents.map((bill) => (
+                <BillCard
+                  key={bill._id}
+                  bill={bill}
+                  folder={folders.find((f) => f._id === bill.payload.folder_id)}
+                  onClick={() => handleOpenBill(bill)}
+                  onEdit={handleEditBill}
+                  onDragStart={() => {}}
+                />
+              ))}
+            </AnimatePresence>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <AnimatePresence mode="popLayout">
+              {documents.map((bill) => (
+                <BillListRow
+                  key={bill._id}
+                  bill={bill}
+                  folder={folders.find((f) => f._id === bill.payload.folder_id)}
+                  onClick={() => handleOpenBill(bill)}
+                  onEdit={handleEditBill}
+                  onDragStart={() => {}}
+                />
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </section>
+    );
+  }
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 min-h-dvh">
+    <div className="max-w-7xl mx-auto sm:px-6 lg:px-8 sm:py-8 min-h-dvh">
       <BillsHeader
         breadcrumb={breadcrumb}
         onNavigate={setCurrentFolderId}
@@ -432,7 +487,13 @@ export default function BillsAdminView() {
           />
         )
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-5 sm:space-y-10">
+          {recentCount > 0 &&
+            displayedBills.length > 0 &&
+            renderDocuments(
+              "Recent files",
+              displayedBills.slice(0, recentCount),
+            )}
           {/* Folders Section */}
           {(currentSubfolders.length > 0 || showNewFolder) && (
             <section>
@@ -497,51 +558,8 @@ export default function BillsAdminView() {
             </section>
           )}
 
-          {/* Bills Section */}
-          {displayedBills.length > 0 && (
-            <section>
-              <h3 className="text-xs font-black text-zinc-600 uppercase tracking-[0.2em] mb-4 flex items-center gap-3">
-                <span>Documents</span>
-                <div className="h-px bg-zinc-800/50 flex-1" />
-              </h3>
-
-              {viewMode === "grid" ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                  <AnimatePresence mode="popLayout">
-                    {displayedBills.map((bill) => (
-                      <BillCard
-                        key={bill._id}
-                        bill={bill}
-                        folder={folders.find(
-                          (f) => f._id === bill.payload.folder_id,
-                        )}
-                        onClick={() => handleOpenBill(bill)}
-                        onEdit={handleEditBill}
-                        onDragStart={() => {}}
-                      />
-                    ))}
-                  </AnimatePresence>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <AnimatePresence mode="popLayout">
-                    {displayedBills.map((bill) => (
-                      <BillListRow
-                        key={bill._id}
-                        bill={bill}
-                        folder={folders.find(
-                          (f) => f._id === bill.payload.folder_id,
-                        )}
-                        onClick={() => handleOpenBill(bill)}
-                        onEdit={handleEditBill}
-                        onDragStart={() => {}}
-                      />
-                    ))}
-                  </AnimatePresence>
-                </div>
-              )}
-            </section>
-          )}
+          {remainingBills.length > 0 &&
+            renderDocuments("Documents", remainingBills)}
         </div>
       )}
 

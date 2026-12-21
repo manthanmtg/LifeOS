@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchSystem, invalidateSystem } from "@/lib/fetch-system";
 import { useState, useEffect, useCallback } from "react";
 
 export interface ModuleSettingsBrowserCache<T extends object> {
@@ -16,24 +17,12 @@ type SystemConfigFetchResult =
   | { ok: true; data: Record<string, unknown> }
   | { ok: false; error: string };
 
-/* ---------- In-memory fetch deduplication ----------
- * When the dashboard mounts, 10+ widgets call useModuleSettings simultaneously.
- * Without dedup, each fires its own GET /api/system.  With dedup, only ONE
- * request is made and all callers share the same promise/response.
- */
-let _promise: Promise<SystemConfigFetchResult> | null = null;
-let _cacheTime = 0;
-const CACHE_TTL = 5_000; // 5 seconds
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function fetchSystemConfigOnce(): Promise<SystemConfigFetchResult> {
-  const now = Date.now();
-  if (_promise && now - _cacheTime < CACHE_TTL) return _promise;
-
-  const promise: Promise<SystemConfigFetchResult> = fetch("/api/system")
+  return fetchSystem({ reuse: true })
     .then(async (response) => {
       if ("ok" in response && !response.ok) {
         throw new Error(`Failed to load system settings: ${response.status}`);
@@ -53,17 +42,10 @@ function fetchSystemConfigOnce(): Promise<SystemConfigFetchResult> {
           ? error.message
           : "Failed to load system settings",
     }));
-
-  _promise = promise;
-  _cacheTime = now;
-  return promise;
 }
 
-/** Invalidate the shared cache (called after PUT /api/system, and in tests). */
-export function _resetSystemCache() {
-  _promise = null;
-  _cacheTime = 0;
-}
+// Kept for existing hook callers.
+export const _resetSystemCache = invalidateSystem;
 
 /**
  * Generic hook for loading/saving per-module settings to the system config.

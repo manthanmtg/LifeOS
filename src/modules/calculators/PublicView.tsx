@@ -168,9 +168,15 @@ export default function CalculatorsPublicView({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="relative flex-1">
+      <div
+        className={cn(
+          "rounded-2xl border border-zinc-800 bg-zinc-900 p-2 sm:p-5 space-y-2",
+          settingsOverride &&
+            "sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-2 z-10",
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:flex-1">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
             <input
               type="text"
@@ -179,7 +185,7 @@ export default function CalculatorsPublicView({
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search calculators by purpose..."
               aria-label="Search calculators"
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950/70 pl-9 pr-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/35"
+              className="w-full min-h-11 rounded-xl border border-zinc-800 bg-zinc-950/70 pl-9 pr-3 py-2 text-base text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/35"
             />
           </div>
           <p className="text-xs text-zinc-500">
@@ -202,7 +208,20 @@ export default function CalculatorsPublicView({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Calculator category"
+          value={activeCategory}
+          onChange={(event) => setActiveCategory(event.target.value)}
+          className="block w-full min-h-11 rounded-xl border border-zinc-700 bg-zinc-950 px-2 text-base text-zinc-100 sm:hidden"
+        >
+          <option value="all">All categories</option>
+          {visibleCategories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </select>
+        <div className="hidden sm:flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveCategory("all")}

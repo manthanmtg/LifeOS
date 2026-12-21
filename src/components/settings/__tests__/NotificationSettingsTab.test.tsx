@@ -47,6 +47,24 @@ describe("NotificationSettingsTab", () => {
     expect(screen.getByText(/9 inherited/i)).toBeVisible();
   });
 
+  it("explains that global delivery overrides enabled channels", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce(
+      response({
+        data: {
+          ...overview,
+          encryption_ready: true,
+          channels: [
+            { id: "foo", name: "Personal", enabled: true, config: {} },
+          ],
+        },
+      }),
+    );
+    render(<NotificationSettingsTab />);
+    expect(await screen.findByText(/Global delivery is off/)).toHaveTextContent(
+      /No reminders will be sent/,
+    );
+  });
+
   it("sets up persisted encryption from the warning state", async () => {
     vi.mocked(global.fetch)
       .mockResolvedValueOnce(response({ data: overview }))

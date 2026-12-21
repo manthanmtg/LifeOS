@@ -15,6 +15,10 @@ The Health module manages private `health_profile` records through the shared Li
 | Primary API       | `/api/content?module_type=health_profile`         |
 | Widget API        | `/api/widgets/summary?module_type=health_profile` |
 
+The admin list uses `&view=compact` to omit `payload.profile_pic.data`. The private route `/api/health/[id]/photo?size=avatar` returns a WebP thumbnail. Use `size=cover` for pet cards and `size=original` for previews and downloads. All three sizes require a valid session, including cache revalidation.
+
+When editing a compact profile with `PUT`, send `keepProfilePhoto: true` alongside `payload` to preserve the stored image. Omit that flag and send a full `profile_pic` to replace it, or omit both to remove it. A `PATCH` that omits `profile_pic` preserves the image.
+
 ## Data Schema (HealthProfile)
 
 The module uses the `HealthProfileSchema` (defined in `src/lib/schemas.ts`):

@@ -131,7 +131,8 @@ export interface HealthPayload {
   avatar_url?: string;
   cover_position?: number;
   profile_pic?: {
-    data: string;
+    // Omitted on compact reads. A new upload supplies the image bytes.
+    data?: string;
     content_type: string;
   };
   emergency_contact?: string;

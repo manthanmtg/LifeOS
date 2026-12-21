@@ -61,6 +61,8 @@ export default function PeopleAdminView() {
   const [relationshipFilter, setRelationshipFilter] = useState<
     Relationship | "all"
   >("all");
+  const [compactCircle, setCompactCircle] = useState(true);
+  const [circleIndex, setCircleIndex] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
 
   const [loadError, setLoadError] = useState(false);
@@ -268,6 +270,7 @@ export default function PeopleAdminView() {
 
   const handleView = useCallback((p: Person) => {
     setSelectedPerson(p);
+    setCircleIndex(0);
     setView("profile");
   }, []);
 
@@ -362,7 +365,10 @@ export default function PeopleAdminView() {
           {people.length > 0 && (
             <PeopleFilters
               activeFilter={activeBucket}
-              onFilterChange={setActiveBucket}
+              onFilterChange={(bucket) => {
+                setCircleIndex(0);
+                setActiveBucket(bucket);
+              }}
               relationshipFilter={relationshipFilter}
               onRelationshipChange={setRelationshipFilter}
               counts={counts}
@@ -370,12 +376,42 @@ export default function PeopleAdminView() {
           )}
           {favorites.length > 0 && (
             <section className="mt-2 sm:mt-6">
-              <h2 className="mb-4 text-lg font-semibold tracking-tight text-zinc-100">
-                Inner circle
-              </h2>
+              <div className="mb-2 flex items-center gap-3 sm:mb-4">
+                <h2 className="text-lg font-semibold tracking-tight text-zinc-100">
+                  Inner circle
+                </h2>
+                {activeBucket === "all" && favorites.length > 1 && (
+                  <span className="text-sm tabular-nums text-zinc-400 sm:hidden">
+                    {Math.max(1, Math.min(circleIndex + 1, favorites.length))}{" "}
+                    of {favorites.length}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-pressed={compactCircle}
+                  onClick={() => setCompactCircle(!compactCircle)}
+                  className="ml-auto min-h-11 rounded-xl px-2 text-sm text-zinc-300 aria-pressed:bg-accent/10 aria-pressed:text-accent sm:hidden"
+                >
+                  Compact
+                </button>
+              </div>
               <div
+                onScroll={({ currentTarget }) => {
+                  const first = currentTarget.children[0] as HTMLElement;
+                  const second = currentTarget.children[1] as
+                    | HTMLElement
+                    | undefined;
+                  if (second && second.offsetLeft > first.offsetLeft) {
+                    setCircleIndex(
+                      Math.round(
+                        currentTarget.scrollLeft /
+                          (second.offsetLeft - first.offsetLeft),
+                      ),
+                    );
+                  }
+                }}
                 className={cn(
-                  "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
+                  "relative grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
                   favorites.length > 1 &&
                     activeBucket === "all" &&
                     "max-sm:snap-x max-sm:snap-mandatory max-sm:auto-cols-[85%] max-sm:grid-flow-col max-sm:overflow-x-auto max-sm:pb-2",
@@ -386,6 +422,7 @@ export default function PeopleAdminView() {
                     key={person._id}
                     person={person}
                     featured
+                    compact={compactCircle}
                     {...cardActions}
                   />
                 ))}
@@ -393,7 +430,7 @@ export default function PeopleAdminView() {
             </section>
           )}
           {directory.length > 0 && (
-            <section className="mt-8">
+            <section className="mt-3 sm:mt-8">
               <h2 className="mb-4 text-lg font-semibold tracking-tight text-zinc-100">
                 {activeBucket === "upcoming"
                   ? "Birthdays in the next 30 days"

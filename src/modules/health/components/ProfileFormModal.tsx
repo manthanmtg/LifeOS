@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { BLOOD_GROUPS, INPUT_CLASSES, LABEL_CLASSES } from "./constants";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { useId, useRef } from "react";
-import { formatDateInput, toISODate } from "./helpers";
+import { formatDateInput, toISODate, profilePhotoUrl } from "./helpers";
 import type {
   HealthProfile,
   HealthPayload,
@@ -52,6 +52,9 @@ export default function ProfileFormModal({
 
   if (typeof document === "undefined") return null;
 
+  const photo =
+    formData.profile_pic &&
+    profilePhotoUrl(editingProfile, "avatar", formData.profile_pic);
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -96,10 +99,10 @@ export default function ProfileFormModal({
               {/* Profile picture */}
               <div className="flex flex-col items-center justify-center pb-2">
                 <label className="relative group cursor-pointer w-24 h-24 rounded-full bg-zinc-900 border border-zinc-800 hover:border-zinc-700 flex items-center justify-center overflow-hidden transition-all shadow-xl">
-                  {formData.profile_pic ? (
+                  {photo ? (
                     <div className="relative w-full h-full">
                       <Image
-                        src={`data:${formData.profile_pic.content_type};base64,${formData.profile_pic.data}`}
+                        src={photo}
                         alt="Profile"
                         fill
                         unoptimized

@@ -77,6 +77,20 @@ describe("AdminSidebar", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps pinned modules first on this device after remount", async () => {
+    const { unmount } = render(<AdminSidebar />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pin Blog" }));
+    expect(
+      getModuleNames(screen.getByRole("navigation", { name: "Modules" }))[0],
+    ).toBe("Blog");
+    unmount();
+    render(<AdminSidebar />);
+    fireEvent.click(await screen.findByRole("button", { name: "Unpin Blog" }));
+    expect(
+      getModuleNames(screen.getByRole("navigation", { name: "Modules" }))[0],
+    ).toBe("Portfolio");
+  });
+
   it("falls back to defaults when system config fetch fails", async () => {
     vi.mocked(global.fetch).mockRejectedValueOnce(new Error("system down"));
     render(<AdminSidebar />);

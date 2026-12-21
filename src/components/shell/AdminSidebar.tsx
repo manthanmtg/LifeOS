@@ -14,6 +14,8 @@ import {
 import {
   LayoutDashboard,
   PanelLeft,
+  Pin,
+  PinOff,
   Layers,
   Settings,
   User,
@@ -61,6 +63,7 @@ interface LinkItem {
   href: string;
   name: string;
   icon: LucideIcon;
+  pinned?: boolean;
 }
 
 const sections = {
@@ -87,6 +90,7 @@ const sections = {
   Library: ["reading", "bookshelf", "binge", "blog", "portfolio", "analytics"],
 };
 function groupOf(link: LinkItem) {
+  if (link.pinned) return "Pinned";
   return (
     Object.entries(sections).find(([, slugs]) =>
       slugs.includes(link.href.split("/")[2]),
@@ -99,6 +103,7 @@ function renderNavLinks(
   setMobileOpen: (v: boolean) => void,
   label: string,
   grouped = false,
+  togglePin?: (href: string) => void,
 ) {
   return (
     <nav className="space-y-1" aria-label={label}>
@@ -113,35 +118,56 @@ function renderNavLinks(
                   {groupOf(link)}
                 </p>
               )}
-            <Link
-              title={link.name}
-              href={link.href}
-              prefetch={false}
-              onClick={() => setMobileOpen(false)}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "relative flex items-center gap-3 px-3 py-2 rounded-lg transition-colors min-h-[44px] lg:min-h-10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950 text-zinc-400 hover:text-zinc-200",
-                isActive
-                  ? "text-zinc-50 font-semibold"
-                  : "hover:bg-zinc-900 hover:text-zinc-300",
-              )}
-            >
-              {isActive && (
-                <motion.div
-                  layoutId="sidebar-active-pill"
-                  className="absolute inset-0 rounded-lg bg-accent/12"
-                  transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
-                />
-              )}
-              <Icon
+            <div className="group flex items-center">
+              <Link
+                title={link.name}
+                href={link.href}
+                prefetch={false}
+                onClick={() => setMobileOpen(false)}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "w-4 h-4 relative z-10",
-                  isActive ? "text-accent" : "text-zinc-400",
+                  "relative flex flex-1 min-w-0 items-center gap-2 pl-3 pr-1 py-2 rounded-lg transition-colors min-h-[44px] lg:min-h-10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-950 text-zinc-400 hover:text-zinc-200",
+                  isActive
+                    ? "text-zinc-50 font-semibold"
+                    : "hover:bg-zinc-900 hover:text-zinc-300",
                 )}
-                aria-hidden="true"
-              />
-              <span className="relative z-10 truncate">{link.name}</span>
-            </Link>
+              >
+                {isActive && (
+                  <motion.div
+                    layoutId="sidebar-active-pill"
+                    className="absolute inset-0 rounded-lg bg-accent/12"
+                    transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
+                  />
+                )}
+                <Icon
+                  className={cn(
+                    "w-4 h-4 shrink-0 relative z-10",
+                    isActive ? "text-accent" : "text-zinc-400",
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="relative z-10 break-words">{link.name}</span>
+              </Link>
+              {togglePin && (
+                <button
+                  type="button"
+                  onClick={() => togglePin(link.href)}
+                  className={cn(
+                    "grid size-11 lg:size-9 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-accent",
+                    link.pinned
+                      ? "text-accent"
+                      : !isActive &&
+                          "lg:pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
+                  )}
+                  aria-label={
+                    link.pinned ? "Unpin " + link.name : "Pin " + link.name
+                  }
+                  title={link.pinned ? "Unpin from sidebar" : "Pin to sidebar"}
+                >
+                  {link.pinned ? <PinOff size={15} /> : <Pin size={15} />}
+                </button>
+              )}
+            </div>
           </Fragment>
         );
       })}
@@ -202,9 +228,9 @@ const registryModuleMap = new globalThis.Map(
   registryModules.map((module) => [module.key, module]),
 );
 
-function readCachedModuleOrder(): string[] | null {
+function readCachedModuleOrder(key = ADMIN_SIDEBAR_CACHE_KEY): string[] | null {
   try {
-    const raw = window.localStorage.getItem(ADMIN_SIDEBAR_CACHE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (raw === null) return null;
 
     const parsed = JSON.parse(raw);
@@ -222,9 +248,12 @@ function readCachedModuleOrder(): string[] | null {
   }
 }
 
-function writeCachedModuleOrder(order: string[]) {
+function writeCachedModuleOrder(
+  order: string[],
+  key = ADMIN_SIDEBAR_CACHE_KEY,
+) {
   try {
-    window.localStorage.setItem(ADMIN_SIDEBAR_CACHE_KEY, JSON.stringify(order));
+    window.localStorage.setItem(key, JSON.stringify(order));
   } catch {
     // localStorage unavailable or quota issue; fail silently
   }
@@ -242,6 +271,14 @@ export default function AdminSidebar() {
       /* optional */
     }
   }
+  const [pinned, setPinned] = useState<string[]>([]);
+  function togglePin(href: string) {
+    const next = pinned.includes(href)
+      ? pinned.filter((item) => item !== href)
+      : [...pinned, href];
+    setPinned(next);
+    writeCachedModuleOrder(next, "sidebar.pins");
+  }
   const [mobileOpen, setMobileOpen] = useState(false);
   const [siteTitle, setSiteTitle] = useState("Life OS");
   const [config, setConfig] = useState<SystemConfig | null>(null);
@@ -258,6 +295,7 @@ export default function AdminSidebar() {
       } catch {
         /* optional */
       }
+      setPinned(readCachedModuleOrder("sidebar.pins") ?? []);
       const cached = readCachedModuleOrder();
       if (cached) setCachedModuleOrder(cached);
       try {
@@ -312,10 +350,15 @@ export default function AdminSidebar() {
           icon: IconMap[module.icon] || User,
         }));
 
-    return grouped
-      ? moduleOrder.sort((a, b) => groupOf(a).localeCompare(groupOf(b)))
-      : moduleOrder;
-  }, [cachedModuleOrder, config, grouped]);
+    const byHref = new Map(moduleOrder.map((item) => [item.href, item]));
+    const favorites = pinned.flatMap((href) => {
+      const item = byHref.get(href);
+      return item ? [{ ...item, pinned: true }] : [];
+    });
+    const rest = moduleOrder.filter((item) => !pinned.includes(item.href));
+    if (grouped) rest.sort((a, b) => groupOf(a).localeCompare(groupOf(b)));
+    return [...favorites, ...rest];
+  }, [cachedModuleOrder, config, grouped, pinned]);
 
   const links = useMemo(
     () => [
@@ -396,6 +439,7 @@ export default function AdminSidebar() {
                 )}
                 <GlobalModuleSearch
                   variant="sidebar"
+                  initialConfig={config}
                   onSelect={() => setMobileOpen(false)}
                 />
               </div>
@@ -405,6 +449,8 @@ export default function AdminSidebar() {
                   pathname,
                   setMobileOpen,
                   "Modules",
+                  grouped,
+                  togglePin,
                 )}
               </div>
               <div className="p-4 border-t border-zinc-800 space-y-1">
@@ -517,6 +563,7 @@ export default function AdminSidebar() {
             setMobileOpen,
             "Modules",
             grouped && !collapsed,
+            collapsed ? undefined : togglePin,
           )}
         </div>
         <div

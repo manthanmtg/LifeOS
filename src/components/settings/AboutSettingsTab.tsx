@@ -97,6 +97,13 @@ export function AboutSettingsTab({
     ["Source time (UTC)", buildInfo.deployedAt || UNAVAILABLE],
   ] satisfies Array<[string, string]>;
 
+  const visiblePrimary = primaryDetails.filter(
+    ({ value, loading }) => loading || value !== UNAVAILABLE,
+  );
+  const visibleSecondary = secondaryDetails.filter(
+    ([, value]) => value !== UNAVAILABLE,
+  );
+
   return (
     <section className="space-y-6">
       <div className="flex items-start gap-3">
@@ -113,32 +120,41 @@ export function AboutSettingsTab({
         </div>
       </div>
 
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {primaryDetails.map((detail) => (
-          <PrimaryDetailCard key={detail.label} detail={detail} />
-        ))}
-      </dl>
-
-      <section className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5">
-        <h3 className="text-sm font-semibold tracking-tight text-zinc-100">
-          Build details
-        </h3>
-        <dl className="mt-4 divide-y divide-zinc-800/70">
-          {secondaryDetails.map(([label, value]) => (
-            <div
-              key={label}
-              className="grid grid-cols-1 gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[180px_1fr] sm:gap-4"
-            >
-              <dt className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                {label}
-              </dt>
-              <dd className="min-w-0 break-words font-mono text-sm tabular-nums text-zinc-200">
-                {value}
-              </dd>
-            </div>
+      {!visiblePrimary.length && !visibleSecondary.length && (
+        <p className="text-sm text-zinc-400">
+          No build details were supplied for this deployment.
+        </p>
+      )}
+      {visiblePrimary.length > 0 && (
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {visiblePrimary.map((detail) => (
+            <PrimaryDetailCard key={detail.label} detail={detail} />
           ))}
         </dl>
-      </section>
+      )}
+
+      {visibleSecondary.length > 0 && (
+        <section className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5">
+          <h3 className="text-sm font-semibold tracking-tight text-zinc-100">
+            Build details
+          </h3>
+          <dl className="mt-4 divide-y divide-zinc-800/70">
+            {visibleSecondary.map(([label, value]) => (
+              <div
+                key={label}
+                className="grid grid-cols-1 gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[180px_1fr] sm:gap-4"
+              >
+                <dt className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  {label}
+                </dt>
+                <dd className="min-w-0 break-words font-mono text-sm tabular-nums text-zinc-200">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
     </section>
   );
 }

@@ -50,6 +50,12 @@ export default function PosterArt({
           className,
         )}
       >
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 grid place-items-center p-2 text-center text-sm font-semibold text-zinc-400"
+        >
+          <span className="line-clamp-3 break-words">{title}</span>
+        </span>
         <Image
           src={posterUrl}
           alt={title}

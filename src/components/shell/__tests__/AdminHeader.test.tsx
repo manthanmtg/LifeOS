@@ -150,7 +150,7 @@ describe("AdminHeader", () => {
       "Ideas",
       "People",
       "Health",
-      "Todo",
+      "Tasks",
     ]);
   });
 

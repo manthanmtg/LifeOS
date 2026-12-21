@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus, Scale, ScanLine } from "lucide-react";
+import ActionMenu from "@/components/ui/ActionMenu";
+import { ChevronDown, Plus, Scale, ScanLine } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -94,12 +95,17 @@ export function FitnessDashboard({
         <button className={primary} onClick={addWorkout}>
           <Plus size={16} /> Log workout
         </button>
-        <button className={button} onClick={addWeight}>
-          <Scale size={16} /> Log weight
-        </button>
-        <button className={button} onClick={addBca}>
-          <ScanLine size={16} /> Add BCA
-        </button>
+        <ActionMenu label="More logs" icon={ChevronDown} showLabel>
+          <div className="grid gap-1 text-left">
+            <button className={button} onClick={addWeight}>
+              <Scale size={16} /> Log weight
+            </button>
+            <button className={button} onClick={addBca}>
+              <ScanLine size={16} className="shrink-0" /> Add body composition
+              analysis (BCA)
+            </button>
+          </div>
+        </ActionMenu>
       </div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {metrics.map(({ label, value, detail }) => (

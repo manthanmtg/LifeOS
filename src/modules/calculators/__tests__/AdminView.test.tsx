@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import CalculatorsAdminView from "../AdminView";
 import { _resetSystemCache } from "@/hooks/useModuleSettings";
@@ -34,6 +34,27 @@ describe("CalculatorsAdminView", () => {
     );
 
     expect(screen.getByText(/Calculators Module/i)).toBeDefined();
+  });
+
+  it("filters controls without changing the public preview or exposing global bulk actions", async () => {
+    render(<CalculatorsAdminView />);
+    const picker = await screen.findByRole("combobox", {
+      name: "Filter settings by category",
+    });
+    fireEvent.change(picker, { target: { value: "debt" } });
+    expect(screen.queryByRole("button", { name: "Enable all" })).toBeNull();
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Search calculator settings" }),
+      { target: { value: "does-not-exist" } },
+    );
+    expect(screen.getByText("No matching calculators.")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /open sip calculator/i }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: /preview/i })).toHaveAttribute(
+      "href",
+      "#calculator-preview",
+    );
   });
 
   it("shows a skeleton while calculator settings load", () => {

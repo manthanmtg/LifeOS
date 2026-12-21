@@ -287,7 +287,7 @@ export default function RainTrackerAdminView() {
 
       {selectedArea && (
         <div className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-          <div className="flex min-w-0 max-w-full items-center max-sm:w-full">
+          <div className="flex min-w-0 max-w-full items-center gap-2 max-sm:w-full">
             <label className="relative min-w-0 flex-1 sm:flex-initial">
               <span className="sr-only">Area</span>
               <MapPin

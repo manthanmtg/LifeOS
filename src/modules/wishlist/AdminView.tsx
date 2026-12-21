@@ -23,6 +23,7 @@ import WishlistMetrics from "./components/WishlistMetrics";
 import WishlistSettingsPanel from "./components/WishlistSettingsPanel";
 import {
   computeListCounts,
+  computeWishlistMetrics,
   filterAndSortWishlistItems,
   isActiveStatus,
 } from "./helpers";
@@ -172,6 +173,11 @@ export default function WishlistAdminView() {
     }
     return items.filter((item) => item.payload.list_id === selectedListId);
   }, [items, selectedListId]);
+
+  const metrics = useMemo(
+    () => computeWishlistMetrics(listScopedItems),
+    [listScopedItems],
+  );
 
   const filteredItems = useMemo(
     () =>
@@ -390,7 +396,7 @@ export default function WishlistAdminView() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in-up">
+    <div className="space-y-3 sm:space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
@@ -401,7 +407,7 @@ export default function WishlistAdminView() {
               <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
                 Wishlist
               </h1>
-              <p className="text-sm text-zinc-400">
+              <p className="hidden sm:block text-sm text-zinc-400">
                 Organize multiple wishlists, target prices, and planned
                 purchases.
               </p>
@@ -409,7 +415,7 @@ export default function WishlistAdminView() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_button]:justify-center max-sm:[&_button]:px-2">
           <button
             type="button"
             onClick={() => void fetchData(true)}
@@ -417,7 +423,7 @@ export default function WishlistAdminView() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            Refresh
+            <span className="max-sm:sr-only">Refresh</span>
           </button>
           <button
             type="button"
@@ -431,7 +437,7 @@ export default function WishlistAdminView() {
             )}
           >
             <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-            Settings
+            <span className="max-sm:sr-only">Settings</span>
           </button>
           <button
             type="button"
@@ -494,7 +500,7 @@ export default function WishlistAdminView() {
               <div
                 role="tablist"
                 aria-label="Wishlists"
-                className="flex flex-wrap items-center gap-2"
+                className="flex min-w-0 items-center gap-2 max-sm:overflow-x-auto max-sm:whitespace-nowrap max-sm:[&_button]:min-h-11 sm:flex-wrap"
               >
                 <button
                   type="button"
@@ -640,12 +646,13 @@ export default function WishlistAdminView() {
           </div>
 
           <WishlistMetrics
-            items={listScopedItems}
+            metrics={metrics}
             activeList={activeList}
             settings={settings}
           />
 
           <WishlistFilters
+            metrics={metrics}
             statusFilter={statusFilter}
             onStatusChange={setStatusFilter}
             priorityFilter={priorityFilter}

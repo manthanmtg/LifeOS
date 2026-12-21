@@ -61,6 +61,7 @@ function contactLabel(person: Person) {
 export default function PersonCard({
   person,
   featured,
+  compact = false,
   showBirthday = true,
   onView,
   onToggleFavorite,
@@ -68,6 +69,7 @@ export default function PersonCard({
 }: {
   person: Person;
   featured: boolean;
+  compact?: boolean;
   showBirthday?: boolean;
   onView: (person: Person) => void;
   onToggleFavorite: (person: Person) => Promise<void>;
@@ -107,6 +109,7 @@ export default function PersonCard({
         featured
           ? "snap-start flex-col rounded-2xl border border-zinc-800 bg-zinc-900 px-5 pt-12 shadow-sm"
           : "gap-3 px-3 py-4 max-sm:pb-9 hover:bg-zinc-800/30 sm:gap-4 sm:px-5",
+        compact && "max-sm:px-3 max-sm:pt-4 max-sm:[&>svg]:h-10",
       )}
     >
       {featured && <PortraitBand variant={variant} />}
@@ -116,6 +119,7 @@ export default function PersonCard({
           featured
             ? "size-24 text-4xl ring-4 ring-zinc-900"
             : "size-11 text-base",
+          compact && "max-sm:size-12 max-sm:text-lg",
         )}
       >
         {photo && !failed ? (
@@ -135,12 +139,14 @@ export default function PersonCard({
         className={cn(
           "min-w-0",
           featured ? "my-4 w-full text-center" : "flex-1",
+          compact && "max-sm:my-1",
         )}
       >
         <h3
           className={cn(
             "font-semibold tracking-tight text-zinc-50",
             featured ? "text-xl" : "text-base",
+            compact && "max-sm:text-base",
           )}
         >
           <button

@@ -82,6 +82,25 @@ describe("/api/content route", () => {
   });
 
   describe("GET", () => {
+    it("excludes inline photos only for authenticated compact Health reads", async () => {
+      const url = "http://localhost/api/content?module_type=health_profile";
+      const compact = url + "&view=compact";
+      expect((await GET(new Request(compact))).status).toBe(401);
+      expect(mockCollection.find).not.toHaveBeenCalled();
+      vi.mocked(cookies).mockResolvedValue({
+        get: () => ({ value: "session" }),
+      } as any);
+      vi.mocked(verifyToken).mockResolvedValue({ sub: "admin" });
+      expect((await GET(new Request(compact))).status).toBe(200);
+      expect(mockCollection.find).toHaveBeenCalledWith(
+        { module_type: "health_profile" },
+        { projection: { "payload.profile_pic.data": 0 } },
+      );
+      await GET(new Request(url));
+      expect(mockCollection.find).toHaveBeenLastCalledWith({
+        module_type: "health_profile",
+      });
+    });
     it("only sends bounded geometry for the whiteboard library and keeps anonymous reads public", async () => {
       mockFindChain.toArray.mockResolvedValueOnce([
         {

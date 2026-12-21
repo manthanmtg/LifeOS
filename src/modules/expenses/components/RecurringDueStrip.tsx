@@ -70,7 +70,8 @@ export default function RecurringDueStrip({
 
       {active.length === 0 ? (
         <p className="text-sm text-zinc-400">
-          No active schedules. Add one in Schedules.
+          No active schedules.{" "}
+          <span className="hidden lg:inline">Add one in Schedules.</span>
         </p>
       ) : (
         <div
@@ -100,6 +101,9 @@ export default function RecurringDueStrip({
           ))}
         </div>
       )}
+      <p className="mt-2 text-xs text-zinc-400 lg:hidden">
+        Open More for Schedules and Settings.
+      </p>
     </div>
   );
 }
