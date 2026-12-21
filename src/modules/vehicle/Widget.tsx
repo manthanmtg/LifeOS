@@ -95,7 +95,10 @@ export default function VehicleWidget() {
           transition={{ duration: 0.25 }}
           className="space-y-3"
         >
-          <WidgetStat value={summary.total} label="vehicles tracked" />
+          <WidgetStat
+            value={summary.total}
+            label={summary.total === 1 ? "vehicle tracked" : "vehicles tracked"}
+          />
           {noVehicles ? (
             <WidgetHighlight
               icon={Car}
