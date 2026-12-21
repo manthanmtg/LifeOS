@@ -9,9 +9,11 @@ import {
   Eye,
   Pencil,
   Plus,
+  TableProperties,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import Toast from "@/components/ui/Toast";
 import DocPreview from "@/components/ui/DocPreview";
 import { ContentListSkeleton } from "@/components/ui/Skeletons";
 import { useExpenseEntries } from "../hooks/useExpenseEntries";
@@ -24,6 +26,7 @@ import type {
 } from "../types";
 import { EXPENSE_SPACE_PAGE_SIZE } from "../constants";
 import { expenseSpacesApi } from "../api";
+import BulkEditDialog from "./BulkEditDialog";
 import ExpenseEntryForm from "./ExpenseEntryForm";
 import ExpenseSpaceReportDialog from "./ExpenseSpaceReportDialog";
 import { expenseDate, formatExpenseMoney } from "../format";
@@ -68,6 +71,8 @@ export default function ExpenseEntryList({
   const [filters, setFilters] = useState<ExpenseEntryFilters>(DEFAULT_FILTERS);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [bulkSaved, setBulkSaved] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [editing, setEditing] = useState<ExpenseSpaceEntryDocument | null>(
     null,
@@ -149,6 +154,20 @@ export default function ExpenseEntryList({
               <Download aria-hidden="true" className="mr-2 h-4 w-4" />{" "}
               <span className="hidden sm:inline">Download report</span>
               <span className="sm:hidden">Report</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setBulkSaved(false);
+                setBulkOpen(true);
+              }}
+              disabled={space.payload.status === "archived"}
+              className="h-11"
+            >
+              <TableProperties aria-hidden="true" className="mr-2 h-4 w-4" />{" "}
+              Bulk edit
             </Button>
             <Button
               type="button"
@@ -379,6 +398,28 @@ export default function ExpenseEntryList({
         </nav>
       )}
 
+      <Toast
+        message="Expense changes saved"
+        type="success"
+        isVisible={bulkSaved}
+        onClose={() => setBulkSaved(false)}
+      />
+      {bulkOpen && (
+        <BulkEditDialog
+          space={space}
+          onClose={(saved) => {
+            setBulkOpen(false);
+            if (saved) {
+              setBulkSaved(true);
+              // A filtered last page may no longer exist after an edit.
+              if (!onViewLedger && filters.page > 1 && activeFilterCount)
+                updateFilter({});
+              else void reload();
+              void onLedgerChanged();
+            }
+          }}
+        />
+      )}
       <ExpenseEntryForm
         open={formOpen}
         space={space}

@@ -229,6 +229,7 @@ describe("Expense Spaces AdminView", () => {
       await screen.findByText(/archived space is read-only/i),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: /add expense/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /bulk edit/i })).toBeDisabled();
   });
 
   it("opens a prefilled add-expense form when an expense is duplicated", async () => {

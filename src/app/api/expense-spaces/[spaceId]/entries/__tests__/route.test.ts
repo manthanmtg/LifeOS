@@ -94,6 +94,46 @@ describe("/api/expense-spaces/[spaceId]/entries", () => {
     expect(getDb).not.toHaveBeenCalled();
   });
 
+  it("loads all rows for the selected space without receipt data or pagination", async () => {
+    admin();
+    const receipt = {
+      filename: "bill.pdf",
+      content_type: "application/pdf",
+      size: 3,
+      data: "YWJj",
+    };
+    cursor.toArray.mockResolvedValue(
+      Array.from({ length: 105 }, (_, i) => ({
+        _id: String(i),
+        updated_at: "2026-09-01T00:00:00.000Z",
+        payload: {
+          description: "Tile",
+          receipt,
+          receipts: [{ ...receipt, filename: "new.pdf" }],
+        },
+      })),
+    );
+
+    const response = await GET(
+      new Request(
+        `http://localhost/api/expense-spaces/${id}/entries?view=bulk`,
+      ),
+      params,
+    );
+    const { data } = await response.json();
+    expect(collection.find).toHaveBeenCalledWith(
+      { module_type: "expense_space_entry", "payload.space_key": spaceKey },
+      { projection: { "payload.receipt.data": 0, "payload.receipts.data": 0 } },
+    );
+    expect(cursor.limit).not.toHaveBeenCalled();
+    expect(collection.aggregate).not.toHaveBeenCalled();
+    expect(data).toHaveLength(105);
+    expect(
+      data[104].payload.receipts.map((file: typeof receipt) => file.filename),
+    ).toEqual(["new.pdf", "bill.pdf"]);
+    expect(JSON.stringify(data)).not.toContain(receipt.data);
+  });
+
   it("applies filters, pagination, and aggregation-compatible facets", async () => {
     admin();
     collection.countDocuments.mockResolvedValue(2);

@@ -1,8 +1,62 @@
 import "server-only";
 
 import type { Collection, Document, Filter } from "mongodb";
+import type { ContentDocument } from "@/lib/types";
+import type {
+  BulkExpenseEntry,
+  ExpenseSpaceEntryPayload,
+} from "@/modules/expense-spaces/types";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
+
+export function entryReceipts(payload: ExpenseSpaceEntryPayload) {
+  return [
+    ...(payload.receipts ?? []),
+    ...(payload.receipt ? [payload.receipt] : []),
+  ];
+}
+
+export function bulkExpenseEntry(
+  entry: ContentDocument<ExpenseSpaceEntryPayload>,
+): BulkExpenseEntry {
+  const {
+    amount,
+    description,
+    paid_to,
+    date,
+    category_id,
+    subcategory_id,
+    payment_method,
+    reference,
+    notes,
+    tags,
+    receipt_url,
+  } = entry.payload;
+  return {
+    _id: String(entry._id),
+    updated_at: entry.updated_at,
+    payload: {
+      amount,
+      description,
+      paid_to,
+      date,
+      category_id,
+      subcategory_id,
+      payment_method,
+      reference,
+      notes,
+      tags,
+      receipt_url,
+      receipts: entryReceipts(entry.payload).map(
+        ({ filename, content_type, size }) => ({
+          filename,
+          content_type,
+          size,
+        }),
+      ),
+    },
+  };
+}
 
 export async function aggregateDistinctValues<TSchema extends Document>(
   collection: Collection<TSchema>,

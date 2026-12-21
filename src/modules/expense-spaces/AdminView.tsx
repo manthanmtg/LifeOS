@@ -90,7 +90,8 @@ export default function AdminView() {
     router.push(`/admin/expense-spaces?space=${spaceId}&tab=${nextTab}`);
   };
 
-  if (loading || (selectedId && selectedLoading && !selected)) {
+  // Keep the ledger and its filters mounted while totals refresh.
+  if (!selected && (loading || (selectedId && selectedLoading))) {
     return (
       <div role="status" aria-label="Loading expense spaces" aria-busy="true">
         <AdminModuleSkeleton />
