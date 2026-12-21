@@ -33,6 +33,19 @@ available to retry.
 Use ledger filters to search and narrow by dates, category, subcategory, payee,
 or payment method. Pages are sorted newest first by default.
 
+## Bulk edit
+
+Open **Bulk edit** in an active space to see every expense, including rows
+outside your current ledger filters and page. Edit cells directly or expand
+a row under **More** to edit additional fields and receipts. On a phone,
+expand the row to change the date, payee, categories or payment method.
+
+Choose **Edited** to review your changes. The undo arrow restores a row.
+**Save changes** saves all edited rows, even those hidden by search. If a
+save fails, successful rows stay saved and the remaining edits stay open
+for review. If another session changed a row, copy any edits you need before
+reopening Bulk edit to get the latest version.
+
 ## Categories and history
 
 Rename or archive a used category instead of deleting it. Archived taxonomy is

@@ -168,6 +168,18 @@ export type ExpenseSpaceEntryInput = Omit<
   "space_key" | "currency"
 >;
 
+export type BulkExpenseEntry = {
+  _id: string;
+  updated_at: string;
+  payload: Omit<ExpenseSpaceEntryInput, "receipt" | "receipts"> & {
+    receipts: Omit<ExpenseReceiptAttachment, "data">[];
+  };
+};
+
+export type BulkExpenseUpdate = Omit<ExpenseSpaceEntryInput, "receipt"> & {
+  bulk_edit: { expected_updated_at: string; remove_receipts: number[] };
+};
+
 export interface ExpenseEntryFilters {
   page: number;
   pageSize: number;

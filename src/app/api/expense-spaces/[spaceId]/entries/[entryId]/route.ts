@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Collection, ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import {
@@ -16,6 +17,8 @@ import {
   ApiValidationError,
 } from "@/lib/api-response";
 import {
+  bulkExpenseEntry,
+  entryReceipts,
   logExpenseSpacesRouteError,
   requireExpenseSpacesAdmin,
 } from "@/lib/expense-spaces/server";
@@ -23,6 +26,17 @@ import {
   normalizeDisplayName,
   validateTaxonomySelection,
 } from "@/lib/expense-spaces/validation";
+
+const BulkEditSchema = z.object({
+  expected_updated_at: z.string().datetime(),
+  remove_receipts: z.array(z.number().int().nonnegative()).max(11),
+});
+
+const conflict = () =>
+  ApiError(
+    "Expense changed elsewhere. Reopen Bulk edit to load the latest version.",
+    409,
+  );
 
 type Params = {
   params: Promise<{ spaceId: string; entryId: string }>;
@@ -76,6 +90,33 @@ export async function PUT(request: Request, { params }: Params) {
     const existingPayload = entry.payload as ExpenseSpaceEntryPayload;
 
     const body = await request.json().catch(() => ({}));
+    const bulk = BulkEditSchema.optional().safeParse(body?.bulk_edit);
+    if (!bulk.success) return ApiValidationError(bulk.error.format());
+    if (bulk.data) {
+      if (entry.updated_at !== bulk.data.expected_updated_at) return conflict();
+      // Receipt indexes refer to this exact version, including the legacy single receipt.
+      const removed = new Set(bulk.data.remove_receipts);
+      if (removed.size || body.receipts !== undefined) {
+        if (body.receipts !== undefined && !Array.isArray(body.receipts)) {
+          return ApiError("Invalid receipts", 400);
+        }
+        const originals = entryReceipts(existingPayload);
+        if (
+          bulk.data.remove_receipts.some((index) => index >= originals.length)
+        ) {
+          return ApiError("Unknown receipt", 400);
+        }
+        delete body.receipt;
+        body.receipts = [
+          ...originals.filter((_, index) => !removed.has(index)),
+          ...(body.receipts ?? []),
+        ];
+      } else {
+        delete body.receipt;
+        if (existingPayload.receipt) body.receipt = existingPayload.receipt;
+        if (existingPayload.receipts) body.receipts = existingPayload.receipts;
+      }
+    }
     const parsed = ExpenseSpaceEntryInputSchema.safeParse(body);
     if (!parsed.success) return ApiValidationError(parsed.error.format());
     const taxonomy = validateTaxonomySelection(
@@ -107,6 +148,7 @@ export async function PUT(request: Request, { params }: Params) {
     });
     const timestamp = new Date().toISOString();
     const filter = {
+      ...(bulk.data && { updated_at: bulk.data.expected_updated_at }),
       _id: loaded.entryObjectId,
       module_type: "expense_space_entry",
       "payload.space_key": parentPayload.space_key,
@@ -115,10 +157,11 @@ export async function PUT(request: Request, { params }: Params) {
       $set: { payload, updated_at: timestamp },
     });
     if (result.matchedCount === 0) {
-      return ApiNotFound("Expense entry not found");
+      return bulk.data ? conflict() : ApiNotFound("Expense entry not found");
     }
 
-    return ApiSuccess({ ...entry, payload, updated_at: timestamp });
+    const updated = { ...entry, payload, updated_at: timestamp };
+    return ApiSuccess(bulk.data ? bulkExpenseEntry(updated) : updated);
   } catch (error) {
     logExpenseSpacesRouteError(
       "/api/expense-spaces/[spaceId]/entries/[entryId]",

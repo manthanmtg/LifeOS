@@ -1,4 +1,6 @@
 import type {
+  BulkExpenseEntry,
+  BulkExpenseUpdate,
   ExpenseEntryFilters,
   ExpenseEntryPage,
   ExpenseSpaceAnalyticsResponse,
@@ -117,6 +119,18 @@ export const expenseSpacesApi = {
     }
     return apiRequest<ExpenseEntryPage>(
       `/api/expense-spaces/${spaceId}/entries?${params}`,
+    );
+  },
+  bulkEntries(spaceId: string, signal: AbortSignal) {
+    return apiRequest<BulkExpenseEntry[]>(
+      `/api/expense-spaces/${spaceId}/entries?view=bulk`,
+      { signal },
+    );
+  },
+  saveBulkEntry(spaceId: string, entryId: string, input: BulkExpenseUpdate) {
+    return apiRequest<BulkExpenseEntry>(
+      `/api/expense-spaces/${spaceId}/entries/${entryId}`,
+      jsonRequest("PUT", input),
     );
   },
   createEntry(spaceId: string, input: ExpenseSpaceEntryInput) {

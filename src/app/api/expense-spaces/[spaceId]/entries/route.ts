@@ -18,6 +18,7 @@ import {
 } from "@/lib/api-response";
 import {
   aggregateDistinctValues,
+  bulkExpenseEntry,
   logExpenseSpacesRouteError,
   requireExpenseSpacesAdmin,
 } from "@/lib/expense-spaces/server";
@@ -92,6 +93,26 @@ export async function GET(request: Request, { params }: Params) {
     });
     if (!parent) return ApiNotFound("Expense space not found");
     const parentPayload = parent.payload as ExpenseSpacePayload;
+
+    // Load the complete ledger without downloading every receipt or computing facets.
+    if (new URL(request.url).searchParams.get("view") === "bulk") {
+      const entries = await content
+        .find<ContentDocument<ExpenseSpaceEntryPayload>>(
+          {
+            module_type: "expense_space_entry",
+            "payload.space_key": parentPayload.space_key,
+          },
+          {
+            projection: {
+              "payload.receipts.data": 0,
+              "payload.receipt.data": 0,
+            },
+          },
+        )
+        .sort(ENTRY_SORTS["date-desc"])
+        .toArray();
+      return ApiSuccess(entries.map(bulkExpenseEntry));
+    }
 
     if (filters.categoryId) {
       const taxonomy = validateTaxonomySelection(

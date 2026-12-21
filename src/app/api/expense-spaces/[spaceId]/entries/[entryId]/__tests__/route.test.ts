@@ -151,6 +151,111 @@ describe("/api/expense-spaces/[spaceId]/entries/[entryId]", () => {
     );
   });
 
+  const bulk_edit = {
+    expected_updated_at: entry.updated_at,
+    remove_receipts: [],
+  };
+  const file = {
+    filename: "keep.pdf",
+    content_type: "application/pdf",
+    size: 3,
+    data: "YWJj",
+  };
+  const legacy = { ...file, filename: "legacy.pdf" };
+
+  it("preserves current and legacy receipts when editing other fields", async () => {
+    collection.findOne
+      .mockReset()
+      .mockResolvedValueOnce(parent)
+      .mockResolvedValueOnce({
+        ...entry,
+        payload: { ...entry.payload, receipt: legacy, receipts: [file] },
+      });
+    const res = await PUT(
+      request("PUT", { ...entry.payload, amount: 22, bulk_edit }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    expect(collection.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        updated_at: entry.updated_at,
+        "payload.space_key": spaceKey,
+      }),
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          payload: expect.objectContaining({
+            amount: 22,
+            receipt: legacy,
+            receipts: [file],
+          }),
+        }),
+      }),
+    );
+    expect(await res.text()).not.toContain(file.data);
+  });
+
+  it("removes only selected attachments and validates the combined files", async () => {
+    const withFiles = {
+      ...entry,
+      payload: { ...entry.payload, receipt: legacy, receipts: [file] },
+    };
+    collection.findOne
+      .mockReset()
+      .mockResolvedValueOnce(parent)
+      .mockResolvedValueOnce(withFiles)
+      .mockResolvedValueOnce(parent)
+      .mockResolvedValueOnce(withFiles);
+    const added = { ...file, filename: "added.pdf" };
+    const bad = await PUT(
+      request("PUT", {
+        ...entry.payload,
+        bulk_edit,
+        receipts: Array(9).fill(added),
+      }),
+      params,
+    );
+    expect(bad.status).toBe(400);
+    expect(collection.updateOne).not.toHaveBeenCalled();
+
+    const res = await PUT(
+      request("PUT", {
+        ...entry.payload,
+        bulk_edit: { ...bulk_edit, remove_receipts: [1] },
+        receipts: [added],
+      }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    const payload = collection.updateOne.mock.calls[0][1].$set.payload;
+    expect(payload.receipts).toEqual([file, added]);
+    expect(payload).not.toHaveProperty("receipt");
+  });
+
+  it("rejects stale drafts and concurrent writes without overwriting changes", async () => {
+    const stale = await PUT(
+      request("PUT", {
+        ...entry.payload,
+        bulk_edit: {
+          ...bulk_edit,
+          expected_updated_at: "2026-07-01T00:00:00.000Z",
+        },
+      }),
+      params,
+    );
+    expect(stale.status).toBe(409);
+    expect(collection.updateOne).not.toHaveBeenCalled();
+
+    collection.findOne
+      .mockResolvedValueOnce(parent)
+      .mockResolvedValueOnce(entry);
+    collection.updateOne.mockResolvedValueOnce({ matchedCount: 0 });
+    const race = await PUT(
+      request("PUT", { ...entry.payload, bulk_edit }),
+      params,
+    );
+    expect(race.status).toBe(409);
+  });
+
   it("rejects update and delete while the parent is archived", async () => {
     collection.findOne.mockReset().mockResolvedValue({
       ...parent,
