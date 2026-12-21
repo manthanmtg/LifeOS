@@ -1,7 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useState } from "react";
 import { History, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useBulkMenuPosition } from "./useBulkMenuPosition";
 
 const MAX_VISIBLE_SUGGESTIONS = 6;
 
@@ -93,6 +95,7 @@ interface Props {
   placeholder?: string;
   describedBy?: string;
   tagMode?: boolean;
+  inGrid?: boolean;
 }
 
 function getTagContext(value: string) {
@@ -118,29 +121,48 @@ export default function FuzzyFreeTextInput({
   placeholder,
   describedBy,
   tagMode = false,
+  inGrid = false,
 }: Props) {
   const generatedId = useId().replace(/:/g, "");
   const listboxId = `${id}-${generatedId}-suggestions`;
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const tagContext = getTagContext(value);
-  const query = tagMode ? tagContext.query : value;
-  const excluded = tagMode ? tagContext.previousTags : [];
-  const matches = rankFuzzySuggestions(suggestions, query, excluded);
+  const tagContext = useMemo(
+    () => (tagMode ? getTagContext(value) : undefined),
+    [tagMode, value],
+  );
+  const query = tagContext?.query ?? value;
+  // A bulk grid can mount hundreds of inputs. Only rank for the open one.
+  const matches = useMemo(
+    () =>
+      open || !inGrid
+        ? rankFuzzySuggestions(suggestions, query, tagContext?.previousTags)
+        : [],
+    [open, inGrid, suggestions, query, tagContext],
+  );
   const normalizedQuery = normalize(query);
   const hasExactMatch = matches.some(
     (suggestion) => normalize(suggestion) === normalizedQuery,
   );
   const newValue = query.trim();
-  const showNewValue = Boolean(newValue) && !hasExactMatch;
+  const showNewValue = !inGrid && Boolean(newValue) && !hasExactMatch;
   const options = [
     ...matches.map((suggestion) => ({ kind: "existing" as const, suggestion })),
     ...(showNewValue ? [{ kind: "new" as const, suggestion: newValue }] : []),
   ];
   const showListbox = open && options.length > 0;
 
+  const menu = useBulkMenuPosition(inGrid && showListbox);
+
+  useLayoutEffect(() => {
+    if (showListbox && activeIndex >= 0)
+      document
+        .getElementById(`${listboxId}-option-${activeIndex}`)
+        ?.scrollIntoView?.({ block: "nearest" });
+  }, [activeIndex, listboxId, showListbox]);
+
   const choose = (suggestion: string) => {
-    if (tagMode) {
+    if (tagContext) {
       const separator =
         tagContext.prefix && !tagContext.prefix.endsWith(" ") ? " " : "";
       onChange(`${tagContext.prefix}${separator}${suggestion}`);
@@ -152,7 +174,14 @@ export default function FuzzyFreeTextInput({
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (inGrid && !open) {
+        event.preventDefault();
+        setOpen(true);
+        setActiveIndex(0);
+        return;
+      }
       if (options.length === 0) return;
       event.preventDefault();
       setOpen(true);
@@ -169,19 +198,21 @@ export default function FuzzyFreeTextInput({
       choose(options[activeIndex].suggestion);
       return;
     }
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && showListbox) {
+      event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
       setActiveIndex(-1);
     }
   };
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <input
         id={id}
         aria-label={label}
         aria-autocomplete="list"
-        aria-controls={listboxId}
+        aria-controls={showListbox ? listboxId : undefined}
         aria-describedby={describedBy}
         aria-expanded={showListbox}
         aria-activedescendant={
@@ -199,7 +230,7 @@ export default function FuzzyFreeTextInput({
           setOpen(true);
           setActiveIndex(-1);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => setOpen(!inGrid)}
         onBlur={() => {
           setOpen(false);
           setActiveIndex(-1);
@@ -213,11 +244,16 @@ export default function FuzzyFreeTextInput({
           id={listboxId}
           role="listbox"
           aria-label="Previous values from this Expense Space"
-          className={`absolute z-30 max-h-64 w-full overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-950 p-1.5 shadow-2xl ${
-            tagMode ? "bottom-full mb-2" : "mt-2"
-          }`}
+          ref={menu}
+          className={cn(
+            "z-30 overflow-y-auto overscroll-contain rounded-xl border border-zinc-700 bg-zinc-950 p-1.5 shadow-2xl",
+            inGrid
+              ? "fixed w-80 max-w-[calc(100vw-1rem)]"
+              : "absolute max-h-64 w-full",
+            !inGrid && (tagMode ? "bottom-full mb-2" : "mt-2"),
+          )}
         >
-          {matches.length > 0 && (
+          {!inGrid && matches.length > 0 && (
             <p className="px-3 pb-1.5 pt-2 text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">
               Used in this Expense Space
             </p>
@@ -227,6 +263,7 @@ export default function FuzzyFreeTextInput({
               id={`${listboxId}-option-${index}`}
               key={`${option.kind}-${option.suggestion}`}
               type="button"
+              tabIndex={-1}
               role="option"
               aria-label={
                 option.kind === "new"
@@ -254,7 +291,13 @@ export default function FuzzyFreeTextInput({
                   className="h-4 w-4 shrink-0 text-zinc-500"
                 />
               )}
-              <span className="min-w-0 truncate">{option.suggestion}</span>
+              <span
+                className={
+                  inGrid ? "min-w-0 wrap-anywhere" : "min-w-0 truncate"
+                }
+              >
+                {option.suggestion}
+              </span>
               {option.kind === "new" && (
                 <span className="ml-auto shrink-0 text-xs text-zinc-500">
                   Use new

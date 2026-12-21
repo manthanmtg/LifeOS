@@ -2,6 +2,8 @@
 
 import { memo, useState } from "react";
 import { ChevronDown, Paperclip, RotateCcw, X } from "lucide-react";
+import FuzzyFreeTextInput from "./FuzzyFreeTextInput";
+import BulkCategoryPicker from "./BulkCategoryPicker";
 import DocumentUpload from "@/components/ui/DocumentUpload";
 import { cn } from "@/lib/utils";
 import { EXPENSE_PAYMENT_METHODS } from "../constants";
@@ -18,14 +20,18 @@ const label =
 
 interface Props {
   row: BulkRow;
+  descriptions: string[];
   categories: ExpenseSpaceCategory[];
+  onAddOption: (name: string, parentId?: string) => string;
   onEdit: (id: string, update: (draft: Draft) => Draft) => void;
   onUploading: (busy: boolean) => void;
 }
 
 export default memo(function BulkExpenseRow({
   row,
+  descriptions,
   categories,
+  onAddOption,
   onEdit,
   onUploading,
 }: Props) {
@@ -38,6 +44,12 @@ export default memo(function BulkExpenseRow({
     entry.payload.receipts.length - draft.removed.length + draft.added.length;
   const patch = (changes: Partial<Draft>) =>
     onEdit(entry._id, (current) => ({ ...current, ...changes }));
+  const fieldClass = (key: keyof Draft, classes?: string) =>
+    cn(
+      field,
+      classes,
+      draft[key] !== original[key] && "border-accent/40 bg-accent/10",
+    );
   const bind = (
     key: Exclude<keyof Draft, "added" | "removed">,
     name: string,
@@ -51,11 +63,7 @@ export default memo(function BulkExpenseRow({
         HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
       >,
     ) => patch({ [key]: e.target.value }),
-    className: cn(
-      field,
-      classes,
-      draft[key] !== original[key] && "border-accent/40 bg-accent/10",
-    ),
+    className: fieldClass(key, classes),
   });
 
   return (
@@ -84,8 +92,14 @@ export default memo(function BulkExpenseRow({
             {number}
           </span>
         )}
-        <input
-          {...bind("description", "Description")}
+        <FuzzyFreeTextInput
+          inGrid
+          id={`bulk-description-${number}`}
+          label={`Description, row ${number}`}
+          value={draft.description}
+          onChange={(description) => patch({ description })}
+          suggestions={descriptions}
+          className={fieldClass("description")}
           maxLength={200}
           placeholder="Description"
         />
@@ -120,41 +134,31 @@ export default memo(function BulkExpenseRow({
               placeholder="Payee"
             />
           </label>
-          <label className="grid min-w-0 gap-1 text-xs text-zinc-400 lg:contents">
+          <div className="grid min-w-0 gap-1 text-xs text-zinc-400 lg:contents">
             <span className="lg:hidden">Category</span>
-            <select
-              {...bind("category_id", "Category")}
-              onChange={(e) =>
-                patch({ category_id: e.target.value, subcategory_id: "" })
-              }
-            >
-              {categories
-                .filter(
-                  (item) => item.is_active || item.id === original.category_id,
-                )
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="grid min-w-0 gap-1 text-xs text-zinc-400 lg:contents">
+            <BulkCategoryPicker
+              label={`Category, row ${number}`}
+              className={fieldClass("category_id")}
+              value={draft.category_id}
+              original={original.category_id}
+              options={categories}
+              onSelect={(id) => patch({ category_id: id, subcategory_id: "" })}
+              onCreate={(name) => onAddOption(name)}
+            />
+          </div>
+          <div className="grid min-w-0 gap-1 text-xs text-zinc-400 lg:contents">
             <span className="lg:hidden">Subcategory</span>
-            <select {...bind("subcategory_id", "Subcategory")}>
-              <option value="">None</option>
-              {category?.subcategories
-                .filter(
-                  (item) =>
-                    item.is_active || item.id === original.subcategory_id,
-                )
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-            </select>
-          </label>
+            <BulkCategoryPicker
+              label={`Subcategory, row ${number}`}
+              className={fieldClass("subcategory_id")}
+              value={draft.subcategory_id}
+              original={original.subcategory_id}
+              options={category?.subcategories ?? []}
+              parent={category?.name}
+              onSelect={(id) => patch({ subcategory_id: id })}
+              onCreate={(name) => onAddOption(name, draft.category_id)}
+            />
+          </div>
           <label className="grid min-w-0 gap-1 text-xs text-zinc-400 lg:contents">
             <span className="lg:hidden">Payment method</span>
             <select {...bind("payment_method", "Payment method")}>

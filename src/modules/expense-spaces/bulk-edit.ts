@@ -3,6 +3,7 @@ import type {
   BulkExpenseEntry,
   BulkExpenseUpdate,
   ExpenseReceiptAttachment,
+  ExpenseSpaceCategory,
 } from "./types";
 
 function initialDraft({ payload }: BulkExpenseEntry) {
@@ -107,4 +108,31 @@ export function validateRow(row: BulkRow) {
     )
       return "Keep up to 10 receipts totaling 10 MB or less.";
   }
+}
+
+// Only persist additions still selected when the user saves. An undo or a
+// different selection must never remove an existing category from the space.
+export function categoriesToSave(
+  existing: ExpenseSpaceCategory[],
+  categories: ExpenseSpaceCategory[],
+  changed: BulkRow[],
+) {
+  if (categories === existing) return;
+  const keep = new Set<string>();
+  for (const category of existing) {
+    keep.add(category.id);
+    for (const child of category.subcategories) keep.add(child.id);
+  }
+  const before = keep.size;
+  for (const { draft } of changed) {
+    keep.add(draft.category_id);
+    if (draft.subcategory_id) keep.add(draft.subcategory_id);
+  }
+  if (keep.size === before) return;
+  return categories
+    .filter((item) => keep.has(item.id))
+    .map((item) => ({
+      ...item,
+      subcategories: item.subcategories.filter((child) => keep.has(child.id)),
+    }));
 }

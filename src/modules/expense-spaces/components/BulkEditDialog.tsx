@@ -2,13 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Search, TableProperties, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarArrowDown,
+  CalendarArrowUp,
+  Check,
+  Search,
+  TableProperties,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { ContentListSkeleton } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
 import { expenseSpacesApi } from "../api";
 import {
+  categoriesToSave,
   createRow,
   editRow,
   toUpdate,
@@ -27,6 +37,12 @@ interface Props {
 
 export default function BulkEditDialog({ space, onClose }: Props) {
   const [rows, setRows] = useState<BulkRow[]>([]);
+  const [descriptions, setDescriptions] = useState<string[]>([]);
+  const [oldestFirst, setOldestFirst] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const [persisted, setPersisted] = useState(space);
+  const [categories, setCategories] = useState(space.payload.categories);
+  const [saveError, setSaveError] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -39,7 +55,7 @@ export default function BulkEditDialog({ space, onClose }: Props) {
   const changed = rows.filter((row) => row.original !== row.draft);
   const invalid = changed.filter(validateRow);
   const failures = changed.filter((row) => row.error);
-  const { currency, number_format, categories, name } = space.payload;
+  const { currency, number_format, name } = space.payload;
   const total = rows.reduce(
     (sum, { draft }) => sum + (Number(draft.amount) || 0),
     0,
@@ -63,6 +79,24 @@ export default function BulkEditDialog({ space, onClose }: Props) {
       ].some((value) => value.toLowerCase().includes(query)),
   );
 
+  // Sort on request so a date field stays in place while it is being edited.
+  function toggleDateOrder() {
+    const direction = oldestFirst ? -1 : 1;
+    setRows((current) =>
+      [...current].sort(
+        (a, b) =>
+          direction *
+          (a.draft.date.localeCompare(b.draft.date) || b.number - a.number),
+      ),
+    );
+    setOldestFirst(!oldestFirst);
+    if (list.current) list.current.scrollTop = 0;
+  }
+
+  const MobileSortIcon = oldestFirst ? CalendarArrowUp : CalendarArrowDown;
+  const SortIcon = oldestFirst ? ArrowUp : ArrowDown;
+  const sortLabel = `Sort by date, ${oldestFirst ? "newest" : "oldest"} first`;
+
   function close() {
     if (
       !busy &&
@@ -77,7 +111,9 @@ export default function BulkEditDialog({ space, onClose }: Props) {
     expenseSpacesApi
       .bulkEntries(space._id, controller.signal)
       .then((entries) => {
-        if (!controller.signal.aborted) setRows(entries.map(createRow));
+        if (controller.signal.aborted) return;
+        setRows(entries.map(createRow));
+        setDescriptions(entries.map((entry) => entry.payload.description));
       })
       .catch((error) => {
         if (!controller.signal.aborted)
@@ -99,9 +135,26 @@ export default function BulkEditDialog({ space, onClose }: Props) {
   }, [changed.length, busy]);
 
   const edit = useCallback((id: string, update: (draft: Draft) => Draft) => {
+    setSaveError("");
     setRows((current) =>
       current.map((row) => (row.entry._id === id ? editRow(row, update) : row)),
     );
+  }, []);
+  const addOption = useCallback((name: string, parentId?: string) => {
+    const option = { id: crypto.randomUUID(), name, is_active: true };
+    setCategories((current) =>
+      parentId
+        ? current.map((category) =>
+            category.id === parentId
+              ? {
+                  ...category,
+                  subcategories: [...category.subcategories, option],
+                }
+              : category,
+          )
+        : [...current, { ...option, subcategories: [] }],
+    );
+    return option.id;
   }, []);
   const trackUpload = useCallback(
     (active: boolean) => setUploading((count) => count + (active ? 1 : -1)),
@@ -111,37 +164,66 @@ export default function BulkEditDialog({ space, onClose }: Props) {
   async function save() {
     if (busy || invalid.length || !changed.length) return;
     setProgress(0);
-    const next = [...rows];
+    setSaveError("");
+    const additions = categoriesToSave(
+      persisted.payload.categories,
+      categories,
+      changed,
+    );
+    if (additions) {
+      try {
+        const { name, description, currency, number_format, budget, status } =
+          persisted.payload;
+        const updated = await expenseSpacesApi.update(space._id, {
+          name,
+          description,
+          currency,
+          number_format,
+          budget,
+          status,
+          categories: additions,
+          expected_updated_at: persisted.updated_at,
+        });
+        setPersisted(updated);
+        saved.current = true;
+      } catch (error) {
+        setSaveError(
+          error instanceof Error ? error.message : "Unable to save categories",
+        );
+        setProgress(null);
+        return;
+      }
+    }
+    const results = new Map<string, BulkRow>();
     let failed = false;
     // Limit concurrent uploads and keep successful rows out of retries.
     for (let start = 0; start < changed.length; start += 4) {
       await Promise.all(
         changed.slice(start, start + 4).map(async (row) => {
-          const index = row.number - 1;
           try {
             const entry = await expenseSpacesApi.saveBulkEntry(
               space._id,
               row.entry._id,
               toUpdate(row),
             );
-            next[index] = createRow(entry, index);
+            results.set(row.entry._id, createRow(entry, row.number - 1));
             saved.current = true;
           } catch (cause) {
             failed = true;
-            next[index] = {
+            results.set(row.entry._id, {
               ...row,
               error:
                 cause instanceof Error
                   ? cause.message
                   : "Unable to save expense",
-            };
+            });
           }
           setProgress((count) => (count ?? 0) + 1);
         }),
       );
     }
     if (!failed) return onClose(true);
-    setRows(next);
+    setRows(rows.map((row) => results.get(row.entry._id) ?? row));
     setProgress(null);
     setSearch("");
     setEditedOnly(true);
@@ -247,18 +329,40 @@ export default function BulkEditDialog({ space, onClose }: Props) {
               {rows.length === 1 ? "expense" : "expenses"}
             </span>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto overscroll-contain scroll-pt-12 border-t border-zinc-800 sm:mx-5 sm:rounded-t-xl sm:border-x">
+          <div
+            ref={list}
+            className="min-h-0 flex-1 overflow-auto overscroll-contain scroll-pt-12 border-t border-zinc-800 sm:mx-5 sm:rounded-t-xl sm:border-x"
+          >
             <div
-              aria-hidden="true"
               className={cn(
                 columns,
                 "sticky top-0 z-10 border-b border-zinc-800 bg-zinc-900 py-3 text-xs font-semibold text-zinc-300",
               )}
             >
-              <span className="text-center">#</span>
+              <span className="hidden text-center lg:block">#</span>
               <span className="pl-2">Description</span>
               <span className="pr-2 text-right">Amount</span>
-              {["Date", "Paid to", "Category", "Subcategory", "Payment"].map(
+              <button
+                type="button"
+                aria-label={sortLabel}
+                title={sortLabel}
+                disabled={busy}
+                onClick={toggleDateOrder}
+                className="-my-2 flex h-8 items-center justify-center gap-1 rounded-lg text-zinc-200 hover:bg-zinc-800 focus-visible:outline-accent max-lg:col-start-1 max-lg:row-start-1 lg:w-fit lg:px-2"
+              >
+                <span className="hidden lg:inline">Date</span>
+                <MobileSortIcon
+                  size={17}
+                  className="text-accent lg:hidden"
+                  aria-hidden="true"
+                />
+                <SortIcon
+                  size={15}
+                  className="hidden text-accent lg:block"
+                  aria-hidden="true"
+                />
+              </button>
+              {["Paid to", "Category", "Subcategory", "Payment"].map(
                 (title) => (
                   <span className="hidden pl-2 lg:block" key={title}>
                     {title}
@@ -279,7 +383,9 @@ export default function BulkEditDialog({ space, onClose }: Props) {
                 <BulkExpenseRow
                   key={row.entry._id}
                   row={row}
+                  descriptions={descriptions}
                   categories={categories}
+                  onAddOption={addOption}
                   onEdit={edit}
                   onUploading={trackUpload}
                 />
@@ -290,6 +396,10 @@ export default function BulkEditDialog({ space, onClose }: Props) {
             <div role="status" className="text-sm text-zinc-300">
               {progress !== null ? (
                 `Saving ${progress} of ${changed.length}…`
+              ) : saveError ? (
+                <span role="alert" className="text-danger">
+                  {saveError}
+                </span>
               ) : invalid.length || failures.length ? (
                 <button
                   className="text-left text-danger underline"
