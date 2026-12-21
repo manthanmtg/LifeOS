@@ -170,6 +170,18 @@ TODO_FLAGS: dict[str, tuple[str, str]] = {
     "--order": ("order", "nonneg-int"),
 }
 
+HABITS_FLAGS: dict[str, tuple[str, str]] = {
+    "--name": ("name", "string"),
+    "--description": ("description", "string"),
+    "--frequency": ("frequency", "string"),
+    "--target-count": ("target_count", "pos-int"),
+    "--color": ("color", "string"),
+}
+
+HABIT_DATE_FLAGS: dict[str, tuple[str, str]] = {
+    "--date": ("date", "string"),
+}
+
 PEOPLE_FLAGS: dict[str, tuple[str, str]] = {
     "--name": ("name", "string"),
     "--relationship": ("relationship", "string"),
@@ -454,6 +466,7 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "health": HEALTH_FLAGS,
     "whiteboard": WHITEBOARD_FLAGS,
     "compass": COMPASS_FLAGS,
+    "habits": HABITS_FLAGS,
     "notes": {
         "--name": ("name", "string"),
         "--body": ("body", "string"),
@@ -485,6 +498,9 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
+    ("habits", "check-in"): HABIT_DATE_FLAGS,
+    ("habits", "undo-check-in"): HABIT_DATE_FLAGS,
+    ("habits", "metrics"): HABIT_DATE_FLAGS,
     ("notes", "append"): {"--text": ("text", "string")},
     ("blog", "set-visibility"): BLOG_VISIBILITY_FLAGS,
     ("crop-history", "lock-period"): CROP_HISTORY_PERIOD_FLAGS,

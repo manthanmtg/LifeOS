@@ -515,6 +515,34 @@ describe("cli catalog", () => {
     expect(billsFolders?.owner).toBe("bills");
   });
 
+  it("publishes curated table columns and examples for habits", () => {
+    const list = getCliAction("habits", "list");
+    expect(list?.tableColumns).toEqual([
+      "id",
+      "payload.name",
+      "payload.frequency",
+      "payload.target_count",
+      "updated_at",
+    ]);
+    expect(list?.examples?.length).toBeGreaterThan(0);
+
+    for (const name of [
+      "get",
+      "create",
+      "update",
+      "delete",
+      "metrics",
+      "check-in",
+      "undo-check-in",
+      "settings-get",
+      "settings-update",
+    ]) {
+      const action = getCliAction("habits", name);
+      expect(action?.state).toBe("available");
+      expect(action?.examples?.length).toBeGreaterThan(0);
+    }
+  });
+
   it("resolves unknown resources without throwing", () => {
     expect(listCliResourceNames()).toContain("expenses");
     expect(getCliAction("expenses", "nonexistent")).toBeUndefined();

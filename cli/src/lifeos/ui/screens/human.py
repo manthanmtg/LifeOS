@@ -51,6 +51,8 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "color_label": "Color",
     "service_type": "Service",
     "frequency_months": "Every",
+    "target_count": "Target count",
+    "completions": "Completions",
     "updated_at": "Updated",
     "created_at": "Created",
     "published_at": "Published",
@@ -320,6 +322,9 @@ def rich_cell(
     if tail == "activity":
         return Text(human_enum(cleaned), style="cyan")
 
+    if tail == "frequency":
+        return Text(human_enum(cleaned), style="cyan")
+
     if tail == "duration_minutes" and _is_numeric_text(cleaned):
         return Text(f"{cleaned} min", style="cyan")
 
@@ -398,6 +403,7 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     source = payload if isinstance(payload, dict) else record
 
     hero = Text(record_title(record), style="bold")
+    is_habit = resource == "habits" or record.get("module_type") == "habit"
     status = (
         source.get("status")
         or source.get("type")
@@ -408,6 +414,9 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         style = DOMAIN_STATUS_STYLE.get(status.strip().lower(), "cyan")
         hero.append("   ")
         hero.append(f" {human_enum(status)} ", style=style)
+    elif is_habit and isinstance(source.get("frequency"), str) and source["frequency"].strip():
+        hero.append("   ")
+        hero.append(f" {human_enum(source['frequency'])} ", style="cyan")
     elif isinstance(source.get("completed"), bool):
         done = source["completed"]
         hero.append("   ")
@@ -539,6 +548,16 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         and source["completed_at"].strip()
     ):
         meta_parts.append(f"Completed {human_date(source['completed_at'])}")
+    if is_habit:
+        target = source.get("target_count")
+        if isinstance(target, int) and not isinstance(target, bool) and target > 0:
+            freq = str(source.get("frequency") or "").strip().lower()
+            suffix = "/day" if freq == "daily" else "/week" if freq == "weekly" else ""
+            meta_parts.append(f"Target {target}{suffix}")
+        completions = source.get("completions")
+        if isinstance(completions, list):
+            n_checkins = len(completions)
+            meta_parts.append(f"{n_checkins} {'check-in' if n_checkins == 1 else 'check-ins'}")
     updated = record.get("updated_at") or record.get("created_at")
     if updated:
         meta_parts.append(f"Updated {human_date(updated)}")
@@ -671,6 +690,20 @@ def resource_summary(
             avg = sum(ratings) / len(ratings)
             summary.append("   ·   ", style="dim")
             summary.append(f"★ {avg:.1f}/10 avg", style="yellow")
+
+    elif resource == "habits":
+        freq_counts: dict[str, int] = {}
+        for record in records:
+            payload = record.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            freq = payload.get("frequency")
+            if isinstance(freq, str) and freq.strip():
+                key = freq.strip().lower()
+                freq_counts[key] = freq_counts.get(key, 0) + 1
+        for key, n in sorted(freq_counts.items()):
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{n} {human_enum(key)}", style="cyan")
 
     if filters:
         active = "  ·  ".join(
