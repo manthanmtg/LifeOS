@@ -483,4 +483,81 @@ describe("HealthAdminView", () => {
     expect(Object.keys(body.payload)).toEqual(["vaccinations"]);
     expect(body.payload).not.toHaveProperty("profile_pic");
   });
+
+  it("exposes accessible labels and button semantics for health attachments", async () => {
+    const profile = {
+      _id: "profile-1",
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+      payload: {
+        ...emptyPayload(),
+        name: "Sam",
+        vaccinations: [
+          {
+            id: "vac-1",
+            name: "Flu",
+            date_administered: "2026-01-01T00:00:00.000Z",
+            attachments: [
+              {
+                id: "vac-att-1",
+                filename: "flu-card.pdf",
+                content_type: "application/pdf",
+                data: "AAAA",
+                size: 1024,
+                uploaded_at: "2026-01-01T00:00:00.000Z",
+              },
+            ],
+          },
+        ],
+        documents: [
+          {
+            id: "doc-1",
+            type: "other",
+            title: "Lab Report",
+            attachments: [
+              {
+                id: "doc-att-1",
+                filename: "lab-report.pdf",
+                content_type: "application/pdf",
+                data: "AAAA",
+                size: 2048,
+                uploaded_at: "2026-01-01T00:00:00.000Z",
+              },
+            ],
+          },
+        ],
+      },
+    };
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ data: [profile] }),
+      }),
+    );
+
+    render(<HealthAdminView />);
+    fireEvent.click(await screen.findByText("Sam"));
+
+    // Document attachment remove button + empty dropzone button
+    fireEvent.click(await screen.findByRole("button", { name: "Documents" }));
+    fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
+    const removeDocAtt = await screen.findByRole("button", {
+      name: "Remove lab-report.pdf",
+    });
+    expect(removeDocAtt).toBeInTheDocument();
+    fireEvent.click(removeDocAtt);
+    expect(
+      await screen.findByRole("button", { name: /No files attached/i }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    // Vaccination attachment remove button
+    fireEvent.click(await screen.findByRole("button", { name: "Vaccines" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Edit/i, hidden: true }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Remove flu-card.pdf" }),
+    ).toBeInTheDocument();
+  });
 });

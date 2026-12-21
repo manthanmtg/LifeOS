@@ -1257,13 +1257,15 @@ export default function HealthAdminView() {
                         <button
                           key={attachment.id}
                           type="button"
+                          aria-label={`Remove ${attachment.filename}`}
                           onClick={() =>
                             removeVaccinationAttachment(attachment.id)
                           }
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-zinc-800 px-2 text-xs text-zinc-300 hover:bg-danger/10 hover:text-danger"
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-zinc-800 px-2 text-xs text-zinc-300 hover:bg-danger/10 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
-                          <FileText className="size-3.5" />{" "}
-                          {attachment.filename} <X className="size-3" />
+                          <FileText className="size-3.5" aria-hidden="true" />{" "}
+                          {attachment.filename}{" "}
+                          <X className="size-3" aria-hidden="true" />
                         </button>
                       ))}
                     </div>
@@ -1722,30 +1724,35 @@ export default function HealthAdminView() {
                         </div>
                         <button
                           type="button"
+                          aria-label={`Remove ${att.filename}`}
                           onClick={() => removeDocAttachment(att.id)}
-                          className="p-1.5 rounded-lg hover:bg-danger/20 text-zinc-500 hover:text-danger transition-all opacity-0 group-hover:opacity-100"
+                          className="p-1.5 rounded-lg hover:bg-danger/20 text-zinc-500 hover:text-danger transition-all opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </div>
                     ))}
                     {(docForm.attachments || []).length === 0 && (
-                      <div
+                      <button
+                        type="button"
                         onClick={() =>
                           document.getElementById("health-doc-upload")?.click()
                         }
-                        className="flex flex-col items-center justify-center py-8 px-4 border-2 border-dashed border-zinc-800 rounded-2xl hover:border-zinc-700 hover:bg-zinc-800/30 transition-all cursor-pointer group"
+                        className="w-full flex flex-col items-center justify-center py-8 px-4 border-2 border-dashed border-zinc-800 rounded-2xl hover:border-zinc-700 hover:bg-zinc-800/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-all cursor-pointer group"
                       >
                         <div className="w-10 h-10 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                          <Plus className="w-5 h-5 text-zinc-600" />
+                          <Plus
+                            className="w-5 h-5 text-zinc-500"
+                            aria-hidden="true"
+                          />
                         </div>
-                        <p className="text-xs text-zinc-500 font-medium">
+                        <p className="text-xs text-zinc-400 font-medium">
                           No files attached
                         </p>
-                        <p className="text-xs text-zinc-700 uppercase tracking-widest mt-1">
+                        <p className="text-xs text-zinc-500 uppercase tracking-widest mt-1">
                           Drop images or PDFs here
                         </p>
-                      </div>
+                      </button>
                     )}
                   </div>
                 </div>
