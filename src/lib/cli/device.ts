@@ -22,7 +22,6 @@ import { createCliToken, type CliCredentialMetadata } from "@/lib/cli/token";
 import {
   sealSecret,
   openSecret,
-  SecretBoxError,
   type SecretBoxEnvelope,
 } from "@/lib/secret-box";
 
@@ -408,6 +407,3 @@ export async function getDeviceLoginByUserCode(
   }
   return metadataFromDoc(doc);
 }
-
-export { DeviceLoginError as CliDeviceLoginError };
-export type { SecretBoxError };
