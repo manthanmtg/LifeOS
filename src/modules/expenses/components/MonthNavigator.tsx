@@ -38,12 +38,19 @@ export default function MonthNavigator({
     else onChange({ year: period.year, month });
   };
 
+  const now = new Date();
+  const currentYear = now.getFullYear();
   const thisPeriod: Period = {
-    year: new Date().getFullYear(),
-    month: new Date().getMonth(),
+    year: currentYear,
+    month: now.getMonth(),
   };
   const isCurrent =
     thisPeriod.year === period.year && thisPeriod.month === period.month;
+  const years = Array.from({ length: 6 }, (_, i) => currentYear - 3 + i);
+  if (!years.includes(period.year)) {
+    years.push(period.year);
+    years.sort((a, b) => a - b);
+  }
 
   const buttonClass =
     variant === "pill"
@@ -112,12 +119,9 @@ export default function MonthNavigator({
             onChange={(e) =>
               onChange({ ...period, year: Number(e.target.value) })
             }
-            className="min-h-11 w-auto cursor-pointer bg-transparent text-sm font-semibold text-zinc-50 focus-visible:outline-accent max-lg:appearance-none max-lg:underline max-lg:decoration-zinc-600 max-lg:underline-offset-4"
+            className="min-h-11 w-auto cursor-pointer bg-transparent text-sm font-semibold tabular-nums text-zinc-50 focus-visible:outline-accent max-lg:appearance-none max-lg:underline max-lg:decoration-zinc-600 max-lg:underline-offset-4"
           >
-            {Array.from(
-              { length: 6 },
-              (_, i) => new Date().getFullYear() - 3 + i,
-            ).map((y) => (
+            {years.map((y) => (
               <option key={y} value={y} className="bg-zinc-900">
                 {y}
               </option>
