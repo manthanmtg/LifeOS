@@ -44,4 +44,35 @@ describe("MonthNavigator", () => {
     expect(refreshBtn).toBeDisabled();
     expect(refreshBtn.querySelector("svg")).toHaveClass("animate-spin");
   });
+
+  it("includes out-of-range period years in the year select in sorted order", () => {
+    render(
+      <MonthNavigator period={{ year: 2015, month: 0 }} onChange={vi.fn()} />,
+    );
+
+    const yearSelect = screen.getByLabelText("Year") as HTMLSelectElement;
+    expect(yearSelect.value).toBe("2015");
+    const optionYears = Array.from(yearSelect.options).map((o) =>
+      Number(o.value),
+    );
+    expect(optionYears[0]).toBe(2015);
+    expect(optionYears).toEqual([...optionYears].sort((a, b) => a - b));
+  });
+
+  it("navigates across year boundaries and jumps back to today", () => {
+    const onChange = vi.fn();
+    render(
+      <MonthNavigator period={{ year: 2020, month: 0 }} onChange={onChange} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    expect(onChange).toHaveBeenCalledWith({ year: 2019, month: 11 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    const now = new Date();
+    expect(onChange).toHaveBeenCalledWith({
+      year: now.getFullYear(),
+      month: now.getMonth(),
+    });
+  });
 });
