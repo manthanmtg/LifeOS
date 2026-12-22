@@ -1,5 +1,4 @@
 import { PersonSchema } from "@/lib/schemas";
-import { CliErrors } from "../errors";
 import {
   decodeCursor,
   fetchContentPage,
@@ -15,6 +14,7 @@ import {
   paginateFilteredRecords,
   parseBooleanFilter,
   parseDeclaredFilters,
+  parseEnumFilter,
   withNormalizedId,
   type ContentActionContext,
 } from "./content";
@@ -74,16 +74,11 @@ export function createPeopleAdapter() {
         "tag",
         "search",
       ]);
-      if (
-        filters.relationship &&
-        !PERSON_RELATIONSHIPS.includes(
-          filters.relationship as (typeof PERSON_RELATIONSHIPS)[number],
-        )
-      ) {
-        throw CliErrors.invalidInput(
-          `relationship must be one of: ${PERSON_RELATIONSHIPS.join(", ")}.`,
-        );
-      }
+      const relationship = parseEnumFilter(
+        "relationship",
+        filters.relationship,
+        PERSON_RELATIONSHIPS,
+      );
       const favorite = parseBooleanFilter("favorite", filters.favorite);
 
       const fingerprint = filterFingerprint(filters);
@@ -92,8 +87,8 @@ export function createPeopleAdapter() {
         : undefined;
 
       const extraFilter: Record<string, unknown> = {};
-      if (filters.relationship) {
-        extraFilter["payload.relationship"] = filters.relationship;
+      if (relationship) {
+        extraFilter["payload.relationship"] = relationship;
       }
       if (favorite !== undefined) extraFilter["payload.is_favorite"] = favorite;
 

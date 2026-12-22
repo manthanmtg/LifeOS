@@ -192,11 +192,15 @@ lifeos run expenses update-schedule "$schedule_id" --version "$version" --input 
 lifeos run expenses post-recurring
 ```
 
-### People
+### Habits
 
 Habits supports `list`, `get`, `create`, `update`, and `delete` for habit records with typed flags (`--name`, `--description`, `--frequency`, `--target-count`, `--color`) or `--input FILE|-`, including completion history. Use `lifeos run habits check-in <ID> --version <VERSION> --date YYYY-MM-DD` (or `--input`) to increment that day's count up to the target. `undo-check-in` removes the day's completion with the same flags. `metrics` returns dashboard statistics for `--date YYYY-MM-DD` (or `--input`). `settings-get` and `settings-update` manage habit defaults and display preferences with a settings version. Discover input schemas with `lifeos describe habits ACTION`.
 
+### Blog
+
 `blog` supports `list` (filters: `slug`, `status` in `draft`/`published`/`archived`, `tag`, `search`), `get`, `create`, `update`, and `delete` for posts, including Markdown, tags, SEO fields, and draft, published, or archived status (`published_at` accepts `YYYY-MM-DD` or ISO datetimes). Create and update accept the schema shown by `lifeos describe blog create`. Use `lifeos run blog publish <ID>`, `lifeos run blog unpublish <ID>`, `lifeos run blog restore <ID>`, or `lifeos run blog set-visibility <ID> --input visibility.json` (or `--public true|false` in the CLI) with the observed version; unpublish archives the post and restore returns an archived post to draft. Publishing sets the publication date if absent and preserves an existing date. Created posts are eligible for public display when published. Browser-only editing conveniences remain available in the admin UI.
+
+### People
 
 `people` supports `list` (filters: `relationship`, `favorite`, `tag`, `search`), `get`, `create`, `update`, and `delete` for contacts. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing `interactions` without specifying `last_contacted`, the server derives `last_contacted` from the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
 
