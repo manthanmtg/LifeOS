@@ -294,11 +294,15 @@ Human-readable tables go to a terminal; JSON goes to stdout when piped or when `
 
 `expenses` supports `list` and `run expenses export` filters `category`, `type` (`income`/`expense`), `currency`, `account` (`Cash`, `Debit Card`, `Credit Card`, `Bank Transfer`, `UPI`, `Other`), `from`/`to` (`YYYY-MM-DD`, inclusive `from` / exclusive `to`), and `search` (case-insensitive substring across description, merchant, category, subcategory, and tags).
 
-### People
+### Habits
 
 Habits supports `list`, `get`, `create`, `update`, and `delete` for habit records with typed flags (`--name`, `--description`, `--frequency`, `--target-count`, `--color`) or `--input FILE|-`, including completion history. Use `lifeos run habits check-in <ID> --version <VERSION> --date YYYY-MM-DD` (or `--input`) to increment that day's count up to the target. `undo-check-in` removes the day's completion with the same flags. `metrics` returns dashboard statistics for `--date YYYY-MM-DD` (or `--input`). `settings-get` and `settings-update` manage habit defaults and display preferences with a settings version. Discover input schemas with `lifeos describe habits ACTION`.
 
+### Blog
+
 `blog` supports `list` (filters: `slug`, `status` in `draft`/`published`/`archived`, `tag`, `search`), `get` (plus `--body-only` to export raw UTF-8 Markdown), `create`, `update`, and `delete` for posts with typed flags (`--title`, `--slug`, `--content`, `--content-file`, `--excerpt`, `--cover-image-alt`, `--status`, `--published-at`, `--cover-image-url`, `--reading-time`, `--seo-description`, `--tag`) or `--input FILE|-` (`published_at` accepts `YYYY-MM-DD` or ISO datetimes). Use `lifeos run blog publish <ID>`, `lifeos run blog unpublish <ID>`, `lifeos run blog restore <ID>`, or `lifeos run blog set-visibility <ID> --public true|false` with the observed version; unpublish archives the post and restore returns an archived post to draft. Publishing sets the publication date if absent and preserves an existing date. Created posts are eligible for public display when published. Browser-only editing conveniences remain available in the admin UI.
+
+### People
 
 `people` supports `list` (filters: `relationship`, `favorite`, `tag`, `search`), `get`, `create`, `update`, and `delete` for contacts with typed flags (`--name`, `--relationship`, `--phone`, `--email`, `--company`, `--role`, `--birthday`, `--favorite`, `--last-contacted`, `--notes`, `--interest`, `--tag`) or `--input FILE|-`. The JSON payload includes favorites, interactions, notification preferences, and base64 documents and profile pictures. Use `lifeos describe people create` for the schema. Updates replace supplied arrays, so fetch the record first and submit the complete revised array with its observed version. When changing `interactions` without specifying `last_contacted`, the server derives `last_contacted` from the latest interaction date as the browser does. Module-wide notification settings remain in the browser.
 

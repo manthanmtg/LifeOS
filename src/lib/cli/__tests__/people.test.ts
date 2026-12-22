@@ -89,5 +89,80 @@ describe("people adapter", () => {
     ).rejects.toMatchObject({
       failure: { status: 400, code: "INVALID_INPUT" },
     });
+
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams({ favorite: "maybe" }),
+        body: null,
+      }),
+    ).rejects.toMatchObject({
+      failure: { status: 400, code: "INVALID_INPUT" },
+    });
+  });
+
+  it("derives last_contacted on update unless explicitly provided and enforces versions", async () => {
+    const created = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: { input: { name: "Jordan Lee", relationship: "mentor" } },
+    });
+    const id = created.data.id;
+
+    const derived = await adapter.update({
+      db,
+      id,
+      query: new URLSearchParams(),
+      body: {
+        version: created.data.version,
+        input: {
+          interactions: [
+            { date: "2026-09-10", type: "email" },
+            { date: "2026-12-01", type: "call" },
+          ],
+        },
+      },
+    });
+    expect(derived.data.payload).toMatchObject({
+      last_contacted: "2026-12-01",
+    });
+
+    const explicit = await adapter.update({
+      db,
+      id,
+      query: new URLSearchParams(),
+      body: {
+        version: derived.data.version,
+        input: {
+          interactions: [{ date: "2026-08-01", type: "message" }],
+          last_contacted: "2026-12-10",
+        },
+      },
+    });
+    expect(explicit.data.payload).toMatchObject({
+      last_contacted: "2026-12-10",
+    });
+
+    await expect(
+      adapter.update({
+        db,
+        id,
+        query: new URLSearchParams(),
+        body: {
+          version: created.data.version,
+          input: { company: "Stale Co" },
+        },
+      }),
+    ).rejects.toMatchObject({
+      failure: { status: 409, code: "CONFLICT" },
+    });
+
+    const deleted = await adapter.delete({
+      db,
+      id,
+      query: new URLSearchParams(),
+      body: { version: explicit.data.version },
+    });
+    expect(deleted.data).toEqual({ id, deleted: true });
   });
 });
