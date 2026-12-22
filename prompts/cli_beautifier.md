@@ -87,7 +87,7 @@ If yes, **do not force unnecessary edits**. Log any non-trivial findings in `iss
 
 1. **Server CLI & full CI tests**:
    - Run `NODE_ENV=test pnpm vitest run src/lib/cli`
-   - Run `pnpm format` and `pnpm check` (`lint`, `typecheck`, `build`, `test`)
+   - Format the files you edited (e.g., `npx prettier --write <edited-files>`) instead of full-repo `pnpm format`, then run `pnpm check` (`lint`, `typecheck`, `build`, `test`)
 2. **Python CLI & TUI tests** (whenever `cli/` or `public/cli/` was modified):
    - Run `cd cli && TERM=xterm-256color .venv/bin/python -m pytest --cov=lifeos --cov-fail-under=90 && .venv/bin/python -m ruff check .`
 3. **Add/update tests**:
