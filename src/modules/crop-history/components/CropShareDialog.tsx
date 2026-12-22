@@ -8,6 +8,7 @@ import { BookOpen, Copy, ExternalLink, Share2, Table2, X } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import Toast from "@/components/ui/Toast";
 import { yieldField } from "../lib/shared-view";
 import type { CropConfig } from "../AdminView";
@@ -210,11 +211,12 @@ export function CropShareDialog({
         {busy && share === undefined && (
           <div
             role="status"
+            aria-busy="true"
             aria-label="Loading sharing settings"
             className="motion-safe:animate-pulse space-y-2"
           >
-            <div className="h-24 rounded-xl bg-zinc-800" />
-            <div className="h-12 rounded-xl bg-zinc-800" />
+            <SkeletonBlock className="h-24 rounded-xl" />
+            <SkeletonBlock className="h-12 rounded-xl" />
           </div>
         )}
         {error && (
