@@ -123,3 +123,27 @@ it("validates saved layouts and reconciles mobile ordering", () => {
   v.items.push("expenses");
   expect(DashboardSettingsSchema.safeParse(settings).success).toBe(false);
 });
+
+it("places open reminders on the local calendar and hides completed ones", () => {
+  const reminder = {
+    ...base,
+    module_type: "reminder" as const,
+    payload: {
+      title: "Call",
+      due_at: "2026-04-20T22:00:00.000Z",
+      flagged: true,
+    },
+  };
+  const result = run([
+    reminder,
+    {
+      ...reminder,
+      _id: "done",
+      payload: { ...reminder.payload, completed_at: base.created_at },
+    },
+  ]);
+  expect(result.agenda).toMatchObject([
+    { module: "reminders", title: "Call", date: "2026-04-21", priority: true },
+  ]);
+  expect(result.queue).toEqual([]);
+});

@@ -2,6 +2,7 @@
 // requires a decision whenever a module is added.
 export const sources = {
   reading_item: "reading",
+  reminder: "reminders",
   todo: "todo",
   compass_task: "compass",
   idea: "ideas",

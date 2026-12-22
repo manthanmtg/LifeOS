@@ -53,6 +53,7 @@ export function defaults(modules: string[]): DashboardSettings {
         "notes",
         "ideas",
         "todo",
+        "reminders",
         "reading",
         "bookshelf",
         "whiteboard",

@@ -33,6 +33,8 @@ type Fields = HealthDates &
     title?: string;
     completed?: boolean;
     completed_at?: string;
+    due_at?: string;
+    flagged?: boolean;
     due_date?: string;
     status?: string;
     next_due?: string;
@@ -74,6 +76,8 @@ const projection = Object.fromEntries(
     "title",
     "completed",
     "completed_at",
+    "due_at",
+    "flagged",
     "due_date",
     "status",
     "next_due",
@@ -187,6 +191,27 @@ export function summarize(
       else agenda.push(item);
     }
     switch (type) {
+      case "reminder": {
+        if (
+          !p.completed_at &&
+          p.due_at &&
+          Number.isFinite(Date.parse(p.due_at))
+        ) {
+          const time = new Date(p.due_at).toLocaleTimeString("en", {
+            timeZone: zone,
+            hour: "numeric",
+            minute: "2-digit",
+          });
+          schedule(
+            day(p.due_at),
+            name || "Reminder",
+            "Reminder · " + time,
+            "due",
+            { priority: p.flagged },
+          );
+        }
+        break;
+      }
       case "todo": {
         if (p.completed) {
           if (track(p.completed_at)) activity.tasks++;
@@ -440,7 +465,12 @@ export async function getBriefing(
               $or: [
                 {
                   module_type: {
-                    $nin: ["todo", "fitness_workout", "reading_item"],
+                    $nin: [
+                      "reminder",
+                      "todo",
+                      "fitness_workout",
+                      "reading_item",
+                    ],
                   },
                 },
                 {
@@ -448,6 +478,7 @@ export async function getBriefing(
                   "payload.priority": "high",
                   "payload.is_read": { $ne: true },
                 },
+                { module_type: "reminder", "payload.completed_at": null },
                 { module_type: "todo", "payload.completed": { $ne: true } },
                 {
                   module_type: "todo",

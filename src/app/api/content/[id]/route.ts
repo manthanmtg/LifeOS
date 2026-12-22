@@ -63,6 +63,7 @@ export async function GET(
     // Security check for private documents
     if (
       !result.is_public ||
+      result.module_type === "reminder" ||
       result.module_type === "note" ||
       result.module_type === "crop_history" ||
       (result.module_type === "blog_post" && !isPublicBlog(result)) ||
@@ -140,6 +141,8 @@ export async function PUT(
     ) {
       return ApiError("This record changed. Reload it and try again.", 409);
     }
+    if (existing.module_type === "reminder" && is_public === true)
+      return ApiError("Reminders are private.", 400);
     if (fitness && is_public === true) {
       return ApiError("Fitness records are private.", 400);
     }
@@ -309,6 +312,8 @@ export async function PATCH(
     const updateFields: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
+    if (existing.module_type === "reminder" && body.is_public === true)
+      return ApiError("Reminders are private.", 400);
     if (hasIsPublic) updateFields.is_public = body.is_public;
 
     let nextPayload: unknown;

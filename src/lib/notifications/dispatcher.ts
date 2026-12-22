@@ -25,6 +25,7 @@ import {
   markNotificationDeliverySent,
   materializeCandidateDeliveries,
 } from "./repositories";
+import { currentReminderTitle } from "./sources/reminders";
 import { notificationSources } from "./sources/registry";
 
 function createSummary(): NotificationDispatchSummary {
@@ -110,6 +111,24 @@ async function processDelivery(
   }
 
   try {
+    if (delivery.source.module_type === "reminder") {
+      const title =
+        systemConfig.moduleRegistry?.reminders?.enabled === false
+          ? undefined
+          : await currentReminderTitle(db, delivery.source);
+      if (!title) {
+        await markNotificationDeliveryDeadLetter(
+          db,
+          delivery,
+          now,
+          "reminder_inactive",
+          "Reminder was removed, rescheduled or disabled",
+        );
+        summary.deliveries_dead_lettered += 1;
+        return;
+      }
+      delivery.message_snapshot.title = title;
+    }
     const adapter = getNotificationAdapter(channel.adapter_type);
     const result = await adapter.send(
       {

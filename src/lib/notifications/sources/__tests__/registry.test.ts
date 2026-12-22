@@ -9,6 +9,7 @@ describe("notification source registry", () => {
       "person",
       "health_profile",
       "warranty_item",
+      "reminder",
     ]);
   });
 });

@@ -1,0 +1,70 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { BellRing, Clock } from "lucide-react";
+import WidgetCard from "@/components/dashboard/WidgetCard";
+import {
+  WidgetHighlight,
+  WidgetStat,
+} from "@/components/dashboard/widget-primitives";
+import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
+import type { Reminder } from "@/lib/schemas";
+
+type Summary = {
+  count: number;
+  first: Pick<Reminder, "title" | "due_at"> | null;
+};
+
+export default function RemindersWidget() {
+  const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchWidgetSummary("/api/widgets/summary?module_type=reminder", {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const { data } = await response.json();
+        if (!controller.signal.aborted) setSummary(data);
+      })
+      .catch(() => setSummary(null))
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+  const first = summary?.first;
+  return (
+    <WidgetCard
+      title="Reminders"
+      icon={BellRing}
+      loading={loading}
+      href="/admin/reminders"
+    >
+      <div className="space-y-3">
+        <WidgetStat
+          value={summary?.count ?? "—"}
+          label={
+            !summary
+              ? "summary unavailable"
+              : summary.count
+                ? "pending"
+                : "all clear"
+          }
+        />
+        {first && (
+          <WidgetHighlight
+            icon={Clock}
+            text={first.title}
+            subtext={new Date(first.due_at).toLocaleString(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+            variant="accent"
+          />
+        )}
+      </div>
+    </WidgetCard>
+  );
+}

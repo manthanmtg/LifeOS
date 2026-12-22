@@ -33,6 +33,7 @@ import {
   Calculator,
   Wheat,
   CloudRain,
+  BellRing,
   CheckSquare,
   ExternalLink,
   Bot,
@@ -80,6 +81,7 @@ const sections = {
   Wellness: ["fitness", "habits", "health", "people"],
   Work: [
     "todo",
+    "reminders",
     "notes",
     "ideas",
     "whiteboard",
@@ -191,6 +193,7 @@ const IconMap: Record<string, LucideIcon> = {
   Calculator,
   Wheat,
   CloudRain,
+  BellRing,
   CheckSquare,
   Bot,
   Users,

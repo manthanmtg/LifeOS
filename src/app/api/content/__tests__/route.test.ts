@@ -62,6 +62,36 @@ describe("/api/content route", () => {
     vi.restoreAllMocks();
   });
 
+  it("protects reminder reads and rejects public reminders", async () => {
+    const response = await GET(
+      new Request("http://localhost/api/content?module_type=reminder"),
+    );
+    expect(response.status).toBe(401);
+    const payload = { title: "Check in", due_at: "2026-12-20T09:00:00.000Z" };
+    expect(
+      (
+        await POST(
+          createJsonRequest({
+            module_type: "reminder",
+            payload,
+            is_public: true,
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(mockInsertOne).not.toHaveBeenCalled();
+    expect(
+      (await POST(createJsonRequest({ module_type: "reminder", payload })))
+        .status,
+    ).toBe(201);
+    expect(mockInsertOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        is_public: false,
+        payload: expect.objectContaining({ notify: false }),
+      }),
+    );
+  });
+
   it("keeps notes private and requires dedicated writes", async () => {
     const response = await GET(
       new Request("http://localhost/api/content?module_type=note"),
@@ -182,6 +212,7 @@ describe("/api/content route", () => {
         ],
         module_type: {
           $nin: expect.arrayContaining([
+            "reminder",
             "crop_history",
             "note",
             "fitness_workout",

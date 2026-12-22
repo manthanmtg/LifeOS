@@ -144,6 +144,18 @@ async function handleSummaryQuery(
     };
     const contentColl = db.collection<ContentDocument>("content");
 
+    if (module_type === "reminder") {
+      const active = { module_type, "payload.completed_at": null };
+      const [count, first] = await Promise.all([
+        contentColl.countDocuments(active),
+        contentColl.findOne(active, {
+          sort: { "payload.due_at": 1 },
+          projection: { "payload.title": 1, "payload.due_at": 1 },
+        }),
+      ]);
+      return ApiSuccess({ count, first: first?.payload ?? null });
+    }
+
     if (module_type === FITNESS_WORKOUT) {
       const date = searchParams.get("date") ?? localFitnessDate();
       if (!FitnessWorkoutSchema.shape.date.safeParse(date).success) {

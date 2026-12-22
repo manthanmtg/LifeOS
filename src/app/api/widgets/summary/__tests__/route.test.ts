@@ -102,6 +102,25 @@ describe("GET /api/widgets/summary", () => {
     });
   });
 
+  it("counts only pending reminders and projects the earliest title and due time", async () => {
+    const first = { title: "Check in", due_at: "2026-12-23T00:00:00.000Z" };
+    const findOne = vi.fn().mockResolvedValue({ payload: first });
+    mockCollection().findOne = findOne;
+    mockCountDocuments.mockResolvedValue(3);
+    const response = await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=reminder",
+      ),
+    );
+    expect((await response.json()).data).toEqual({ count: 3, first });
+    const active = { module_type: "reminder", "payload.completed_at": null };
+    expect(mockCountDocuments).toHaveBeenCalledWith(active);
+    expect(findOne).toHaveBeenCalledWith(active, {
+      sort: { "payload.due_at": 1 },
+      projection: { "payload.title": 1, "payload.due_at": 1 },
+    });
+  });
+
   it("returns 400 if module_type is missing", async () => {
     const request = createRequest("http://localhost/api/widgets/summary");
     const response = await GET(request);

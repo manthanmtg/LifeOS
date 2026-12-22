@@ -214,11 +214,16 @@ export async function POST(req: NextRequest) {
       if (typeof moduleType !== "string") continue;
       const schema = SchemaRegistry[moduleType];
       if (!schema) continue;
-      if (!schema.safeParse(document.payload).success) {
+      const parsed = schema.safeParse(document.payload);
+      if (!parsed.success) {
         return ApiError(
           `Backup contains an invalid ${moduleType} payload (document ${index}).`,
           400,
         );
+      }
+      if (moduleType === "reminder") {
+        document.payload = parsed.data;
+        document.is_public = false;
       }
     }
 

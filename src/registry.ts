@@ -151,6 +151,15 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
       "Monitor rainfall across areas and track precipitation patterns.",
     tags: ["weather", "rain", "areas", "monitoring"],
   },
+  reminders: {
+    name: "Reminders",
+    icon: "BellRing",
+    adminOnly: true,
+    defaultPublic: false,
+    contentType: "reminder",
+    description: "Schedule reminders, snooze alerts and track repeat routines.",
+    tags: ["reminders", "alerts", "calendar", "schedule", "notifications"],
+  },
   todo: {
     name: "Tasks",
     icon: "CheckSquare",

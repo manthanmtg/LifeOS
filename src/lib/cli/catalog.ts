@@ -121,6 +121,7 @@ import type {
 import {
   ExpenseSchema,
   ExpenseScheduleInputSchema,
+  ReminderSchema,
   SchemaRegistry,
 } from "@/lib/schemas";
 
@@ -2271,6 +2272,41 @@ export const cliResources: CliResourceDescriptor[] = [
   ideasResource,
   readingResource,
   todoResource,
+  {
+    name: "reminders",
+    owner: "reminders",
+    contentType: "reminder",
+    summary:
+      "Private reminders. Use UTC timestamps with milliseconds for due_at.",
+    actions: crudActions({ resource: "reminders", state: "available" }).map(
+      (action) => {
+        if (action.verb === "list")
+          return {
+            ...action,
+            tableColumns: [
+              "id",
+              "payload.title",
+              "payload.due_at",
+              "payload.repeat",
+              "payload.flagged",
+              "payload.completed_at",
+            ],
+            filters: [],
+          };
+        if (action.verb === "create" || action.verb === "update")
+          return {
+            ...action,
+            inputSchema: z.toJSONSchema(
+              action.verb === "create"
+                ? ReminderSchema
+                : ReminderSchema.partial(),
+              { io: "input" },
+            ),
+          };
+        return action;
+      },
+    ),
+  },
   cropHistoryResource,
   bingeResource,
   {

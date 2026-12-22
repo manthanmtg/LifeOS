@@ -53,6 +53,7 @@ export async function GET(request: Request) {
       !isAdmin &&
       module_type &&
       (compactHealth ||
+        module_type === "reminder" ||
         module_type === "note" ||
         module_type === "crop_history" ||
         module_type === LENDING_TYPE ||
@@ -83,6 +84,7 @@ export async function GET(request: Request) {
       if (!module_type)
         query.module_type = {
           $nin: [
+            "reminder",
             "note",
             "crop_history",
             LENDING_TYPE,
@@ -178,6 +180,9 @@ export async function POST(request: Request) {
     if (!module_type || typeof module_type !== "string" || module_type === "") {
       return ApiError("module_type is required", 400);
     }
+
+    if (module_type === "reminder" && is_public === true)
+      return ApiError("Reminders are private.", 400);
 
     if (isFitnessContent(module_type) && is_public === true) {
       return ApiError("Fitness records are private.", 400);

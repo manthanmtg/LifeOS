@@ -894,6 +894,18 @@ export const CropHistorySchema = z.object({
   notes: z.string().trim().max(2000).optional(),
 });
 
+export const ReminderSchema = z.strictObject({
+  title: z.string().trim().min(1).max(180),
+  notes: z.string().trim().max(2000).default(""),
+  due_at: z.iso.datetime({ precision: 3 }),
+  original_due_at: z.iso.datetime({ precision: 3 }).nullable().default(null),
+  repeat: z.enum(["none", "daily", "weekly"]).default("none"),
+  flagged: z.boolean().default(false),
+  notify: z.boolean().default(false),
+  completed_at: z.iso.datetime({ precision: 3 }).nullable().default(null),
+});
+export type Reminder = z.infer<typeof ReminderSchema>;
+
 export const TodoSchema = z.object({
   priority: z.enum(["low", "medium", "high"]).optional(),
   title: z.string().trim().min(1, "Task title is required").max(200),
@@ -1959,6 +1971,7 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   crop_history: CropHistorySchema,
   rain_area: RainAreaSchema,
   rain_entry: RainEntrySchema,
+  reminder: ReminderSchema,
   todo: TodoSchema,
   shopping_list: ShoppingListSchema,
   portfolio_resume: ResumeSchema,

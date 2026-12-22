@@ -125,6 +125,10 @@ const widgetImports: Record<string, ComponentType> = {
     ssr: false,
     loading: () => <WidgetSkeleton />,
   }),
+  reminders: dynamic(() => import("@/modules/reminders/Widget"), {
+    ssr: false,
+    loading: () => <WidgetSkeleton />,
+  }),
   todo: dynamic(() => import("@/modules/todo/Widget"), {
     ssr: false,
     loading: () => <WidgetSkeleton />,
