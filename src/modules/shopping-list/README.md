@@ -1,82 +1,93 @@
 # Shopping List Module
 
-A practical shopping list manager for grocery and household runs with mobile-first list creation, item parsing, quick checkoffs, and completed-item cleanup.
+A practical shopping list manager for grocery and household runs with mobile-first list creation, smart item parsing, quick checkoffs, and completed-item cleanup.
 
 ## Overview
 
-The module stores shopping lists in the shared `content` collection with `module_type = "shopping_list"` and is registered as `shopping-list` in `src/registry.ts`.
+The module stores shopping lists in the shared `content` collection using the discriminator pattern (`module_type = "shopping_list"`). It is registered as `shopping-list` in `src/registry.ts` (`defaultPublic: false`, icon `ShoppingBag`).
 
 ### Core behavior
 
-- Tabs separate **active** and **completed** lists.
-- Items can be added with quick free-text parsing via `parseSmartEntry`.
-- Completed items are visually separated in list views.
-- A list can be marked complete, duplicated, and deleted from admin screens.
+- Accessible tabs (`role="tablist"`) separate **active** and **completed** lists.
+- Create lists from the header form (with explicit submit button) and filter them with search + clear action; `filterLists` sorts results newest-first by `created_at`.
+- Add items with quick free-text parsing via `parseSmartEntry` and preview the parsed result live before submitting.
+- Remaining and purchased items are split into separate sections; the **Purchased** section is collapsible (`aria-expanded` / `aria-controls`) and includes a **Clear** action.
+- Lists can be marked complete/restored, duplicated, and deleted (with confirmation dialog) from admin screens.
+- `useShoppingLists` applies optimistic state updates for edits and deletes, rolling back and showing an error toast if the API request fails.
+- Loading states render a 6-card skeleton (`ShoppingListSkeleton`).
 
 ## Data Schema
 
-Payload is validated with `ShoppingListSchema` in `src/lib/schemas.ts`.
+Payload is validated with `ShoppingListSchema` in `src/lib/schemas.ts` (all string fields except `completed_at` are trimmed).
 
-`title`
+| Field          | Type             | Constraints / Default                  |
+| -------------- | ---------------- | -------------------------------------- |
+| `title`        | `string`         | Required, trimmed, 1–200 characters    |
+| `items`        | `ShoppingItem[]` | Defaults to `[]`                       |
+| `is_completed` | `boolean`        | Defaults to `false`                    |
+| `completed_at` | `string`         | Optional ISO date-time string          |
+| `notes`        | `string`         | Optional, trimmed, max 2000 characters |
 
-- `string`
-- required
-- min 1, max 200 characters
+### `ShoppingItem`
 
-`items`
+| Field       | Type      | Constraints / Default                |
+| ----------- | --------- | ------------------------------------ |
+| `id`        | `string`  | Required, trimmed, 1–100 characters  |
+| `name`      | `string`  | Required, trimmed, 1–100 characters  |
+| `quantity`  | `string`  | Optional, trimmed, max 50 characters |
+| `unit`      | `string`  | Optional, trimmed, max 20 characters |
+| `purchased` | `boolean` | Defaults to `false`                  |
 
-- array of `ShoppingItem` objects
-- defaults to `[]`
-
-`ShoppingItem`
-
-- `id` (`string`, required, min 1, max 100)
-- `name` (`string`, required, min 1, max 100)
-- `quantity` (`string`, optional, max 50)
-- `unit` (`string`, optional, max 20)
-- `purchased` (`boolean`, defaults to `false`)
-
-`is_completed`
-
-- `boolean`, defaults to `false`
-
-`completed_at`
-
-- `string` ISO date-time, optional
-
-`notes`
-
-- `string`, optional, max 2000
-
-## Admin API contract
+## API Contract
 
 - Fetch all lists:
   - `GET /api/content?module_type=shopping_list`
-- Create list payload:
+- Create list:
   - `POST /api/content`
-  - body: `{ module_type, is_public, payload }`
+  - body: `{ module_type: "shopping_list", is_public: false, payload }`
   - `payload` must match `ShoppingListPayload`
-- Update list payload:
+- Update list:
   - `PUT /api/content/:id`
   - body: `{ payload }`
 - Delete list:
   - `DELETE /api/content/:id`
 
-Dashboard widgets call:
+### Dashboard Widget Summary
+
+`Widget.tsx` calls `fetchWidgetSummary` against:
 
 - `GET /api/widgets/summary?module_type=shopping_list`
 
+The endpoint returns:
+
+```json
+{
+  "total": 4,
+  "openCount": 2,
+  "remaining": 7
+}
+```
+
+- `total`: total number of shopping list documents.
+- `openCount`: number of lists where `is_completed` is falsy.
+- `remaining`: count of unpurchased items across open lists.
+
+The widget uses an `AbortController` for cleanup, animates with `framer-motion`, displays a remaining-item highlight (`"No lists yet"`, `"Ready for the next trip"`, `"Nothing left to buy"`, or `"<n> left to buy"`), and renders a warning state (`"Unable to load shopping lists"` / `"Open Shopping List to retry"`) if the summary fetch fails.
+
 ## Feature Notes
 
-- Smart entry parsing supports:
-  - quantity-first pattern (`"10 eggs"` -> `{ name: "eggs", quantity: "10" }`)
-  - name-first pattern (`"Milk 2 ltr"` -> `{ name: "Milk", quantity: "2", unit: "ltr" }`)
-- Duplicate flow strips `completed_at` and resets item `purchased` flags.
-- Suggestions are generated from non-selected lists and sorted by frequency.
+- **Smart entry parsing** (`parseSmartEntry`) supports decimals and optional separators:
+  - quantity-first (`"10 eggs"`, `"2kg Milk"`)
+  - name-first (`"Milk 2 ltr"`, `"Apples, 1.5kg"`)
+- **Duplicate flow** appends `"(Copy)"` to the title, resets `is_completed` to `false`, clears `completed_at`, and resets every item's `purchased` flag to `false`.
+- **Suggestions** (`buildSuggestionNames`) aggregate items from other lists (counting each item name once per list), exclude items already on the selected list, sort by frequency then alphabetically, and return up to 4 common picks.
+- **Item IDs** (`createItemId`) use `crypto.randomUUID()` with a timestamp + random fallback.
+- **Date formatting** (`formatUpdatedDate`) uses `Intl.DateTimeFormat` and returns `"Unknown date"` for invalid timestamps.
+- **Accessibility**: explicit `aria-label`s on icon buttons and inputs, `role="tablist"` / `aria-selected` view tabs, `aria-pressed` item toggles, `aria-expanded` / `aria-controls` on the collapsible purchased section, and `focus-visible` ring styles.
 
 ## Example Usage
 
-### `parseSmartEntry` output
+### `parseSmartEntry`
 
 ```ts
 import { parseSmartEntry } from "@/modules/shopping-list/helpers";
@@ -86,9 +97,12 @@ parseSmartEntry("10 eggs");
 
 parseSmartEntry("Milk 2 ltr");
 // { name: "Milk", quantity: "2", unit: "ltr" }
+
+parseSmartEntry("Apples, 1.5kg");
+// { name: "Apples", quantity: "1.5", unit: "kg" }
 ```
 
-### `summarizeList` output
+### `summarizeList`
 
 ```ts
 import { summarizeList } from "@/modules/shopping-list/helpers";
@@ -106,7 +120,7 @@ summarizeList(payload);
 // { totalItems: 2, purchasedItems: 1, remainingItems: 1, completionPercent: 50 }
 ```
 
-### Filter lists by tab + search
+### Filter lists by tab and search
 
 ```ts
 import { filterLists } from "@/modules/shopping-list/helpers";
@@ -117,7 +131,16 @@ const completed = filterLists(lists, "completed", "");
 
 ## Local Files
 
-- Admin view: `AdminView.tsx`
-- Widget summary: `Widget.tsx`
-- Helper utilities: `helpers.ts`
-- Data types: `types.ts`
+- `AdminView.tsx` — Shell connecting `useShoppingLists`, header tabs, grid/detail views, delete confirmation dialog, and toasts.
+- `Widget.tsx` — Compact Bento Grid widget fetching `/api/widgets/summary?module_type=shopping_list` with error fallback.
+- `hooks/useShoppingLists.ts` — API CRUD hook with optimistic updates, error rollback, and toast state.
+- `helpers.ts` — `createItemId`, `parseSmartEntry`, `summarizeList`, `filterLists`, `partitionItems`, `buildSuggestionNames`, and `formatUpdatedDate`.
+- `types.ts` — TypeScript interfaces for items, payloads, documents, parsed entries, summaries, and tabs.
+- `components/ShoppingListHeader.tsx` — Module header and active/completed tab switcher.
+- `components/ShoppingListGridView.tsx` — Create-list form, search input with clear button, responsive card grid, and empty states.
+- `components/ShoppingListDetailView.tsx` — Detail header actions, quick-add form with live Smart Preview, and item sections.
+- `components/ItemSection.tsx` — Remaining/purchased sections, suggestion chips, item toggles, delete actions, and collapsible purchased list.
+- `components/ListCard.tsx` — Memoized list summary card with completion bar, updated date pill, and duplicate/delete actions.
+- `components/ShoppingListSkeleton.tsx` — 6-card loading shimmer built with `SkeletonBlock`.
+- `info.md` — Module guidance markdown served in the admin UI.
+- `__tests__/AdminView.test.tsx` and `__tests__/helpers.test.ts` — Unit tests for helpers and admin view behavior.
