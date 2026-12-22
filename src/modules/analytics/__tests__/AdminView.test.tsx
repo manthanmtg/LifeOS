@@ -100,8 +100,8 @@ describe("AnalyticsAdminView", () => {
     });
 
     render(<AnalyticsAdminView />);
-    fireEvent.click(await screen.findByRole("button", { name: "7D" }));
-    fireEvent.click(screen.getByRole("button", { name: "90D" }));
+    fireEvent.click(await screen.findByRole("button", { name: "7 days" }));
+    fireEvent.click(screen.getByRole("button", { name: "90 days" }));
 
     const response = (module: string) => ({
       ok: true,
@@ -122,7 +122,7 @@ describe("AnalyticsAdminView", () => {
     await act(async () => pending["/api/metrics?days=90"](response("blog")));
     await act(async () => pending["/api/metrics?days=7"](response("expenses")));
 
-    expect(screen.getByRole("button", { name: "90D" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "90 days" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
