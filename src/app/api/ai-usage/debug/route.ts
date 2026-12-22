@@ -40,15 +40,15 @@ export async function GET() {
     }));
 
     // 2. Count usage entries in content collection
-    const usageCount = await db
-      .collection("content")
-      .countDocuments({ module_type: "ai_usage" });
-    const sampleEntries = await db
-      .collection("content")
-      .find({ module_type: "ai_usage" })
-      .sort({ created_at: -1 })
-      .limit(3)
-      .toArray();
+    const [usageCount, sampleEntries] = await Promise.all([
+      db.collection("content").countDocuments({ module_type: "ai_usage" }),
+      db
+        .collection("content")
+        .find({ module_type: "ai_usage" })
+        .sort({ created_at: -1 })
+        .limit(3)
+        .toArray(),
+    ]);
 
     return ApiSuccess({ providers, usageCount, sampleEntries });
   } catch (error) {
