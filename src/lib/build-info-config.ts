@@ -6,7 +6,7 @@ export type BuildInfoProvider =
   | "local"
   | "unknown";
 
-export interface ResolvedBuildInfo {
+interface ResolvedBuildInfo {
   version: string;
   commitSha: string | null;
   deployedAt: string;
@@ -16,8 +16,8 @@ export interface ResolvedBuildInfo {
   deployId: string | null;
 }
 
-export type BuildInfoEnv = Record<string, string | undefined>;
-export type GitReader = (args: readonly string[]) => string | null | undefined;
+type BuildInfoEnv = Record<string, string | undefined>;
+type GitReader = (args: readonly string[]) => string | null | undefined;
 
 interface ResolveBuildInfoOptions {
   env?: BuildInfoEnv;
