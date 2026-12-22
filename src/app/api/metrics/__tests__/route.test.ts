@@ -51,6 +51,48 @@ describe("Metrics API Route", () => {
   });
 
   describe("GET /api/metrics", () => {
+    const range =
+      "from=2026-12-01T00:00:00.000Z&until=2026-12-22T12:00:00.000Z";
+    it("pages through identical timestamps in descending id order", async () => {
+      const before = "2026-12-02T12:00:00.000Z";
+      const id = "507f1f77bcf86cd799439011";
+      mockFind.toArray.mockResolvedValueOnce(
+        Array.from({ length: 5001 }, () => ({ _id: id, timestamp: before })),
+      );
+      const page = await GET(
+        new NextRequest("http://localhost/api/metrics?" + range),
+      );
+      expect(page.headers.get("X-Metrics-More")).toBe("1");
+      expect((await page.json()).data).toHaveLength(5000);
+      const last = await GET(
+        new NextRequest(
+          "http://localhost/api/metrics?" +
+            range +
+            "&before=" +
+            before +
+            "&id=" +
+            id,
+        ),
+      );
+      expect(mockFind.sort).toHaveBeenCalledWith({ timestamp: -1, _id: -1 });
+      const query = mockCollection.find.mock.calls[1][0];
+      expect(query.$or[0].timestamp.$lt).toBe(before);
+      expect(query.$or[1].timestamp).toBe(before);
+      expect(query.$or[1]._id.$lt.toString()).toBe(id);
+      expect(last.headers.get("X-Metrics-More")).toBeNull();
+    });
+
+    it("rejects invalid cursors and distinguishes a failed read from a quiet period", async () => {
+      const url = "http://localhost/api/metrics?" + range;
+      expect((await GET(new NextRequest(url + "&before=bad"))).status).toBe(
+        400,
+      );
+      vi.mocked(getDb).mockRejectedValueOnce(new Error("DB down"));
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const response = await GET(new NextRequest(url));
+      spy.mockRestore();
+      expect(response.status).toBe(503);
+    });
     it("returns metrics with default days (30)", async () => {
       const req = new NextRequest(new URL("http://localhost/api/metrics"));
       const response = await GET(req);

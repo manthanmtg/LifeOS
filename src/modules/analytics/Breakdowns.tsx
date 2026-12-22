@@ -33,22 +33,31 @@ export function ModuleRanking({
   cli,
   selected,
   onSelect,
+  day,
 }: {
   metrics: MetricEvent[];
   cli: boolean;
   selected: string;
+  day?: string;
   onSelect: (module: string) => void;
 }) {
   const [type, setType] = useState<EventType>("all");
   const [offset, setOffset] = useState(0);
   const events = byEventType(metrics, type);
   const rows = rank(events, (m) => m.module);
-  const size = 8;
+  const size = 7;
   const start = offset >= rows.length ? 0 : offset;
   return (
     <section className={cn(panel, "flex flex-col")}>
       <div className="flex items-center justify-between">
-        <h2 className={heading}>Modules</h2>
+        <h2 className={heading}>
+          Modules
+          {day && (
+            <span className="ml-2 text-xs font-normal text-zinc-400">
+              {day}
+            </span>
+          )}
+        </h2>
         {rows.length > size && (
           <div className="flex items-center gap-1 text-xs text-zinc-400">
             {start + 1}–{Math.min(rows.length, start + size)} of {rows.length}
@@ -105,34 +114,39 @@ export function ModuleRanking({
         ))}
       </div>
       <div className="flex flex-1 flex-col gap-0.5">
-        {rows.slice(start, start + size).map(({ name, count }) => (
+        {rows.slice(start, start + size).map(({ name, count }, index) => (
           <button
             key={name}
             type="button"
             aria-pressed={selected === name}
             aria-label={`Filter by ${readableName(name)}, ${count}, ${percent(count, events.length)}`}
             onClick={() => onSelect(selected === name ? "all" : name)}
-            className="group flex min-h-10 items-center gap-2 text-[13px]"
+            className="group grid min-h-11 grid-cols-[1rem_1fr_auto_3rem] items-center gap-x-2 rounded-md px-1 text-left text-[13px] hover:bg-zinc-900 aria-pressed:bg-accent/10"
           >
-            <span className="relative flex h-8 min-w-0 flex-1 items-center rounded-md px-2 group-hover:bg-zinc-900 group-aria-pressed:ring-1 group-aria-pressed:ring-accent">
-              <span
-                aria-hidden
-                className="absolute inset-y-0 left-0 rounded bg-accent/15 group-hover:bg-accent/25"
-                style={{ width: percent(count, rows[0].count) }}
-              />
-              <span className="relative truncate font-medium">
-                {readableName(name)}
+            <span className="text-xs text-zinc-400">{start + index + 1}</span>
+            <span className="relative min-w-0">
+              <span className="flex items-center gap-1 font-medium">
+                <span className="truncate">{readableName(name)}</span>
+                <ChevronRight
+                  size={13}
+                  aria-hidden
+                  className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-pressed:opacity-100"
+                />
               </span>
-              <ChevronRight
+              <span
+                className="mt-1 block h-1 rounded-full bg-zinc-900 group-hover:bg-zinc-800"
                 aria-hidden
-                size={14}
-                className="ml-auto shrink-0 text-zinc-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
-              />
+              >
+                <span
+                  className="block h-full min-w-px rounded-full bg-accent"
+                  style={{ width: percent(count, rows[0].count) }}
+                />
+              </span>
             </span>
-            <span className="w-11 text-right font-semibold">
+            <span className="min-w-10 text-right font-semibold">
               {count.toLocaleString()}
             </span>
-            <span className="w-12 text-right text-xs text-zinc-400">
+            <span className="text-right text-xs text-zinc-400">
               {percent(count, events.length)}
             </span>
           </button>
@@ -158,6 +172,70 @@ export function ModuleRanking({
 }
 
 const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function HourlyBars({ report }: { report: Report }) {
+  const { date, displayDate } = report.daily[0];
+  const counts = report.heatmap[new Date(date).getDay()];
+  const max = Math.max(...counts);
+  const [active, setActive] = useState<number | null>(null);
+  const index = active ?? counts.indexOf(max);
+  return (
+    <section className={panel}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className={heading}>Activity on {displayDate}</h2>
+        <span className="text-xs text-zinc-400" aria-live="polite">
+          {active === null ? "Peak · " : ""}
+          {String(index).padStart(2, "0")}:00 · {counts[index]} events
+        </span>
+      </div>
+      <div
+        className="mt-4 grid h-36 grid-cols-24 items-end gap-1 border-b border-zinc-800"
+        onMouseLeave={() => setActive(null)}
+        role="slider"
+        aria-label="Hour of day"
+        aria-valuemin={0}
+        aria-valuemax={23}
+        aria-valuenow={index}
+        aria-valuetext={index + ":00 · " + counts[index] + " events"}
+        tabIndex={0}
+        onBlur={() => setActive(null)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            setActive(
+              Math.min(
+                23,
+                Math.max(0, index + (e.key === "ArrowLeft" ? -1 : 1)),
+              ),
+            );
+          }
+        }}
+      >
+        {counts.map((count, hour) => (
+          <span
+            key={hour}
+            className="flex h-full items-end"
+            onPointerDown={() => setActive(hour)}
+            onPointerEnter={() => setActive(hour)}
+          >
+            <span
+              className={cn(
+                "w-full min-h-0.5 rounded-t-sm",
+                hour === index ? "bg-accent" : "bg-accent/40",
+              )}
+              style={{ height: percent(count, max) }}
+            />
+          </span>
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-6 text-xs text-zinc-400">
+        {["00", "04", "08", "12", "16", "20"].map((h) => (
+          <span key={h}>{h}:00</span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Heatmap({ heatmap }: { heatmap: Report["heatmap"] }) {
   const counts = heatmap.flat();
   const max = Math.max(...counts);
@@ -235,6 +313,24 @@ function Heatmap({ heatmap }: { heatmap: Report["heatmap"] }) {
           </div>
         ))}
       </div>
+      <div className="mt-3 flex items-center justify-end gap-1 text-xs text-zinc-400">
+        Less{" "}
+        {[0, 0.2, 0.4, 0.6, 0.8, 1].map((n) => (
+          <span
+            key={n}
+            aria-hidden
+            className="size-3 rounded-[2px] bg-zinc-900"
+            style={
+              n
+                ? {
+                    backgroundColor: `color-mix(in srgb, var(--accent) ${n * 100}%, var(--surface))`,
+                  }
+                : undefined
+            }
+          />
+        ))}{" "}
+        More
+      </div>
     </section>
   );
 }
@@ -245,46 +341,96 @@ function Devices({ report }: { report: Report }) {
   const devices = other
     ? [...report.devices, { name: "Unknown", value: other }]
     : report.devices;
-  const colors = ["bg-accent", "bg-accent/60", "bg-accent/30", "bg-zinc-600"];
+  const colors = [
+    "var(--accent)",
+    "var(--success)",
+    "var(--warning)",
+    "var(--zinc-600)",
+  ];
+  const total = report.browser.length;
   return (
-    <section className={panel}>
+    <section className={cn(panel, "@container/devices flex flex-col")}>
       <h2 className={heading}>Browser devices</h2>
-      {!devices.length && (
+      {!devices.length ? (
         <p className="mt-4 text-sm text-zinc-400">No browser activity.</p>
-      )}
-      <div className="my-5 flex h-3 overflow-hidden rounded-sm" aria-hidden>
-        {devices.map(({ name, value }, i) => (
-          <span
-            key={name}
-            className={cn(
-              colors[i],
-              "border-r border-[var(--surface)] last:border-r-0",
-            )}
-            style={{ flex: value }}
-          />
-        ))}
-      </div>
-      {devices.map(({ name, value }, i) => {
-        const Icon =
-          name === "Desktop"
-            ? Monitor
-            : name === "Mobile"
-              ? Smartphone
-              : name === "Tablet"
-                ? Tablet
-                : null;
-        return (
-          <div key={name} className="flex items-center gap-2 py-2 text-[13px]">
-            <span className={cn("size-2 rounded-sm", colors[i])} />
-            {Icon && <Icon size={15} aria-hidden className="text-zinc-400" />}
-            <span className="mr-auto">{name}</span>
-            <span className="font-semibold">{value.toLocaleString()}</span>
-            <span className="w-14 text-right text-xs text-zinc-400">
-              {percent(value, report.browser.length)}
-            </span>
+      ) : (
+        <div className="flex flex-1 flex-wrap items-center justify-center gap-4 py-3">
+          <div
+            className="relative grid size-24 place-items-center @[340px]/devices:size-32"
+            aria-hidden
+          >
+            <svg
+              viewBox="0 0 100 100"
+              className="absolute inset-0 size-full -rotate-90"
+            >
+              {devices.map(({ name, value }, i) => {
+                const start =
+                  (devices.slice(0, i).reduce((n, d) => n + d.value, 0) * 100) /
+                  total;
+                const share = (100 * value) / total;
+                const gap = devices.length > 1 ? Math.min(1, share * 0.15) : 0;
+                return (
+                  <circle
+                    key={name}
+                    cx="50"
+                    cy="50"
+                    r="43"
+                    fill="none"
+                    pathLength="100"
+                    strokeWidth="12"
+                    stroke={colors[i]}
+                    strokeDasharray={`${share - gap} ${100 - share + gap}`}
+                    strokeDashoffset={-start}
+                  />
+                );
+              })}
+            </svg>
+            <div className="text-center">
+              <p className="font-semibold tracking-tight @[340px]/devices:text-xl">
+                {total.toLocaleString()}
+              </p>
+              <p className="text-xs text-zinc-400">Events</p>
+            </div>
           </div>
-        );
-      })}
+          <div className="min-w-36 flex-1">
+            {devices.map(({ name, value }, i) => {
+              const Icon =
+                name === "Desktop"
+                  ? Monitor
+                  : name === "Mobile"
+                    ? Smartphone
+                    : name === "Tablet"
+                      ? Tablet
+                      : null;
+              return (
+                <div
+                  key={name}
+                  className="flex items-center gap-2 py-2 text-[13px]"
+                >
+                  <span
+                    className="size-2 shrink-0 rounded-sm"
+                    style={{ backgroundColor: colors[i] }}
+                  />
+                  {Icon && (
+                    <Icon
+                      size={15}
+                      aria-hidden
+                      className="hidden text-zinc-400 @[340px]/devices:block"
+                    />
+                  )}
+                  <span className="mr-auto">{name}</span>
+                  <span className="font-semibold">
+                    {value.toLocaleString()}
+                  </span>
+                  <span className="min-w-11 text-right text-xs text-zinc-400">
+                    {percent(value, report.browser.length)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -315,26 +461,40 @@ function RankingList({
 }
 
 function EventLog({ events }: { events: MetricEvent[] }) {
-  const [expanded, setExpanded] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const pageSize = 10;
+  const start = offset >= events.length ? 0 : offset;
   return (
     <section className={panel}>
       <div className="mb-3 flex items-center justify-between">
         <h2 className={heading}>Recent events</h2>
-        {events.length > 5 && (
-          <button
-            type="button"
-            className="min-h-9 text-xs font-medium text-zinc-300 hover:underline"
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded
-              ? "Show fewer"
-              : `Show latest ${Math.min(events.length, 15)}`}
-          </button>
+        {events.length > pageSize && (
+          <div className="flex items-center gap-1 text-xs text-zinc-400">
+            {start + 1}–{Math.min(events.length, start + pageSize)} of{" "}
+            {events.length.toLocaleString()}
+            <button
+              type="button"
+              className="grid size-9 place-items-center rounded-md hover:bg-zinc-900 disabled:opacity-30"
+              disabled={!start}
+              aria-label="Newer events"
+              onClick={() => setOffset(start - pageSize)}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              type="button"
+              className="grid size-9 place-items-center rounded-md hover:bg-zinc-900 disabled:opacity-30"
+              disabled={start + pageSize >= events.length}
+              aria-label="Older events"
+              onClick={() => setOffset(start + pageSize)}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
         )}
       </div>
       <ul className="divide-y divide-zinc-800 text-[13px]">
-        {events.slice(0, expanded ? 15 : 5).map((m) => (
+        {events.slice(start, start + pageSize).map((m) => (
           <li
             key={m._id}
             className="grid grid-cols-2 items-center gap-x-3 gap-y-1 py-3 wrap-anywhere @3xl:grid-cols-[1fr_1.3fr_2fr_1fr_1fr]"
@@ -380,7 +540,7 @@ function EventLog({ events }: { events: MetricEvent[] }) {
 }
 
 function Calls({ report }: { report: Report }) {
-  const writes = byEventType(report.commands, "write").length;
+  const writes = report.summary.cliWrites;
   const count = report.commands.length;
   return (
     <section className={panel}>
@@ -411,7 +571,9 @@ export function Breakdowns({
   cli: boolean;
   onCli: () => void;
 }) {
-  const [view, setView] = useState<"pages" | "actions">("pages");
+  const [view, setView] = useState<"pages" | "actions">(
+    report.visits.length ? "pages" : "actions",
+  );
   return (
     <>
       {!cli && (report.commands.length > 0 || report.writes.length > 0) && (
@@ -431,7 +593,11 @@ export function Breakdowns({
         </div>
       )}
       <div className="grid gap-4 @min-[850px]:grid-cols-[minmax(0,1.9fr)_minmax(19rem,1fr)]">
-        <Heatmap heatmap={report.heatmap} />
+        {report.daily.length === 1 ? (
+          <HourlyBars report={report} />
+        ) : (
+          <Heatmap heatmap={report.heatmap} />
+        )}
         {cli ? (
           <>
             <Calls report={report} />

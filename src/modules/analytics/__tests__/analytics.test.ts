@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildReport, byEventType, type MetricEvent } from "../analytics";
+import {
+  comparisonTime,
+  dailyCsv,
+  buildReport,
+  byEventType,
+  type MetricEvent,
+} from "../analytics";
 
 const now = new Date(2026, 11, 22, 12).getTime();
 function event(
@@ -21,6 +27,20 @@ function event(
 }
 
 describe("Analytics report", () => {
+  it("cuts off the previous period at the same local time and exports local daily aggregates only", () => {
+    const prior = buildReport(
+      [event(15, 13), event(15, 12), event(9, 0), event(8, 23)],
+      comparisonTime(now, 7),
+      7,
+      "all",
+      "all",
+    );
+    expect(prior.summary.events).toBe(2);
+    const csv = dailyCsv(prior.daily);
+    expect(csv.split("\r\n")).toHaveLength(8);
+    expect(csv).toContain("2026-12-15,1,1,,1,0,1,0,0,");
+    expect(csv).not.toContain("reader");
+  });
   it("keeps CLI operations and admin mutations out of browser-only measures", () => {
     const events = [
       event(22, 10, {
@@ -45,6 +65,9 @@ describe("Analytics report", () => {
     expect(report.daily.at(-1)?.cli).toMatchObject({
       events: 2,
       failures: 1,
+      cliWrites: 1,
+      actions: 2,
+      visits: 0,
       latency: 80,
       sessions: 0,
     });
@@ -86,6 +109,9 @@ describe("Analytics report", () => {
       failures: 0,
       latency: null,
       events: 3,
+      visits: 2,
+      actions: 0,
+      cliWrites: 0,
       sessions: 2,
       modules: 1,
       duration: 61,

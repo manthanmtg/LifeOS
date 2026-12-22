@@ -1,6 +1,6 @@
 # Analytics
 
-Open `/admin/analytics` to inspect module usage. The report reads the MongoDB `metrics` collection through the authenticated `GET /api/metrics?days=30` endpoint. The dashboard widget uses `GET /api/widgets/summary?module_type=analytics`.
+Open `/admin/analytics` to inspect module usage. The report reads the MongoDB `metrics` collection through the authenticated `GET /api/metrics?from=…&until=…` endpoint. The dashboard widget uses `GET /api/widgets/summary?module_type=analytics`.
 
 ## Module analytics contract
 
@@ -47,7 +47,11 @@ export const POST = withModuleAnalytics("bills", "create_folder", handlePost);
 
 The module ranking compares all modules in the selected audience. Select a row to filter the rest of the report. Visits and Actions affect just the ranking. The CLI view replaces these choices with Reads and Writes and shows failures, mean server latency, commands, and error codes. Empty days have zero calls and no latency sample.
 
-The dashboard uses 7, 30, or 90 local calendar days, with today compared to the same elapsed time yesterday. The raw endpoint reads at most the newest 10,000 events before filtering and currently returns an empty array on a database read failure. The compact widget compares UTC days up to the same time. The CLI summary uses a rolling day range and UTC calendar counts. Its existing `byAction` includes CLI calls, while server operations are excluded from devices and top paths.
+The dashboard uses 7, 30, or 90 local calendar days, with today compared to the same elapsed time yesterday. The preceding period ends at the same local time as today. Its dashed line can be toggled from the chart legend. A single module replaces the active module count and session duration with page visits and actions. For CLI it replaces the active module count with write calls. Selecting a date narrows the ranking and details while the trend, summary, and daily CSV keep the whole filtered period.
+
+The dashboard fixes both UTC ISO boundaries and follows pages of 5,000 rows in descending timestamp and ObjectId order. When `X-Metrics-More` is set, send the last row’s timestamp and ID as `before` and `id`. A failed read returns 503 and the dashboard discards the partial result. The legacy `?days=30` endpoint retains its 10,000-row cap and empty-array fallback.
+
+The compact widget compares UTC days up to the same time. The CLI summary uses a rolling day range and UTC calendar counts. Its existing `byAction` includes CLI calls, while server operations are excluded from devices and top paths.
 
 ```sh
 lifeos list analytics --filter action cli_list --format json

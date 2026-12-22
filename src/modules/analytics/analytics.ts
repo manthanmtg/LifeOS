@@ -53,6 +53,9 @@ export function getAverageSessionFormatted(
 export type Audience = "all" | "admin" | "public" | "cli";
 export type EventType = "all" | "views" | "actions" | "read" | "write";
 export type Measure =
+  | "visits"
+  | "actions"
+  | "cliWrites"
   | "events"
   | "sessions"
   | "duration"
@@ -122,6 +125,9 @@ function summarize(events: MetricEvent[]) {
   const browser = events.filter(isBrowser);
   return {
     events: events.length,
+    visits: browser.filter((m) => isVisit(m.action)).length,
+    actions: byEventType(events, "actions").length,
+    cliWrites: cli.filter((m) => m.metadata?.mode === "write").length,
     failures: cli.filter((e) => Number(e.metadata?.status) >= 400).length,
     latency: times.length
       ? Math.round(times.reduce((a, b) => a + b, 0) / times.length)
@@ -147,7 +153,7 @@ const dayLabel = new Intl.DateTimeFormat(undefined, {
 });
 
 // Use calendar days in the same timezone as the hourly grid and event log.
-// The API's rolling window can include part of one extra day.
+// End both periods at the same local time so today compares fairly.
 export function buildReport(
   metrics: MetricEvent[],
   nowMs: number,
@@ -180,6 +186,7 @@ export function buildReport(
   let yesterdayCount = 0;
   for (const event of metrics) {
     const time = new Date(event.timestamp);
+    if (time.getTime() > nowMs) continue;
     const day = new Date(time).setHours(0, 0, 0, 0);
     const bucket = byDate.get(day);
     if (!bucket) continue;
@@ -228,3 +235,38 @@ export function buildReport(
   };
 }
 export type Report = ReturnType<typeof buildReport>;
+
+export function comparisonTime(now: number, days: number) {
+  const end = new Date(now);
+  end.setDate(end.getDate() - days);
+  return end.getTime();
+}
+
+export function dailyCsv(daily: Report["daily"]) {
+  const header =
+    "date,events,browser_sessions,avg_session_seconds,active_modules,admin_events,public_events,cli_calls,cli_failures,avg_cli_latency_ms,visits,actions,cli_writes";
+  const rows = daily.map(({ date, all, admin, public: visitors, cli }) => {
+    const day = new Date(date);
+    const local = [
+      day.getFullYear(),
+      String(day.getMonth() + 1).padStart(2, "0"),
+      String(day.getDate()).padStart(2, "0"),
+    ].join("-");
+    return [
+      local,
+      all.events,
+      all.sessions,
+      all.duration,
+      all.modules,
+      admin.events,
+      visitors.events,
+      cli.events,
+      cli.failures,
+      cli.latency,
+      all.visits,
+      all.actions,
+      cli.cliWrites,
+    ].join(",");
+  });
+  return [header, ...rows].join("\r\n");
+}

@@ -203,6 +203,7 @@ describe("ensureSystemConfig", () => {
     expect(mocks.metricsCreateIndex).toHaveBeenCalledTimes(2);
     expect(mocks.metricsCreateIndex).toHaveBeenNthCalledWith(1, {
       timestamp: -1,
+      _id: -1,
     });
     expect(mocks.metricsCreateIndex).toHaveBeenNthCalledWith(2, {
       path: 1,

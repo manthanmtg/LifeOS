@@ -4,6 +4,7 @@ import {
   referrerOrigin,
   METRIC_VERSION,
 } from "@/lib/metrics/contract";
+import { ObjectId } from "mongodb";
 import { NextRequest } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { ApiSuccess, ApiError, ApiValidationError } from "@/lib/api-response";
@@ -12,12 +13,89 @@ import { MetricEventSchema } from "@/lib/schemas";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 
+const pageSize = 5000;
+const isoDate = (value: string | null): value is string =>
+  !!value &&
+  Number.isFinite(Date.parse(value)) &&
+  new Date(value).toISOString() === value;
+
+// The dashboard fixes both boundaries once, including its comparison period.
+// Timestamp alone isn't a cursor. Multiple operations can share a millisecond.
+async function reportPage(params: URLSearchParams) {
+  const from = params.get("from");
+  const until = params.get("until");
+  if (
+    !isoDate(from) ||
+    !isoDate(until) ||
+    from >= until ||
+    Date.parse(until) - Date.parse(from) > 181 * 86400000
+  )
+    return ApiError("Invalid analytics range", 400);
+  const before = params.get("before");
+  const id = params.get("id");
+  if (
+    before !== null &&
+    (!isoDate(before) ||
+      before < from ||
+      before > until ||
+      !id ||
+      !ObjectId.isValid(id))
+  )
+    return ApiError("Invalid analytics cursor", 400);
+  const db = await getDb();
+  const rows = await db
+    .collection("metrics")
+    .find(
+      {
+        timestamp: { $gte: from, $lte: until },
+        ...(before && id
+          ? {
+              $or: [
+                { timestamp: { $lt: before } },
+                { timestamp: before, _id: { $lt: new ObjectId(id) } },
+              ],
+            }
+          : {}),
+      },
+      {
+        projection: {
+          timestamp: 1,
+          module: 1,
+          action: 1,
+          source: 1,
+          device_type: 1,
+          session_id: 1,
+          path: 1,
+          is_admin: 1,
+          value: 1,
+          referrer: 1,
+          "metadata.resource": 1,
+          "metadata.action": 1,
+          "metadata.mode": 1,
+          "metadata.duration_ms": 1,
+          "metadata.status": 1,
+          "metadata.error_code": 1,
+        },
+      },
+    )
+    .sort({ timestamp: -1, _id: -1 })
+    .limit(pageSize + 1)
+    .toArray();
+  const more = rows.length > pageSize;
+  if (more) rows.pop();
+  const response = ApiSuccess(rows);
+  if (more) response.headers.set("X-Metrics-More", "1");
+  return response;
+}
+
 export async function GET(req: NextRequest) {
   const rawDays = parseInt(req.nextUrl.searchParams.get("days") || "30");
   const days = Math.min(Math.max(isNaN(rawDays) ? 30 : rawDays, 1), 365);
   const since = new Date(Date.now() - days * 86400000).toISOString();
 
   try {
+    if (req.nextUrl.searchParams.has("from"))
+      return await reportPage(req.nextUrl.searchParams);
     const db = await getDb();
     const metrics = await db
       .collection("metrics")
@@ -28,7 +106,9 @@ export async function GET(req: NextRequest) {
     return ApiSuccess(metrics);
   } catch (err: unknown) {
     console.error("GET /api/metrics failed:", err);
-    return ApiSuccess([]); // Graceful degradation for metrics
+    if (req.nextUrl.searchParams.has("from"))
+      return ApiError("Analytics is temporarily unavailable.", 503);
+    return ApiSuccess([]); // Preserve the legacy raw endpoint.
   }
 }
 

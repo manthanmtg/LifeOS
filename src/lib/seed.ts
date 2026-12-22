@@ -101,7 +101,7 @@ async function initializeSystemConfig() {
       created_at: -1,
     }),
 
-    metricsColl.createIndex({ timestamp: -1 }),
+    metricsColl.createIndex({ timestamp: -1, _id: -1 }),
     metricsColl.createIndex({ path: 1, timestamp: -1 }),
 
     contentColl.createIndex({

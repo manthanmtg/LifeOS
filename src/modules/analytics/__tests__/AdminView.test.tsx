@@ -34,7 +34,10 @@ describe("AnalyticsAdminView", () => {
           json: () => Promise.resolve({ data: [] }),
         });
       }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ data: [] }),
+      });
     });
   });
 
@@ -74,9 +77,17 @@ describe("AnalyticsAdminView", () => {
   });
 
   it("keeps the latest date range when earlier requests finish later", async () => {
+    const timestamp = new Date().toISOString();
     const pending: Record<string, (value: unknown) => void> = {};
     global.fetch = vi.fn().mockImplementation((url: string) => {
-      if (url.endsWith("30")) {
+      const q = new URL(url, "http://localhost").searchParams;
+      const end = new Date(q.get("until")!);
+      end.setHours(0, 0, 0, 0);
+      const days =
+        (Math.round((end.getTime() - Date.parse(q.get("from")!)) / 86400000) +
+          1) /
+        2;
+      if (days === 30) {
         return Promise.resolve({
           ok: true,
           json: async () => ({
@@ -88,14 +99,14 @@ describe("AnalyticsAdminView", () => {
                 path: "/",
                 device_type: "desktop",
                 session_id: "initial",
-                timestamp: new Date().toISOString(),
+                timestamp,
               },
             ],
           }),
         });
       }
       return new Promise((resolve) => {
-        pending[url] = resolve;
+        pending[days] = resolve;
       });
     });
 
@@ -118,13 +129,13 @@ describe("AnalyticsAdminView", () => {
             path: "/",
             device_type: "desktop",
             session_id: module,
-            timestamp: new Date().toISOString(),
+            timestamp,
           },
         ],
       }),
     });
-    await act(async () => pending["/api/metrics?days=90"](response("blog")));
-    await act(async () => pending["/api/metrics?days=7"](response("expenses")));
+    await act(async () => pending[90](response("blog")));
+    await act(async () => pending[7](response("expenses")));
 
     expect(
       screen.getByRole("button", { name: /Unique sessions/ }),
@@ -138,6 +149,44 @@ describe("AnalyticsAdminView", () => {
     );
     expect(screen.getByRole("option", { name: "Blog" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Expenses" })).toBeNull();
+  });
+
+  it("inspects one day without losing the period totals or module selection", async () => {
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [today, yesterday].map((time, i) => ({
+          _id: String(i),
+          path: "/blog",
+          module: "blog",
+          action: "page_view",
+          timestamp: time.toISOString(),
+          device_type: "desktop",
+        })),
+      }),
+    });
+    render(<AnalyticsAdminView />);
+    const picker = await screen.findByLabelText("Inspect a day");
+    yesterday.setHours(0, 0, 0, 0);
+    fireEvent.change(picker, {
+      target: { value: String(yesterday.getTime()) },
+    });
+    expect(
+      screen.getByRole("slider", { name: "Hour of day" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Total events 2/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Filter by Blog, 1,/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear day" }));
+    expect(
+      screen.getByRole("button", { name: /Filter by Blog, 2,/ }),
+    ).toBeInTheDocument();
   });
 
   it("aggregates device data in display order", () => {
@@ -213,6 +262,12 @@ describe("AnalyticsAdminView", () => {
     expect(moduleSelect).toHaveValue("all");
     fireEvent.change(moduleSelect, { target: { value: "blog" } });
     expect(moduleSelect).toHaveValue("blog");
+    expect(
+      screen.getByRole("button", { name: /Page visits 1/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Total actions 0/ }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("option", { name: "Expenses" }),
     ).toBeInTheDocument();
