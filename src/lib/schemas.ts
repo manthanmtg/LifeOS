@@ -1040,6 +1040,7 @@ export const PersonSchema = z.object({
     .trim()
     .url("Must be a valid URL")
     .max(2048, "Avatar URL is too long")
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
     .optional()
     .or(z.literal("")),
   profile_pic: ProfilePicSchema.optional(),
@@ -1331,6 +1332,7 @@ export const HealthProfileSchema = z.object({
     .trim()
     .url("Must be a valid URL")
     .max(2048, "Avatar URL is too long")
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
     .optional(),
   cover_position: z.number().min(0).max(100).optional(),
   profile_pic: ProfilePicSchema.optional(),
@@ -1490,8 +1492,9 @@ export const DeckFields = z.object({
   thumbnail_url: z
     .string()
     .trim()
-    .url()
+    .url("Must be a valid URL")
     .max(500, "Thumbnail URL is too long")
+    .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS")
     .optional(),
   embed_enabled: z.boolean().default(false),
 });

@@ -762,6 +762,39 @@ describe("schemas", () => {
         }).success,
       ).toBe(false);
     });
+
+    it("rejects non-HTTP(S) avatar URLs and accepts HTTP(S) or empty string", () => {
+      expect(
+        PersonSchema.safeParse({
+          name: "Jane Doe",
+          avatar_url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        PersonSchema.safeParse({
+          name: "Jane Doe",
+          avatar_url: "data:image/svg+xml,<svg></svg>",
+        }).success,
+      ).toBe(false);
+      expect(
+        PersonSchema.safeParse({
+          name: "Jane Doe",
+          avatar_url: "ftp://example.com/avatar.png",
+        }).success,
+      ).toBe(false);
+      expect(
+        PersonSchema.safeParse({
+          name: "Jane Doe",
+          avatar_url: "https://example.com/avatar.png",
+        }).success,
+      ).toBe(true);
+      expect(
+        PersonSchema.safeParse({
+          name: "Jane Doe",
+          avatar_url: "",
+        }).success,
+      ).toBe(true);
+    });
   });
 
   describe("DeckSchema", () => {
@@ -807,6 +840,35 @@ describe("schemas", () => {
       const result = DeckSchema.safeParse(deck);
 
       expect(result.success).toBe(false);
+    });
+
+    it("rejects non-HTTP(S) thumbnail URLs and accepts HTTP(S) URLs", () => {
+      const base = { title: "Quarterly planning" };
+
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          thumbnail_url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          thumbnail_url: "data:image/svg+xml,<svg></svg>",
+        }).success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          thumbnail_url: "ftp://example.com/thumb.jpg",
+        }).success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          thumbnail_url: "https://example.com/thumb.jpg",
+        }).success,
+      ).toBe(true);
     });
   });
 
@@ -1017,6 +1079,33 @@ describe("schemas", () => {
           },
         }).success,
       ).toBe(false);
+    });
+
+    it("rejects non-HTTP(S) avatar URLs and accepts HTTP(S) URLs", () => {
+      expect(
+        HealthProfileSchema.safeParse({
+          name: "Jane Doe",
+          avatar_url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        HealthProfileSchema.safeParse({
+          name: "Jane Doe",
+          avatar_url: "data:image/svg+xml,<svg></svg>",
+        }).success,
+      ).toBe(false);
+      expect(
+        HealthProfileSchema.safeParse({
+          name: "Jane Doe",
+          avatar_url: "ftp://example.com/avatar.png",
+        }).success,
+      ).toBe(false);
+      expect(
+        HealthProfileSchema.safeParse({
+          name: "Jane Doe",
+          avatar_url: "https://example.com/avatar.png",
+        }).success,
+      ).toBe(true);
     });
   });
 
