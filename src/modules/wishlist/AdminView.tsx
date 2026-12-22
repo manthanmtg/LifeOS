@@ -208,6 +208,19 @@ export default function WishlistAdminView() {
     return Array.from(set);
   }, [items, settings.categories]);
 
+  const hasActiveFilters =
+    statusFilter !== "all" ||
+    priorityFilter !== "all" ||
+    categoryFilter !== "all" ||
+    searchQuery.trim().length > 0;
+
+  const clearFilters = () => {
+    setStatusFilter("all");
+    setPriorityFilter("all");
+    setCategoryFilter("all");
+    setSearchQuery("");
+  };
+
   const handleSaveList = async (payload: WishlistListPayload, id?: string) => {
     setIsSavingList(true);
     setListModalError("");
@@ -676,12 +689,16 @@ export default function WishlistAdminView() {
                 <p className="text-sm font-semibold text-zinc-200">
                   {items.length === 0
                     ? "Your wishlist is empty"
-                    : "No wishes match the current filters"}
+                    : listScopedItems.length === 0
+                      ? "No wishes in this list yet"
+                      : "No wishes match the current filters"}
                 </p>
                 <p className="text-xs text-zinc-500">
                   {items.length === 0
                     ? "Create a list or add your first wish to start tracking."
-                    : "Try switching status tabs or clearing search filters."}
+                    : listScopedItems.length === 0
+                      ? "Add a wish to this list to start tracking."
+                      : "Try switching status tabs or clearing search filters."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -697,6 +714,15 @@ export default function WishlistAdminView() {
                   <Plus className="w-3.5 h-3.5" />
                   Add Wish
                 </button>
+                {listScopedItems.length > 0 && hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
+                  >
+                    Clear filters
+                  </button>
+                )}
                 {lists.length === 0 && (
                   <button
                     type="button"

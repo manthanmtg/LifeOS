@@ -169,6 +169,29 @@ describe("WishlistAdminView", () => {
     });
   });
 
+  it("lets users clear active filters from the empty state without losing the selected list", async () => {
+    render(<WishlistAdminView />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Split Keyboard")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Desk Setup/i }));
+    fireEvent.change(screen.getByLabelText(/Search wishlist items/i), {
+      target: { value: "no-match-query" },
+    });
+
+    expect(
+      screen.getByText("No wishes match the current filters"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Clear filters/i }));
+
+    expect(screen.getByText("Split Keyboard")).toBeInTheDocument();
+    expect(screen.queryByText("Coffee Grinder")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Search wishlist items/i)).toHaveValue("");
+  });
+
   it("shows a recoverable error banner when loading fails", async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error("Network error"));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
