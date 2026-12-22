@@ -26,4 +26,36 @@ describe("IdeasWidget", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("—")).toBeInTheDocument();
   });
+
+  it("uses singular labels for one idea and uses accent styling for empty state", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            data: { total: 1, reviewCount: 0, exploring: 1 },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            data: { total: 0, reviewCount: 0, exploring: 0 },
+          }),
+        }),
+    );
+
+    const { unmount } = render(<IdeasWidget />);
+    expect(await screen.findByText("captured idea")).toBeInTheDocument();
+    expect(screen.getByText("1 idea is exploring")).toBeInTheDocument();
+    unmount();
+
+    render(<IdeasWidget />);
+    const emptyText = await screen.findByText("No ideas yet");
+    expect(emptyText.closest("div.rounded-xl")).toHaveClass(
+      "border-accent/20",
+      "bg-accent/5",
+    );
+  });
 });
