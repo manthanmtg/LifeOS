@@ -4,12 +4,12 @@ import type { AreaDef, CropConfig, CropRecord } from "../AdminView";
 export type CropExportFormat = "xlsx" | "pdf" | "html";
 export type CropExportRecord = Pick<CropRecord, "_id" | "payload">;
 
-export interface CropExportOptions {
+interface CropExportOptions {
   periods: string[];
   includeNotes: boolean;
 }
 
-export interface CropExportRow {
+interface CropExportRow {
   section: "area" | "total" | "summary" | "calculated" | "notes";
   group: string;
   label: string;
