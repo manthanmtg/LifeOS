@@ -18,9 +18,11 @@ export async function loadMetrics(
       signal,
       cache: "no-store",
     });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error(body?.error || "Could not load analytics.");
+    }
     const body = await response.json();
-    if (!response.ok)
-      throw new Error(body.error || "Could not load analytics.");
     if (!Array.isArray(body.data))
       throw new Error("Incomplete analytics response.");
     events.push(...body.data);

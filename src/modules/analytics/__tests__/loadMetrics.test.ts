@@ -27,6 +27,15 @@ describe("Dashboard paging", () => {
     expect(query.get("before")).toBe(first.timestamp);
     expect(query.get("id")).toBe(first._id);
   });
+  it("reports a useful error when the server returns a non-JSON failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("Unavailable", { status: 503 })),
+    );
+    await expect(
+      loadMetrics(7, now, new AbortController().signal),
+    ).rejects.toThrow("Could not load analytics.");
+  });
   it("rejects partial results if a later page fails", async () => {
     vi.stubGlobal(
       "fetch",
