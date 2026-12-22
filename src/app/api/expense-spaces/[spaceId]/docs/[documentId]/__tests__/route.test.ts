@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PATCH } from "../route";
+import { DELETE, PATCH } from "../route";
 import { getDb } from "@/lib/mongodb";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
@@ -50,6 +50,7 @@ describe("PATCH /api/expense-spaces/[spaceId]/docs/[documentId]", () => {
         ...document,
         payload: { ...document.payload, filename: "revised-estimate.pdf" },
       }),
+      deleteOne: vi.fn().mockResolvedValue({ deletedCount: 1 }),
     };
     vi.mocked(getDb).mockResolvedValue({
       collection: vi.fn().mockReturnValue(collection),
@@ -74,6 +75,13 @@ describe("PATCH /api/expense-spaces/[spaceId]/docs/[documentId]", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
+    expect(collection.findOne).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ module_type: "expense_space_document" }),
+      {
+        projection: expect.not.objectContaining({ "payload.data": 1 }),
+      },
+    );
     expect(collection.findOneAndUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ module_type: "expense_space_document" }),
       expect.objectContaining({
@@ -102,5 +110,26 @@ describe("PATCH /api/expense-spaces/[spaceId]/docs/[documentId]", () => {
     );
     expect(response.status).toBe(400);
     expect(collection.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it("projects only _id when deleting a document", async () => {
+    const response = await DELETE(
+      new Request(
+        `http://localhost/api/expense-spaces/${spaceId}/docs/${documentId}`,
+        { method: "DELETE" },
+      ),
+      params,
+    );
+
+    expect(response.status).toBe(200);
+    expect(collection.findOne).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ module_type: "expense_space_document" }),
+      { projection: { _id: 1 } },
+    );
+    expect(collection.deleteOne).toHaveBeenCalledWith({
+      _id: documentId,
+      module_type: "expense_space_document",
+    });
   });
 });

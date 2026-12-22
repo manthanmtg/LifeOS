@@ -40,7 +40,10 @@ function documentMetadata(document: SpaceContent) {
   return { ...document, _id: String(document._id), payload };
 }
 
-async function resolveDocuments(params: Params["params"]) {
+async function resolveDocuments(
+  params: Params["params"],
+  documentProjection?: Readonly<Record<string, 1>>,
+) {
   const { spaceId, documentId } = await params;
   if (!ObjectId.isValid(spaceId) || !ObjectId.isValid(documentId)) return null;
   const db = await getDb();
@@ -50,11 +53,14 @@ async function resolveDocuments(params: Params["params"]) {
     module_type: "expense_space",
   });
   if (!parent) return { content, parent: null, document: null };
-  const document = await content.findOne({
-    _id: new ObjectId(documentId),
-    module_type: "expense_space_document",
-    "payload.space_key": (parent.payload as ExpenseSpacePayload).space_key,
-  });
+  const document = await content.findOne(
+    {
+      _id: new ObjectId(documentId),
+      module_type: "expense_space_document",
+      "payload.space_key": (parent.payload as ExpenseSpacePayload).space_key,
+    },
+    documentProjection ? { projection: documentProjection } : undefined,
+  );
   return { content, parent, document };
 }
 
@@ -90,7 +96,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   try {
     if (!(await requireExpenseSpacesAdmin()))
       return ApiError("Unauthorized", 401);
-    const resolved = await resolveDocuments(params);
+    const resolved = await resolveDocuments(params, { _id: 1 });
     if (!resolved) return ApiError("Invalid document ID", 400);
     if (!resolved.parent) return ApiNotFound("Expense space not found");
     if (!resolved.document) return ApiNotFound("Document not found");
@@ -118,7 +124,7 @@ export async function PATCH(request: Request, { params }: Params) {
   try {
     if (!(await requireExpenseSpacesAdmin()))
       return ApiError("Unauthorized", 401);
-    const resolved = await resolveDocuments(params);
+    const resolved = await resolveDocuments(params, DOCUMENT_PROJECTION);
     if (!resolved) return ApiError("Invalid document ID", 400);
     if (!resolved.parent) return ApiNotFound("Expense space not found");
     if (!resolved.document) return ApiNotFound("Document not found");
