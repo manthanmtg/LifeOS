@@ -3,7 +3,7 @@
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useEffect, useState, useMemo } from "react";
-import { CloudRain, Droplets } from "lucide-react";
+import { AlertTriangle, CloudRain, Droplets } from "lucide-react";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
@@ -26,16 +26,26 @@ export default function RainTrackerWidget() {
 
   const [data, setData] = useState<RainSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
     const ac = new AbortController();
     fetchWidgetSummary("/api/widgets/summary?module_type=rain_entry", {
       signal: ac.signal,
     })
-      .then((r) => r.json())
-      .then((d) => setData(d.data ?? null))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .then((r) => {
+        if (!r.ok) throw new Error(`Summary request failed: ${r.status}`);
+        return r.json();
+      })
+      .then((d) => {
+        if (!ac.signal.aborted) setData(d.data ?? null);
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setHasError(true);
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
     return () => ac.abort();
   }, []);
 
@@ -70,10 +80,21 @@ export default function RainTrackerWidget() {
     >
       <div className="space-y-3">
         <WidgetStat
-          value={stats.last7}
-          label={`Last 7 days (${DISPLAY_UNIT_LABELS[displayUnit]})`}
+          value={hasError ? "—" : stats.last7}
+          label={
+            hasError
+              ? "rainfall summary unavailable"
+              : `Last 7 days (${DISPLAY_UNIT_LABELS[displayUnit]})`
+          }
         />
-        {data?.latestEntryDate ? (
+        {hasError ? (
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Unable to load rainfall summary"
+            subtext="Open Rain Tracker to retry"
+            variant="warning"
+          />
+        ) : data?.latestEntryDate ? (
           <WidgetHighlight
             icon={Droplets}
             text={`Latest log ${stats.latestEntryLabel}`}
