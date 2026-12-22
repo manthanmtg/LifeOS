@@ -99,11 +99,12 @@ curl -s http://localhost:3091/api/fitness/weight-history \
   -H 'Cookie: lifeos_token=<admin-jwt>'
 ```
 
-Log a strength workout:
+Log a strength workout. Mutating requests must include an `Origin` or `Referer` whose host matches the server:
 
 ```bash
 curl -X POST http://localhost:3091/api/content \
   -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:3091' \
   -H 'Cookie: lifeos_token=<admin-jwt>' \
   -d '{
     "module_type": "fitness_workout",
