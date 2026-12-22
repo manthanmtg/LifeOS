@@ -534,6 +534,7 @@ export default function AnalyticsAdminView() {
                 <button
                   key={range}
                   type="button"
+                  aria-label={`${range} days`}
                   aria-pressed={dateRange === range}
                   onClick={() => setDateRange(range)}
                   className={cn(
