@@ -1,3 +1,5 @@
+import { moduleEnabled } from "@/lib/notifications/routing";
+import { sourceCatalog, isSourceId } from "@/lib/notifications/catalog";
 import { getDb } from "@/lib/mongodb";
 import { ApiError, ApiSuccess } from "@/lib/api-response";
 import type { SystemConfig } from "@/lib/types";
@@ -28,31 +30,47 @@ export async function GET() {
     const settings = NotificationSettingsSchema.parse(
       systemConfig?.notificationSettings ?? {},
     );
-    const channels = await listNotificationChannels(db);
-    const deliveryOverview = await getNotificationDeliveryOverview(db);
-    const recentDeliveries = await getRecentNotificationDeliveries(db, 20);
+    if (!systemConfig) return ApiError("Workspace not initialized", 409);
     const encryptionStatus = getNotificationEncryptionStatus(systemConfig);
-    const sources = await Promise.all(
-      notificationSources.map((source) =>
-        source.getActivationSummary({
-          db,
-          now: new Date(),
-          systemConfig:
-            systemConfig ??
-            ({
-              _id: "global",
-              site_title: "Life OS",
-              active_theme: "one-dark",
-              bio: "",
-              moduleRegistry: {},
-            } as SystemConfig),
-          settings,
-        }),
-      ),
-    );
-
+    const now = new Date();
+    const [channels, deliveryOverview, recentDeliveries, sources] =
+      await Promise.all([
+        listNotificationChannels(db),
+        getNotificationDeliveryOverview(db),
+        getRecentNotificationDeliveries(db, 20),
+        Promise.all(
+          notificationSources.map(async (source) => {
+            const id = source.moduleType;
+            if (!isSourceId(id))
+              throw new Error("Unregistered notification source");
+            const module_enabled = moduleEnabled(systemConfig, id);
+            try {
+              return {
+                ...(await source.getActivationSummary({
+                  db,
+                  now,
+                  systemConfig,
+                  settings,
+                })),
+                module_enabled,
+              };
+            } catch {
+              return {
+                module_type: id,
+                label: sourceCatalog[id].label,
+                eligible_count: 0,
+                explicit_count: 0,
+                inherited_count: 0,
+                module_enabled,
+                unavailable: true,
+              };
+            }
+          }),
+        ),
+      ]);
     return ApiSuccess({
       settings,
+      last_dispatch_at: systemConfig.notificationLastDispatchAt,
       encryption_ready: encryptionStatus.ready,
       encryption_key_source: encryptionStatus.source,
       channels: channels.map(toNotificationChannelDto),

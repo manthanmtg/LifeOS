@@ -1,3 +1,4 @@
+import { sourceIds } from "./catalog";
 import { z } from "zod";
 
 import {
@@ -9,7 +10,8 @@ import { validateIanaTimezone } from "./time";
 const ObjectIdStringSchema = z
   .string()
   .trim()
-  .regex(/^[a-f\d]{24}$/i, "Must be a valid ObjectId");
+  .regex(/^[a-f\d]{24}$/i, "Must be a valid ObjectId")
+  .toLowerCase();
 
 const CalendarDateSchema = z
   .string()
@@ -26,10 +28,7 @@ const UrlSchema = z
   .trim()
   .url("Must be a valid URL")
   .max(2048)
-  .refine((value) => {
-    const protocol = new URL(value).protocol;
-    return protocol === "http:" || protocol === "https:";
-  }, "Must be an HTTP or HTTPS URL");
+  .regex(/^https?:\/\//i, "Must be an HTTP or HTTPS URL");
 
 const NotificationEventSchema = z
   .string()
@@ -39,9 +38,17 @@ const NotificationEventSchema = z
   .regex(/^[a-z0-9_-]+$/, "Event must be lowercase slug text");
 
 const NotificationMessageSchema = z.object({
-  title: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(1).max(512),
   body: z.string().trim().min(1).max(3000),
-  url: UrlSchema.optional(),
+  url: z
+    .union([
+      UrlSchema,
+      z
+        .string()
+        .max(2048)
+        .regex(/^\/admin\/[a-z0-9-]+(?:\?[^\s\\]*)?$/),
+    ])
+    .optional(),
 });
 
 const NotificationRuleSchema = z
@@ -121,17 +128,34 @@ export const NotificationCandidateSchema = z.object({
   source: z.object({
     module_type: z.string().trim().min(1).max(100),
     document_id: z.string().trim().min(1).max(100),
-    event: z.string().trim().min(1).max(80),
+    event: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[^\r\n]+$/),
     event_date: CalendarDateSchema,
   }),
   scheduled_date: CalendarDateSchema,
-  offset_days: z.number().int().min(0).max(365),
+  offset_days: z.number().int().min(0).max(3650),
   channel_ids: z.array(ObjectIdStringSchema).min(1).max(20).optional(),
   message: NotificationMessageSchema,
 });
 
+const RoutesSchema = z.partialRecord(
+  z.enum(sourceIds),
+  z.strictObject({
+    enabled: z.boolean(),
+    channel_ids: z
+      .array(ObjectIdStringSchema)
+      .max(20)
+      .refine((ids) => new Set(ids).size === ids.length, "Duplicate channels")
+      .optional(),
+  }),
+);
 export const NotificationSettingsSchema: z.ZodType<NotificationSettings> = z
   .object({
+    routes: RoutesSchema.optional(),
     enabled: z.boolean().default(DEFAULT_NOTIFICATION_SETTINGS.enabled),
     timezone: z
       .string()
@@ -159,6 +183,7 @@ export const NotificationSettingsSchema: z.ZodType<NotificationSettings> = z
 
 export const NotificationSettingsUpdateSchema = z
   .object({
+    routes: RoutesSchema.optional(),
     enabled: z.boolean().optional(),
     timezone: z
       .string()
@@ -173,8 +198,14 @@ export const NotificationSettingsUpdateSchema = z
 export const TelegramChannelCreateSchema = z
   .object({
     adapter_type: z.literal("telegram"),
+    enabled: z.boolean().optional(),
     name: z.string().trim().min(1).max(100),
-    bot_token: z.string().trim().min(10).max(300),
+    bot_token: z
+      .string()
+      .trim()
+      .min(10)
+      .max(300)
+      .regex(/^\d+:[a-zA-Z0-9_-]+$/),
     chat_id: z.string().trim().min(1).max(100),
   })
   .strict();
@@ -183,10 +214,64 @@ export const TelegramChannelUpdateSchema = z
   .object({
     name: z.string().trim().min(1).max(100).optional(),
     enabled: z.boolean().optional(),
-    bot_token: z.string().trim().min(10).max(300).optional(),
+    bot_token: z
+      .string()
+      .trim()
+      .min(10)
+      .max(300)
+      .regex(/^\d+:[a-zA-Z0-9_-]+$/)
+      .optional(),
     chat_id: z.string().trim().min(1).max(100).optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one channel field is required",
   });
+
+export const webhookSchemas = {
+  slack: z
+    .string()
+    .trim()
+    .max(512)
+    .regex(
+      /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/,
+      "Enter a Slack incoming webhook URL",
+    ),
+  discord: z
+    .string()
+    .trim()
+    .max(512)
+    .regex(
+      /^https:\/\/discord\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+$/,
+      "Enter a Discord webhook URL",
+    ),
+};
+const webhookFields = {
+  name: z.string().trim().min(1).max(100),
+  enabled: z.boolean().optional(),
+};
+export const ChannelCreateSchema = z.discriminatedUnion("adapter_type", [
+  TelegramChannelCreateSchema,
+  z.strictObject({
+    ...webhookFields,
+    adapter_type: z.literal("slack"),
+    webhook_url: webhookSchemas.slack,
+  }),
+  z.strictObject({
+    ...webhookFields,
+    adapter_type: z.literal("discord"),
+    webhook_url: webhookSchemas.discord,
+  }),
+]);
+export function channelUpdateSchema(
+  type: keyof typeof webhookSchemas | "telegram",
+) {
+  if (type === "telegram") return TelegramChannelUpdateSchema;
+  return z
+    .strictObject({
+      ...webhookFields,
+      name: webhookFields.name.optional(),
+      webhook_url: webhookSchemas[type].optional(),
+    })
+    .refine((data) => Object.keys(data).length > 0);
+}

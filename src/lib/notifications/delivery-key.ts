@@ -21,3 +21,14 @@ export function buildDeliveryDedupeKey(parts: DeliveryDedupeKeyParts): string {
 
   return createHash("sha256").update(canonical).digest("hex");
 }
+
+export function keyForChannel(
+  candidate: import("./contracts").NotificationCandidate,
+  channelId: string,
+) {
+  return buildDeliveryDedupeKey({
+    ...candidate.source,
+    offset_days: candidate.offset_days,
+    channel_id: channelId,
+  });
+}

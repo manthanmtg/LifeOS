@@ -1,4 +1,5 @@
 "use client";
+import { ModuleChannels } from "@/components/notifications/ModuleChannels";
 
 import { useRef, useState, type FormEvent } from "react";
 import { Flag, Send, X } from "lucide-react";
@@ -194,21 +195,22 @@ export default function Editor({
               className="mt-0.5 text-accent shrink-0"
             />
             <span className="flex-1">
-              Send a Telegram alert
+              Send a reminder alert
               <span className="block text-xs font-normal text-zinc-400 mt-1 leading-relaxed">
-                Shares the title with all enabled channels on the first dispatch
-                after it’s due. Requires Settings → Notifications and scheduled
-                dispatch.
+                Shares the title and due time with routed channels on the first
+                dispatch after it’s due. Requires Settings → Notifications and
+                scheduled dispatch.
               </span>
             </span>
             <input
-              aria-label="Send a Telegram alert"
+              aria-label="Send a reminder alert"
               type="checkbox"
               name="notify"
               defaultChecked={initial?.notify}
               className="size-5 accent-accent"
             />
           </label>
+          <ModuleChannels source="reminder" />
           {(invalid || error) && (
             <p role="alert" className="text-danger">
               {invalid || error}

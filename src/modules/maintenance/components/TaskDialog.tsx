@@ -1,4 +1,5 @@
 "use client";
+import { ModuleChannels } from "@/components/notifications/ModuleChannels";
 import { useState, type FormEvent } from "react";
 import { CalendarClock, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -187,6 +188,7 @@ function TaskFields({ p, today }: { p: MaintenancePayload; today: string }) {
             name="remind"
           />
         </label>
+        <ModuleChannels source="maintenance_task" />
       </section>
       <div className={pair}>
         <label className={label}>

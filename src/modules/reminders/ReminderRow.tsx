@@ -127,7 +127,7 @@ export default function ReminderRow({
               {p.repeat}
             </span>
           )}
-          {p.notify && <Send size={13} aria-label="Telegram alert" />}
+          {p.notify && <Send size={13} aria-label="Reminder alert" />}
         </span>
       </button>
       {!done && (

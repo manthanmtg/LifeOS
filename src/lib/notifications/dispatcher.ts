@@ -1,3 +1,6 @@
+import { collectPlan } from "./routing";
+import { channelConfig } from "./channel-config";
+import { keyForChannel } from "./delivery-key";
 import type { SystemConfig } from "@/lib/types";
 import { getDb } from "../mongodb";
 
@@ -5,13 +8,12 @@ import {
   NOTIFICATION_BATCH_SIZE,
   NOTIFICATION_MAX_BATCH_SIZE,
   NOTIFICATION_SEND_CONCURRENCY,
-  type NotificationCandidate,
-  type NotificationChannelDocument,
   type NotificationDeliveryDocument,
+  type NotificationMessage,
   type NotificationDispatchSummary,
   ZERO_NOTIFICATION_DISPATCH_SUMMARY,
 } from "./contracts";
-import { decryptCredential } from "./crypto";
+import { decryptCredential, isNotificationEncryptionReady } from "./crypto";
 import { getNotificationAdapter } from "./adapters/registry";
 import { toNotificationError } from "./errors";
 import { NotificationSettingsSchema } from "./schemas";
@@ -46,17 +48,6 @@ function readNotificationSettings(systemConfig: SystemConfig) {
     systemConfig.notificationSettings ?? {},
   );
   return parsed.success ? parsed.data : NotificationSettingsSchema.parse({});
-}
-
-function resolveCandidateChannels(
-  candidate: NotificationCandidate,
-  channels: NotificationChannelDocument[],
-) {
-  if (!candidate.channel_ids?.length) return channels;
-  const requested = new Set(candidate.channel_ids);
-  return channels.filter((channel) =>
-    channel._id ? requested.has(String(channel._id)) : false,
-  );
 }
 
 async function processWithConcurrency<T>(
@@ -111,6 +102,7 @@ async function processDelivery(
     return;
   }
 
+  let result;
   try {
     if (delivery.source.module_type === "reminder") {
       const title =
@@ -150,23 +142,13 @@ async function processDelivery(
       delivery.message_snapshot.body = title;
     }
     const adapter = getNotificationAdapter(channel.adapter_type);
-    const result = await adapter.send(
-      {
-        botToken: decryptCredential(channel.credentials, systemConfig),
-        chatId: channel.config.chat_id,
-      },
+    result = await adapter.send(
+      channelConfig(
+        channel,
+        decryptCredential(channel.credentials, systemConfig),
+      ),
       delivery.message_snapshot,
     );
-
-    if (delivery._id) {
-      await markNotificationDeliverySent(
-        db,
-        delivery._id,
-        now,
-        result.external_message_id,
-      );
-    }
-    summary.deliveries_sent += 1;
   } catch (error) {
     const status = await markNotificationDeliveryFailed(
       db,
@@ -179,7 +161,16 @@ async function processDelivery(
     } else {
       summary.deliveries_failed += 1;
     }
+    return;
   }
+  // An acknowledgement write failure is not a provider rejection.
+  await markNotificationDeliverySent(
+    db,
+    delivery,
+    now,
+    result.external_message_id,
+  );
+  summary.deliveries_sent++;
 }
 
 export async function runNotificationDispatch(options?: {
@@ -200,46 +191,56 @@ export async function runNotificationDispatch(options?: {
 
   const settings = readNotificationSettings(systemConfig);
   if (!settings.enabled) return summary;
+  if (!isNotificationEncryptionReady(systemConfig))
+    throw new Error("Notification encryption unavailable");
 
   const channels = await listEnabledNotificationChannels(db);
   if (channels.length === 0) return summary;
 
-  for (const source of notificationSources) {
-    summary.sources_scanned += 1;
-    try {
-      const result = await source.collectCandidates({
-        db,
-        now,
-        settings,
-        systemConfig,
-      });
-      summary.items_skipped += result.items_skipped;
-      summary.candidates_discovered += result.candidates.length;
-
-      for (const candidate of result.candidates) {
-        const candidateChannels = resolveCandidateChannels(candidate, channels);
-        const materialized = await materializeCandidateDeliveries(
-          db,
-          candidate,
-          candidateChannels,
-          now,
-        );
-        summary.deliveries_created += materialized.created;
-        summary.deliveries_deduplicated += materialized.deduplicated;
-      }
-    } catch (error) {
-      console.error("[Notifications] Source collection failed", {
-        module_type: source.moduleType,
-        error: error instanceof Error ? error.message : "Unknown error",
-      });
+  const plan = await collectPlan(
+    { db, now, settings, systemConfig },
+    notificationSources,
+    channels,
+  );
+  summary.sources_scanned = plan.scanned;
+  summary.sources_failed = plan.failed;
+  summary.items_skipped = plan.skipped;
+  summary.candidates_discovered = plan.entries.length;
+  summary.unrouted = 0;
+  // A queued retry may refer to a muted/deleted item or a previous route.
+  // Only lease keys still authorized by this run's live module data.
+  const messages = new Map<string, NotificationMessage>();
+  for (const { candidate, channels: targets } of plan.entries) {
+    if (!targets.length) {
+      summary.unrouted++;
+      continue;
     }
+    const result = await materializeCandidateDeliveries(
+      db,
+      candidate,
+      targets,
+      now,
+    );
+    summary.deliveries_created += result.created;
+    summary.deliveries_deduplicated += result.deduplicated;
+    for (const target of targets)
+      messages.set(
+        keyForChannel(candidate, String(target._id)),
+        candidate.message,
+      );
   }
-
+  const eligibleKeys = [...messages.keys()];
   const claimed: NotificationDeliveryDocument[] = [];
-  for (let i = 0; i < batchSize; i += 1) {
-    const delivery = await claimNextNotificationDelivery(db, now);
+  for (let i = 0; i < Math.min(batchSize, eligibleKeys.length); i += 1) {
+    const delivery = await claimNextNotificationDelivery(
+      db,
+      options?.now ?? new Date(),
+      eligibleKeys,
+    );
     if (!delivery) break;
-    claimed.push(delivery);
+    const current = messages.get(delivery.dedupe_key);
+    if (!current) throw new Error("Claimed an ineligible delivery");
+    claimed.push({ ...delivery, message_snapshot: current });
   }
 
   await processWithConcurrency(
@@ -250,6 +251,12 @@ export async function runNotificationDispatch(options?: {
     },
   );
 
+  await db
+    .collection<SystemConfig>("system")
+    .updateOne(
+      { _id: "global" },
+      { $max: { notificationLastDispatchAt: now.toISOString() } },
+    );
   console.info("[Notifications] Dispatch summary", summary);
   return summary;
 }

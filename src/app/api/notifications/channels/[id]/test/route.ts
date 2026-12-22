@@ -1,8 +1,8 @@
+import { channelConfig, testChannel } from "@/lib/notifications/channel-config";
 import { ApiError, ApiSuccess } from "@/lib/api-response";
 import { getDb } from "@/lib/mongodb";
 import type { SystemConfig } from "@/lib/types";
 import { requireNotificationAdmin } from "@/lib/notifications/api-auth";
-import { getNotificationAdapter } from "@/lib/notifications/adapters/registry";
 import {
   decryptCredential,
   isNotificationEncryptionReady,
@@ -12,10 +12,6 @@ import {
   toNotificationChannelDto,
   updateNotificationChannel,
 } from "@/lib/notifications/repositories";
-
-function providerLabelToUsername(label: string): string {
-  return label.replace(/^@/, "");
-}
 
 export async function POST(
   _request: Request,
@@ -32,25 +28,22 @@ export async function POST(
     .findOne({ _id: "global" });
   if (!isNotificationEncryptionReady(systemConfig)) {
     return ApiError(
-      "NOTIFICATION_ENCRYPTION_KEY is required before testing Telegram",
+      "NOTIFICATION_ENCRYPTION_KEY is required before testing channels",
       503,
     );
   }
 
   const now = new Date().toISOString();
   try {
-    const testResult = await getNotificationAdapter(channel.adapter_type).test({
-      botToken: decryptCredential(channel.credentials, systemConfig),
-      chatId: channel.config.chat_id,
-    });
+    const config = await testChannel(
+      channel.adapter_type,
+      channelConfig(
+        channel,
+        decryptCredential(channel.credentials, systemConfig),
+      ),
+    );
     const updated = await updateNotificationChannel(db, id, {
-      config: {
-        ...channel.config,
-        bot_username: providerLabelToUsername(
-          testResult.provider_account_label,
-        ),
-        destination_label: testResult.destination_label,
-      },
+      config,
       last_tested_at: now,
       last_test_status: "success",
       last_error: undefined,
@@ -60,9 +53,7 @@ export async function POST(
     return ApiSuccess(updated ? toNotificationChannelDto(updated) : null);
   } catch (error) {
     const message =
-      error instanceof Error
-        ? error.message
-        : "Telegram connection test failed";
+      error instanceof Error ? error.message : "Connection test failed";
     const updated = await updateNotificationChannel(db, id, {
       last_tested_at: now,
       last_test_status: "failed",

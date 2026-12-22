@@ -12,7 +12,7 @@ import {
   NOTIFICATION_DELIVERY_TTL_DAYS,
   NOTIFICATION_LEASE_MINUTES,
 } from "./contracts";
-import { buildDeliveryDedupeKey } from "./delivery-key";
+import { keyForChannel } from "./delivery-key";
 import type { NotificationError } from "./errors";
 
 const NOTIFICATION_CHANNELS_COLLECTION = "notification_channels";
@@ -57,11 +57,14 @@ export function toNotificationChannelDto(
     adapter_type: channel.adapter_type,
     name: channel.name,
     enabled: channel.enabled,
-    config: {
-      bot_username: channel.config.bot_username,
-      destination_label: channel.config.destination_label,
-      chat_id_hint: getChatIdHint(channel.config.chat_id),
-    },
+    config:
+      "chat_id" in channel.config
+        ? {
+            bot_username: channel.config.bot_username,
+            destination_label: channel.config.destination_label,
+            chat_id_hint: getChatIdHint(channel.config.chat_id),
+          }
+        : { destination_label: channel.config.destination_label },
     has_credentials: true,
     last_tested_at: channel.last_tested_at,
     last_test_status: channel.last_test_status,
@@ -180,15 +183,7 @@ export async function materializeCandidateDeliveries(
       throw new Error("Cannot materialize delivery for channel without _id");
     }
 
-    const dedupeKey = buildDeliveryDedupeKey({
-      module_type: candidate.source.module_type,
-      document_id: candidate.source.document_id,
-      event: candidate.source.event,
-      event_date: candidate.source.event_date,
-      offset_days: candidate.offset_days,
-      channel_id: String(channelId),
-    });
-
+    const dedupeKey = keyForChannel(candidate, String(channelId));
     const document: Omit<NotificationDeliveryDocument, "_id"> = {
       dedupe_key: dedupeKey,
       channel_id: channelId,
@@ -226,12 +221,14 @@ export async function materializeCandidateDeliveries(
 export async function claimNextNotificationDelivery(
   db: Db,
   now: Date,
+  eligibleKeys: string[],
 ): Promise<NotificationDeliveryDocument | null> {
   const nowIso = now.toISOString();
   const leaseExpiresAt = new Date(
     now.getTime() + NOTIFICATION_LEASE_MINUTES * 60 * 1000,
   ).toISOString();
   const filter: Filter<NotificationDeliveryDocument> = {
+    dedupe_key: { $in: eligibleKeys },
     $or: [
       { status: "pending" },
       { status: "failed", next_attempt_at: { $lte: nowIso } },
@@ -255,15 +252,20 @@ export async function claimNextNotificationDelivery(
 
 export async function markNotificationDeliverySent(
   db: Db,
-  deliveryId: ObjectId,
+  delivery: NotificationDeliveryDocument,
   now: Date,
   externalMessageId?: string,
 ): Promise<void> {
   await deliveryCollection(db).updateOne(
-    { _id: deliveryId },
+    {
+      _id: delivery._id,
+      status: "processing",
+      attempt_count: delivery.attempt_count,
+    },
     {
       $set: {
         status: "sent",
+        message_snapshot: delivery.message_snapshot,
         sent_at: now.toISOString(),
         updated_at: now.toISOString(),
         ...(externalMessageId
@@ -304,6 +306,7 @@ export async function markNotificationDeliveryFailed(
     : "failed";
   const update: Record<string, unknown> = {
     status,
+    message_snapshot: delivery.message_snapshot,
     updated_at: now.toISOString(),
     last_error: {
       code: error.code,
@@ -321,7 +324,11 @@ export async function markNotificationDeliveryFailed(
   }
 
   await deliveryCollection(db).updateOne(
-    { _id: delivery._id },
+    {
+      _id: delivery._id,
+      status: "processing",
+      attempt_count: delivery.attempt_count,
+    },
     {
       $set: update,
       $unset: {
@@ -342,7 +349,11 @@ export async function markNotificationDeliveryDeadLetter(
   message: string,
 ): Promise<void> {
   await deliveryCollection(db).updateOne(
-    { _id: delivery._id },
+    {
+      _id: delivery._id,
+      status: "processing",
+      attempt_count: delivery.attempt_count,
+    },
     {
       $set: {
         status: "dead_letter",
@@ -400,5 +411,61 @@ export async function getNotificationDeliveryOverview(db: Db): Promise<{
     delivery_counts: { sent, failed, dead_letter: deadLetter },
     last_success_at: lastSuccess[0]?.sent_at,
     last_failure_at: lastFailure[0]?.updated_at,
+  };
+}
+
+// Preview never creates ledger rows or touches provider credentials.
+export async function previewDeliveries(
+  db: Db,
+  plan: Awaited<ReturnType<typeof import("./routing").collectPlan>>,
+  now: Date,
+): Promise<import("./contracts").NotificationPreview> {
+  const rows = plan.entries.flatMap(({ candidate, channels }) => {
+    const base = {
+      title: candidate.message.title,
+      module_type: candidate.source.module_type,
+      scheduled_date: candidate.scheduled_date,
+    };
+    return channels.length
+      ? channels.map((c) => ({
+          ...base,
+          key: keyForChannel(candidate, String(c._id)),
+          channel: c.name,
+        }))
+      : [{ ...base, key: "", channel: "" }];
+  });
+  const sample = rows.slice(0, 100);
+  const existing = await deliveryCollection(db)
+    .find(
+      { dedupe_key: { $in: sample.map((row) => row.key) } },
+      {
+        projection: {
+          dedupe_key: 1,
+          status: 1,
+          next_attempt_at: 1,
+          lease_expires_at: 1,
+        },
+      },
+    )
+    .toArray();
+  const ledger = new Map(existing.map((d) => [d.dedupe_key, d]));
+  const iso = now.toISOString();
+  return {
+    total: rows.length,
+    skipped: plan.skipped,
+    failed_sources: plan.failed,
+    items: sample.map(({ key, ...row }) => {
+      const d = ledger.get(key);
+      const ready =
+        !d ||
+        d.status === "pending" ||
+        (d.status === "failed" &&
+          d.next_attempt_at &&
+          d.next_attempt_at <= iso) ||
+        (d.status === "processing" &&
+          d.lease_expires_at &&
+          d.lease_expires_at <= iso);
+      return { ...row, status: !key ? "unrouted" : ready ? "ready" : d.status };
+    }),
   };
 }

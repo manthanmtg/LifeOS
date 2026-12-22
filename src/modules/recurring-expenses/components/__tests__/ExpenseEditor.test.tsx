@@ -26,7 +26,13 @@ const original = {
   auto_post: true,
   notifications: {
     enabled: true,
-    rules: [{ event: "renewal", offsets_days: [2, 9] }],
+    rules: [
+      {
+        event: "renewal",
+        channel_ids: ["64f0f0f0f0f0f0f0f0f0f0f4"],
+        offsets_days: [2, 9],
+      },
+    ],
   },
 };
 
@@ -57,7 +63,13 @@ it("previews costs and calendar dates and keeps existing metadata on edit", asyn
       billing_cycle: "quarterly",
       notifications: {
         enabled: true,
-        rules: [{ event: "renewal", offsets_days: [2] }],
+        rules: [
+          {
+            event: "renewal",
+            channel_ids: ["64f0f0f0f0f0f0f0f0f0f0f4"],
+            offsets_days: [2],
+          },
+        ],
       },
     }),
   );

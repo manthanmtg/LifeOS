@@ -30,7 +30,7 @@ Keep changes in this directory small and API-oriented; most module behavior shou
 | `build-info.ts`        | Browser-safe About metadata contract and formatters                    | `APP_BUILD_INFO`, `formatBrowserDeploymentTime`               |
 | `utils.ts`             | Tailwind class merge helper                                            | `cn`                                                          |
 | `cropImage.ts`         | Browser-side image crop utility for image upload/edit flows            | `getCroppedImg`                                               |
-| `notifications/`       | Shared notification platform with Telegram v1 support                  | `runNotificationDispatch`, source and adapter registries      |
+| `notifications/`       | Scheduled reminders over Telegram, Slack and Discord                   | `runNotificationDispatch`, source and adapter registries      |
 
 ## Zod schema registry (`SchemaRegistry`)
 
@@ -182,27 +182,76 @@ show version, build time, local context, and any Git revision that can be read.
 
 ### `notifications/`
 
-- `contracts.ts` and `schemas.ts` define browser-safe notification DTOs,
-  settings, and item preference contracts.
-- `crypto.ts` encrypts adapter credentials with AES-256-GCM using
-  `NOTIFICATION_ENCRYPTION_KEY` first, then the admin-generated key stored on
-  the global system document.
-- `repositories.ts` owns the `notification_channels` and
-  `notification_deliveries` collections, including dedupe, claim, retry, and
-  TTL indexes.
-- `preferences.ts` owns shared relative-day offset normalization used by
-  recurring expenses and People.
-- `people-preferences.ts` normalizes People birthday/contact reminder settings
-  and resolves person, relationship, and default inheritance per event.
-- `sources/recurring-expenses.ts` turns due recurring-expense renewals into
-  provider-neutral candidates.
-- `sources/people.ts` turns due People birthdays and contact-cadence reminders
-  into provider-neutral candidates without loading contact details, notes,
-  documents, or images.
-- `adapters/telegram.ts` validates Telegram bot connections and sends plain
-  text messages.
-- `dispatcher.ts` is the shared scheduled/manual entry point used by the
-  host-neutral scheduler command and `/api/notifications/dispatch`.
+**Sources and preferences.** Register a source in `catalog.ts` and
+`sources/registry.ts`. The catalog declares its content discriminator, module
+slug, allowed events and default enablement. Implement both collection and
+activation counts from `contracts.ts`. Modules own eligibility, date rules and
+message content. A source emits a candidate per event occurrence and offset.
+Use a stable document ID and include the subrecord ID in events for repeated
+entries. Never generate a new ID during collection.
+
+| Module             | Events                         | Default routing                                            |
+| ------------------ | ------------------------------ | ---------------------------------------------------------- |
+| Recurring expenses | `renewal`                      | All active channels                                        |
+| People             | `birthday`, `contact_reminder` | All active channels for opted-in reminders                 |
+| Health             | `vaccination:<id>`             | All active channels                                        |
+| Warranty           | `warranty_expiry:<id>`         | All active channels                                        |
+| Reminders          | `due_<timestamp>`              | All active channels for opted-in reminders                 |
+| Wishlist           | `wish_reminder`                | All active channels for wanted wishes with a reminder date |
+| Maintenance        | `task_due`                     | Paused until enabled                                       |
+
+**Routing.** Global delivery defaults to off. `PUT /api/notifications/settings`
+patches only supplied fields and replaces only the named module routes. For
+example, this payload pauses Health and limits People to one channel.
+
+```json
+{
+  "routes": {
+    "health_profile": { "enabled": false },
+    "person": { "enabled": true, "channel_ids": ["64f0f0f0f0f0f0f0f0f0f0f0"] }
+  }
+}
+```
+
+Omitting `channel_ids` on a module route permits all active channels, including
+future ones. An empty module list permits none. Explicit item or relationship
+lists can only narrow the module list. Deleted or paused channels never trigger
+a fallback. Disabled modules are skipped. Item editors use
+`GET /api/notifications/channels?source=person` (substitute a catalog ID) for
+the permitted channel names, IDs, providers and states.
+
+**Preview and scheduling.** `GET /api/notifications/preview` applies the same
+`routing.ts` plan as dispatch, even while globally paused. It reads ledger
+status for up to 100 destinations without creating rows or contacting providers.
+The configured local hour applies to the event date minus the offset. The Reminders source uses its exact due or snooze time instead. Reminders
+stay eligible for 36 hours. Past offsets retain their original scheduled date.
+Changing an item, route or time can change the next run after a preview.
+
+Run `python3 scripts/dispatch-notifications.py` hourly on the host. It calls
+the same admin-only `POST /api/notifications/dispatch` as manual delivery.
+Each call sends up to 10 messages. The latest completed enabled scan appears
+in Settings. A per-source error leaves other sources available. Check
+`sources_failed`, `items_skipped` and `unrouted` in the summary.
+
+**Delivery ledger.** MongoDB deduplicates each document, event, occurrence
+date, offset and channel. Claims use a five-minute lease. Transient failures
+retry on a later run after at least five minutes, then 30 minutes, subject to
+provider delay and the original eligibility window. Every run checks live
+eligibility and refreshes message content before retrying. Permanent errors
+and the third failed attempt stop automatic retries. Delivery is best effort.
+A process crash after a provider accepts a message but before acknowledgement
+can still produce a duplicate. Delivery snapshots expire after 90 days.
+
+**Channels.** `channel-config.ts` runs a provider test before storing or
+rotating credentials. Telegram accepts `bot_token` and `chat_id`. Slack and
+Discord accept `webhook_url` for their respective HTTPS provider endpoints.
+Settings creates paused connections. Direct Telegram API creation retains the
+legacy enabled default. Keep credentials out of DTOs, error text and logs.
+The environment encryption key takes precedence over the generated system key.
+
+Run the opt-in integration test against a disposable local MongoDB server with
+`LIFEOS_TEST_MONGO_PORT=27937 pnpm test src/lib/notifications/__tests__/integration.test.ts`.
+The test creates and removes a random database and mocks provider HTTP calls.
 
 ## Related docs
 

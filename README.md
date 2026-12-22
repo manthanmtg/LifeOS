@@ -138,9 +138,16 @@ ADMIN_PASSWORD=YourSecurePassword123
 JWT_SECRET=some-long-random-secret-string
 ```
 
-Notifications can set up their encryption key from the admin UI the first time
-you connect Telegram. For hardened installs, you can also keep that key outside
-MongoDB by setting `NOTIFICATION_ENCRYPTION_KEY` yourself:
+Open **Settings → Notifications** to connect Telegram, [Slack incoming webhooks](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/) or [Discord webhooks](https://docs.discord.com/developers/resources/webhook).
+Connecting sends a real test message. New channels in Settings start paused.
+Review module routing before switching a channel on, especially for private
+health and financial reminders. **Preview due** works with global delivery
+paused. See the [delivery contract](src/lib/README.md#notifications) for defaults,
+the catch-up window and retry behavior.
+
+The admin UI can generate an encryption key in MongoDB. To store it separately,
+set `NOTIFICATION_ENCRYPTION_KEY` before creating channels. Preserve the same
+key across restarts and restores. Generate a key with
 
 ```bash
 openssl rand -base64 32

@@ -17,6 +17,16 @@ function event(due: string) {
 
 export const reminderNotificationSource: NotificationSource = {
   moduleType: "reminder",
+  isDue(candidate, settings, now) {
+    const due = Number(candidate.source.event.slice("due_".length));
+    const age = now.getTime() - due;
+    return (
+      age >= 0 &&
+      age <= settings.catchUpHours * 3600000 &&
+      getCalendarDateInTimezone(new Date(due), settings.timezone) ===
+        candidate.scheduled_date
+    );
+  },
   async collectCandidates({ db, settings, now, systemConfig }) {
     const candidates: NotificationCandidate[] = [];
     if (systemConfig.moduleRegistry?.reminders?.enabled === false)

@@ -80,6 +80,7 @@ async function fetchTelegram(
   try {
     const response = await fetch(`${TELEGRAM_API_BASE}/bot${token}/${method}`, {
       method: "POST",
+      redirect: "error",
       headers: { "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : "{}",
       signal: controller.signal,
@@ -174,7 +175,7 @@ export const telegramAdapter: NotificationAdapter<TelegramRuntimeConfig> = {
   ): Promise<AdapterSendResult> {
     const response = await fetchTelegram(config.botToken, "sendMessage", {
       chat_id: config.chatId,
-      text: buildMessageText(message),
+      text: buildMessageText(message).slice(0, 4096),
       disable_web_page_preview: false,
     });
 

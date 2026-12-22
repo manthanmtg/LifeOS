@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import type { EncryptedCredential } from "./contracts";
 import { NotificationError } from "./errors";
@@ -72,14 +72,7 @@ export function getNotificationEncryptionStatus(
   source: EncryptionKeySource | null;
 } {
   try {
-    readEncryptionKey(systemConfig);
-    // The shared box resolves the same chain; source attribution is kept
-    // for existing callers.
-    const source: EncryptionKeySource = process.env[KEY_ENV]
-      ? "environment"
-      : systemConfig?.notificationEncryptionKey
-        ? "database"
-        : "environment";
+    const { source } = readEncryptionKey(systemConfig);
     return { ready: true, source };
   } catch {
     return { ready: false, source: null };

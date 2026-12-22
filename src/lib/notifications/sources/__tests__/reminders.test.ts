@@ -1,3 +1,4 @@
+import { collectPlan } from "../../routing";
 import { ObjectId } from "mongodb";
 import { expect, it, vi } from "vitest";
 import type { NotificationSourceContext } from "../../contracts";
@@ -48,6 +49,9 @@ it("selects opted-in pending reminders within the exact catch-up window and inva
     expect.anything(),
   );
   const candidate = NotificationCandidateSchema.parse(candidates[0]);
+  const plan = await collectPlan(context, [reminderNotificationSource], []);
+  expect(plan.entries).toHaveLength(1);
+  expect(plan.entries[0].candidate).toEqual(candidate);
   expect(candidate.scheduled_date).toBe("2026-12-23");
   expect(JSON.stringify(candidate)).not.toContain("private");
   expect(await currentReminderTitle(db, candidate.source)).toBe("Call home");

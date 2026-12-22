@@ -1,4 +1,5 @@
 "use client";
+import { ModuleChannels } from "@/components/notifications/ModuleChannels";
 
 import { useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
@@ -775,6 +776,13 @@ export default function PersonForm({
                 );
               }}
             />
+            {hasBirthday && notificationMode === "custom" && (
+              <ModuleChannels
+                source="person"
+                ids={birthdayReminderChannelIds}
+                onChange={setBirthdayReminderChannelIds}
+              />
+            )}
 
             <p className="text-xs text-zinc-500">
               Configure per-person reminders, or use global People defaults.
@@ -883,6 +891,13 @@ export default function PersonForm({
                 );
               }}
             />
+            {contactNotificationMode === "custom" && (
+              <ModuleChannels
+                source="person"
+                ids={contactReminderChannelIds}
+                onChange={setContactReminderChannelIds}
+              />
+            )}
 
             <p className="text-xs text-zinc-500">
               Contact reminders use the latest interaction date or

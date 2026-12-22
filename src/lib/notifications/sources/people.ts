@@ -46,6 +46,7 @@ function formatRelationship(relationship: string) {
 
 function formatCalendarDate(date: string) {
   return new Date(`${date}T00:00:00.000Z`).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -53,6 +54,8 @@ function formatCalendarDate(date: string) {
 }
 
 function titleForBirthdayOffset(name: string, offsetDays: number) {
+  if (offsetDays < 0)
+    return `${name}'s birthday was ${offsetDays === -1 ? "yesterday" : `${-offsetDays} days ago`}`;
   if (offsetDays === 0) return `${name}'s birthday is today`;
   if (offsetDays === 1) return `${name}'s birthday is tomorrow`;
   return `${name}'s birthday is in ${offsetDays} days`;
@@ -100,6 +103,7 @@ function addBirthdayCandidatesForOccurrence(
     ruleOffsets: number[];
     ruleChannelIds?: string[];
     occurrenceDate: string;
+    localDate: string;
   },
   context: NotificationSourceContext,
 ) {
@@ -118,7 +122,10 @@ function addBirthdayCandidatesForOccurrence(
       scheduled_date: scheduledDate,
       offset_days: offsetDays,
       message: {
-        title: titleForBirthdayOffset(person.name, offsetDays),
+        title: titleForBirthdayOffset(
+          person.name,
+          getCalendarDayDifference(person.localDate, person.occurrenceDate),
+        ),
         body: buildBirthdayBody(person.occurrenceDate, person.relationship),
       },
     };
@@ -164,6 +171,7 @@ function collectBirthdayCandidateList(
         ruleOffsets: rule.offsets_days,
         ruleChannelIds: rule.channel_ids,
         occurrenceDate,
+        localDate,
       },
       context,
     );
@@ -205,9 +213,7 @@ function collectContactReminderCandidateList(
   const dueDate = addDaysToCalendarDate(lastContacted, cadenceDays);
 
   for (const offsetDays of rule.offsets_days) {
-    const configuredScheduledDate = addDaysToCalendarDate(dueDate, -offsetDays);
-    const scheduledDate =
-      configuredScheduledDate < localDate ? localDate : configuredScheduledDate;
+    const scheduledDate = addDaysToCalendarDate(dueDate, -offsetDays);
     const candidate: NotificationCandidate = {
       source: {
         module_type: "person",

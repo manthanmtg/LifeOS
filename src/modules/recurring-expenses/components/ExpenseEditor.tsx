@@ -1,4 +1,5 @@
 "use client";
+import { ModuleChannels } from "@/components/notifications/ModuleChannels";
 
 import { useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -245,11 +246,16 @@ export default function ExpenseEditor({
       defaults,
     );
     return {
-      enabled: original ? prefs.enabled : settings.enableReminders,
+      enabled: original
+        ? prefs.enabled && prefs.rules.some((rule) => rule.event === "renewal")
+        : settings.enableReminders,
+      ids:
+        prefs.rules.find((rule) => rule.event === "renewal")?.channel_ids ?? [],
       offsets: getRecurringRenewalOffsets(prefs, defaults),
     };
   });
   const [custom, setCustom] = useState<string | null>(null);
+  const [ids, setIds] = useState(initial.ids);
   const [enabled, setEnabled] = useState(initial.enabled);
   const [offsets, setOffsets] = useState(initial.offsets);
   const [saving, setSaving] = useState(false);
@@ -277,9 +283,10 @@ export default function ExpenseEditor({
     const notifications =
       original?.notifications &&
       enabled === initial.enabled &&
+      ids === initial.ids &&
       offsets === initial.offsets
         ? original.notifications
-        : buildRecurringRenewalNotificationPreferences(enabled, offsets);
+        : buildRecurringRenewalNotificationPreferences(enabled, offsets, ids);
     setSaving(true);
     setError("");
     try {
@@ -509,6 +516,13 @@ export default function ExpenseEditor({
                   setOffsets(days);
                   if (days.length >= maxReminders) setCustom(null);
                 }}
+              />
+            )}
+            {enabled && (
+              <ModuleChannels
+                source="recurring_expense"
+                ids={ids}
+                onChange={setIds}
               />
             )}
             {pendingCustom ? (

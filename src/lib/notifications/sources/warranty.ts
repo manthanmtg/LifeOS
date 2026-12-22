@@ -123,6 +123,10 @@ export const warrantyNotificationSource: NotificationSource = {
   },
   async getActivationSummary(context) {
     const records = await projectedItems(context).toArray();
+    const today = getCalendarDateInTimezone(
+      context.now,
+      context.settings.timezone,
+    );
     let eligible_count = 0;
     for (const record of records) {
       const payload = record.payload as {
@@ -136,16 +140,23 @@ export const warrantyNotificationSource: NotificationSource = {
         payload.ownership_status === "retired"
       )
         continue;
-      eligible_count += (payload.coverages ?? []).filter((coverage) =>
-        Boolean(
-          coverage.id &&
-          coverage.label &&
-          calendarDate(coverage.start_date) &&
-          calendarDate(coverage.end_date) &&
-          !coverage.archived &&
-          coverage.reminder_enabled !== false,
-        ),
-      ).length;
+      eligible_count += (payload.coverages ?? []).filter((coverage) => {
+        const start = calendarDate(coverage.start_date);
+        const end = calendarDate(coverage.end_date);
+        if (
+          !coverage.id ||
+          !coverage.label ||
+          !start ||
+          !end ||
+          end < today ||
+          coverage.archived ||
+          coverage.reminder_enabled === false
+        )
+          return false;
+        return offsets(coverage.reminder_offsets_days).some(
+          (offset) => addDaysToCalendarDate(end, -offset) >= start,
+        );
+      }).length;
     }
     return {
       module_type: "warranty_item",

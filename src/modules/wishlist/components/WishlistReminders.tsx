@@ -1,4 +1,5 @@
 "use client";
+import { ModuleChannels } from "@/components/notifications/ModuleChannels";
 import Link from "next/link";
 import { useState } from "react";
 import { BellPlus, BellRing, X } from "lucide-react";
@@ -98,6 +99,7 @@ export default function WishlistReminders({
               }}
             >
               <h3 className="font-semibold">{selected.payload.title}</h3>
+              <ModuleChannels source="wishlist_item" />
               <label className="block text-sm">
                 Reminder date
                 <input

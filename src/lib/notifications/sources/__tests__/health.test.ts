@@ -45,7 +45,7 @@ describe("healthNotificationSource", () => {
                 date_administered: "2025-07-31T00:00:00.000Z",
                 next_due: "2026-07-31T00:00:00.000Z",
                 reminder_enabled: true,
-                reminder_offsets_days: [1],
+                reminder_offsets_days: [30, 7, 1],
               },
             ],
           },

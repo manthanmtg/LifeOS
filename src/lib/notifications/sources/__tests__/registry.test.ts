@@ -11,6 +11,7 @@ describe("notification source registry", () => {
       "warranty_item",
       "reminder",
       "wishlist_item",
+      "maintenance_task",
     ]);
   });
 });

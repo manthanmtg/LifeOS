@@ -166,4 +166,88 @@ describe("NotificationSettingsTab", () => {
       expect.objectContaining({ method: "POST" }),
     );
   });
+
+  it("previews while paused without offering to dispatch", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response({ data: overview }))
+      .mockResolvedValueOnce(
+        response({
+          data: {
+            total: 1,
+            skipped: 0,
+            failed_sources: [],
+            items: [
+              {
+                module_type: "recurring_expense",
+                title: "Rent renews today",
+                channel: "Personal",
+                scheduled_date: "2026-07-31",
+                status: "ready",
+              },
+            ],
+          },
+        }),
+      );
+    render(<NotificationSettingsTab />);
+    fireEvent.click(await screen.findByRole("button", { name: "Preview due" }));
+    expect(await screen.findByText("Rent renews today")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Send due now/ })).toBeNull();
+    expect(fetch).toHaveBeenLastCalledWith(
+      "/api/notifications/preview",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("saves a module pause without changing global delivery or schedule", async () => {
+    render(<NotificationSettingsTab />);
+    fireEvent.click(
+      await screen.findByRole("switch", { name: /Allow Recurring expenses/ }),
+    );
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/notifications/settings",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({
+            routes: { recurring_expense: { enabled: false } },
+          }),
+        }),
+      ),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "routing saved",
+    );
+  });
+
+  it("keeps channel removal reversible until confirmation and reports failures", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        response({
+          data: {
+            ...overview,
+            encryption_ready: true,
+            channels: [
+              {
+                id: "channel",
+                adapter_type: "discord",
+                name: "Home",
+                config: {},
+                enabled: false,
+              },
+            ],
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        response({ error: "Cannot remove channel" }, false, 500),
+      );
+    render(<NotificationSettingsTab />);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Home" }));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Remove channel" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Cannot remove channel",
+    );
+    expect(screen.getByText("Home")).toBeVisible();
+  });
 });

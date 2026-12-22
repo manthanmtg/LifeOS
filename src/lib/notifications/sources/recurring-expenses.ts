@@ -15,7 +15,11 @@ import {
   normalizeNotificationOffsetsDays,
   resolveRecurringExpenseNotificationPreferences,
 } from "../recurring-preferences";
-import { addDaysToCalendarDate, isCandidateDue } from "../time";
+import {
+  getCalendarDateInTimezone,
+  addDaysToCalendarDate,
+  isCandidateDue,
+} from "../time";
 
 export {
   buildRecurringRenewalNotificationPreferences,
@@ -53,6 +57,8 @@ function isHttpUrl(value: string | undefined): value is string {
 }
 
 function titleForOffset(name: string, offsetDays: number) {
+  if (offsetDays < 0)
+    return `${name} renewal was due ${offsetDays === -1 ? "yesterday" : `${-offsetDays} days ago`}`;
   if (offsetDays === 0) return `${name} renews today`;
   if (offsetDays === 1) return `${name} renews tomorrow`;
   return `${name} renews in ${offsetDays} days`;
@@ -87,13 +93,17 @@ function buildCandidate(
   document: ContentDocument,
   payload: ReturnType<typeof RecurringExpenseSchema.parse>,
   offsetDays: number,
+  localDate: string,
 ): NotificationCandidate | null {
   const eventDate = payload.next_renewal_date.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return null;
 
   const scheduledDate = addDaysToCalendarDate(eventDate, -offsetDays);
   const message = {
-    title: titleForOffset(payload.name, offsetDays),
+    title: titleForOffset(
+      payload.name,
+      (Date.parse(eventDate) - Date.parse(localDate)) / 86400000,
+    ),
     body: [
       `${formatCurrency(payload.cost, payload.currency)} · ${formatCycle(
         payload.billing_cycle,
@@ -132,6 +142,10 @@ export const recurringExpensesNotificationSource: NotificationSource = {
     const defaultOffsets = getDefaultOffsets(context.systemConfig);
     const candidates: NotificationCandidate[] = [];
     let itemsSkipped = 0;
+    const localDate = getCalendarDateInTimezone(
+      context.now,
+      context.settings.timezone,
+    );
 
     for (const record of records) {
       const parsed = RecurringExpenseSchema.safeParse(record.payload);
@@ -147,16 +161,25 @@ export const recurringExpensesNotificationSource: NotificationSource = {
         payload,
         defaultOffsets,
       );
-      if (!preferences.enabled) continue;
+      const renewal = preferences.rules.find(
+        (rule) => rule.event === "renewal",
+      );
+      if (!preferences.enabled || !renewal) continue;
 
       const offsets = getRecurringRenewalOffsets(preferences, defaultOffsets);
       for (const offsetDays of offsets) {
-        const candidate = buildCandidate(record, payload, offsetDays);
+        const candidate = buildCandidate(
+          record,
+          payload,
+          offsetDays,
+          localDate,
+        );
         if (!candidate) {
           itemsSkipped += 1;
           continue;
         }
         if (isCandidateDue(candidate, context.settings, context.now)) {
+          if (renewal.channel_ids) candidate.channel_ids = renewal.channel_ids;
           candidates.push(candidate);
         }
       }
@@ -184,7 +207,10 @@ export const recurringExpensesNotificationSource: NotificationSource = {
         defaultOffsets,
       );
 
-      if (!preferences.enabled) continue;
+      const renewal = preferences.rules.find(
+        (rule) => rule.event === "renewal",
+      );
+      if (!preferences.enabled || !renewal) continue;
       eligibleCount += 1;
       if (explicit) explicitCount += 1;
       else inheritedCount += 1;

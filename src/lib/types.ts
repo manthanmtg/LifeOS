@@ -13,13 +13,9 @@ export interface SystemConfig {
   moduleOrder?: string[];
   orderingStrategy?: "custom" | "name" | "visits";
   visitSortScope?: "admin" | "public" | "all";
-  notificationSettings?: {
-    enabled: boolean;
-    timezone: string;
-    deliveryHour: number;
-    catchUpHours: number;
-  };
+  notificationSettings?: import("./notifications/contracts").NotificationSettings;
   notificationEncryptionKey?: string;
+  notificationLastDispatchAt?: string;
   tieredVisits?: Record<
     string,
     {

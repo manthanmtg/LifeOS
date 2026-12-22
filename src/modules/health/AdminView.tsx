@@ -1,4 +1,5 @@
 "use client";
+import { ModuleChannels } from "@/components/notifications/ModuleChannels";
 
 import {
   useCallback,
@@ -1183,9 +1184,7 @@ export default function HealthAdminView() {
                       />
                     </div>
                   )}
-                  <p className="mt-2 text-xs text-zinc-500">
-                    Notifications use your configured notification channel.
-                  </p>
+                  <ModuleChannels source="health_profile" />
                 </fieldset>
                 {!editingVaccination && (
                   <fieldset className="rounded-xl border border-zinc-800 bg-zinc-950/30 p-3">

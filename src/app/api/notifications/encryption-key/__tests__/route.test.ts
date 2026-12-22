@@ -43,7 +43,9 @@ describe("POST /api/notifications/encryption-key", () => {
   });
 
   it("generates and stores a database-backed encryption key", async () => {
-    const updateOne = vi.fn().mockResolvedValue({ acknowledged: true });
+    const updateOne = vi
+      .fn()
+      .mockResolvedValue({ acknowledged: true, matchedCount: 1 });
     const db = {
       collection: vi.fn().mockReturnValue({
         findOne: vi.fn().mockResolvedValue({ _id: "global" }),
@@ -62,13 +64,12 @@ describe("POST /api/notifications/encryption-key", () => {
       source: "database",
     });
     expect(updateOne).toHaveBeenCalledWith(
-      { _id: "global" },
+      { _id: "global", notificationEncryptionKey: { $exists: false } },
       {
         $set: {
           notificationEncryptionKey: expect.stringMatching(/^[A-Za-z0-9+/=]+$/),
         },
       },
-      { upsert: true },
     );
   });
 });

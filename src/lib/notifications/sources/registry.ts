@@ -1,3 +1,4 @@
+import { maintenanceNotificationSource } from "./maintenance";
 import type { NotificationSource } from "../contracts";
 import { recurringExpensesNotificationSource } from "./recurring-expenses";
 import { peopleNotificationSource } from "./people";
@@ -13,4 +14,5 @@ export const notificationSources: NotificationSource[] = [
   warrantyNotificationSource,
   reminderNotificationSource,
   wishlistNotificationSource,
+  maintenanceNotificationSource,
 ];

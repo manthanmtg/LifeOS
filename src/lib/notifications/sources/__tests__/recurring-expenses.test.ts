@@ -78,7 +78,13 @@ describe("recurringExpensesNotificationSource", () => {
           enable_reminders: true,
           notifications: {
             enabled: true,
-            rules: [{ event: "renewal", offsets_days: [1] }],
+            rules: [
+              {
+                event: "renewal",
+                offsets_days: [1],
+                channel_ids: ["64f0f0f0f0f0f0f0f0f0f0f4"],
+              },
+            ],
           },
         },
       },
@@ -101,6 +107,7 @@ describe("recurringExpensesNotificationSource", () => {
     expect(result.candidates).toHaveLength(1);
     expect(result.candidates[0]).toMatchObject({
       scheduled_date: "2026-07-30",
+      channel_ids: ["64f0f0f0f0f0f0f0f0f0f0f4"],
       offset_days: 1,
       message: {
         title: "Netflix renews tomorrow",

@@ -28,8 +28,7 @@ function request(body: unknown) {
 }
 
 describe("PUT /api/notifications/settings", () => {
-  let updateOne: ReturnType<typeof vi.fn>;
-  let findOne: ReturnType<typeof vi.fn>;
+  let findOneAndUpdate: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -37,18 +36,15 @@ describe("PUT /api/notifications/settings", () => {
       get: vi.fn().mockReturnValue({ value: "token" }),
     } as any);
     vi.mocked(verifyToken).mockResolvedValue({ role: "admin" } as any);
-    updateOne = vi.fn().mockResolvedValue({ acknowledged: true });
-    findOne = vi.fn().mockResolvedValue({
-      _id: "global",
+    findOneAndUpdate = vi.fn().mockResolvedValue({
       notificationSettings: {
-        enabled: false,
-        timezone: "UTC",
-        deliveryHour: 9,
-        catchUpHours: 36,
+        enabled: true,
+        timezone: "Asia/Kolkata",
+        deliveryHour: 8,
       },
     });
     vi.mocked(getDb).mockResolvedValue({
-      collection: vi.fn().mockReturnValue({ findOne, updateOne }),
+      collection: vi.fn().mockReturnValue({ findOneAndUpdate }),
     } as any);
   });
 
@@ -58,28 +54,37 @@ describe("PUT /api/notifications/settings", () => {
     const response = await PUT(request({ enabled: true }));
 
     expect(response.status).toBe(401);
-    expect(updateOne).not.toHaveBeenCalled();
+    expect(findOneAndUpdate).not.toHaveBeenCalled();
   });
 
-  it("merges valid settings with defaults before persisting", async () => {
+  it("patches only the supplied fields without replacing module routes", async () => {
     const response = await PUT(
       request({ enabled: true, timezone: "Asia/Kolkata", deliveryHour: 8 }),
     );
 
     expect(response.status).toBe(200);
-    expect(updateOne).toHaveBeenCalledWith(
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
       { _id: "global" },
       {
         $set: {
-          notificationSettings: {
-            enabled: true,
-            timezone: "Asia/Kolkata",
-            deliveryHour: 8,
-            catchUpHours: 36,
-          },
+          "notificationSettings.enabled": true,
+          "notificationSettings.timezone": "Asia/Kolkata",
+          "notificationSettings.deliveryHour": 8,
         },
       },
-      { upsert: true },
+      { returnDocument: "after" },
+    );
+  });
+
+  it("saves one module without replacing another or clearing the global switch", async () => {
+    const route = { enabled: true, channel_ids: [] };
+    expect((await PUT(request({ routes: { person: route } }))).status).toBe(
+      200,
+    );
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: "global" },
+      { $set: { "notificationSettings.routes.person": route } },
+      { returnDocument: "after" },
     );
   });
 
@@ -87,6 +92,6 @@ describe("PUT /api/notifications/settings", () => {
     const response = await PUT(request({ timezone: "Mars/Base" }));
 
     expect(response.status).toBe(400);
-    expect(updateOne).not.toHaveBeenCalled();
+    expect(findOneAndUpdate).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { keyForChannel } from "../delivery-key";
 import { ObjectId } from "mongodb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,6 +42,7 @@ vi.mock("../repositories", () => ({
 
 vi.mock("../crypto", () => ({
   decryptCredential: mocks.decryptCredential,
+  isNotificationEncryptionReady: () => true,
 }));
 
 vi.mock("../adapters/registry", () => ({
@@ -93,7 +95,7 @@ const channel: NotificationChannelDocument = {
 
 const delivery: NotificationDeliveryDocument = {
   _id: new ObjectId("64f0f0f0f0f0f0f0f0f0f0f2"),
-  dedupe_key: "dedupe",
+  dedupe_key: keyForChannel(candidate, String(channel._id)),
   channel_id: channel._id!,
   channel_snapshot: { name: "Telegram", adapter_type: "telegram" },
   source: candidate.source,
@@ -127,7 +129,10 @@ function fakeDb(config = system(true)) {
   return {
     collection: vi.fn((name: string) => {
       if (name === "system") {
-        return { findOne: vi.fn().mockResolvedValue(config) };
+        return {
+          findOne: vi.fn().mockResolvedValue(config),
+          updateOne: vi.fn(),
+        };
       }
       return {};
     }),
@@ -146,6 +151,7 @@ describe("runNotificationDispatch", () => {
       deduplicated: 0,
     });
     mocks.claimNextNotificationDelivery
+      .mockReset()
       .mockResolvedValueOnce(delivery)
       .mockResolvedValueOnce(null);
     mocks.getNotificationChannelById.mockResolvedValue(channel);
@@ -164,12 +170,29 @@ describe("runNotificationDispatch", () => {
       module_type: "wishlist_item",
       event: "wish_reminder",
     };
+    const wish = {
+      ...candidate,
+      source,
+      offset_days: 0,
+      scheduled_date: source.event_date,
+    };
+    mocks.sources.push({
+      moduleType: "wishlist_item",
+      getActivationSummary: vi.fn(),
+      collectCandidates: async () => ({ candidates: [wish], items_skipped: 0 }),
+    });
     mocks.claimNextNotificationDelivery
       .mockReset()
-      .mockResolvedValueOnce({ ...delivery, source })
+      .mockResolvedValueOnce({
+        ...delivery,
+        source,
+        offset_days: 0,
+        scheduled_date: source.event_date,
+        dedupe_key: keyForChannel(wish, String(channel._id)),
+      })
       .mockResolvedValueOnce(null);
     const result = await runNotificationDispatch({
-      now: new Date("2026-07-31T00:00:00Z"),
+      now: new Date("2026-07-31T10:00:00Z"),
     });
     expect(findOne).toHaveBeenCalledWith(
       {
@@ -209,6 +232,12 @@ describe("runNotificationDispatch", () => {
     expect(mocks.materializeCandidateDeliveries).not.toHaveBeenCalled();
   });
 
+  it("does not claim old retries when the source stopped emitting a reminder", async () => {
+    await runNotificationDispatch({ now: new Date("2026-07-31T00:00:00Z") });
+    expect(mocks.claimNextNotificationDelivery).not.toHaveBeenCalled();
+    expect(mocks.adapterSend).not.toHaveBeenCalled();
+  });
+
   it("materializes and sends candidates from registered sources", async () => {
     mocks.sources.push({
       moduleType: "recurring_expense",
@@ -237,13 +266,21 @@ describe("runNotificationDispatch", () => {
     );
     expect(mocks.markNotificationDeliverySent).toHaveBeenCalledWith(
       expect.anything(),
-      delivery._id,
+      delivery,
       expect.any(Date),
       "42",
     );
   });
 
   it("dead-letters a claimed delivery when its channel was disabled", async () => {
+    mocks.sources.push({
+      moduleType: "recurring_expense",
+      getActivationSummary: vi.fn(),
+      collectCandidates: async () => ({
+        candidates: [candidate],
+        items_skipped: 0,
+      }),
+    });
     mocks.getNotificationChannelById.mockResolvedValue({
       ...channel,
       enabled: false,
@@ -266,7 +303,7 @@ describe("runNotificationDispatch", () => {
   it("isolates source failures and still processes other sources", async () => {
     mocks.sources.push(
       {
-        moduleType: "broken",
+        moduleType: "person",
         collectCandidates: vi.fn().mockRejectedValue(new Error("boom")),
         getActivationSummary: vi.fn(),
       },

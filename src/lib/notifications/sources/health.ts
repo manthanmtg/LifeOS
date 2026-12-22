@@ -1,5 +1,6 @@
 import type { Db } from "mongodb";
 
+import { vaccinationDay } from "@/lib/dashboard/reminders";
 import { HealthProfileSchema } from "@/lib/schemas";
 import type { ContentDocument } from "@/lib/types";
 
@@ -18,11 +19,6 @@ const DEFAULT_VACCINATION_REMINDER_OFFSETS = [30, 7, 1];
 
 function getContentCollection(db: Db) {
   return db.collection<ContentDocument>("content");
-}
-
-function calendarDate(value?: string) {
-  const date = value?.slice(0, 10);
-  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
 }
 
 function reminderOffsets(offsets?: number[]) {
@@ -73,8 +69,8 @@ export const healthNotificationSource: NotificationSource = {
         continue;
       }
       for (const vaccination of parsed.data.vaccinations) {
-        const dueDate = calendarDate(vaccination.next_due);
-        if (!dueDate || vaccination.reminder_enabled === false) continue;
+        const dueDate = vaccinationDay(vaccination);
+        if (!dueDate) continue;
         for (const offset_days of reminderOffsets(
           vaccination.reminder_offsets_days,
         )) {
@@ -86,8 +82,7 @@ export const healthNotificationSource: NotificationSource = {
               event: `vaccination:${vaccination.id}`,
               event_date: dueDate,
             },
-            scheduled_date:
-              configuredDate < localDate ? localDate : configuredDate,
+            scheduled_date: configuredDate,
             offset_days,
             message: {
               title: titleForVaccination(
@@ -120,8 +115,8 @@ export const healthNotificationSource: NotificationSource = {
       if (!parsed.success) continue;
       eligible_count += parsed.data.vaccinations.filter(
         (vaccination) =>
-          Boolean(vaccination.next_due) &&
-          vaccination.reminder_enabled !== false,
+          Boolean(vaccinationDay(vaccination)) &&
+          reminderOffsets(vaccination.reminder_offsets_days).length > 0,
       ).length;
     }
     return {

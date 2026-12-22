@@ -13,28 +13,29 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const body = await request.json().catch(() => ({}));
+    const body = await request.json().catch(() => null);
     const parsed = NotificationSettingsUpdateSchema.safeParse(body);
     if (!parsed.success) return ApiValidationError(parsed.error.format());
 
     const db = await getDb();
     const systemCollection = db.collection<SystemConfig>("system");
-    const current = await systemCollection.findOne({ _id: "global" });
-    const existing = NotificationSettingsSchema.parse(
-      current?.notificationSettings ?? {},
-    );
-    const settings = NotificationSettingsSchema.parse({
-      ...existing,
-      ...parsed.data,
-    });
-
-    await systemCollection.updateOne(
+    const { routes, ...fields } = parsed.data;
+    const changes: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(fields))
+      changes["notificationSettings." + key] = value;
+    for (const [id, route] of Object.entries(routes ?? {}))
+      changes["notificationSettings.routes." + id] = route;
+    if (!Object.keys(changes).length)
+      return ApiError("No changes supplied", 400);
+    const saved = await systemCollection.findOneAndUpdate(
       { _id: "global" },
-      { $set: { notificationSettings: settings } },
-      { upsert: true },
+      { $set: changes },
+      { returnDocument: "after" },
     );
-
-    return ApiSuccess(settings);
+    if (!saved) return ApiError("Workspace not initialized", 409);
+    return ApiSuccess(
+      NotificationSettingsSchema.parse(saved.notificationSettings),
+    );
   } catch (error) {
     console.error("PUT /api/notifications/settings failed:", error);
     return ApiError("Failed to save notification settings", 500);

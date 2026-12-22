@@ -2,7 +2,13 @@ import type { Db, ObjectId } from "mongodb";
 
 import type { SystemConfig } from "@/lib/types";
 
-export type NotificationAdapterType = "telegram";
+import type { providers, SourceId } from "./catalog";
+export type NotificationAdapterType = keyof typeof providers;
+export interface SourceRoute {
+  enabled: boolean;
+  // Missing means all enabled channels. Empty means no destinations.
+  channel_ids?: string[];
+}
 
 export interface NotificationRule {
   event: string;
@@ -22,6 +28,7 @@ export interface NotificationSettings {
   timezone: string;
   deliveryHour: number;
   catchUpHours: number;
+  routes?: Partial<Record<SourceId, SourceRoute>>;
 }
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
@@ -73,6 +80,8 @@ export interface NotificationSourceActivationSummary {
   eligible_count: number;
   explicit_count: number;
   inherited_count: number;
+  module_enabled?: boolean;
+  unavailable?: boolean;
 }
 
 export interface NotificationSourceCollectionResult {
@@ -81,7 +90,13 @@ export interface NotificationSourceCollectionResult {
 }
 
 export interface NotificationSource {
-  readonly moduleType: string;
+  readonly moduleType: SourceId;
+  /** Override day-based timing for sources with an exact due instant. */
+  isDue?(
+    candidate: NotificationCandidate,
+    settings: NotificationSettings,
+    now: Date,
+  ): boolean;
   collectCandidates(
     context: NotificationSourceContext,
   ): Promise<NotificationSourceCollectionResult>;
@@ -132,7 +147,7 @@ export interface NotificationChannelDocument {
   adapter_type: NotificationAdapterType;
   name: string;
   enabled: boolean;
-  config: TelegramChannelConfig;
+  config: TelegramChannelConfig | { destination_label: string };
   credentials: EncryptedCredential;
   last_tested_at: string;
   last_test_status: "success" | "failed";
@@ -147,9 +162,9 @@ export interface NotificationChannelDto {
   name: string;
   enabled: boolean;
   config: {
-    bot_username: string;
+    bot_username?: string;
     destination_label: string;
-    chat_id_hint: string;
+    chat_id_hint?: string;
   };
   has_credentials: true;
   last_tested_at: string;
@@ -222,6 +237,8 @@ export interface NotificationDeliveryDto {
 }
 
 export interface NotificationDispatchSummary {
+  sources_failed?: string[];
+  unrouted?: number;
   sources_scanned: number;
   candidates_discovered: number;
   deliveries_created: number;
@@ -244,6 +261,7 @@ export const ZERO_NOTIFICATION_DISPATCH_SUMMARY: NotificationDispatchSummary = {
 };
 
 export interface NotificationOverview {
+  last_dispatch_at?: string;
   settings: NotificationSettings;
   encryption_ready: boolean;
   encryption_key_source?: "environment" | "database" | null;
@@ -257,4 +275,25 @@ export interface NotificationOverview {
   last_success_at?: string;
   last_failure_at?: string;
   recent_deliveries: NotificationDeliveryDto[];
+}
+
+export interface NotificationPreview {
+  total: number;
+  skipped: number;
+  failed_sources: string[];
+  items: Array<{
+    title: string;
+    module_type: string;
+    scheduled_date: string;
+    channel?: string;
+    status: NotificationDeliveryStatus | "ready" | "unrouted";
+  }>;
+}
+
+export interface ModuleDestinations {
+  global_enabled: boolean;
+  module_enabled: boolean;
+  channels: Array<
+    Pick<NotificationChannelDto, "id" | "name" | "adapter_type" | "enabled">
+  >;
 }

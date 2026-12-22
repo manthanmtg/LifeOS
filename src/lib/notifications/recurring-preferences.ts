@@ -36,6 +36,7 @@ export function resolveRecurringExpenseNotificationPreferences(
 export function buildRecurringRenewalNotificationPreferences(
   enabled: boolean,
   offsetsDays: number[],
+  channelIds?: string[],
 ): NotificationPreferences {
   if (!enabled) return { enabled: false, rules: [] };
 
@@ -45,6 +46,7 @@ export function buildRecurringRenewalNotificationPreferences(
       {
         event: "renewal",
         offsets_days: normalizeNotificationOffsetsDays(offsetsDays),
+        ...(channelIds?.length ? { channel_ids: channelIds } : {}),
       },
     ],
   };

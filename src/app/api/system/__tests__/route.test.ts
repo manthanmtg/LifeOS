@@ -90,6 +90,20 @@ describe("PUT /api/system", () => {
       ).status,
     ).toBe(400);
   });
+  it("omits the notification key and keeps routing writes on the validated endpoint", async () => {
+    mockCollection.mockReturnValue({
+      findOne: async () => ({ notificationEncryptionKey: "private" }),
+      updateOne: mockUpdateOne,
+    });
+    expect((await (await GET()).json()).data).not.toHaveProperty(
+      "notificationEncryptionKey",
+    );
+    expect(
+      (await PUT(createRequest({ notificationSettings: { enabled: true } })))
+        .status,
+    ).toBe(400);
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+  });
   it("updates allowed fields", async () => {
     const request = createRequest({
       site_title: "New Title",

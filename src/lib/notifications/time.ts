@@ -151,20 +151,30 @@ export function resolveLocalDateTimeToUtc(
   throw new Error(`Could not resolve local delivery time for ${calendarDate}`);
 }
 
+// A dispatch shares a handful of local delivery instants across thousands
+// of rules. Cache timestamps (not mutable Date objects) and skip distant dates.
+const instants = new Map<string, number>();
 export function isCandidateDue(
   candidate: NotificationCandidate,
   settings: NotificationSettings,
   now: Date,
 ): boolean {
-  const scheduledAt = resolveLocalDateTimeToUtc(
-    candidate.scheduled_date,
-    settings.deliveryHour,
-    settings.timezone,
-  );
-
-  if (scheduledAt.getTime() > now.getTime()) return false;
-
-  const catchUpStartsAt =
-    now.getTime() - settings.catchUpHours * 60 * 60 * 1000;
-  return scheduledAt.getTime() >= catchUpStartsAt;
+  const nowMs = now.getTime();
+  const start = nowMs - settings.catchUpHours * 3600000;
+  const anchor =
+    Date.parse(candidate.scheduled_date + "T00:00:00Z") +
+    settings.deliveryHour * 3600000;
+  if (anchor > nowMs + 86400000 || anchor < start - 86400000) return false;
+  const key = settings.timezone + "/" + anchor;
+  let scheduledAt = instants.get(key);
+  if (scheduledAt === undefined) {
+    scheduledAt = resolveLocalDateTimeToUtc(
+      candidate.scheduled_date,
+      settings.deliveryHour,
+      settings.timezone,
+    ).getTime();
+    if (instants.size >= 256) instants.clear();
+    instants.set(key, scheduledAt);
+  }
+  return scheduledAt <= nowMs && scheduledAt >= start;
 }

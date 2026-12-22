@@ -1,4 +1,5 @@
 "use client";
+import { ModuleChannels } from "@/components/notifications/ModuleChannels";
 
 import { useRef, useState, type ComponentProps, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -185,6 +186,7 @@ function ItemFields({
             </fieldset>
           );
         })}
+        <ModuleChannels source="warranty_item" />
       </div>
       {periods.length > 0 && (
         <p className="mt-2 text-xs leading-5 text-zinc-400">

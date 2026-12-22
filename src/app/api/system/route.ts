@@ -16,6 +16,7 @@ export async function GET() {
     if (!result) return ApiError("Not initialized", 404);
 
     const config = stripSharing(result);
+    delete config.notificationEncryptionKey;
     config.tieredVisits = await getTieredVisits();
     if (config.site_icon) config.site_icon = siteIconUrl(config.site_icon);
     return ApiSuccess(config);
@@ -57,6 +58,7 @@ export async function PUT(request: Request) {
       if (baseFields.includes(key)) {
         updateData[key] = value;
       } else if (
+        key !== "notificationSettings" &&
         key.endsWith("Settings") &&
         !key.includes(".") &&
         !key.startsWith("$")

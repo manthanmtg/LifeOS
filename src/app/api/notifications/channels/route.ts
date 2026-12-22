@@ -1,3 +1,6 @@
+import type { ModuleDestinations } from "@/lib/notifications/contracts";
+import { isSourceId, sourceRoute } from "@/lib/notifications/catalog";
+import { moduleEnabled } from "@/lib/notifications/routing";
 import { getDb } from "@/lib/mongodb";
 import { ApiError, ApiSuccess, ApiValidationError } from "@/lib/api-response";
 import type { SystemConfig } from "@/lib/types";
@@ -6,16 +9,16 @@ import {
   encryptCredential,
   isNotificationEncryptionReady,
 } from "@/lib/notifications/crypto";
-import { getNotificationAdapter } from "@/lib/notifications/adapters/registry";
-import { TelegramChannelCreateSchema } from "@/lib/notifications/schemas";
+import { runtimeConfig, testChannel } from "@/lib/notifications/channel-config";
+import {
+  ChannelCreateSchema,
+  NotificationSettingsSchema,
+} from "@/lib/notifications/schemas";
 import {
   createNotificationChannel,
+  listNotificationChannels,
   toNotificationChannelDto,
 } from "@/lib/notifications/repositories";
-
-function providerLabelToUsername(label: string): string {
-  return label.replace(/^@/, "");
-}
 
 export async function POST(request: Request) {
   if (!(await requireNotificationAdmin())) {
@@ -24,7 +27,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json().catch(() => ({}));
-    const parsed = TelegramChannelCreateSchema.safeParse(body);
+    const parsed = ChannelCreateSchema.safeParse(body);
     if (!parsed.success) return ApiValidationError(parsed.error.format());
 
     const db = await getDb();
@@ -34,39 +37,37 @@ export async function POST(request: Request) {
 
     if (!isNotificationEncryptionReady(systemConfig)) {
       return ApiError(
-        "NOTIFICATION_ENCRYPTION_KEY is required before connecting Telegram",
+        "NOTIFICATION_ENCRYPTION_KEY is required before connecting channels",
         503,
       );
     }
 
-    const adapter = getNotificationAdapter(parsed.data.adapter_type);
-    let testResult;
+    const data = parsed.data;
+    const secret =
+      data.adapter_type === "telegram" ? data.bot_token : data.webhook_url;
+    let config;
     try {
-      testResult = await adapter.test({
-        botToken: parsed.data.bot_token,
-        chatId: parsed.data.chat_id,
-      });
+      config = await testChannel(
+        data.adapter_type,
+        runtimeConfig(
+          data.adapter_type,
+          secret,
+          data.adapter_type === "telegram" ? data.chat_id : undefined,
+        ),
+      );
     } catch (error) {
       const message =
-        error instanceof Error
-          ? error.message
-          : "Telegram connection test failed";
+        error instanceof Error ? error.message : "Connection test failed";
       return ApiError(message, 400);
     }
 
     const now = new Date().toISOString();
     const channel = await createNotificationChannel(db, {
-      adapter_type: "telegram",
+      adapter_type: data.adapter_type,
       name: parsed.data.name,
-      enabled: true,
-      config: {
-        chat_id: parsed.data.chat_id,
-        bot_username: providerLabelToUsername(
-          testResult.provider_account_label,
-        ),
-        destination_label: testResult.destination_label,
-      },
-      credentials: encryptCredential(parsed.data.bot_token, systemConfig),
+      enabled: data.enabled ?? data.adapter_type === "telegram",
+      config,
+      credentials: encryptCredential(secret, systemConfig),
       last_tested_at: now,
       last_test_status: "success",
       created_at: now,
@@ -77,5 +78,43 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("POST /api/notifications/channels failed:", error);
     return ApiError("Failed to create notification channel", 500);
+  }
+}
+
+// Item editors need only their module's destinations, never credential metadata or activity.
+export async function GET(request: Request) {
+  if (!(await requireNotificationAdmin())) return ApiError("Unauthorized", 401);
+  const source = new URL(request.url).searchParams.get("source");
+  if (!source || !isSourceId(source))
+    return ApiError("Unknown notification source", 400);
+  try {
+    const db = await getDb();
+    const systemConfig = await db
+      .collection<SystemConfig>("system")
+      .findOne({ _id: "global" });
+    if (!systemConfig) return ApiError("Workspace not initialized", 409);
+    const settings = NotificationSettingsSchema.parse(
+      systemConfig.notificationSettings ?? {},
+    );
+    const route = sourceRoute(settings, source);
+    const channels = await listNotificationChannels(db);
+    return ApiSuccess<ModuleDestinations>({
+      global_enabled:
+        settings.enabled && isNotificationEncryptionReady(systemConfig),
+      module_enabled: moduleEnabled(systemConfig, source) && route.enabled,
+      channels: channels
+        .filter(
+          (c) =>
+            !route.channel_ids || route.channel_ids.includes(String(c._id)),
+        )
+        .map((c) => ({
+          id: String(c._id),
+          name: c.name,
+          adapter_type: c.adapter_type,
+          enabled: c.enabled,
+        })),
+    });
+  } catch {
+    return ApiError("Cannot load module destinations", 500);
   }
 }

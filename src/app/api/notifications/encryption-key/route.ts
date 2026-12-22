@@ -25,11 +25,27 @@ export async function POST() {
     }
 
     const notificationEncryptionKey = generateNotificationEncryptionKey();
-    await systemCollection.updateOne(
-      { _id: "global" },
+    // Never replace an existing key, including one created by a concurrent request.
+    if (current?.notificationEncryptionKey)
+      return ApiError(
+        "Restore the configured notification key before connecting channels.",
+        409,
+      );
+    const write = await systemCollection.updateOne(
+      { _id: "global", notificationEncryptionKey: { $exists: false } },
       { $set: { notificationEncryptionKey } },
-      { upsert: true },
     );
+    if (!write.matchedCount) {
+      const latest = await systemCollection.findOne({ _id: "global" });
+      const status = getNotificationEncryptionStatus(latest);
+      if (!status.ready)
+        return ApiError("Unable to initialize the notification key.", 409);
+      return ApiSuccess({
+        encryption_ready: true,
+        generated: false,
+        source: status.source,
+      });
+    }
 
     return ApiSuccess({
       encryption_ready: true,
