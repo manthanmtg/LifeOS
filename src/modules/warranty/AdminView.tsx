@@ -77,7 +77,10 @@ export default function WarrantyAdminView() {
   }
   if (error)
     return (
-      <div role="alert" className="text-center">
+      <div
+        role="alert"
+        className="text-center [overflow-wrap:anywhere] sm:[overflow-wrap:normal]"
+      >
         {error}
         <button
           className={button}
