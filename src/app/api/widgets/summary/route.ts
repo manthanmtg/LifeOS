@@ -672,7 +672,7 @@ async function handleSummaryQuery(
         "payload.status": 1,
         "payload.next_due": 1,
         "payload.reminder_enabled": 1,
-        "payload.history": 1,
+        "payload.history.completed_at": 1,
       },
       recurring_expense: {
         "payload.is_active": 1,
