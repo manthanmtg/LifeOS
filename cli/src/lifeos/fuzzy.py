@@ -342,6 +342,34 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("habit settings", "habit defaults", "habit preferences"),
     ),
     FuzzyCommand(
+        "lifeos list notes",
+        ("notes", "markdown notes", "private notes", "notebooks"),
+    ),
+    FuzzyCommand(
+        'lifeos list notes --filter search "<TEXT>"',
+        ("search notes", "find note", "grep notes"),
+    ),
+    FuzzyCommand(
+        "lifeos list notes --filter tag <TAG>",
+        ("notes by tag", "filter notes", "tagged notes"),
+    ),
+    FuzzyCommand(
+        "lifeos get notes <ID>",
+        ("read note", "inspect note", "open note", "note details"),
+    ),
+    FuzzyCommand(
+        'lifeos create notes --name "<TEXT>" --body "<TEXT>" --tag <TAG>',
+        ("new note", "add note", "write note", "jot down"),
+    ),
+    FuzzyCommand(
+        "lifeos update notes <ID> --version <VERSION> --pinned true",
+        ("edit note", "pin note", "dashboard note", "update note"),
+    ),
+    FuzzyCommand(
+        'lifeos run notes append <ID> --version <VERSION> --text "<TEXT>"',
+        ("append note", "add paragraph", "append to note", "quick note"),
+    ),
+    FuzzyCommand(
         "lifeos list ideas",
         ("ideas", "brainstorm", "concepts", "notes"),
     ),

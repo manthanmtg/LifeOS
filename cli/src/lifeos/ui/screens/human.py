@@ -446,6 +446,12 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     if source.get("is_favorite") is True:
         hero.append("  ★ Favorite", style="yellow")
 
+    is_note = resource == "notes" or record.get("module_type") == "note"
+    if is_note and source.get("pinned") is True:
+        hero.append("  Pinned", style="yellow")
+    if is_note and source.get("dashboard") is True:
+        hero.append("  Dashboard", style="cyan")
+
     color_label = source.get("color_label")
     if isinstance(color_label, str):
         cleaned_color = color_label.strip().lower()
@@ -586,6 +592,11 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         if isinstance(completions, list):
             n_checkins = len(completions)
             meta_parts.append(f"{n_checkins} {'check-in' if n_checkins == 1 else 'check-ins'}")
+    if is_note:
+        files = source.get("files")
+        if isinstance(files, list) and files:
+            n_files = len(files)
+            meta_parts.append(f"{n_files} {'file' if n_files == 1 else 'files'}")
     updated = record.get("updated_at") or record.get("created_at")
     if updated:
         meta_parts.append(f"Updated {human_date(updated)}")
@@ -752,6 +763,24 @@ def resource_summary(
         if public_count:
             summary.append("   ·   ", style="dim")
             summary.append(f"{public_count} Public", style="green")
+
+    elif resource == "notes":
+        pinned_count = sum(
+            1
+            for r in records
+            if isinstance(r.get("payload"), dict) and r["payload"].get("pinned") is True
+        )
+        dashboard_count = sum(
+            1
+            for r in records
+            if isinstance(r.get("payload"), dict) and r["payload"].get("dashboard") is True
+        )
+        if pinned_count:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{pinned_count} Pinned", style="yellow")
+        if dashboard_count:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{dashboard_count} Dashboard", style="cyan")
 
     if filters:
         active = "  ·  ".join(
