@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { BillFolderSchema } from "@/lib/schemas";
 import { ContentDocument } from "@/lib/types";
@@ -20,7 +21,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get("lifeos_token")?.value;
@@ -57,3 +58,5 @@ export async function POST(request: Request) {
     return ApiError("Failed to create folder", 500);
   }
 }
+
+export const POST = withModuleAnalytics("bills", "create_folder", handlePost);

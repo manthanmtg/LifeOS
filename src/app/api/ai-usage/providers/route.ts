@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { AiProviderConfigSchema } from "@/lib/schemas";
 import { ApiSuccess, ApiError, ApiValidationError } from "@/lib/api-response";
@@ -31,7 +32,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get("lifeos_token")?.value;
@@ -73,3 +74,9 @@ export async function POST(request: Request) {
     return ApiError("Failed to create provider", 500);
   }
 }
+
+export const POST = withModuleAnalytics(
+  "ai-usage",
+  "create_provider",
+  handlePost,
+);

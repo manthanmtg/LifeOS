@@ -1,36 +1,34 @@
 "use client";
 
-/**
- * Global tracking utility for Rich Analytics.
- * Can be used anywhere in the client-side code to record custom actions.
- */
-export const trackEvent = async (event: {
-  module?: string;
-  action?: string;
-  label?: string | null;
-  value?: number | null;
-  metadata?: Record<string, unknown>;
-  path?: string;
-  is_admin?: boolean;
-}) => {
+import {
+  type BrowserEvent,
+  interactionLabel,
+  browserDevice,
+  browserPath,
+  browserModule,
+  referrerOrigin,
+} from "./metrics/contract";
+
+/** Browser-only interactions. Successful writes are collected by the server. */
+export const trackEvent = async (event: BrowserEvent) => {
   if (typeof window === "undefined") return;
 
   try {
-    // Basic device detection
-    let deviceType = "desktop";
-    if (window.innerWidth < 768) deviceType = "mobile";
-    else if (window.innerWidth < 1024) deviceType = "tablet";
-
+    const path = browserPath(event.path || window.location.pathname);
+    if (!path || !browserPath(window.location.pathname)) return;
     const payload = {
-      ...event,
-      path: event.path || window.location.pathname + window.location.search,
-      referrer: document.referrer || null,
-      device_type: deviceType,
+      action: event.action,
+      label: interactionLabel(event),
+      module: event.module ?? browserModule(path),
+      path,
+      referrer: referrerOrigin(document.referrer),
+      device_type: browserDevice(window.innerWidth),
     };
 
     // Fire and forget
     fetch("/api/metrics", {
       method: "POST",
+      keepalive: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }).catch(() => {}); // Explicitly catch to prevent unhandled rejections

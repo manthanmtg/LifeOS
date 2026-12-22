@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, Plus, RotateCcw } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
-import { trackEvent } from "@/lib/analytics";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import type { EmiLoan, EmiTrackerSettings } from "./types";
 import { getLoanCards } from "./lib/emi-utils";
@@ -244,11 +243,6 @@ export default function EmiTrackerAdminView() {
       setIsEditorOpen(false);
       setEditLoan(null);
       setUrlState({ loan: data.data._id, section: "overview" }, "replace");
-      trackEvent({
-        module: "emi_tracker",
-        action: editLoan ? "update" : "create",
-        label: payload.title,
-      });
     } catch {
       setFormError("Changes were not saved. Try again.");
     } finally {
@@ -270,11 +264,6 @@ export default function EmiTrackerAdminView() {
       setLoans((prev) =>
         prev.map((loan) => (loan._id === selectedLoan._id ? data.data : loan)),
       );
-      trackEvent({
-        module: "emi_tracker",
-        action: "payload_update",
-        label: selectedLoan._id,
-      });
     } catch {
       setFetchError("Changes were not saved. Try again.");
     } finally {

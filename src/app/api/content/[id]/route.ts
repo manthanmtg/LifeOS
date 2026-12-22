@@ -1,3 +1,5 @@
+import { contentAction } from "@/lib/metrics/content-action";
+import { recordContentMutation } from "@/lib/metrics/server";
 import {
   isPublicBlog,
   isBlogSlugConflict,
@@ -225,6 +227,16 @@ export async function PUT(
       return ApiError("This record changed. Reload it and try again.", 409);
     }
 
+    if (updated.matchedCount)
+      recordContentMutation(
+        existing.module_type,
+        contentAction(
+          existing.module_type,
+          "update",
+          updateData.payload,
+          existing.payload,
+        ),
+      );
     return ApiSuccess({
       success: true,
       ...(blog
@@ -410,6 +422,16 @@ export async function PATCH(
       return ApiError("This record changed. Reload it and try again.", 409);
     }
 
+    if (updated.matchedCount)
+      recordContentMutation(
+        existing.module_type,
+        contentAction(
+          existing.module_type,
+          "update",
+          nextPayload,
+          existing.payload,
+        ),
+      );
     return ApiSuccess({
       success: true,
       ...(blog
@@ -492,6 +514,7 @@ export async function DELETE(
     }
     if (result.deletedCount === 0) return ApiNotFound();
 
+    recordContentMutation(existing.module_type, "delete");
     return ApiSuccess({ success: true });
   } catch (error) {
     if (isBlogSlugConflict(error))

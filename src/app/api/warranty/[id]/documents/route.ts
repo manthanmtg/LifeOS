@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { cookies } from "next/headers";
 import { ObjectId } from "mongodb";
 
@@ -53,7 +54,7 @@ function validAssociation(
   return true;
 }
 
-export async function POST(request: Request, { params }: Params) {
+async function handlePost(request: Request, { params }: Params) {
   try {
     if (!(await isWarrantyAdmin())) return ApiError("Unauthorized", 401);
     const { id } = await params;
@@ -176,3 +177,9 @@ export async function GET(request: Request, { params }: Params) {
     return ApiError("Failed to fetch warranty documents", 500);
   }
 }
+
+export const POST = withModuleAnalytics(
+  "warranty",
+  "create_document",
+  handlePost,
+);

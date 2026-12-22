@@ -47,6 +47,10 @@ _(Note: Validation happens inside the `/api/content` route, so you only need to 
 
 ---
 
+## Analytics integration
+
+Follow the [module analytics contract](src/modules/analytics/README.md#module-analytics-contract). Register secondary content types with their owner and wrap dedicated module mutations. Generic content writes, CLI operations, and page visits already have collectors. Check coverage with `pnpm test src/lib/metrics`.
+
 ## ⚙️ 3. Create the Admin View
 
 The Admin View handles the CRUD (Create, Read, Update, Delete) operations and settings for your module.

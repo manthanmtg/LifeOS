@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import { ApiError, ApiSuccess } from "@/lib/api-response";
@@ -78,7 +79,7 @@ export async function GET() {
     return ApiError("Failed to load shares", 500);
   }
 }
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   try {
     if (!(await authorized())) return ApiError("Unauthorized", 401);
     const body = await request.json().catch(() => null);
@@ -141,7 +142,7 @@ export async function POST(request: Request) {
     return ApiError("Failed to create share", 500);
   }
 }
-export async function PATCH(request: Request) {
+async function handlePatch(request: Request) {
   try {
     if (!(await authorized())) return ApiError("Unauthorized", 401);
     const body = await request.json().catch(() => null);
@@ -167,7 +168,7 @@ export async function PATCH(request: Request) {
     return ApiError("Failed to update share", 500);
   }
 }
-export async function DELETE(request: Request) {
+async function handleDelete(request: Request) {
   try {
     if (!(await authorized())) return ApiError("Unauthorized", 401);
     const body = await request.json().catch(() => null);
@@ -189,3 +190,21 @@ export async function DELETE(request: Request) {
     return ApiError("Failed to delete share", 500);
   }
 }
+
+export const POST = withModuleAnalytics(
+  "expense-spaces",
+  "create_share",
+  handlePost,
+);
+
+export const PATCH = withModuleAnalytics(
+  "expense-spaces",
+  "update_share",
+  handlePatch,
+);
+
+export const DELETE = withModuleAnalytics(
+  "expense-spaces",
+  "delete_share",
+  handleDelete,
+);

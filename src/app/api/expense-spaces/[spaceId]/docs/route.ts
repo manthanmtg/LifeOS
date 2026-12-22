@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import { ExpenseSpaceDocumentSchema } from "@/lib/schemas";
@@ -105,7 +106,7 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
-export async function POST(request: Request, { params }: Params) {
+async function handlePost(request: Request, { params }: Params) {
   try {
     if (!(await requireExpenseSpacesAdmin()))
       return ApiError("Unauthorized", 401);
@@ -164,3 +165,9 @@ export async function POST(request: Request, { params }: Params) {
     return ApiError("Failed to upload document", 500);
   }
 }
+
+export const POST = withModuleAnalytics(
+  "expense-spaces",
+  "create_document",
+  handlePost,
+);

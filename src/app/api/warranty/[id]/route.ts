@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { cookies } from "next/headers";
 import { ObjectId } from "mongodb";
 
@@ -28,7 +29,7 @@ function isArchiveRequest(
   );
 }
 
-export async function PATCH(request: Request, { params }: Params) {
+async function handlePatch(request: Request, { params }: Params) {
   try {
     if (!(await isWarrantyAdmin())) return ApiError("Unauthorized", 401);
     const { id } = await params;
@@ -85,7 +86,7 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-export async function PUT(request: Request, { params }: Params) {
+async function handlePut(request: Request, { params }: Params) {
   try {
     if (!(await isWarrantyAdmin())) return ApiError("Unauthorized", 401);
     const { id } = await params;
@@ -157,3 +158,11 @@ export async function PUT(request: Request, { params }: Params) {
     return ApiError("Failed to update warranty item", 500);
   }
 }
+
+export const PATCH = withModuleAnalytics(
+  "warranty",
+  "set_archived",
+  handlePatch,
+);
+
+export const PUT = withModuleAnalytics("warranty", "update", handlePut);

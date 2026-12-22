@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { ContentDocument } from "@/lib/types";
 import { ObjectId } from "mongodb";
@@ -14,7 +15,7 @@ import { z } from "zod";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
-export async function POST(
+async function handlePost(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -84,3 +85,9 @@ export async function POST(
     return ApiError("Failed to upload attachment", 500);
   }
 }
+
+export const POST = withModuleAnalytics(
+  "bills",
+  "create_attachment",
+  handlePost,
+);

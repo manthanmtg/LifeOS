@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import { ExpenseSpaceDocumentRenameSchema } from "@/lib/schemas";
@@ -92,7 +93,7 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function handleDelete(_request: Request, { params }: Params) {
   try {
     if (!(await requireExpenseSpacesAdmin()))
       return ApiError("Unauthorized", 401);
@@ -120,7 +121,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   }
 }
 
-export async function PATCH(request: Request, { params }: Params) {
+async function handlePatch(request: Request, { params }: Params) {
   try {
     if (!(await requireExpenseSpacesAdmin()))
       return ApiError("Unauthorized", 401);
@@ -176,3 +177,15 @@ export async function PATCH(request: Request, { params }: Params) {
     return ApiError("Failed to rename document", 500);
   }
 }
+
+export const DELETE = withModuleAnalytics(
+  "expense-spaces",
+  "delete_document",
+  handleDelete,
+);
+
+export const PATCH = withModuleAnalytics(
+  "expense-spaces",
+  "update_document",
+  handlePatch,
+);

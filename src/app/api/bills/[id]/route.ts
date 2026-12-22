@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { BillSchema } from "@/lib/schemas";
 import { ContentDocument } from "@/lib/types";
@@ -38,7 +39,7 @@ export async function GET(
   }
 }
 
-export async function PUT(
+async function handlePut(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -83,7 +84,7 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
+async function handleDelete(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -105,3 +106,7 @@ export async function DELETE(
     return ApiError("Failed to delete bill", 500);
   }
 }
+
+export const PUT = withModuleAnalytics("bills", "update", handlePut);
+
+export const DELETE = withModuleAnalytics("bills", "delete", handleDelete);

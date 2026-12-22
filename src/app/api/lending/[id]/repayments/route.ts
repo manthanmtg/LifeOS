@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { isDeepStrictEqual } from "node:util";
 import { ObjectId } from "mongodb";
 import { ApiError, ApiNotFound, ApiSuccess } from "@/lib/api-response";
@@ -11,7 +12,7 @@ import {
   type LendingLoan,
 } from "@/modules/lending/model";
 
-export async function POST(
+async function handlePost(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -72,3 +73,9 @@ export async function POST(
     return ApiError("Unable to record this repayment.");
   }
 }
+
+export const POST = withModuleAnalytics(
+  "lending",
+  "create_repayment",
+  handlePost,
+);

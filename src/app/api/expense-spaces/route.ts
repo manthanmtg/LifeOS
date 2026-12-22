@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import {
   ExpenseSpaceCreateInputSchema,
@@ -137,7 +138,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   try {
     if (!(await requireExpenseSpacesAdmin())) {
       return ApiError("Unauthorized", 401);
@@ -201,3 +202,5 @@ export async function POST(request: Request) {
     return ApiError("Failed to create expense space", 500);
   }
 }
+
+export const POST = withModuleAnalytics("expense-spaces", "create", handlePost);

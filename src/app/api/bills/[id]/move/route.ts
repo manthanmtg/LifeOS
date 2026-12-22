@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { ContentDocument } from "@/lib/types";
 import { ObjectId } from "mongodb";
@@ -11,7 +12,7 @@ import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import { z } from "zod";
 
-export async function PUT(
+async function handlePut(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -83,3 +84,5 @@ export async function PUT(
     return ApiError("Failed to move bill", 500);
   }
 }
+
+export const PUT = withModuleAnalytics("bills", "move", handlePut);

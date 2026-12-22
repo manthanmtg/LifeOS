@@ -1,3 +1,5 @@
+import { contentAction } from "@/lib/metrics/content-action";
+import { recordContentMutation } from "@/lib/metrics/server";
 import { compact, notes, present } from "@/modules/notes/store";
 import {
   boardProjection,
@@ -250,6 +252,10 @@ export async function POST(request: Request) {
       contentColl.insertOne(doc as ContentDocument),
     );
 
+    recordContentMutation(
+      module_type,
+      contentAction(module_type, "create", doc.payload),
+    );
     return ApiSuccess(
       {
         ...doc,

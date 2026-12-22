@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { verifyToken } from "@/lib/auth";
@@ -53,4 +54,8 @@ async function handle(request: NextRequest) {
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
-export { handle as GET, handle as POST, handle as DELETE };
+export { handle as GET };
+
+export const POST = withModuleAnalytics("notes", "create_share", handle);
+
+export const DELETE = withModuleAnalytics("notes", "delete_share", handle);

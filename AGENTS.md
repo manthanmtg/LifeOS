@@ -95,6 +95,10 @@ Reference implementation: `src/modules/analytics/Widget.tsx`
 5. Add icon to `IconMap` in `src/components/shell/AdminSidebar.tsx`
 6. For public modules: create `PublicView.tsx` and wire into `src/app/[module]/page.tsx`
 
+### Module Analytics
+
+Follow [the analytics contract](src/modules/analytics/README.md#module-analytics-contract). Page visits, generic content writes, and CLI actions are instrumented centrally. Map secondary content types in `src/lib/metrics/server.ts`. Use `withModuleAnalytics` for dedicated write handlers or `recordMutation` after a confirmed write. Never duplicate these events in the browser or send payloads, IDs, credentials, or free text. Run `pnpm test src/lib/metrics` when extending a module.
+
 ### API Routes
 
 - `/api/content` — GET (query by `module_type`, `is_public`) / POST (creates with Zod validation)

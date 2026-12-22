@@ -19,7 +19,6 @@ import {
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { cn } from "@/lib/utils";
-import { trackEvent } from "@/lib/analytics";
 import { useDashboardItem } from "@/hooks/useDashboardItem";
 import type { CompassTask } from "./types";
 import {
@@ -210,12 +209,6 @@ export default function CompassAdminView() {
         setTasks((prev) => prev.filter((t) => t._id !== id));
       } else {
         replace(await updateTask(task, { ...task.payload, status: next }));
-        void trackEvent({
-          module: "compass",
-          action: "update_status",
-          label: next,
-          metadata: { task_id: id },
-        });
       }
     } catch {
       report(

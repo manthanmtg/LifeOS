@@ -62,7 +62,7 @@ Search matches titles, descriptions, tags and checklist text. Combine search wit
 
 Opening a task loads the editor on demand. It supports Markdown, task and subtask comments, checklist import and reordering, priority, date, tags and HTTP(S) links. Post comments and add tags, links and checklist entries with their individual controls.
 
-Accepted edits are debounced for 650 ms. Writes run sequentially and the editor waits for pending changes before closing. On failure the draft remains available for correction, retry or explicit discard. The workspace tracks status and checklist actions through `trackEvent`.
+Accepted edits are debounced for 650 ms. Writes run sequentially and the editor waits for pending changes before closing. On failure the draft remains available for correction, retry or explicit discard. Analytics counts successful workspace saves through the content API, including status and checklist changes. Task IDs and checklist values stay out of metrics.
 
 ## Metrics and dashboard
 

@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { ApiError, ApiSuccess, ApiValidationError } from "@/lib/api-response";
 import {
   CropPeriodConflict,
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function PUT(request: Request) {
+async function handlePut(request: Request) {
   try {
     const parsed = lockInput.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return ApiValidationError(parsed.error.format());
@@ -38,3 +39,9 @@ export async function PUT(request: Request) {
     return ApiError("Failed to change Crop History lock", 500);
   }
 }
+
+export const PUT = withModuleAnalytics(
+  "crop-history",
+  "update_period_lock",
+  handlePut,
+);

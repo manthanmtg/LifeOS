@@ -25,7 +25,6 @@ import {
   subcategoriesFor,
 } from "./types";
 import type { CreateExpenseInput } from "../hooks/useExpenseData";
-import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { ACCOUNTS, currencySymbol } from "../lib/format";
@@ -258,13 +257,6 @@ export default function ExpenseForm({
     try {
       const ok = await onSave(payload);
       if (!ok) throw new Error("save failed");
-
-      trackEvent({
-        module: "expenses",
-        action: editingId ? `edit_${payload.type}` : `create_${payload.type}`,
-        label: payload.category,
-        value: payload.amount,
-      });
 
       onClose();
     } catch {

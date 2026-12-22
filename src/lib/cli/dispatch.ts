@@ -59,7 +59,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/mongodb";
 import { getDisabledModules } from "@/lib/admin-modules";
-import { moduleRegistry } from "@/registry";
+import { recordOperation } from "@/lib/metrics/server";
 import {
   CliApiError,
   CliErrors,
@@ -408,6 +408,15 @@ export async function dispatchCliRequest(
   const startedAt = Date.now();
   let verifiedTokenName: string | undefined;
   let outcome: CliDispatchResult;
+  let operation:
+    | {
+        db: Awaited<ReturnType<typeof getDb>>;
+        module: string;
+        resource: string;
+        action: string;
+        mode: "read" | "write";
+      }
+    | undefined;
 
   try {
     // 1. Feature flag.
@@ -466,6 +475,15 @@ export async function dispatchCliRequest(
         },
       );
     }
+
+    // Only authenticated, available catalog actions can become module metrics.
+    operation = {
+      db,
+      module: resourceDescriptor.owner,
+      resource: resourceDescriptor.name,
+      action: actionDescriptor.name,
+      mode: actionDescriptor.mode,
+    };
 
     // 4. Module enablement, including cross-module dependencies.
     const requiredModules = [
@@ -566,15 +584,29 @@ export async function dispatchCliRequest(
       ? ((outcome.body as { error?: { code?: string } }).error?.code ??
         "UNKNOWN")
       : undefined;
+  const durationMs = Date.now() - startedAt;
   logCliAccess({
     requestId,
     resource,
     action,
     status: outcome.status,
-    durationMs: Date.now() - startedAt,
+    durationMs,
     tokenName: verifiedTokenName,
     errorCode,
   });
+  if (operation) {
+    const { db, ...descriptor } = operation;
+    await recordOperation(
+      {
+        source: "cli",
+        ...descriptor,
+        status: outcome.status,
+        durationMs,
+        errorCode,
+      },
+      db,
+    );
+  }
   return outcome;
 }
 

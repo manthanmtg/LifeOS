@@ -46,6 +46,7 @@ export const AnalyticsSummaryInputSchema = z
   .strict();
 
 interface MetricDoc {
+  source?: string;
   _id: ObjectId | string;
   path?: string;
   module?: string;
@@ -362,10 +363,12 @@ export function createAnalyticsAdapter() {
         if (d.session_id) sessions.add(d.session_id);
         const mod = d.module ?? "core";
         byModule.set(mod, (byModule.get(mod) ?? 0) + 1);
-        const path = d.path ?? "/";
-        byPath.set(path, (byPath.get(path) ?? 0) + 1);
-        const dev = d.device_type ?? "unknown";
-        byDevice.set(dev, (byDevice.get(dev) ?? 0) + 1);
+        if (d.source !== "cli" && d.source !== "api") {
+          const path = d.path ?? "/";
+          byPath.set(path, (byPath.get(path) ?? 0) + 1);
+          const dev = d.device_type ?? "unknown";
+          byDevice.set(dev, (byDevice.get(dev) ?? 0) + 1);
+        }
         const act = d.action ?? "view";
         byAction.set(act, (byAction.get(act) ?? 0) + 1);
         const day =

@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { z } from "zod";
 import { getDb } from "@/lib/mongodb";
 import { ApiError, ApiSuccess, ApiValidationError } from "@/lib/api-response";
@@ -17,7 +18,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const parsed = ExpenseScheduleInputSchema.safeParse(
     await request.json().catch(() => null),
   );
@@ -38,7 +39,7 @@ const UpdateSchema = z.strictObject({
   input: ExpenseScheduleInputSchema,
 });
 
-export async function PUT(request: Request) {
+async function handlePut(request: Request) {
   const parsed = UpdateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return ApiValidationError(parsed.error.flatten());
   try {
@@ -62,7 +63,7 @@ const DeleteSchema = z.strictObject({
   version: z.iso.datetime(),
 });
 
-export async function DELETE(request: Request) {
+async function handleDelete(request: Request) {
   const parsed = DeleteSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return ApiValidationError(parsed.error.flatten());
   try {
@@ -75,3 +76,21 @@ export async function DELETE(request: Request) {
     return ApiError("Could not delete schedule", 500);
   }
 }
+
+export const POST = withModuleAnalytics(
+  "expenses",
+  "create_schedule",
+  handlePost,
+);
+
+export const PUT = withModuleAnalytics(
+  "expenses",
+  "update_schedule",
+  handlePut,
+);
+
+export const DELETE = withModuleAnalytics(
+  "expenses",
+  "delete_schedule",
+  handleDelete,
+);

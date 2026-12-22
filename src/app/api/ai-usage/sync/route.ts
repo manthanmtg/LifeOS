@@ -1,3 +1,4 @@
+import { recordMutation } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { ObjectId } from "mongodb";
 import { ApiSuccess, ApiError, ApiValidationError } from "@/lib/api-response";
@@ -474,6 +475,8 @@ export async function POST(request: Request) {
       results.push(result);
     }
 
+    if (results.some((r) => r.status === "success"))
+      recordMutation("ai-usage", "sync");
     return ApiSuccess({ results, synced_at: now.toISOString() });
   } catch (error) {
     console.error("POST /api/ai-usage/sync failed:", error);

@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { Collection, ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import {
@@ -94,7 +95,7 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-export async function PUT(request: Request, { params }: Params) {
+async function handlePut(request: Request, { params }: Params) {
   try {
     if (!(await requireExpenseSpacesAdmin())) {
       return ApiError("Unauthorized", 401);
@@ -216,7 +217,7 @@ export async function PUT(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(request: Request, { params }: Params) {
+async function handleDelete(request: Request, { params }: Params) {
   try {
     if (!(await requireExpenseSpacesAdmin())) {
       return ApiError("Unauthorized", 401);
@@ -268,3 +269,11 @@ export async function DELETE(request: Request, { params }: Params) {
     return ApiError("Failed to delete expense space", 500);
   }
 }
+
+export const PUT = withModuleAnalytics("expense-spaces", "update", handlePut);
+
+export const DELETE = withModuleAnalytics(
+  "expense-spaces",
+  "delete",
+  handleDelete,
+);

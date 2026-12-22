@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { ApiError, ApiSuccess } from "@/lib/api-response";
@@ -46,4 +47,18 @@ async function handle(request: NextRequest) {
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
-export { handle as GET, handle as POST, handle as PATCH, handle as DELETE };
+export { handle as GET };
+
+export const POST = withModuleAnalytics("crop-history", "create_share", handle);
+
+export const PATCH = withModuleAnalytics(
+  "crop-history",
+  "update_share",
+  handle,
+);
+
+export const DELETE = withModuleAnalytics(
+  "crop-history",
+  "delete_share",
+  handle,
+);

@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { isDeepStrictEqual } from "node:util";
 import { MongoServerError, ObjectId } from "mongodb";
 import { z } from "zod";
@@ -104,7 +105,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const input = LoanInputSchema.safeParse(
     await request.json().catch(() => null),
   );
@@ -179,3 +180,5 @@ export async function POST(request: Request) {
     return ApiError("Unable to record this loan.");
   }
 }
+
+export const POST = withModuleAnalytics("lending", "create", handlePost);

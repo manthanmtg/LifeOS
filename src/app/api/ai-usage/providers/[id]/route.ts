@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { AiProviderConfigSchema } from "@/lib/schemas";
 import { ObjectId } from "mongodb";
@@ -41,7 +42,7 @@ export async function GET(
   }
 }
 
-export async function PUT(
+async function handlePut(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -115,7 +116,7 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
+async function handleDelete(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -147,3 +148,15 @@ export async function DELETE(
     return ApiError("Failed to delete provider", 500);
   }
 }
+
+export const PUT = withModuleAnalytics(
+  "ai-usage",
+  "update_provider",
+  handlePut,
+);
+
+export const DELETE = withModuleAnalytics(
+  "ai-usage",
+  "delete_provider",
+  handleDelete,
+);

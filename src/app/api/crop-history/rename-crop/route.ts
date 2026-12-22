@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { ApiError, ApiSuccess, ApiValidationError } from "@/lib/api-response";
 import {
   CropIdConflictError,
@@ -11,7 +12,7 @@ import { getDb } from "@/lib/mongodb";
  * Rename a configured crop: display name and/or stable crop_id. Changing the
  * id migrates existing records and period locks so history stays attached.
  */
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   try {
     const parsed = CropRenameInputSchema.safeParse(
       await request.json().catch(() => null),
@@ -27,3 +28,9 @@ export async function POST(request: Request) {
     return ApiError("Failed to rename crop", 500);
   }
 }
+
+export const POST = withModuleAnalytics(
+  "crop-history",
+  "rename_crop",
+  handlePost,
+);

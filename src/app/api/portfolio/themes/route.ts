@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { sections } from "@/modules/portfolio/engine/content";
 import { MongoServerError } from "mongodb";
 import { collection, key } from "@/modules/portfolio/engine/store";
@@ -31,7 +32,7 @@ export async function GET() {
     return unavailable();
   }
 }
-export async function PUT(request: Request) {
+async function handlePut(request: Request) {
   const change = changeSchema.safeParse(
     await request.json().catch(() => null),
   ).data;
@@ -74,3 +75,5 @@ export async function PUT(request: Request) {
     return unavailable();
   }
 }
+
+export const PUT = withModuleAnalytics("portfolio", "update_theme", handlePut);

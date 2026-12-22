@@ -1,21 +1,22 @@
 # Analytics
 
-Track visitor analytics for your public-facing LifeOS pages.
+Explore activity across public pages and the admin workspace. Choose a date range and traffic source, then select a module to narrow the report. On mobile, open **Filters** to change the module or traffic source.
 
-## Features
+## Read the chart
 
-- Page view tracking across all public routes
-- Visitor counts with unique vs. total views
-- Referrer tracking to see where traffic comes from
-- Time-based charts showing traffic trends
-- Lightweight, privacy-respecting — no third-party scripts
+- Select a summary number to chart daily events, unique sessions, average session duration, or active modules.
+- Choose **Split by traffic** with all traffic selected to compare admin, public, and CLI activity.
+- Today’s event count is compared with yesterday up to the same local time. Refresh to include newer events.
+- Session duration comes from browser page exits recorded under Core. A dash means no duration was available.
 
-## How to Use
+## Explore the details
 
-Analytics runs automatically on your public pages. Visit this module to view the dashboard showing page views, unique visitors, and traffic sources. Use the date range filters to analyze trends over different time periods. No setup required beyond enabling the module.
+Select a row under **Modules** to filter the report. The ranking stays visible for comparison. **Visits** counts page views and session starts. **Actions** counts interactions, successful admin writes, and CLI calls. Session endings appear only in the total. These controls only change the ranking.
 
-## Tips
+Check the hourly grid for busy periods, then review devices, paths, traffic sources, and recent events. The report uses up to the latest 10,000 events in the selected period.
 
-- Check referrer data to understand which channels drive the most traffic
-- Compare traffic before and after publishing new blog posts to measure impact
-- Use the data to decide which public modules are worth expanding
+## CLI usage
+
+Choose **CLI** to see calls, failures, average server latency, and active modules. Switch the ranking between reads and writes. Check **Commands** and **Errors** to identify failing operations. Recent events show the HTTP status and elapsed milliseconds.
+
+Calls from the terminal, TUI, and automation all count when they reach a supported module action. Looking up analytics, signing in, and running local help do not count. CLI tracking starts when this version is deployed.

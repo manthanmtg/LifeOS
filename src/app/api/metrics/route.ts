@@ -1,3 +1,9 @@
+import {
+  interactionLabel,
+  browserPath,
+  referrerOrigin,
+  METRIC_VERSION,
+} from "@/lib/metrics/contract";
 import { NextRequest } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { ApiSuccess, ApiError, ApiValidationError } from "@/lib/api-response";
@@ -35,6 +41,9 @@ export async function POST(req: NextRequest) {
       return ApiValidationError(parsed.error.format());
     }
 
+    const path = browserPath(parsed.data.path);
+    if (!path || parsed.data.action.startsWith("cli_"))
+      return ApiError("Unsupported browser event", 400);
     const db = await getDb();
 
     const ip = req.headers.get("x-forwarded-for") || "unknown";
@@ -51,6 +60,21 @@ export async function POST(req: NextRequest) {
 
     const event = {
       ...parsed.data,
+      schema_version: METRIC_VERSION,
+      source: "browser",
+      path,
+      module:
+        parsed.data.module === "emi_tracker"
+          ? "emi-tracker"
+          : parsed.data.module,
+      // Only a fixed interaction label and elapsed time belong in browser telemetry.
+      label: interactionLabel(parsed.data),
+      metadata: {},
+      value:
+        parsed.data.action === "session_end" && (parsed.data.value ?? 0) > 0
+          ? parsed.data.value
+          : null,
+      referrer: referrerOrigin(parsed.data.referrer),
       is_admin: isActuallyAdmin,
       session_id: sessionHash,
       timestamp: new Date().toISOString(),

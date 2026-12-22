@@ -185,6 +185,56 @@ describe("Metrics API Route", () => {
       expect(insertedEvent.is_admin).toBe(false); // Should be forced to false
     });
 
+    it("owns provenance and strips record data, query values and referral paths", async () => {
+      const response = await POST(
+        new NextRequest("http://localhost/api/metrics", {
+          method: "POST",
+          body: JSON.stringify({
+            module: "emi_tracker",
+            action: "update",
+            path: "/admin/emi-tracker/secret?key=secret",
+            referrer: "https://example.org/shared/notes/secret",
+            label: "secret",
+            value: 10,
+            metadata: { key: "secret" },
+            source: "cli",
+            schema_version: 17,
+            is_admin: true,
+          }),
+        }),
+      );
+      expect(response.status).toBe(200);
+      const event = mockInsertOne.mock.calls[0][0];
+      expect(event).toMatchObject({
+        module: "emi-tracker",
+        path: "/admin/emi-tracker",
+        source: "browser",
+        schema_version: 1,
+        is_admin: false,
+        metadata: {},
+        value: null,
+        referrer: "https://example.org",
+      });
+      expect(JSON.stringify(event)).not.toContain("secret");
+    });
+    it.each([
+      { path: "/shared/new-module/token" },
+      { path: "/admin/cli/link" },
+      { action: "cli_list" },
+    ])("rejects private paths and reserved CLI actions", async (input) => {
+      expect(
+        (
+          await POST(
+            new NextRequest("http://localhost/api/metrics", {
+              method: "POST",
+              body: JSON.stringify(input),
+            }),
+          )
+        ).status,
+      ).toBe(400);
+      expect(mockInsertOne).not.toHaveBeenCalled();
+    });
+
     it("uses default values for missing fields", async () => {
       const req = new NextRequest(new URL("http://localhost/api/metrics"), {
         method: "POST",
@@ -232,10 +282,17 @@ describe("Metrics API Route", () => {
       expect(mockInsertOne).not.toHaveBeenCalled();
     });
 
-    it("generates consistent session_id for same user on same day", () => {
-      // This is a bit tricky to test because it uses new Date().toISOString().slice(0, 10)
-      // but the hash logic is internal.
-      // We can at least test it runs without error.
+    it("generates consistent session_id for the same browser and day", async () => {
+      for (let i = 0; i < 2; i++)
+        await POST(
+          new NextRequest("http://localhost/api/metrics", {
+            method: "POST",
+            body: "{}",
+          }),
+        );
+      const [a, b] = mockInsertOne.mock.calls;
+      expect(a[0].session_id).toMatch(/^[a-f0-9]{12}$/);
+      expect(b[0].session_id).toEqual(a[0].session_id);
     });
 
     it("returns 500 on database error during POST", async () => {

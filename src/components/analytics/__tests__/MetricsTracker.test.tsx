@@ -26,9 +26,7 @@ describe("MetricsTracker", () => {
       expect(trackEventMock).toHaveBeenCalledWith({
         module: "todo",
         action: "session_start",
-        label: "/admin/todo",
         path: "/admin/todo",
-        is_admin: true,
       }),
     );
   });
@@ -48,14 +46,18 @@ describe("MetricsTracker", () => {
       expect(trackEventMock).toHaveBeenLastCalledWith({
         module: "expenses",
         action: "page_view",
-        label: "/expenses",
         path: "/expenses",
-        is_admin: false,
       }),
     );
   });
 
-  it.each(["expense-space", "notes"])(
+  it("does not double-count initial navigation in Strict Mode", async () => {
+    navigationState.pathname = "/admin/notes";
+    render(<MetricsTracker />, { reactStrictMode: true });
+    await waitFor(() => expect(trackEventMock).toHaveBeenCalledTimes(1));
+  });
+
+  it.each(["expense-space", "notes", "crop-history", "future"])(
     "does not record public %s share tokens",
     async (resource) => {
       navigationState.pathname = "/shared/" + resource + "/secret-token";
@@ -74,9 +76,7 @@ describe("MetricsTracker", () => {
       expect(trackEventMock).toHaveBeenCalledWith({
         module: "core",
         action: "session_start",
-        label: "/login",
         path: "/login",
-        is_admin: false,
       }),
     );
   });

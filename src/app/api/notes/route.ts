@@ -1,3 +1,4 @@
+import { recordMutation } from "@/lib/metrics/server";
 import { ZodError } from "zod";
 import { ApiError, ApiSuccess } from "@/lib/api-response";
 import { CliApiError } from "@/lib/cli/errors";
@@ -75,13 +76,23 @@ export async function POST(request: Request) {
         return ApiError("Attachments are limited to 8 MiB per note.", 413);
       const file = (await request.formData()).get("file");
       if (!(file instanceof File)) return ApiError("Choose a file.", 400);
-      return ApiSuccess(
-        await changeNote(db, id, version, { action: "attach", file }),
-      );
+      const updated = await changeNote(db, id, version, {
+        action: "attach",
+        file,
+      });
+      recordMutation("notes", "attach");
+      return ApiSuccess(updated);
     }
     const body = await request.json().catch(() => null);
-    if (!id) return ApiSuccess(await createNote(db, body), 201);
-    return ApiSuccess(await changeNote(db, id, version, Change.parse(body)));
+    if (!id) {
+      const created = await createNote(db, body);
+      recordMutation("notes", "create");
+      return ApiSuccess(created, 201);
+    }
+    const change = Change.parse(body);
+    const updated = await changeNote(db, id, version, change);
+    recordMutation("notes", change.action);
+    return ApiSuccess(updated);
   } catch (error) {
     return failure(error);
   }

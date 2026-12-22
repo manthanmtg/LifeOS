@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { cookies } from "next/headers";
 import { ObjectId } from "mongodb";
 
@@ -74,7 +75,7 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function handleDelete(_request: Request, { params }: Params) {
   try {
     if (!(await isWarrantyAdmin())) return ApiError("Unauthorized", 401);
     const { id, documentId } = await params;
@@ -114,7 +115,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   }
 }
 
-export async function PATCH(request: Request, { params }: Params) {
+async function handlePatch(request: Request, { params }: Params) {
   try {
     if (!(await isWarrantyAdmin())) return ApiError("Unauthorized", 401);
     const { id, documentId } = await params;
@@ -178,3 +179,15 @@ export async function PATCH(request: Request, { params }: Params) {
     return ApiError("Failed to rename warranty document", 500);
   }
 }
+
+export const DELETE = withModuleAnalytics(
+  "warranty",
+  "delete_document",
+  handleDelete,
+);
+
+export const PATCH = withModuleAnalytics(
+  "warranty",
+  "update_document",
+  handlePatch,
+);

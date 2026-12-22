@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { ContentDocument } from "@/lib/types";
 import { ObjectId } from "mongodb";
@@ -6,7 +7,7 @@ import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import type { BillPayload } from "@/modules/bills/types";
 
-export async function DELETE(
+async function handleDelete(
   _request: Request,
   { params }: { params: Promise<{ id: string; attachmentId: string }> },
 ) {
@@ -54,3 +55,9 @@ export async function DELETE(
     return ApiError("Failed to delete attachment", 500);
   }
 }
+
+export const DELETE = withModuleAnalytics(
+  "bills",
+  "delete_attachment",
+  handleDelete,
+);

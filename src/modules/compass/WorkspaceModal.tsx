@@ -12,7 +12,6 @@ import {
   X,
 } from "lucide-react";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
-import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { Activity, Description } from "./components/Notes";
 import TaskProperties from "./components/TaskProperties";
@@ -75,12 +74,6 @@ export default function WorkspaceModal({
     update({ checklist: copy });
   }
   function replace(item: Step) {
-    if (checklist.find((s) => s.id === item.id)?.completed !== item.completed)
-      void trackEvent({
-        module: "compass",
-        action: "toggle_checklist",
-        metadata: { completed: item.completed, task_id: task._id },
-      });
     update({ checklist: checklist.map((c) => (c.id === item.id ? item : c)) });
   }
   return (
@@ -287,12 +280,6 @@ export default function WorkspaceModal({
               update={update}
               status={(status) => {
                 update({ status });
-                void trackEvent({
-                  module: "compass",
-                  action: "update_status",
-                  label: status,
-                  metadata: { task_id: task._id },
-                });
               }}
             />
           </div>

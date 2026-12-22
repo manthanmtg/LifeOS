@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { z } from "zod";
 import { Collection, ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
@@ -58,7 +59,7 @@ async function loadParentAndValidateIds(
   return { parent, entryObjectId: new ObjectId(entryId) };
 }
 
-export async function PUT(request: Request, { params }: Params) {
+async function handlePut(request: Request, { params }: Params) {
   try {
     if (!(await requireExpenseSpacesAdmin())) {
       return ApiError("Unauthorized", 401);
@@ -172,7 +173,7 @@ export async function PUT(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function handleDelete(_request: Request, { params }: Params) {
   try {
     if (!(await requireExpenseSpacesAdmin())) {
       return ApiError("Unauthorized", 401);
@@ -213,3 +214,15 @@ export async function DELETE(_request: Request, { params }: Params) {
     return ApiError("Failed to delete expense entry", 500);
   }
 }
+
+export const PUT = withModuleAnalytics(
+  "expense-spaces",
+  "update_entry",
+  handlePut,
+);
+
+export const DELETE = withModuleAnalytics(
+  "expense-spaces",
+  "delete_entry",
+  handleDelete,
+);

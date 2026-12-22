@@ -1,119 +1,56 @@
-# Analytics Module
+# Analytics
 
-## Overview
+Open `/admin/analytics` to inspect module usage. The report reads the MongoDB `metrics` collection through the authenticated `GET /api/metrics?days=30` endpoint. The dashboard widget uses `GET /api/widgets/summary?module_type=analytics`.
 
-The Analytics module provides LifeOS behavior observability for both public and admin routes. It captures page views, action events, session duration, device mix, referrer intelligence, and module-level engagement. The admin dashboard gives a live summary of activity patterns and trend insights.
+## Module analytics contract
 
-Registration is defined in `src/registry.ts`:
+Automatic events use `schema_version: 1`. See `src/lib/metrics/contract.ts` for shared definitions, `src/lib/metrics/server.ts` for operation recording, and `MetricEventSchema` in `src/lib/schemas.ts` for payload validation. Only the server assigns the source, timestamp, and admin flag. Each operation has one owner.
 
-- Registry slug: `analytics`
-- Module type: `metric`
-- Default visibility: `false`
-- Admin route: `/admin/analytics`
+| Source    | Where to integrate                     | Counting unit                                                                                                                                                                      |
+| --------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browser` | `MetricsTracker` in the root layout    | One visit per tracked pathname change. The first is a `session_start`, later ones are `page_view`.                                                                                 |
+| `browser` | `trackEvent` from `@/lib/analytics`    | One explicit UI interaction with no corresponding server mutation, such as a portfolio link click.                                                                                 |
+| `api`     | `/api/content` and `/api/content/[id]` | One successful create, update, or delete. PUT and PATCH both count as updates. The classifier preserves expense and income actions, Compass status changes, and checklist toggles. |
+| `api`     | Dedicated module route                 | One successful operation per request. A batch counts once.                                                                                                                         |
+| `cli`     | `dispatchCliRequest`                   | One authenticated call to an available module action, including errors after catalog resolution. Pagination and retries count separately.                                          |
 
-The module does not expose a public module view.
+### Adding a module or action
 
-## Data Schema
+1. Use the exact `src/registry.ts` slug. The primary `contentType` maps automatically. Add any secondary schema keys to `contentOwners` in `src/lib/metrics/server.ts`. The registry slug owns the count and `metadata.resource` identifies the content type or dedicated module.
+2. Use the existing page tracker and generic content routes where possible. Do not also emit a browser save event. A successful backend mutation is the point at which the write counts.
+3. Wrap dedicated module mutations at the route export. Use fixed, lowercase action names and give related resources distinct actions. A handler returning 2xx for a skipped or partially successful batch should instead call `recordMutation` once inside its successful branch. See Expenses auto-post and AI Usage sync.
+4. Register CLI actions with their catalog owner, mode, and handler. Child resources roll up to their owner. The dispatcher instruments every available catalog action automatically. Keep instrumentation out of adapters and the Python client.
+5. For an interaction with no write, call `void trackEvent({ module: "blog", action: "copy_link" })` at the interaction. Keep event names stable. Never put record values, identifiers, credentials, free text, searches, URLs or files in action names or labels.
+6. Run `pnpm test src/lib/metrics src/components/analytics src/app/api/metrics src/modules/analytics src/lib/cli`. Add a success and failure case for a new route. The contract suite checks registry and schema ownership, module mutation exports, and CLI catalog coverage. Document any new exclusion in the contract test.
 
-Analytics events are stored in MongoDB in the shared `metrics` collection and validated with `MetricEventSchema` in `src/lib/schemas.ts`.
-
-| Field         | Type                      | Notes                                                                                            |
-| ------------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
-| `path`        | `string`                  | Full request path used for event context, defaulting to `/`.                                     |
-| `module`      | `string`                  | Route module label, e.g. `blog`, `analytics`, `core`, etc.                                       |
-| `action`      | `string`                  | Event type such as `page_view`, `session_start`, `session_end`, or module-specific action names. |
-| `label`       | `string \| null`          | Optional free-text event label; commonly mirrors `pathname`.                                     |
-| `value`       | `number \| null`          | Optional numeric value, used for `session_end` duration in milliseconds.                         |
-| `metadata`    | `Record<string, unknown>` | Optional structured metadata bag.                                                                |
-| `referrer`    | `string \| null`          | Referrer URL when available.                                                                     |
-| `device_type` | `enum`                    | One of `mobile`, `tablet`, `desktop`, or `unknown`.                                              |
-| `is_admin`    | `boolean`                 | Client-supplied hint; server recalculates to prevent spoofing.                                   |
-| `_id`         | `ObjectId`                | Internal document identifier.                                                                    |
-| `timestamp`   | `ISO datetime`            | Server-generated ingest time.                                                                    |
-| `session_id`  | `string`                  | Deterministic server-generated 12-char SHA-256 digest for the request day and device context.    |
-
-The API may store additional fields that are derived server-side (`is_admin`, `session_id`, `timestamp`).
-
-## Admin Dashboard Features
-
-`src/modules/analytics/AdminView.tsx` includes:
-
-- Loading state and admin-facing skeleton rendering via `AdminModuleSkeleton`, plus an error banner (`role="alert"`) when fetching fails.
-- Metric cards for total events, unique sessions, average session duration, active modules, and today-vs-yesterday trend.
-- Lazily loaded (`next/dynamic`, `ssr: false`) engagement trend (`TrendChart.tsx`) and public-vs-admin daily stacked area (`TrafficSplitChart.tsx`) charts, reusing a memoized `Intl.DateTimeFormat` formatter for day labels.
-- Module leaderboard and device split chart.
-- Live event feed with action/module/path details.
-- Action intelligence list by module/action pair.
-- Hourly activity heatmap and referrer intelligence.
-- Responsive filter controls (collapsed behind a mobile `Filters` toggle using `aria-expanded` / `aria-controls="analytics-filters"` on small viewports):
-  - module filter (`all` or any observed module sorted by event count; preserves the active selection),
-  - traffic source (`all`, `admin`, `public`),
-  - metric type (`views`, `actions`, `all` — labeled `Visitation`, `Actions`, `Combined`),
-  - date range (`7D`, `30D`, `90D`), with stale-response suppression via a `requestId` ref.
-
-The admin dashboard fetches events through:
+A dedicated route that already returns the appropriate status can export its existing handler like this.
 
 ```ts
-await fetch(`/api/metrics?days=${dateRange}`);
+import { withModuleAnalytics } from "@/lib/metrics/server";
+
+export const POST = withModuleAnalytics("bills", "create_folder", handlePost);
 ```
 
-## Widget Summary
+### Stored fields and exclusions
 
-`src/modules/analytics/Widget.tsx` follows the widget contract and uses `fetchWidgetSummary` with an `AbortController` signal to call:
+- All automatic events have `module`, `action`, `path`, `timestamp` (UTC ISO), `source`, `schema_version`, `is_admin`, `device_type` and `metadata`. Server operations use synthetic paths made from fixed resource and action names, device `unknown`, and no session ID.
+- Browser visits use a pathname without queries or fragments. Admin paths stop at the module. Public home and resume belong to Portfolio. The shell and login belong to Core. Shared readers, portfolio preview, and CLI sign-in pages are excluded. Only the referrer origin is kept. Browser metadata is discarded. Portfolio clicks can use a short section label.
+- A browser `session_id` is a daily digest of the forwarded address and user agent. It approximates sessions and can merge browsers. `session_end` records elapsed milliseconds on non-persisted page hide under Core. Beacons can be lost. The value covers a document lifetime, including idle time, and cannot measure time spent in individual modules.
+- CLI actions use `cli_` plus the catalog action with underscores. Metadata includes resource, original action, mode, HTTP status, duration in milliseconds, and an optional error code. Requests carry no analytics fields. CLI metrics contain no token names, credentials, record IDs, arguments, bodies, raw errors, or response data.
+- Local-only commands, discovery, login, rejected authentication, unknown or unavailable actions, and Analytics resource operations are excluded. Reading or manually maintaining analytics cannot generate a loop. TUI and automation calls through the same dispatcher count as CLI calls. Browser reads, provider diagnostics, backups, and system settings are outside module write tracking.
+- The web collector schedules successful writes with Next.js `after`. CLI inserts use a 500 ms database timeout. Collection is best effort. An analytics failure must never retry or fail the original operation. Use a separate audit log for guarantees of delivery.
+- Existing rows and manually entered metrics without a source use the legacy browser interpretation. No historical rows are changed. Automatic CLI counts begin at deployment.
 
-```ts
-/api/widgets/summary?module_type=analytics
-```
+### Reading the report
 
-The API compares the current UTC day through now against the same elapsed window 24 hours earlier (UTC) and returns:
+**All traffic** combines all events. **Admin** covers authenticated browser activity and admin writes. **Public** covers unauthenticated browser activity. **CLI** isolates dispatcher calls. The chart can compare these sources. Devices use browser events, while pages and referral percentages use visits only. Session endings count toward total events but are excluded from Visits and Actions.
 
-```ts
-interface AnalyticsSummary {
-  todayCount: number;
-  yesterdayCount: number;
-}
-```
+The module ranking compares all modules in the selected audience. Select a row to filter the rest of the report. Visits and Actions affect just the ranking. The CLI view replaces these choices with Reads and Writes and shows failures, mean server latency, commands, and error codes. Empty days have zero calls and no latency sample.
 
-`AnalyticsWidget` renders `todayCount` plus a UTC same-window trend highlight comparing yesterday, an empty state when both counts are `0` (`No recent engagement`), and a warning fallback state (`analytics summary unavailable`) if the summary request fails.
+The dashboard uses 7, 30, or 90 local calendar days, with today compared to the same elapsed time yesterday. The raw endpoint reads at most the newest 10,000 events before filtering and currently returns an empty array on a database read failure. The compact widget compares UTC days up to the same time. The CLI summary uses a rolling day range and UTC calendar counts. Its existing `byAction` includes CLI calls, while server operations are excluded from devices and top paths.
 
-## Tracking Pipeline
-
-- `src/components/analytics/MetricsTracker.tsx` tracks route entry (`page_view`, `session_start`) and unload (`session_end`) events.
-- `src/lib/analytics.ts` (`trackEvent`) provides a client-side, fire-and-forget `POST /api/metrics` utility for custom actions. It does not report delivery failures to callers.
-- `POST /api/metrics` validates payloads and stores event documents in `metrics`.
-- `GET /api/metrics?days=<1..365>` returns up to 10,000 recent raw metrics, newest first, for admin analysis. The range defaults to 30 days and is clamped to 1–365 days. A database read failure returns an empty successful result.
-
-### Common event payload examples
-
-Import the client-side helper before recording an event:
-
-```ts
-import { trackEvent } from "@/lib/analytics";
-```
-
-```ts
-await trackEvent({
-  module: "blog",
-  action: "page_view",
-  label: "/blog",
-  path: "/blog",
-  is_admin: false,
-});
-```
-
-```ts
-await trackEvent({
-  module: "analytics",
-  action: "button_click",
-  label: "refresh-analytics",
-  path: "/admin/analytics",
-  value: 1,
-  metadata: { source: "widget", target: "analytics-refresh" },
-});
-```
-
-```ts
-await fetch("/api/metrics", {
-  method: "GET",
-});
+```sh
+lifeos list analytics --filter action cli_list --format json
+lifeos list analytics --filter module expenses --format json
+lifeos run analytics summary --format json
 ```

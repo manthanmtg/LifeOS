@@ -1,3 +1,4 @@
+import { VISITS } from "./metrics/contract";
 import "server-only";
 
 import { getDb } from "@/lib/mongodb";
@@ -32,7 +33,7 @@ export async function getTieredVisits() {
     const pipeline = [
       {
         $match: {
-          action: { $in: ["page_view", "session_start"] },
+          action: { $in: [...VISITS] },
           timestamp: { $gte: ninetyDaysAgo.toISOString() },
         },
       },

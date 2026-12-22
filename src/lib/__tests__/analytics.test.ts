@@ -44,7 +44,7 @@ describe("analytics", () => {
     );
     expect(body.action).toBe("test_action");
     expect(body.device_type).toBe("desktop");
-    expect(body.path).toBe("/test?q=1");
+    expect(body.path).toBe("/test");
   });
 
   it("detects mobile device type", async () => {
@@ -61,7 +61,7 @@ describe("analytics", () => {
     expect(body.device_type).toBe("mobile");
   });
 
-  it("uses computed path when event path is not provided", async () => {
+  it("uses the pathname without query values", async () => {
     vi.stubGlobal("window", {
       innerWidth: 1024,
       location: { pathname: "/custom", search: "?a=1&b=2" },
@@ -75,7 +75,7 @@ describe("analytics", () => {
     const body = JSON.parse(
       vi.mocked(global.fetch).mock.calls.at(-1)?.[1]!.body as string,
     );
-    expect(body.path).toBe("/custom?a=1&b=2");
+    expect(body.path).toBe("/custom");
   });
 
   it("uses provided path when event path is supplied", async () => {
@@ -110,28 +110,29 @@ describe("analytics", () => {
     expect(body.device_type).toBe("tablet");
   });
 
-  it("adds metadata and optional fields to payload", async () => {
+  it("drops extra fields before sending browser analytics", async () => {
     vi.stubGlobal("window", {
       innerWidth: 1100,
       location: { pathname: "/meta", search: "" },
     });
 
-    await trackEvent({
+    const input = {
       action: "submit",
       module: "dashboard",
       label: null,
       value: 42,
       metadata: { source: "unit-test" },
       is_admin: true,
-    });
+    };
+    await trackEvent(input);
 
     const body = JSON.parse(
       vi.mocked(global.fetch).mock.calls.at(-1)?.[1]!.body as string,
     );
     expect(body.label).toBeNull();
-    expect(body.value).toBe(42);
-    expect(body.metadata).toEqual({ source: "unit-test" });
-    expect(body.is_admin).toBe(true);
+    expect(body.value).toBeUndefined();
+    expect(body.metadata).toBeUndefined();
+    expect(body.is_admin).toBeUndefined();
   });
 
   it("silently ignores fetch failures", async () => {

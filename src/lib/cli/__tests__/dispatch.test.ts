@@ -67,6 +67,74 @@ describe("cli dispatcher", () => {
     delete process.env.LIFEOS_CLI_ENABLED;
   });
 
+  it("records one sanitized metric per recognized authenticated operation, including failures and child resources", async () => {
+    const db = await getDb();
+    const metrics = db.collection("metrics");
+    const call = (resource: string, action: string, token = VALID_TOKEN) =>
+      dispatchCliRequest({
+        resource,
+        action,
+        request: jsonRequest("http://localhost/x?search=private-query", {
+          token,
+        }),
+      });
+    expect((await call("blog", "list")).status).toBe(200);
+    expect((await call("bills.folders", "get")).status).toBe(400);
+    await call("blog", "list", "invalid");
+    await call("blog", "missing");
+    await call("analytics", "list");
+    const docs = await metrics.find({}).toArray();
+    expect(docs).toHaveLength(2);
+    expect(docs[0]).toMatchObject({
+      source: "cli",
+      schema_version: 1,
+      module: "blog",
+      action: "cli_list",
+      is_admin: true,
+      metadata: { mode: "read", status: 200, duration_ms: expect.any(Number) },
+    });
+    expect(docs[1]).toMatchObject({
+      module: "bills",
+      action: "cli_get",
+      metadata: {
+        resource: "bills.folders",
+        status: 400,
+        error_code: "INVALID_INPUT",
+      },
+    });
+    expect(JSON.stringify(docs)).not.toMatch(
+      /private-query|lifeos_pat_|tokenName|session_id|authorization/i,
+    );
+    const summary = await dispatchCliRequest({
+      resource: "analytics",
+      action: "summary",
+      request: jsonRequest("http://localhost/x", {
+        token: VALID_TOKEN,
+        body: { input: {} },
+      }),
+    });
+    expect(summary.body.data).toMatchObject({
+      totalEvents: 2,
+      uniqueSessions: 0,
+      topPaths: [],
+      devices: {},
+      byAction: { cli_list: 1, cli_get: 1 },
+    });
+  });
+  it("keeps the response intact when recording the CLI metric fails", async () => {
+    const db = await getDb();
+    vi.spyOn(db.collection("metrics"), "insertOne").mockRejectedValueOnce(
+      new Error("unavailable"),
+    );
+    const result = await dispatchCliRequest({
+      resource: "blog",
+      action: "list",
+      request: jsonRequest("http://localhost/x", { token: VALID_TOKEN }),
+    });
+    expect(result.status).toBe(200);
+    expect(result.body.data).toEqual([]);
+  });
+
   it("advertises and enforces confirmation for Crop History lock changes", async () => {
     const request = jsonRequest("http://localhost/api/cli/v1/capabilities", {
       token: VALID_TOKEN,

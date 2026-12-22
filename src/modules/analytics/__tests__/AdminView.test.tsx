@@ -100,7 +100,11 @@ describe("AnalyticsAdminView", () => {
     });
 
     render(<AnalyticsAdminView />);
-    fireEvent.click(await screen.findByRole("button", { name: "7 days" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Unique sessions/ }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Split by traffic" }));
+    fireEvent.click(screen.getByRole("button", { name: "7 days" }));
     fireEvent.click(screen.getByRole("button", { name: "90 days" }));
 
     const response = (module: string) => ({
@@ -122,6 +126,12 @@ describe("AnalyticsAdminView", () => {
     await act(async () => pending["/api/metrics?days=90"](response("blog")));
     await act(async () => pending["/api/metrics?days=7"](response("expenses")));
 
+    expect(
+      screen.getByRole("button", { name: /Unique sessions/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: "Split by traffic" }),
+    ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "90 days" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -195,6 +205,12 @@ describe("AnalyticsAdminView", () => {
       screen.getByRole("option", { name: "Expenses" }),
     ).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: /Filter by Blog,/ }));
+    expect(
+      screen.getByRole("button", { name: /Total events 1/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Clear filters/ }));
+    expect(moduleSelect).toHaveValue("all");
     fireEvent.change(moduleSelect, { target: { value: "blog" } });
     expect(moduleSelect).toHaveValue("blog");
     expect(

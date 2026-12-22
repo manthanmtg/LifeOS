@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { cookies } from "next/headers";
 import { ObjectId } from "mongodb";
 
@@ -110,7 +111,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   try {
     if (!(await isWarrantyAdmin())) return ApiError("Unauthorized", 401);
     const body = await request.json().catch(() => ({}));
@@ -181,3 +182,5 @@ export async function POST(request: Request) {
     return ApiError("Failed to create warranty item", 500);
   }
 }
+
+export const POST = withModuleAnalytics("warranty", "create", handlePost);

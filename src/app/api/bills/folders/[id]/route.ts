@@ -1,3 +1,4 @@
+import { withModuleAnalytics } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { BillFolderSchema } from "@/lib/schemas";
 import { ContentDocument } from "@/lib/types";
@@ -17,7 +18,7 @@ async function requireAdmin() {
   return token ? !!(await verifyToken(token)) : false;
 }
 
-export async function PUT(
+async function handlePut(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -56,7 +57,7 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
+async function handleDelete(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -110,3 +111,11 @@ export async function DELETE(
     return ApiError("Failed to delete folder", 500);
   }
 }
+
+export const PUT = withModuleAnalytics("bills", "update_folder", handlePut);
+
+export const DELETE = withModuleAnalytics(
+  "bills",
+  "delete_folder",
+  handleDelete,
+);
