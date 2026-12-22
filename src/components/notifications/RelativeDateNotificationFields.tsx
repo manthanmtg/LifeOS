@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { NOTIFICATION_OFFSET_PRESETS } from "@/lib/notifications/contracts";
 import { normalizeNotificationOffsetsDays } from "@/lib/notifications/recurring-preferences";
 
-export interface RelativeDateNotificationFieldsProps {
+interface RelativeDateNotificationFieldsProps {
   enabled: boolean;
   offsetsDays: number[];
   disabled?: boolean;

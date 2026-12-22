@@ -16,7 +16,7 @@ export type LoanSection =
   | "documents";
 export type ActivityView = "payments" | "rates";
 
-export interface PortfolioCurrencySummary {
+interface PortfolioCurrencySummary {
   currency: string;
   outstanding: number;
   monthlyCommitment: number;
@@ -39,7 +39,7 @@ export interface PortfolioViewModel {
   totalInterestSaved: number;
 }
 
-export interface LoanWorkspaceViewModel {
+interface LoanWorkspaceViewModel {
   schedule: ScheduleResult;
   simulatedSchedule: ScheduleResult;
   outstanding: number;
