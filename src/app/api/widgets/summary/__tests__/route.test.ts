@@ -441,6 +441,17 @@ describe("GET /api/widgets/summary", () => {
     expect(data.overdue).toBe(1);
     expect(data.upcoming).toBe(1);
     expect(data.completedThisMonth).toBe(2);
+    expect(mockFind).toHaveBeenCalledWith(
+      { module_type: "maintenance_task" },
+      {
+        projection: {
+          "payload.status": 1,
+          "payload.next_due": 1,
+          "payload.reminder_enabled": 1,
+          "payload.history.completed_at": 1,
+        },
+      },
+    );
   });
 
   it("excludes schedule-complete loans from the EMI widget summary", async () => {
