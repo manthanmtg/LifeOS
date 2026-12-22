@@ -170,7 +170,7 @@ describe("expense-spaces server helpers", () => {
 
     it("emits an empty receipts array when entry has no attachments", () => {
       const doc: ContentDocument<ExpenseSpaceEntryPayload> = {
-        _id: "entry-1",
+        _id: new ObjectId(),
         module_type: "expense_space_entry",
         is_public: false,
         created_at: "2026-12-01T10:00:00.000Z",
@@ -180,7 +180,7 @@ describe("expense-spaces server helpers", () => {
 
       const result = bulkExpenseEntry(doc);
 
-      expect(result._id).toBe("entry-1");
+      expect(result._id).toBe(String(doc._id));
       expect(result.payload.receipts).toEqual([]);
       expect(result.payload.subcategory_id).toBeUndefined();
       expect(result.payload.notes).toBeUndefined();
