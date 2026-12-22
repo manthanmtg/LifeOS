@@ -33,7 +33,11 @@ export default function BillsWidget() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    fetchWidgetSummary("/api/widgets/summary?module_type=bill")
+    const controller = new AbortController();
+
+    fetchWidgetSummary("/api/widgets/summary?module_type=bill", {
+      signal: controller.signal,
+    })
       .then((r) => {
         if (!r.ok) {
           throw new Error(`Request failed: ${r.status}`);
@@ -44,12 +48,18 @@ export default function BillsWidget() {
         if (!d?.data) {
           throw new Error("Invalid widget response");
         }
-        const fetchedStats = d.data || null;
-        setStats(fetchedStats);
+        if (controller.signal.aborted) return;
+        setStats(d.data);
         setError(false);
       })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
   }, []);
 
   return (
@@ -66,7 +76,10 @@ export default function BillsWidget() {
           transition={{ duration: 0.25, ease: "easeOut" }}
           className="space-y-3"
         >
-          <WidgetStat value={stats?.total ?? 0} label="bills archived" />
+          <WidgetStat
+            value={error ? "—" : (stats?.total ?? 0)}
+            label="bills archived"
+          />
           {error ? (
             <WidgetHighlight
               icon={AlertTriangle}
