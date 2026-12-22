@@ -2,268 +2,294 @@
 
 import {
   Archive,
-  Calendar,
-  CheckCircle2,
+  Bell,
+  Check,
+  CircleCheck,
+  Ellipsis,
   ExternalLink,
-  FolderInput,
   Pencil,
-  Store,
-  Tag,
   Trash2,
-  UserRound,
+  X,
 } from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
 import { formatWishlistMoney } from "../helpers";
 import {
   PRIORITY_LABELS,
-  PRIORITY_STYLES,
   STATUS_LABELS,
-  STATUS_STYLES,
   type WishlistItem,
-  type WishlistList,
   type WishlistSettings,
+  type WishlistStatus,
 } from "../types";
+import { WishImage } from "./WishlistFolder";
 
-interface WishlistCardProps {
+interface CardProps {
   item: WishlistItem;
-  lists: WishlistList[];
-  listTitle?: string;
-  showListBadge: boolean;
   settings: WishlistSettings;
-  isBusy: boolean;
-  onEdit: (item: WishlistItem) => void;
-  onDelete: (id: string) => void;
-  onStatusChange: (
-    item: WishlistItem,
-    nextStatus: WishlistItem["payload"]["status"],
-  ) => void;
-  onMoveToList: (item: WishlistItem, nextListId: string | undefined) => void;
+  listTitle?: string;
+  rows: boolean;
+  showStatus: boolean;
+  onOpen: (actions: boolean) => void;
+}
+
+function Price({
+  item,
+  settings,
+}: {
+  item: WishlistItem;
+  settings: WishlistSettings;
+}) {
+  const p = item.payload;
+  const amount =
+    p.status === "purchased" ? (p.purchased_price ?? p.price) : p.price;
+  if (amount === undefined) return null;
+  return (
+    <span className="font-bold text-zinc-50 sm:text-lg">
+      {formatWishlistMoney(amount, p.currency, settings.numberFormat)}
+    </span>
+  );
 }
 
 export default function WishlistCard({
   item,
-  lists,
-  listTitle,
-  showListBadge,
   settings,
-  isBusy,
-  onEdit,
-  onDelete,
-  onStatusChange,
-  onMoveToList,
-}: WishlistCardProps) {
+  listTitle,
+  rows,
+  showStatus,
+  onOpen,
+}: CardProps) {
   const p = item.payload;
-  const currency = p.currency || settings.defaultCurrency;
-  const isAtTarget =
-    typeof p.price === "number" &&
-    typeof p.target_price === "number" &&
+  const deal =
+    p.status === "wanted" &&
+    p.price !== undefined &&
+    p.target_price !== undefined &&
     p.price <= p.target_price;
-
+  const subtitle = [
+    listTitle,
+    p.store,
+    showStatus ? STATUS_LABELS[p.status] : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <article
-      data-testid={`wishlist-card-${item._id}`}
-      className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-col justify-between gap-4 hover:border-zinc-700 transition-colors"
+      data-testid={"wishlist-card-" + item._id}
+      className="relative min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900 shadow-sm transition-shadow hover:shadow-md"
     >
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className={cn(
-                  "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border",
-                  PRIORITY_STYLES[p.priority],
-                )}
-              >
+      <button
+        onClick={() => onOpen(false)}
+        className={cn(
+          "w-full rounded-2xl p-1.5 text-left",
+          rows && "flex items-center gap-2 pr-12",
+        )}
+      >
+        <span
+          className={cn(
+            "grid place-items-center overflow-hidden rounded-xl bg-zinc-800/50",
+            rows
+              ? "size-20 shrink-0 sm:size-24"
+              : "aspect-[4/3] w-full max-h-56",
+          )}
+        >
+          <WishImage item={item} />
+        </span>
+        <span
+          className={cn(
+            "block min-w-0 space-y-1 [overflow-wrap:anywhere]",
+            rows ? "py-2" : "p-2 sm:p-3",
+          )}
+        >
+          {subtitle && (
+            <span className="block text-xs text-zinc-400">{subtitle}</span>
+          )}
+          <span className="line-clamp-3 text-sm font-semibold leading-snug text-zinc-50 sm:text-base">
+            {p.title}
+          </span>
+          <span className="flex flex-wrap items-center gap-2 text-sm">
+            <Price item={item} settings={settings} />
+            {p.reminder_date && p.status === "wanted" && (
+              <Bell aria-label="Reminder" className="size-4 text-accent" />
+            )}
+            {deal && (
+              <span className="inline-flex items-center rounded-md bg-success/10 p-1 text-xs font-medium text-success">
+                <Check className="size-3" />
+                Target met
+              </span>
+            )}
+            {(p.priority === "must_have" || p.priority === "high") && (
+              <span className="text-xs font-semibold text-warning">
                 {PRIORITY_LABELS[p.priority]}
               </span>
-              <span
-                className={cn(
-                  "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border",
-                  STATUS_STYLES[p.status],
-                )}
-              >
-                {STATUS_LABELS[p.status]}
-              </span>
-              {showListBadge && listTitle && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border border-zinc-700/70 bg-zinc-800/70 text-zinc-300">
-                  {listTitle}
-                </span>
-              )}
-            </div>
-
-            <h3 className="text-base font-semibold text-zinc-50 leading-snug break-words">
-              {p.title}
-            </h3>
-          </div>
-
-          {typeof p.price === "number" && (
-            <div className="text-right shrink-0">
-              <p className="text-base font-bold text-zinc-50">
-                {formatWishlistMoney(p.price, currency, settings.numberFormat)}
-              </p>
-              {typeof p.target_price === "number" && (
-                <p
-                  className={cn(
-                    "text-xs font-medium",
-                    isAtTarget ? "text-success" : "text-zinc-400",
-                  )}
-                >
-                  Target{" "}
-                  {formatWishlistMoney(
-                    p.target_price,
-                    currency,
-                    settings.numberFormat,
-                  )}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
-          <span className="inline-flex items-center gap-1">
-            <Tag className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
-            {p.category}
+            )}
           </span>
-          {p.store && (
-            <span className="inline-flex items-center gap-1">
-              <Store className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
-              {p.store}
-            </span>
-          )}
-          {p.recipient && (
-            <span className="inline-flex items-center gap-1">
-              <UserRound
-                className="w-3.5 h-3.5 text-zinc-500"
-                aria-hidden="true"
-              />
-              For {p.recipient}
-            </span>
-          )}
-          {p.target_date && (
-            <span className="inline-flex items-center gap-1">
-              <Calendar
-                className="w-3.5 h-3.5 text-zinc-500"
-                aria-hidden="true"
-              />
-              {p.target_date}
-            </span>
-          )}
-        </div>
-
-        {p.notes && (
-          <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
-            {p.notes}
-          </p>
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onOpen(true)}
+        aria-label={"Actions for " + p.title}
+        className={cn(
+          "absolute right-1 grid size-11 place-items-center rounded-full text-zinc-200 hover:bg-zinc-950",
+          rows ? "top-1/2 -translate-y-1/2" : "top-1 bg-zinc-950/85",
         )}
-
-        {p.tags && p.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {p.tags.map((tag) => (
-              <span
-                key={tag}
-                className="px-2 py-0.5 rounded-md bg-zinc-800/80 text-xs text-zinc-400"
-              >
-                #{tag}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="pt-3 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {p.status !== "purchased" ? (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onStatusChange(item, "purchased")}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-success/10 text-success border border-success/25 hover:bg-success/20 transition-colors disabled:opacity-50"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              Purchased
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onStatusChange(item, "wanted")}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-accent/10 text-accent border border-accent/25 hover:bg-accent/20 transition-colors disabled:opacity-50"
-            >
-              Restore
-            </button>
-          )}
-
-          {p.status !== "archived" && (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onStatusChange(item, "archived")}
-              aria-label={`Archive ${p.title}`}
-              className="inline-flex items-center gap-1 p-1.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors disabled:opacity-50"
-            >
-              <Archive className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          )}
-
-          {lists.length > 0 && (
-            <label className="inline-flex items-center gap-1 text-xs text-zinc-400">
-              <FolderInput
-                className="w-3.5 h-3.5 shrink-0"
-                aria-hidden="true"
-              />
-              <select
-                value={p.list_id ?? ""}
-                disabled={isBusy}
-                onChange={(e) =>
-                  onMoveToList(item, e.target.value || undefined)
-                }
-                aria-label={`Move ${p.title} to list`}
-                className="max-w-[120px] rounded-md border border-zinc-800 bg-zinc-950/70 px-1.5 py-1 text-xs text-zinc-300 focus:outline-none focus:border-accent"
-              >
-                <option value="">Unassigned</option>
-                {lists.map((list) => (
-                  <option key={list._id} value={list._id}>
-                    {list.payload.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1">
-          {p.url && (
-            <a
-              href={p.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open link for ${p.title}`}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-accent hover:bg-zinc-800 transition-colors"
-            >
-              <ExternalLink className="w-4 h-4" aria-hidden="true" />
-            </a>
-          )}
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => onEdit(item)}
-            aria-label={`Edit ${p.title}`}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors disabled:opacity-50"
-          >
-            <Pencil className="w-4 h-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => onDelete(item._id)}
-            aria-label={`Delete ${p.title}`}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-danger hover:bg-danger/10 transition-colors disabled:opacity-50"
-          >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      >
+        <Ellipsis className="size-5" />
+      </button>
     </article>
+  );
+}
+
+interface DetailProps {
+  item: WishlistItem;
+  actions: boolean;
+  settings: WishlistSettings;
+  listTitle: string;
+  onClose: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onRemind: () => void;
+  onStatusChange: (status: WishlistStatus) => void;
+  busy: boolean;
+}
+
+export function WishDetail({
+  item,
+  actions,
+  settings,
+  listTitle,
+  onClose,
+  onEdit,
+  onDelete,
+  onRemind,
+  onStatusChange,
+  busy,
+}: DetailProps) {
+  const p = item.payload;
+  const wanted = p.status === "wanted";
+  const row =
+    "flex w-full items-center gap-3 rounded-xl px-3 min-h-11 text-sm font-medium hover:bg-zinc-800 disabled:opacity-50";
+  return (
+    <Dialog
+      isOpen
+      onClose={onClose}
+      aria-label="Wish details"
+      containerClassName={cn(
+        "max-sm:items-end max-sm:p-0",
+        !actions && "lg:justify-end lg:p-0",
+      )}
+      className={cn(
+        "max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 [overflow-wrap:anywhere]",
+        actions
+          ? "max-sm:rounded-b-none"
+          : "max-sm:max-h-dvh max-sm:h-dvh max-sm:rounded-none lg:max-h-dvh lg:h-dvh lg:max-w-md lg:rounded-r-none",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3 text-sm text-zinc-400">
+        {listTitle}
+        <button
+          className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-zinc-800"
+          aria-label="Close wish"
+          onClick={onClose}
+        >
+          <X className="size-5" />
+        </button>
+      </div>
+      {!actions && (
+        <div className="grid h-48 place-items-center overflow-hidden rounded-2xl bg-zinc-900 sm:h-56">
+          <WishImage item={item} />
+        </div>
+      )}
+      <h2 className="text-xl font-bold tracking-tight">{p.title}</h2>
+      {!actions && (
+        <div className="space-y-2 text-sm text-zinc-400">
+          <p>
+            {[
+              p.store,
+              p.category,
+              PRIORITY_LABELS[p.priority] + " priority",
+              STATUS_LABELS[p.status],
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <p>
+            <Price item={item} settings={settings} />{" "}
+            {p.target_price !== undefined && (
+              <span>
+                Target{" "}
+                {formatWishlistMoney(
+                  p.target_price,
+                  p.currency,
+                  settings.numberFormat,
+                )}
+              </span>
+            )}
+          </p>
+          {p.target_date && <p>Target date · {p.target_date}</p>}
+          {p.recipient && <p>For {p.recipient}</p>}
+          {p.status === "purchased" && p.purchased_at && (
+            <p>Purchased · {p.purchased_at.slice(0, 10)}</p>
+          )}
+          {p.notes && (
+            <p className="whitespace-pre-wrap text-zinc-200">{p.notes}</p>
+          )}
+          {p.tags?.length > 0 && (
+            <p>{p.tags.map((tag) => "#" + tag).join(" ")}</p>
+          )}
+        </div>
+      )}
+      <div className="space-y-1 [&_svg]:size-4">
+        {p.url && /^https?:\/\//i.test(p.url) && (
+          <a
+            href={p.url}
+            rel="noopener noreferrer"
+            target="_blank"
+            className={cn(row, "text-accent")}
+          >
+            <ExternalLink />
+            Visit store
+          </a>
+        )}
+        <button
+          disabled={busy}
+          onClick={() => onStatusChange(wanted ? "purchased" : "wanted")}
+          className={cn(
+            row,
+            "justify-center bg-accent text-zinc-950 hover:bg-accent-hover",
+          )}
+        >
+          <CircleCheck />
+          {wanted ? "Mark as purchased" : "Move to wanted"}
+        </button>
+        {wanted && (
+          <button disabled={busy} className={row} onClick={onRemind}>
+            <Bell />
+            {p.reminder_date ? "Reminder · " + p.reminder_date : "Remind me"}
+          </button>
+        )}
+        <button disabled={busy} className={row} onClick={onEdit}>
+          <Pencil />
+          Edit or move wish
+        </button>
+        {p.status !== "archived" && (
+          <button
+            disabled={busy}
+            className={row}
+            onClick={() => onStatusChange("archived")}
+          >
+            <Archive />
+            Archive
+          </button>
+        )}
+        <button
+          disabled={busy}
+          className={cn(row, "text-danger")}
+          onClick={onDelete}
+        >
+          <Trash2 />
+          Delete wish
+        </button>
+      </div>
+    </Dialog>
   );
 }

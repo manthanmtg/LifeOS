@@ -1,3 +1,4 @@
+import { FOLDER_COLORS, FOLDER_ICONS } from "@/modules/wishlist/types";
 import { FORMATS as deckFormats } from "@/modules/slides/types";
 import { readMarkdown } from "@/modules/slides/marp-source";
 import { NoteSchema } from "@/modules/notes/model";
@@ -1899,6 +1900,8 @@ export const BingeItemSchema = z.object({
 
 // --- 24. WISHLIST ---
 export const WishlistListSchema = z.object({
+  icon: z.enum(FOLDER_ICONS).optional(),
+  color: z.enum(FOLDER_COLORS).optional(),
   title: z.string().trim().min(1, "List title is required").max(120),
   description: z.string().trim().max(500).optional(),
   occasion: z.string().trim().max(80).optional(),
@@ -1909,6 +1912,7 @@ export const WishlistListSchema = z.object({
 });
 
 export const WishlistItemSchema = z.object({
+  reminder_date: CalendarDateSchema.optional(),
   list_id: ObjectIdStringSchema.optional(),
   title: z.string().trim().min(1, "Item title is required").max(200),
   status: z.enum(["wanted", "purchased", "archived"]).default("wanted"),

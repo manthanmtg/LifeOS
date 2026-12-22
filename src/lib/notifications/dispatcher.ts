@@ -25,6 +25,7 @@ import {
   markNotificationDeliverySent,
   materializeCandidateDeliveries,
 } from "./repositories";
+import { currentWishTitle } from "./sources/wishlist";
 import { currentReminderTitle } from "./sources/reminders";
 import { notificationSources } from "./sources/registry";
 
@@ -128,6 +129,25 @@ async function processDelivery(
         return;
       }
       delivery.message_snapshot.title = title;
+    }
+    // A queued delivery can outlive a wish or its original reminder date.
+    if (delivery.source.module_type === "wishlist_item") {
+      const title =
+        systemConfig.moduleRegistry?.wishlist?.enabled === false
+          ? undefined
+          : await currentWishTitle(db, delivery.source);
+      if (!title) {
+        await markNotificationDeliveryDeadLetter(
+          db,
+          delivery,
+          now,
+          "wish_inactive",
+          "Wish reminder is no longer active",
+        );
+        summary.deliveries_dead_lettered += 1;
+        return;
+      }
+      delivery.message_snapshot.body = title;
     }
     const adapter = getNotificationAdapter(channel.adapter_type);
     const result = await adapter.send(

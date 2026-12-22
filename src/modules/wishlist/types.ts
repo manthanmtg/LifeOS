@@ -9,7 +9,26 @@ export type WishlistSortOption =
   | "price_desc"
   | "target_date";
 
+export const FOLDER_ICONS = [
+  "Gift",
+  "Cpu",
+  "PawPrint",
+  "House",
+  "Plane",
+  "BookOpen",
+  "Headphones",
+  "Heart",
+] as const;
+export const FOLDER_COLORS = [
+  "accent",
+  "warning",
+  "success",
+  "danger",
+] as const;
+
 export interface WishlistListPayload {
+  icon?: (typeof FOLDER_ICONS)[number];
+  color?: (typeof FOLDER_COLORS)[number];
   title: string;
   description?: string;
   occasion?: string;
@@ -42,6 +61,7 @@ export interface WishlistItemPayload {
   target_date?: string;
   url?: string;
   image_url?: string;
+  reminder_date?: string;
   store?: string;
   recipient?: string;
   tags: string[];

@@ -95,6 +95,12 @@ function WishlistFormContent({
       ...(listId ? { list_id: listId } : {}),
       title: title.trim(),
       status,
+      ...(status === "wanted" && initial?.reminder_date
+        ? { reminder_date: initial.reminder_date }
+        : {}),
+      ...(status === "purchased" && initial?.purchased_price !== undefined
+        ? { purchased_price: initial.purchased_price }
+        : {}),
       priority,
       category: category.trim() || "General",
       ...(parsedPrice !== undefined && Number.isFinite(parsedPrice)
@@ -140,7 +146,7 @@ function WishlistFormContent({
 
       <form
         onSubmit={handleSubmit}
-        className="p-6 space-y-4 overflow-y-auto flex-1"
+        className="p-4 sm:p-6 space-y-3 overflow-y-auto flex-1 [&_input]:min-h-11 [&_select]:min-h-11 [&_button]:min-h-11"
       >
         {error && (
           <div
@@ -184,77 +190,10 @@ function WishlistFormContent({
               onChange={(e) => setListId(e.target.value)}
               className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
             >
-              <option value="">Unassigned (General)</option>
+              <option value="">Inbox</option>
               {lists.map((list) => (
                 <option key={list._id} value={list._id}>
                   {list.payload.title}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="wish-category"
-              className="block text-xs font-medium text-zinc-400 mb-1"
-            >
-              Category
-            </label>
-            <select
-              id="wish-category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
-            >
-              {Array.from(new Set([...settings.categories, category])).map(
-                (cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ),
-              )}
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label
-              htmlFor="wish-priority"
-              className="block text-xs font-medium text-zinc-400 mb-1"
-            >
-              Priority
-            </label>
-            <select
-              id="wish-priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as WishlistPriority)}
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
-            >
-              {WISHLIST_PRIORITIES.map((value) => (
-                <option key={value} value={value}>
-                  {PRIORITY_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="wish-status"
-              className="block text-xs font-medium text-zinc-400 mb-1"
-            >
-              Status
-            </label>
-            <select
-              id="wish-status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as WishlistStatus)}
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
-            >
-              {WISHLIST_STATUSES.map((value) => (
-                <option key={value} value={value}>
-                  {STATUS_LABELS[value]}
                 </option>
               ))}
             </select>
@@ -282,7 +221,7 @@ function WishlistFormContent({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid gap-3">
           <div>
             <label
               htmlFor="wish-price"
@@ -301,26 +240,7 @@ function WishlistFormContent({
               className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
             />
           </div>
-
-          <div>
-            <label
-              htmlFor="wish-store"
-              className="block text-xs font-medium text-zinc-400 mb-1"
-            >
-              Store / Brand
-            </label>
-            <input
-              id="wish-store"
-              type="text"
-              maxLength={100}
-              value={store}
-              onChange={(e) => setStore(e.target.value)}
-              placeholder="e.g., Amazon, Keychron"
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
-            />
-          </div>
         </div>
-
         <div>
           <label
             htmlFor="wish-url"
@@ -353,7 +273,7 @@ function WishlistFormContent({
           )}
           {showAdvanced
             ? "Hide extra details"
-            : "More details (target price, gift, notes)"}
+            : "More details (priority, store, target price…)"}
         </button>
 
         {showAdvanced && (
@@ -361,6 +281,95 @@ function WishlistFormContent({
             id="wish-extra-details"
             className="space-y-3 pt-1 border-t border-zinc-800/70"
           >
+            <div className="grid gap-3 pt-2">
+              <div>
+                <label
+                  htmlFor="wish-category"
+                  className="block text-xs font-medium text-zinc-400 mb-1"
+                >
+                  Category
+                </label>
+                <select
+                  id="wish-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
+                >
+                  {Array.from(new Set([...settings.categories, category])).map(
+                    (cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label
+                  htmlFor="wish-priority"
+                  className="block text-xs font-medium text-zinc-400 mb-1"
+                >
+                  Priority
+                </label>
+                <select
+                  id="wish-priority"
+                  value={priority}
+                  onChange={(e) =>
+                    setPriority(e.target.value as WishlistPriority)
+                  }
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
+                >
+                  {WISHLIST_PRIORITIES.map((value) => (
+                    <option key={value} value={value}>
+                      {PRIORITY_LABELS[value]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="wish-status"
+                  className="block text-xs font-medium text-zinc-400 mb-1"
+                >
+                  Status
+                </label>
+                <select
+                  id="wish-status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as WishlistStatus)}
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
+                >
+                  {WISHLIST_STATUSES.map((value) => (
+                    <option key={value} value={value}>
+                      {STATUS_LABELS[value]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="wish-store"
+                  className="block text-xs font-medium text-zinc-400 mb-1"
+                >
+                  Store / Brand
+                </label>
+                <input
+                  id="wish-store"
+                  type="text"
+                  maxLength={100}
+                  value={store}
+                  onChange={(e) => setStore(e.target.value)}
+                  placeholder="e.g., Amazon, Keychron"
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-accent"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
               <div>
                 <label

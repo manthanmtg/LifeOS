@@ -10,6 +10,7 @@ describe("notification source registry", () => {
       "health_profile",
       "warranty_item",
       "reminder",
+      "wishlist_item",
     ]);
   });
 });

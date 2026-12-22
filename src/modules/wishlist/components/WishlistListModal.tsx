@@ -2,8 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { appearance, folderColors, folderIcons } from "./WishlistFolder";
 import Dialog from "@/components/ui/Dialog";
 import {
+  FOLDER_ICONS,
+  FOLDER_COLORS,
   WISHLIST_CURRENCIES,
   type WishlistList,
   type WishlistListPayload,
@@ -29,6 +33,8 @@ function WishlistListModalContent({
   onSubmit,
 }: Omit<WishlistListModalProps, "isOpen">) {
   const initial = editingList?.payload;
+  const [icon, setIcon] = useState(initial?.icon);
+  const [color, setColor] = useState(initial?.color);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [occasion, setOccasion] = useState(initial?.occasion ?? "");
   const [targetDate, setTargetDate] = useState(initial?.target_date ?? "");
@@ -41,11 +47,13 @@ function WishlistListModalContent({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [isArchived, setIsArchived] = useState(Boolean(initial?.is_archived));
 
+  const style = appearance({ title, icon, color });
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const parsedBudget = budget.trim() === "" ? undefined : Number(budget);
     const payload: WishlistListPayload = {
       title: title.trim(),
+      ...style,
       ...(occasion.trim() ? { occasion: occasion.trim() } : {}),
       ...(targetDate.trim() ? { target_date: targetDate.trim() } : {}),
       ...(parsedBudget !== undefined && Number.isFinite(parsedBudget)
@@ -74,7 +82,10 @@ function WishlistListModalContent({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        className="p-4 sm:p-6 space-y-4 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11 [&_button]:min-h-11"
+      >
         {error && (
           <div
             role="alert"
@@ -103,6 +114,46 @@ function WishlistListModalContent({
           />
         </div>
 
+        <fieldset>
+          <legend className="text-xs text-zinc-400">Folder icon</legend>
+          <div className="flex flex-wrap gap-1">
+            {FOLDER_ICONS.map((name) => {
+              const Icon = folderIcons[name];
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-label={name}
+                  aria-pressed={style.icon === name}
+                  className="grid size-11 place-items-center rounded-xl hover:bg-zinc-800 aria-pressed:bg-accent/15 aria-pressed:text-accent"
+                  onClick={() => setIcon(name)}
+                >
+                  <Icon className="size-5" />
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="text-xs text-zinc-400">Folder color</legend>
+          <div className="flex gap-2">
+            {FOLDER_COLORS.map((name) => (
+              <button
+                type="button"
+                key={name}
+                className={cn(
+                  "grid size-11 place-items-center rounded-full aria-pressed:ring-2",
+                  folderColors[name],
+                )}
+                aria-label={name}
+                aria-pressed={style.color === name}
+                onClick={() => setColor(name)}
+              >
+                <span className="size-7 rounded-full bg-current" />
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label
@@ -250,7 +301,7 @@ export default function WishlistListModal({
       isOpen={isOpen}
       onClose={onClose}
       aria-label={editingList ? "Edit wishlist" : "Create wishlist"}
-      className="max-w-md"
+      className="max-w-lg max-h-[90dvh] overflow-y-auto"
     >
       {isOpen && (
         <WishlistListModalContent

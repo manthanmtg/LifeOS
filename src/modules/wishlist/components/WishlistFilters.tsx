@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { WishlistAggregateMetrics } from "../helpers";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal, LayoutGrid, List } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   PRIORITY_LABELS,
@@ -15,6 +15,9 @@ import {
 } from "../types";
 
 interface WishlistFiltersProps {
+  home: boolean;
+  rows: boolean;
+  onToggleView: () => void;
   metrics: WishlistAggregateMetrics;
   statusFilter: WishlistStatus | "all" | "active";
   onStatusChange: (value: WishlistStatus | "all" | "active") => void;
@@ -41,6 +44,9 @@ const STATUS_TABS: Array<{
 ];
 
 export default function WishlistFilters({
+  home,
+  rows,
+  onToggleView,
   metrics,
   statusFilter,
   onStatusChange,
@@ -68,30 +74,8 @@ export default function WishlistFilters({
   };
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-1.5 max-sm:overflow-x-auto max-sm:whitespace-nowrap sm:flex-wrap">
-        {STATUS_TABS.map((tab) => {
-          const active = statusFilter === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => onStatusChange(tab.value)}
-              aria-pressed={active}
-              className={cn(
-                "min-h-11 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border",
-                active
-                  ? "bg-accent/15 text-accent border-accent/30"
-                  : "bg-zinc-900/50 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:bg-zinc-900",
-              )}
-            >
-              {tab.label} ({counts[tab.value]})
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:[&_select]:block [&_select]:min-h-11 [&_select]:min-w-0">
-        <div className="relative sm:col-span-2 lg:col-span-1">
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
           <Search
             className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -100,29 +84,44 @@ export default function WishlistFilters({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search wishes, stores, tags..."
+            placeholder={home ? "Search lists and wishes…" : "Search wishes…"}
             aria-label="Search wishlist items"
-            className="min-h-11 w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-accent"
+            className="min-h-11 w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-accent"
           />
         </div>
 
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className={cn(
-            "flex min-h-11 items-center gap-2 rounded-lg border border-zinc-800 px-3 text-sm sm:hidden",
-            filtered && "border-accent text-accent",
-          )}
-        >
-          <SlidersHorizontal className="size-4" /> Filters
-        </button>
-        <div
-          className={cn(
-            "col-span-full grid grid-cols-2 gap-2 sm:contents",
-            !open && "max-sm:hidden",
-          )}
-        >
+        {!home && (
+          <>
+            <button
+              type="button"
+              aria-label="Filters and sorting"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+              className={cn(
+                "flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-sm",
+                filtered && "border-accent text-accent",
+              )}
+            >
+              <SlidersHorizontal className="size-4" />
+              <span className="hidden sm:block">Filters</span>
+            </button>
+            <button
+              type="button"
+              aria-label={rows ? "Grid view" : "List view"}
+              onClick={onToggleView}
+              className="grid size-11 place-items-center rounded-xl border border-zinc-800 bg-zinc-900"
+            >
+              {rows ? (
+                <LayoutGrid className="size-4" />
+              ) : (
+                <List className="size-4" />
+              )}
+            </button>
+          </>
+        )}
+      </div>
+      {!home && open && (
+        <div className="grid gap-2 sm:grid-cols-3 [&_select]:min-h-11 [&_select]:min-w-0">
           <select
             value={priorityFilter}
             onChange={(e) =>
@@ -165,11 +164,37 @@ export default function WishlistFilters({
             <option value="price_desc">Sort: Price (High → Low)</option>
             <option value="target_date">Sort: Target Date</option>
           </select>
-          <p className="self-center text-xs text-zinc-400 sm:hidden">
-            {metrics.highPriorityCount} high priority or must-have
-          </p>
         </div>
-      </div>
+      )}
+      {!home && (
+        <div className="flex items-center gap-3 sm:gap-5 flex-wrap border-b border-zinc-800">
+          {STATUS_TABS.map((tab) => {
+            const active = statusFilter === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => onStatusChange(tab.value)}
+                aria-pressed={active}
+                className={cn(
+                  "min-h-11 border-b-2 text-xs font-semibold sm:text-sm",
+                  active
+                    ? "text-accent border-accent"
+                    : "text-zinc-400 border-transparent hover:text-zinc-200",
+                )}
+              >
+                {tab.label}
+                {active && (
+                  <span className="hidden sm:inline">
+                    {" "}
+                    ({counts[tab.value]})
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

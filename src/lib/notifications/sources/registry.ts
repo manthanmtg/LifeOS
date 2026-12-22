@@ -4,6 +4,7 @@ import { peopleNotificationSource } from "./people";
 import { healthNotificationSource } from "./health";
 import { reminderNotificationSource } from "./reminders";
 import { warrantyNotificationSource } from "./warranty";
+import { wishlistNotificationSource } from "./wishlist";
 
 export const notificationSources: NotificationSource[] = [
   recurringExpensesNotificationSource,
@@ -11,4 +12,5 @@ export const notificationSources: NotificationSource[] = [
   healthNotificationSource,
   warrantyNotificationSource,
   reminderNotificationSource,
+  wishlistNotificationSource,
 ];

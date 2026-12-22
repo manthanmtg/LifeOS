@@ -15,8 +15,12 @@ const MOCK_SETTINGS = {
 };
 
 vi.mock("@/hooks/useModuleSettings", () => ({
-  useModuleSettings: () => ({
-    settings: MOCK_SETTINGS,
+  useModuleSettings: (key: string) => ({
+    loaded: true,
+    settings:
+      key === "notificationSettings"
+        ? { enabled: true, timezone: "UTC", deliveryHour: 9 }
+        : MOCK_SETTINGS,
     updateSettings: vi.fn().mockResolvedValue(true),
     saving: false,
   }),
@@ -105,13 +109,10 @@ describe("WishlistAdminView", () => {
   it("loads wishlists and items and switches between lists", async () => {
     render(<WishlistAdminView />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Split Keyboard")).toBeInTheDocument();
-      expect(screen.getByText("Coffee Grinder")).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole("tab", { name: /Desk Setup/i }));
-
+    const desk = await screen.findByRole("button", { name: /^Desk Setup/ });
+    expect(screen.queryByText("Split Keyboard")).not.toBeInTheDocument();
+    expect(screen.getByText("Birthday")).toBeInTheDocument();
+    fireEvent.click(desk);
     expect(screen.getByText("Split Keyboard")).toBeInTheDocument();
     expect(screen.queryByText("Coffee Grinder")).not.toBeInTheDocument();
   });
@@ -119,9 +120,7 @@ describe("WishlistAdminView", () => {
   it("opens New List and Add Wish modals and submits payloads", async () => {
     render(<WishlistAdminView />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Split Keyboard")).toBeInTheDocument();
-    });
+    await screen.findByText("Desk Setup");
 
     fireEvent.click(screen.getByRole("button", { name: /New List/i }));
     fireEvent.change(screen.getByLabelText(/List Name/i), {
@@ -172,11 +171,9 @@ describe("WishlistAdminView", () => {
   it("lets users clear active filters from the empty state without losing the selected list", async () => {
     render(<WishlistAdminView />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Split Keyboard")).toBeInTheDocument();
-    });
+    await screen.findByText("Desk Setup");
 
-    fireEvent.click(screen.getByRole("tab", { name: /Desk Setup/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Desk Setup/i }));
     fireEvent.change(screen.getByLabelText(/Search wishlist items/i), {
       target: { value: "no-match-query" },
     });
@@ -192,6 +189,57 @@ describe("WishlistAdminView", () => {
     expect(screen.getByLabelText(/Search wishlist items/i)).toHaveValue("");
   });
 
+  it("searches across lists, opens a wish and saves a reminder without losing fields", async () => {
+    render(<WishlistAdminView />);
+    const query = await screen.findByLabelText("Search wishlist items");
+    fireEvent.change(query, { target: { value: "ergonomic" } });
+    expect(screen.queryByText("Coffee Grinder")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Split Keyboard"));
+    fireEvent.click(screen.getByRole("button", { name: "Remind me" }));
+    fireEvent.change(screen.getByLabelText("Reminder date"), {
+      target: { value: "2099-04-18" },
+    });
+    fireEvent.click(screen.getByText("Save reminder"));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/content/item-1",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({
+            payload: { ...ITEMS[0].payload, reminder_date: "2099-04-18" },
+          }),
+        }),
+      ),
+    );
+    await screen.findByText("Reminder saved");
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(screen.getByText("2099-04-18")).toBeInTheDocument();
+  });
+  it("remembers row view and preselects the open list for new wishes", async () => {
+    render(<WishlistAdminView />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Birthday/ }));
+    fireEvent.click(screen.getByLabelText("List view"));
+    expect(localStorage.getItem("wishlist.view")).toBe("list");
+    fireEvent.click(screen.getByText("Add wish"));
+    expect(screen.getByLabelText("Wishlist")).toHaveValue("list-2");
+    localStorage.removeItem("wishlist.view");
+  });
+  it("keeps folder customization in the list payload", async () => {
+    render(<WishlistAdminView />);
+    fireEvent.click(await screen.findByLabelText("Customize Birthday"));
+    fireEvent.click(screen.getByLabelText("Heart"));
+    fireEvent.click(screen.getByLabelText("success"));
+    fireEvent.click(screen.getByText("Save List"));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/content/list-2",
+        expect.objectContaining({
+          method: "PUT",
+          body: expect.stringContaining('"icon":"Heart","color":"success"'),
+        }),
+      ),
+    );
+  });
   it("shows a recoverable error banner when loading fails", async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error("Network error"));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -58,24 +58,30 @@ export default function WishlistMetrics({
     },
     {
       label: "Estimated Cost",
-      value: formatWishlistMoney(
-        primaryTotal,
-        displayCurrency,
-        settings.numberFormat,
-      ),
-      subtext: budgetInfo
-        ? budgetInfo.overBudget
-          ? `${formatWishlistMoney(Math.abs(budgetInfo.remaining), budgetInfo.currency, settings.numberFormat)} over ${formatWishlistMoney(budgetInfo.budget, budgetInfo.currency, settings.numberFormat)} budget`
-          : `${formatWishlistMoney(budgetInfo.remaining, budgetInfo.currency, settings.numberFormat)} left of ${formatWishlistMoney(budgetInfo.budget, budgetInfo.currency, settings.numberFormat)} budget`
-        : otherCurrencies.length > 0
-          ? `+ ${otherCurrencies
-              .map(([code, amt]) =>
-                formatWishlistMoney(amt, code, settings.numberFormat),
-              )
-              .join(", ")}`
-          : metrics.dealTargetsCount > 0
-            ? `${metrics.dealTargetsCount} at or below target`
-            : "Active priced wishes",
+      value:
+        currencyEntries.length === 0
+          ? "—"
+          : formatWishlistMoney(
+              primaryTotal,
+              displayCurrency,
+              settings.numberFormat,
+            ),
+      subtext:
+        currencyEntries.length === 0
+          ? "No prices saved"
+          : budgetInfo
+            ? budgetInfo.overBudget
+              ? `${formatWishlistMoney(Math.abs(budgetInfo.remaining), budgetInfo.currency, settings.numberFormat)} over ${formatWishlistMoney(budgetInfo.budget, budgetInfo.currency, settings.numberFormat)} budget`
+              : `${formatWishlistMoney(budgetInfo.remaining, budgetInfo.currency, settings.numberFormat)} left of ${formatWishlistMoney(budgetInfo.budget, budgetInfo.currency, settings.numberFormat)} budget`
+            : otherCurrencies.length > 0
+              ? `+ ${otherCurrencies
+                  .map(([code, amt]) =>
+                    formatWishlistMoney(amt, code, settings.numberFormat),
+                  )
+                  .join(", ")}`
+              : metrics.dealTargetsCount > 0
+                ? `${metrics.dealTargetsCount} at or below target`
+                : "Active priced wishes",
       icon: Wallet,
       tone: budgetInfo?.overBudget
         ? "text-danger bg-danger/10"
@@ -107,15 +113,14 @@ export default function WishlistMetrics({
   ];
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-      {cards.map((card, index) => {
+    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+      {cards.map((card) => {
         const Icon = card.icon;
         return (
           <div
             key={card.label}
             className={cn(
               "rounded-xl border border-zinc-800 bg-zinc-900/60 p-2.5 sm:p-4 flex items-start justify-between gap-3",
-              index >= 2 && "max-sm:hidden",
             )}
           >
             <div className="min-w-0">
@@ -125,16 +130,7 @@ export default function WishlistMetrics({
               <p className="mt-1 text-lg sm:text-2xl font-bold text-zinc-50 [overflow-wrap:anywhere]">
                 {card.value}
               </p>
-              <p
-                className={cn(
-                  "mt-1 text-xs text-zinc-400 [overflow-wrap:anywhere]",
-                  (index === 0 ||
-                    (!budgetInfo &&
-                      !otherCurrencies.length &&
-                      !metrics.dealTargetsCount)) &&
-                    "max-sm:hidden",
-                )}
-              >
+              <p className="mt-1 text-xs text-zinc-400 [overflow-wrap:anywhere]">
                 {card.subtext}
               </p>
             </div>

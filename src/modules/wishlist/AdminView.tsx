@@ -2,6 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
+  Bell,
+  ChartColumn,
+  ChevronRight,
+  Ellipsis,
+  Heart,
+  Inbox,
+  CircleCheck,
   FolderPlus,
   Gift,
   Pencil,
@@ -15,7 +23,15 @@ import { ContentListSkeleton } from "@/components/ui/Skeletons";
 import Toast, { type ToastType } from "@/components/ui/Toast";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { cn } from "@/lib/utils";
-import WishlistCard from "./components/WishlistCard";
+import ActionMenu from "@/components/ui/ActionMenu";
+import Dialog from "@/components/ui/Dialog";
+import WishlistFolder, {
+  appearance,
+  folderIcons,
+  wishCount,
+} from "./components/WishlistFolder";
+import WishlistReminders from "./components/WishlistReminders";
+import WishlistCard, { WishDetail } from "./components/WishlistCard";
 import WishlistFilters from "./components/WishlistFilters";
 import WishlistForm from "./components/WishlistForm";
 import WishlistListModal from "./components/WishlistListModal";
@@ -59,7 +75,41 @@ export default function WishlistAdminView() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [selectedListId, setSelectedListId] = useState<string>("all");
+  const [selectedListId, setSelectedListId] = useState("home");
+  const home = selectedListId === "home";
+  const [rows, setRows] = useState(false);
+  const [showInsights, setShowInsights] = useState(false);
+  const [detail, setDetail] = useState<{ id: string; actions: boolean } | null>(
+    null,
+  );
+  const [reminder, setReminder] = useState<WishlistItem | null | undefined>();
+  const selectedItem = items.find((item) => item._id === detail?.id);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("wish");
+    if (id) setDetail({ id, actions: false });
+    try {
+      setRows(localStorage.getItem("wishlist.view") === "list");
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  function toggleView() {
+    setRows(!rows);
+    try {
+      localStorage.setItem("wishlist.view", rows ? "grid" : "list");
+    } catch {
+      /* preferences are optional */
+    }
+  }
+  function closeDetail() {
+    setDetail(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("wish")) {
+      url.searchParams.delete("wish");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }
+
   const [showArchivedLists, setShowArchivedLists] = useState(false);
   const [statusFilter, setStatusFilter] = useState<
     WishlistStatus | "all" | "active"
@@ -88,6 +138,7 @@ export default function WishlistAdminView() {
     message: string;
     type: ToastType;
     isVisible: boolean;
+    action?: { label: string; onClick: () => void };
   }>({ message: "", type: "success", isVisible: false });
 
   const showToast = useCallback(
@@ -167,7 +218,7 @@ export default function WishlistAdminView() {
   );
 
   const listScopedItems = useMemo(() => {
-    if (selectedListId === "all") return items;
+    if (selectedListId === "all" || selectedListId === "home") return items;
     if (selectedListId === "unassigned") {
       return items.filter((item) => !item.payload.list_id);
     }
@@ -181,16 +232,19 @@ export default function WishlistAdminView() {
 
   const filteredItems = useMemo(
     () =>
-      filterAndSortWishlistItems(items, {
-        listId: selectedListId,
-        status: statusFilter,
-        priority: priorityFilter,
-        category: categoryFilter,
-        search: searchQuery,
-        sortBy,
-      }),
+      home && !searchQuery.trim()
+        ? []
+        : filterAndSortWishlistItems(items, {
+            listId: home ? "all" : selectedListId,
+            status: home ? "all" : statusFilter,
+            priority: priorityFilter,
+            category: categoryFilter,
+            search: searchQuery,
+            sortBy,
+          }),
     [
       items,
+      home,
       selectedListId,
       statusFilter,
       priorityFilter,
@@ -221,6 +275,21 @@ export default function WishlistAdminView() {
     setSearchQuery("");
   };
 
+  function navigate(id: string, status: WishlistStatus = "wanted") {
+    clearFilters();
+    setSelectedListId(id);
+    setStatusFilter(status);
+  }
+  function openList(list: WishlistList | null) {
+    setEditingList(list);
+    setListModalError("");
+    setShowListModal(true);
+  }
+  function openWish(item: WishlistItem | null) {
+    setEditingItem(item);
+    setItemFormError("");
+    setShowItemForm(true);
+  }
   const handleSaveList = async (payload: WishlistListPayload, id?: string) => {
     setIsSavingList(true);
     setListModalError("");
@@ -241,7 +310,7 @@ export default function WishlistAdminView() {
       setShowListModal(false);
       setEditingList(null);
       if (!id && body.data?._id) {
-        setSelectedListId(String(body.data._id));
+        navigate(String(body.data._id));
       }
       await fetchData();
       showToast(id ? "Wishlist updated" : "Wishlist created");
@@ -274,6 +343,7 @@ export default function WishlistAdminView() {
       setShowItemForm(false);
       setEditingItem(null);
       await fetchData();
+      if (!id) navigate(payload.list_id ?? "unassigned", payload.status);
       showToast(id ? "Wish updated" : "Wish added");
     } catch (error) {
       setItemFormError(
@@ -284,84 +354,66 @@ export default function WishlistAdminView() {
     }
   };
 
-  const handleStatusChange = async (
+  async function saveChange(
     item: WishlistItem,
-    nextStatus: WishlistStatus,
-  ) => {
+    payload: WishlistItemPayload,
+    message: string,
+    undo = false,
+  ) {
     setBusyItemId(item._id);
     try {
-      const payload: WishlistItemPayload = {
-        ...item.payload,
-        status: nextStatus,
-        ...(nextStatus === "purchased"
-          ? {
-              purchased_at:
-                item.payload.purchased_at ?? new Date().toISOString(),
-            }
-          : {}),
-      };
-      const response = await fetch(`/api/content/${item._id}`, {
+      const response = await fetch("/api/content/" + item._id, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ payload }),
       });
-      const body = await response.json();
-      if (!response.ok) {
-        throw new Error(body.error || "Failed to update status");
-      }
-      await fetchData();
-      showToast(
-        nextStatus === "purchased"
-          ? `Marked "${item.payload.title}" as purchased`
-          : `Updated "${item.payload.title}"`,
+      if (!response.ok)
+        throw new Error(
+          (await response.json()).error || "Failed to update wish",
+        );
+      setItems((current) =>
+        current.map((w) => (w._id === item._id ? { ...w, payload } : w)),
       );
-    } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : "Failed to update status",
-        "error",
-      );
-    } finally {
-      setBusyItemId(null);
-    }
-  };
-
-  const handleMoveToList = async (
-    item: WishlistItem,
-    nextListId: string | undefined,
-  ) => {
-    setBusyItemId(item._id);
-    try {
-      const nextPayload: WishlistItemPayload = { ...item.payload };
-      if (nextListId) {
-        nextPayload.list_id = nextListId;
-      } else {
-        delete nextPayload.list_id;
-      }
-      const response = await fetch(`/api/content/${item._id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload: nextPayload }),
+      closeDetail();
+      setReminder(undefined);
+      setToast({
+        isVisible: true,
+        type: "success",
+        message,
+        action: undo
+          ? {
+              label: "Undo",
+              onClick: () =>
+                void saveChange(item, item.payload, "Change undone"),
+            }
+          : undefined,
       });
-      const body = await response.json();
-      if (!response.ok) {
-        throw new Error(body.error || "Failed to move item");
-      }
-      await fetchData();
-      showToast(
-        nextListId
-          ? `Moved to ${listTitleMap.get(nextListId) ?? "list"}`
-          : "Moved to Unassigned",
-      );
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : "Failed to move item",
+        error instanceof Error ? error.message : "Failed to update wish",
         "error",
       );
     } finally {
       setBusyItemId(null);
     }
-  };
-
+  }
+  function changeStatus(item: WishlistItem, status: WishlistStatus) {
+    const payload = { ...item.payload, status };
+    delete payload.reminder_date;
+    if (status === "purchased") payload.purchased_at = new Date().toISOString();
+    else delete payload.purchased_at;
+    return saveChange(item, payload, "Moved to " + status, true);
+  }
+  async function saveReminder(item: WishlistItem, date?: string) {
+    const payload = { ...item.payload };
+    if (date) payload.reminder_date = date;
+    else delete payload.reminder_date;
+    await saveChange(
+      item,
+      payload,
+      date ? "Reminder saved" : "Reminder removed",
+    );
+  }
   const handleDeleteConfirmed = async () => {
     if (!confirmState) return;
     const target = confirmState;
@@ -395,9 +447,9 @@ export default function WishlistAdminView() {
         const body = await res.json();
         if (!res.ok) throw new Error(body.error || "Failed to delete list");
         if (selectedListId === target.id) {
-          setSelectedListId("all");
+          navigate("home");
         }
-        showToast("Wishlist deleted (items kept under Unassigned)");
+        showToast("Wishlist deleted (items kept in Inbox)");
       }
       await fetchData();
     } catch (error) {
@@ -408,382 +460,455 @@ export default function WishlistAdminView() {
     }
   };
 
+  const previews = useMemo(() => {
+    const groups = new Map<string, WishlistItem[]>();
+    for (const item of items) {
+      const id = item.payload.list_id;
+      if (!id || item.payload.status !== "wanted") continue;
+      const group = groups.get(id) ?? [];
+      if (group.length < 2) group.push(item);
+      groups.set(id, group);
+    }
+    return groups;
+  }, [items]);
+  const searching = home && Boolean(searchQuery.trim());
+  const folders = visibleLists.filter((list) =>
+    list.payload.title.toLowerCase().includes(searchQuery.trim().toLowerCase()),
+  );
+  const title = home
+    ? "Wishlist"
+    : (activeList?.payload.title ??
+      (selectedListId === "unassigned" ? "Inbox" : "All wishes"));
+  const Icon = home
+    ? Gift
+    : activeList
+      ? folderIcons[appearance(activeList.payload).icon]
+      : selectedListId === "unassigned"
+        ? Inbox
+        : Heart;
+  const actionClass =
+    "flex w-full min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-zinc-800 [&_svg]:size-4";
+  const shortcuts = [
+    {
+      id: "all",
+      label: "All wishes",
+      count: metrics.activeCount,
+      icon: Heart,
+      style: "bg-accent/10 text-accent",
+    },
+    {
+      id: "unassigned",
+      label: "Inbox",
+      count: unassignedCount,
+      icon: Inbox,
+      style: "bg-warning/10 text-warning",
+    },
+    {
+      id: "purchased",
+      label: "Purchased",
+      count: metrics.purchasedCount,
+      icon: CircleCheck,
+      style: "bg-success/10 text-success",
+    },
+  ];
+  const newList = (
+    <button
+      onClick={() => openList(null)}
+      className="flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-accent hover:text-accent-hover"
+    >
+      <FolderPlus className="size-4" />
+      New list
+    </button>
+  );
   return (
-    <div className="space-y-3 sm:space-y-6 animate-fade-in-up">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-accent/15 text-accent flex items-center justify-center">
-              <Gift className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
-                Wishlist
+    <div className="@container space-y-4">
+      {!home && (
+        <button
+          onClick={() => navigate("home")}
+          className="flex min-h-11 items-center gap-2 text-sm text-zinc-400 hover:text-accent"
+        >
+          <ArrowLeft className="size-4" />
+          All lists
+        </button>
+      )}
+      <div
+        className={cn(
+          "min-w-0",
+          !home && "@4xl:grid @4xl:grid-cols-[12rem_minmax(0,1fr)] @4xl:gap-7",
+        )}
+      >
+        {!home && (
+          <nav
+            aria-label="Wishlists"
+            className="hidden border-r border-zinc-800 pr-4 @4xl:block"
+          >
+            {[
+              { id: "all", name: "All wishes", icon: Heart },
+              { id: "unassigned", name: "Inbox", icon: Inbox },
+              ...visibleLists.map((list) => ({
+                id: list._id,
+                name: list.payload.title,
+                icon: folderIcons[appearance(list.payload).icon],
+              })),
+            ].map(({ id, name, icon: ListIcon }) => (
+              <button
+                key={id}
+                onClick={() => navigate(id)}
+                aria-current={selectedListId === id ? "page" : undefined}
+                className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-zinc-300 hover:bg-zinc-900 aria-current:bg-accent/10 aria-current:text-accent"
+              >
+                <ListIcon className="size-4 shrink-0" />
+                <span className="flex-1 [overflow-wrap:anywhere]">{name}</span>
+                {listCounts.get(id)?.active}
+              </button>
+            ))}
+            {newList}
+          </nav>
+        )}
+        <div className="min-w-0 space-y-4">
+          <header className="flex items-center gap-1 sm:gap-2">
+            <span className="mr-1 hidden size-11 shrink-0 place-items-center rounded-2xl bg-accent/15 text-accent @md:grid">
+              <Icon className="size-6" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl font-bold tracking-tight text-zinc-50 [overflow-wrap:anywhere] sm:text-2xl">
+                {title}
               </h1>
-              <p className="hidden sm:block text-sm text-zinc-400">
-                Organize multiple wishlists, target prices, and planned
-                purchases.
+              <p className="text-xs text-zinc-400 sm:text-sm">
+                {home &&
+                  visibleLists.length +
+                    " " +
+                    (visibleLists.length === 1 ? "list" : "lists") +
+                    " · "}
+                {wishCount(metrics.activeCount)}
+                {activeList?.payload.is_archived && " · Archived"}
               </p>
             </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_button]:justify-center max-sm:[&_button]:px-2">
-          <button
-            type="button"
-            onClick={() => void fetchData(true)}
-            aria-label="Refresh wishlists"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="max-sm:sr-only">Refresh</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowSettings((prev) => !prev)}
-            aria-expanded={showSettings}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
-              showSettings
-                ? "border-accent/30 bg-accent/15 text-accent"
-                : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800",
-            )}
-          >
-            <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="max-sm:sr-only">Settings</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingList(null);
-              setListModalError("");
-              setShowListModal(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-100 hover:bg-zinc-800 transition-colors"
-          >
-            <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
-            New List
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingItem(null);
-              setItemFormError("");
-              setShowItemForm(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-bold text-zinc-950 hover:bg-accent-hover transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            Add Wish
-          </button>
-        </div>
-      </div>
-
-      {showSettings && (
-        <WishlistSettingsPanel
-          settings={settings}
-          saving={settingsSaving}
-          onUpdate={updateSettings}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
-
-      {loadError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 flex items-center justify-between gap-3 text-sm text-danger"
-        >
-          <span>{loadError}</span>
-          <button
-            type="button"
-            onClick={() => void fetchData(true)}
-            className="px-3 py-1 rounded-lg border border-danger/40 text-xs font-semibold hover:bg-danger/20"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {loading ? (
-        <ContentListSkeleton length={4} />
-      ) : (
-        <>
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                role="tablist"
-                aria-label="Wishlists"
-                className="flex min-w-0 items-center gap-2 max-sm:overflow-x-auto max-sm:whitespace-nowrap max-sm:[&_button]:min-h-11 sm:flex-wrap"
-              >
+            <button
+              aria-label="Notifications"
+              title="Notifications"
+              onClick={() => setReminder(null)}
+              className="relative grid size-11 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 hover:text-accent"
+            >
+              <Bell className="size-5" />
+              {items.some(
+                (i) => i.payload.status === "wanted" && i.payload.reminder_date,
+              ) && (
+                <span className="absolute top-2 right-2 size-2 rounded-full bg-accent" />
+              )}
+            </button>
+            <button
+              onClick={() => openWish(null)}
+              className="flex min-h-11 min-w-11 justify-center shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-bold text-zinc-950 hover:bg-accent-hover sm:px-4"
+            >
+              <Plus className="size-4" />
+              <span className="max-[360px]:sr-only">Add wish</span>
+            </button>
+            <ActionMenu label="Wishlist options" icon={Ellipsis}>
+              {activeList && (
                 <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedListId === "all"}
-                  onClick={() => setSelectedListId("all")}
-                  className={cn(
-                    "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors",
-                    selectedListId === "all"
-                      ? "bg-accent text-zinc-950 border-accent"
-                      : "bg-zinc-900/60 text-zinc-300 border-zinc-800 hover:bg-zinc-900",
-                  )}
+                  className={actionClass}
+                  onClick={() => openList(activeList)}
                 >
-                  All Wishes (
-                  {items.filter((i) => isActiveStatus(i.payload.status)).length}
-                  )
-                </button>
-
-                {visibleLists.map((list) => {
-                  const count = listCounts.get(list._id) ?? {
-                    active: 0,
-                    total: 0,
-                  };
-                  const active = selectedListId === list._id;
-                  return (
-                    <button
-                      key={list._id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setSelectedListId(list._id)}
-                      className={cn(
-                        "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors inline-flex items-center gap-1.5",
-                        active
-                          ? "bg-accent text-zinc-950 border-accent"
-                          : "bg-zinc-900/60 text-zinc-300 border-zinc-800 hover:bg-zinc-900",
-                      )}
-                    >
-                      <span>{list.payload.title}</span>
-                      <span
-                        className={cn(
-                          "text-xs",
-                          active ? "text-zinc-900" : "text-zinc-500",
-                        )}
-                      >
-                        {count.active}
-                      </span>
-                    </button>
-                  );
-                })}
-
-                {unassignedCount > 0 && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedListId === "unassigned"}
-                    onClick={() => setSelectedListId("unassigned")}
-                    className={cn(
-                      "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors",
-                      selectedListId === "unassigned"
-                        ? "bg-accent text-zinc-950 border-accent"
-                        : "bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:bg-zinc-900",
-                    )}
-                  >
-                    Unassigned ({unassignedCount})
-                  </button>
-                )}
-              </div>
-
-              {lists.some((list) => list.payload.is_archived) && (
-                <button
-                  type="button"
-                  onClick={() => setShowArchivedLists((v) => !v)}
-                  className="text-xs text-zinc-400 hover:text-zinc-200"
-                >
-                  {showArchivedLists
-                    ? "Hide archived lists"
-                    : "Show archived lists"}
+                  <Pencil />
+                  Edit list
                 </button>
               )}
-            </div>
-
-            {activeList && (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold text-zinc-100">
-                      {activeList.payload.title}
-                    </h2>
-                    {activeList.payload.occasion && (
-                      <span className="px-2 py-0.5 rounded-full bg-accent/15 text-accent text-xs font-medium">
-                        {activeList.payload.occasion}
-                      </span>
-                    )}
-                    {activeList.payload.target_date && (
-                      <span className="text-xs text-zinc-400">
-                        Target: {activeList.payload.target_date}
-                      </span>
-                    )}
-                    {activeList.payload.is_archived && (
-                      <span className="px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-xs">
-                        Archived
-                      </span>
-                    )}
-                  </div>
-                  {activeList.payload.description && (
-                    <p className="text-xs text-zinc-400">
-                      {activeList.payload.description}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingList(activeList);
-                      setListModalError("");
-                      setShowListModal(true);
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
-                  >
-                    <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                    Edit List
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfirmState({
-                        kind: "list",
-                        id: activeList._id,
-                        label: activeList.payload.title,
-                      })
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-400 hover:text-danger hover:bg-danger/10"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    Delete List
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <WishlistMetrics
-            metrics={metrics}
-            activeList={activeList}
-            settings={settings}
-          />
-
-          <WishlistFilters
-            metrics={metrics}
-            statusFilter={statusFilter}
-            onStatusChange={setStatusFilter}
-            priorityFilter={priorityFilter}
-            onPriorityChange={setPriorityFilter}
-            categoryFilter={categoryFilter}
-            onCategoryChange={setCategoryFilter}
-            categories={availableCategories}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            sortBy={sortBy}
-            onSortChange={setSortBy}
-          />
-
-          {filteredItems.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/30 p-10 text-center space-y-3">
-              <Gift
-                className="w-8 h-8 text-zinc-500 mx-auto"
-                aria-hidden="true"
-              />
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-zinc-200">
-                  {items.length === 0
-                    ? "Your wishlist is empty"
-                    : listScopedItems.length === 0
-                      ? "No wishes in this list yet"
-                      : "No wishes match the current filters"}
-                </p>
-                <p className="text-xs text-zinc-500">
-                  {items.length === 0
-                    ? "Create a list or add your first wish to start tracking."
-                    : listScopedItems.length === 0
-                      ? "Add a wish to this list to start tracking."
-                      : "Try switching status tabs or clearing search filters."}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button
+                className={actionClass}
+                onClick={() => setShowInsights(true)}
+              >
+                <ChartColumn />
+                Insights
+              </button>
+              <button
+                className={actionClass}
+                onClick={() => setShowSettings(true)}
+              >
+                <Settings />
+                Settings
+              </button>
+              <button
+                className={actionClass}
+                onClick={() => void fetchData(true)}
+              >
+                <RefreshCw />
+                Refresh
+              </button>
+              {activeList && (
                 <button
-                  type="button"
-                  onClick={() => {
-                    setEditingItem(null);
-                    setItemFormError("");
-                    setShowItemForm(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-bold text-zinc-950 hover:bg-accent-hover"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add Wish
-                </button>
-                {listScopedItems.length > 0 && hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
-                  >
-                    Clear filters
-                  </button>
-                )}
-                {lists.length === 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingList(null);
-                      setListModalError("");
-                      setShowListModal(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
-                  >
-                    <FolderPlus className="w-3.5 h-3.5" />
-                    New List
-                  </button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredItems.map((item) => (
-                <WishlistCard
-                  key={item._id}
-                  item={item}
-                  lists={lists}
-                  listTitle={
-                    item.payload.list_id
-                      ? listTitleMap.get(item.payload.list_id)
-                      : undefined
-                  }
-                  showListBadge={selectedListId === "all"}
-                  settings={settings}
-                  isBusy={busyItemId === item._id}
-                  onEdit={(target) => {
-                    setEditingItem(target);
-                    setItemFormError("");
-                    setShowItemForm(true);
-                  }}
-                  onDelete={(id) =>
+                  className={cn(actionClass, "text-danger")}
+                  onClick={() =>
                     setConfirmState({
-                      kind: "item",
-                      id,
-                      label: item.payload.title,
+                      kind: "list",
+                      id: activeList._id,
+                      label: activeList.payload.title,
                     })
                   }
-                  onStatusChange={handleStatusChange}
-                  onMoveToList={handleMoveToList}
-                />
-              ))}
+                >
+                  <Trash2 />
+                  Delete list
+                </button>
+              )}
+            </ActionMenu>
+          </header>
+          {activeList && (
+            <div className="text-sm text-zinc-400 empty:hidden [overflow-wrap:anywhere]">
+              {[
+                activeList.payload.description,
+                activeList.payload.occasion,
+                activeList.payload.target_date &&
+                  "Target " + activeList.payload.target_date,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </div>
           )}
-        </>
+          {showSettings && (
+            <WishlistSettingsPanel
+              settings={settings}
+              saving={settingsSaving}
+              onUpdate={updateSettings}
+              onClose={() => setShowSettings(false)}
+            />
+          )}
+          {loadError && (
+            <div
+              role="alert"
+              className="rounded-xl bg-danger/10 p-3 text-sm text-danger"
+            >
+              {loadError}{" "}
+              <button
+                className="font-bold underline"
+                onClick={() => void fetchData(true)}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {loading ? (
+            <ContentListSkeleton length={4} />
+          ) : (
+            <>
+              <WishlistFilters
+                home={home}
+                rows={rows}
+                onToggleView={toggleView}
+                metrics={metrics}
+                statusFilter={statusFilter}
+                onStatusChange={setStatusFilter}
+                priorityFilter={priorityFilter}
+                onPriorityChange={setPriorityFilter}
+                categoryFilter={categoryFilter}
+                onCategoryChange={setCategoryFilter}
+                categories={availableCategories}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                sortBy={sortBy}
+                onSortChange={setSortBy}
+              />
+              {home && (
+                <>
+                  {(!searching || folders.length > 0) && (
+                    <section className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-bold tracking-tight">
+                          My lists
+                        </h2>
+                        {newList}
+                      </div>
+                      <div
+                        className={cn(
+                          "grid grid-cols-2 gap-3 sm:gap-5",
+                          folders.length > 2 && "@2xl:grid-cols-3",
+                          folders.length > 3 && "@5xl:grid-cols-4",
+                        )}
+                      >
+                        {folders.map((list) => (
+                          <WishlistFolder
+                            key={list._id}
+                            list={list}
+                            count={listCounts.get(list._id)?.active ?? 0}
+                            previews={previews.get(list._id) ?? []}
+                            onOpen={() => navigate(list._id)}
+                            onEdit={() => openList(list)}
+                          />
+                        ))}
+                      </div>
+                      {!folders.length && (
+                        <p className="rounded-xl border border-dashed border-zinc-700 p-6 text-center text-sm text-zinc-400">
+                          Create a list to group your wishes, or save them in
+                          Inbox.
+                        </p>
+                      )}
+                    </section>
+                  )}
+                  {lists.some((l) => l.payload.is_archived) && (
+                    <button
+                      aria-pressed={showArchivedLists}
+                      onClick={() => setShowArchivedLists(!showArchivedLists)}
+                      className="min-h-11 text-sm text-accent"
+                    >
+                      {showArchivedLists ? "Hide" : "Show"} archived lists
+                    </button>
+                  )}
+                  {searching ? (
+                    <h2 className="text-lg font-bold">Matching wishes</h2>
+                  ) : (
+                    <section className="space-y-3 pt-2">
+                      <h2 className="text-lg font-bold tracking-tight">
+                        Quick access
+                      </h2>
+                      <div className="grid divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-sm @xl:grid-cols-3 @xl:divide-y-0 @xl:gap-1">
+                        {shortcuts.map(
+                          ({ id, label, count, icon: Shortcut, style }) => (
+                            <button
+                              key={id}
+                              className="flex min-h-14 items-center gap-2 rounded-xl px-2 text-sm font-semibold hover:bg-zinc-800 sm:px-3"
+                              onClick={() =>
+                                id === "purchased"
+                                  ? navigate("all", "purchased")
+                                  : navigate(id)
+                              }
+                            >
+                              <span
+                                className={cn(
+                                  "grid size-9 place-items-center rounded-xl",
+                                  style,
+                                )}
+                              >
+                                <Shortcut className="size-5" />
+                              </span>
+                              {label}
+                              <span className="ml-auto font-normal text-zinc-400">
+                                {count}
+                              </span>
+                              <ChevronRight className="size-4 text-zinc-500" />
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    </section>
+                  )}
+                </>
+              )}
+              {(!home || searching) &&
+                (filteredItems.length === 0 ? (
+                  <div className="space-y-3 rounded-xl border border-dashed border-zinc-800 p-6 text-center text-sm text-zinc-400">
+                    <p>
+                      {!items.length
+                        ? "Your wishlist is empty"
+                        : !listScopedItems.length
+                          ? "No wishes in this list yet"
+                          : "No wishes match the current filters"}
+                    </p>
+                    {hasActiveFilters && listScopedItems.length > 0 && (
+                      <button
+                        onClick={clearFilters}
+                        className="min-h-11 font-semibold text-accent"
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div
+                    className={cn(
+                      "grid gap-3 sm:gap-4",
+                      !rows && "grid-cols-2",
+                      !rows && filteredItems.length > 2 && "@4xl:grid-cols-3",
+                    )}
+                  >
+                    {filteredItems.map((item) => (
+                      <WishlistCard
+                        key={item._id}
+                        item={item}
+                        rows={rows}
+                        settings={settings}
+                        listTitle={
+                          home || selectedListId === "all"
+                            ? (listTitleMap.get(item.payload.list_id ?? "") ??
+                              "Inbox")
+                            : undefined
+                        }
+                        showStatus={home || statusFilter === "all"}
+                        onOpen={(actions) =>
+                          setDetail({ id: item._id, actions })
+                        }
+                      />
+                    ))}
+                  </div>
+                ))}
+            </>
+          )}
+        </div>
+      </div>
+      <Dialog
+        isOpen={showInsights}
+        onClose={() => setShowInsights(false)}
+        aria-label="Wishlist insights"
+        className="max-h-[90dvh] max-w-3xl space-y-4 overflow-y-auto p-5"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold">Insights · {title}</h2>
+          <button
+            onClick={() => setShowInsights(false)}
+            className="min-h-11 text-accent"
+          >
+            Done
+          </button>
+        </div>
+        <WishlistMetrics
+          metrics={metrics}
+          activeList={activeList}
+          settings={settings}
+        />
+      </Dialog>
+      {selectedItem && detail && (
+        <WishDetail
+          item={selectedItem}
+          settings={settings}
+          listTitle={
+            listTitleMap.get(selectedItem.payload.list_id ?? "") ?? "Inbox"
+          }
+          actions={detail.actions}
+          busy={!!busyItemId}
+          onClose={closeDetail}
+          onRemind={() => {
+            closeDetail();
+            setReminder(selectedItem);
+          }}
+          onEdit={() => {
+            closeDetail();
+            openWish(selectedItem);
+          }}
+          onStatusChange={(status) => void changeStatus(selectedItem, status)}
+          onDelete={() => {
+            closeDetail();
+            setConfirmState({
+              kind: "item",
+              id: selectedItem._id,
+              label: selectedItem.payload.title,
+            });
+          }}
+        />
       )}
-
+      {reminder !== undefined && (
+        <WishlistReminders
+          key={reminder?._id ?? "all"}
+          items={items}
+          selected={reminder ?? undefined}
+          onSelect={setReminder}
+          onClose={() => setReminder(undefined)}
+          busy={!!busyItemId}
+          onSave={saveReminder}
+        />
+      )}
       <WishlistForm
         isOpen={showItemForm}
         editingItem={editingItem}
         lists={lists}
-        defaultListId={
-          selectedListId !== "all" && selectedListId !== "unassigned"
-            ? selectedListId
-            : undefined
-        }
+        defaultListId={activeList?._id}
         settings={settings}
         isSubmitting={isSavingItem}
         error={itemFormError}
@@ -814,7 +939,7 @@ export default function WishlistAdminView() {
         }
         description={
           confirmState?.kind === "list"
-            ? `Delete "${confirmState.label}"? Any wishes in this list will be kept as Unassigned.`
+            ? `Delete "${confirmState.label}"? Any wishes in this list will be kept in Inbox.`
             : `Are you sure you want to delete "${confirmState?.label ?? ""}"?`
         }
         confirmLabel="Delete"

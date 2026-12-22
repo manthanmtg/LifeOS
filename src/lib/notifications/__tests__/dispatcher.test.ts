@@ -153,6 +153,36 @@ describe("runNotificationDispatch", () => {
     mocks.adapterSend.mockResolvedValue({ external_message_id: "42" });
   });
 
+  it("rechecks status and reminder date before sending a queued wishlist alert", async () => {
+    const findOne = vi.fn().mockResolvedValue(null);
+    mocks.getDb.mockResolvedValue({
+      collection: (name: string) =>
+        name === "content" ? { findOne } : fakeDb().collection(name),
+    });
+    const source = {
+      ...candidate.source,
+      module_type: "wishlist_item",
+      event: "wish_reminder",
+    };
+    mocks.claimNextNotificationDelivery
+      .mockReset()
+      .mockResolvedValueOnce({ ...delivery, source })
+      .mockResolvedValueOnce(null);
+    const result = await runNotificationDispatch({
+      now: new Date("2026-07-31T00:00:00Z"),
+    });
+    expect(findOne).toHaveBeenCalledWith(
+      {
+        _id: new ObjectId(source.document_id),
+        module_type: "wishlist_item",
+        "payload.status": "wanted",
+        "payload.reminder_date": source.event_date,
+      },
+      expect.anything(),
+    );
+    expect(result.deliveries_dead_lettered).toBe(1);
+    expect(mocks.adapterSend).not.toHaveBeenCalled();
+  });
   it("returns a zero summary when global notifications are disabled", async () => {
     mocks.getDb.mockResolvedValue(fakeDb(system(false)));
 
