@@ -44,11 +44,16 @@ export default memo(function BingeWidget() {
         return res.json();
       })
       .then((data) => {
+        if (controller.signal.aborted) return;
         setLoadError(false);
         setSummary(data.data || EMPTY_SUMMARY);
       })
-      .catch(() => setLoadError(true))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, []);
 
@@ -60,38 +65,47 @@ export default memo(function BingeWidget() {
         transition={{ duration: 0.22, ease: "easeOut" }}
       >
         <div className="space-y-3">
-          <WidgetStat
-            value={summary.watchingCount}
-            label="currently watching"
-          />
           {loadError ? (
-            <WidgetHighlight
-              icon={AlertTriangle}
-              text="Binge summary unavailable"
-              subtext="Open Binge to verify data and retry."
-              variant="danger"
-            />
-          ) : summary.latest ? (
-            <WidgetHighlight
-              icon={Play}
-              text={summary.latest.title}
-              variant="accent"
-              subtext={
-                summary.latest.current_season
-                  ? `S${summary.latest.current_season}${summary.latest.current_episode ? ` · E${summary.latest.current_episode}` : ""}`
-                  : undefined
-              }
-            />
+            <>
+              <WidgetStat value="—" label="summary unavailable" />
+              <WidgetHighlight
+                icon={AlertTriangle}
+                text="Binge summary unavailable"
+                subtext="Open Binge to verify data and retry."
+                variant="danger"
+              />
+            </>
           ) : (
-            <WidgetHighlight
-              icon={Tv}
-              text={summary.total > 0 ? "No active watch" : "Nothing queued up"}
-              subtext={
-                summary.total > 0
-                  ? "Open an item to resume progress"
-                  : "Add a title to build your watch list"
-              }
-            />
+            <>
+              <WidgetStat
+                value={summary.watchingCount}
+                label="currently watching"
+              />
+              {summary.latest ? (
+                <WidgetHighlight
+                  icon={Play}
+                  text={summary.latest.title}
+                  variant="accent"
+                  subtext={
+                    summary.latest.current_season
+                      ? `S${summary.latest.current_season}${summary.latest.current_episode ? ` · E${summary.latest.current_episode}` : ""}`
+                      : undefined
+                  }
+                />
+              ) : (
+                <WidgetHighlight
+                  icon={Tv}
+                  text={
+                    summary.total > 0 ? "No active watch" : "Nothing queued up"
+                  }
+                  subtext={
+                    summary.total > 0
+                      ? "Open an item to resume progress"
+                      : "Add a title to build your watch list"
+                  }
+                />
+              )}
+            </>
           )}
         </div>
       </motion.div>

@@ -39,6 +39,8 @@ describe("BingeWidget", () => {
     expect(
       await screen.findByText("Binge summary unavailable"),
     ).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.queryByText("currently watching")).not.toBeInTheDocument();
     expect(
       screen.getByText("Open Binge to verify data and retry."),
     ).toBeInTheDocument();
