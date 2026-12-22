@@ -166,7 +166,7 @@ export default function DocumentUpload({
                 ? "Drag files here or click to upload"
                 : "Drop files or click to browse"}
           </p>
-          <p id={helpTextId} className="mt-0.5 text-xs text-zinc-600">
+          <p id={helpTextId} className="mt-0.5 text-xs text-zinc-500">
             {helpText}
           </p>
         </div>
