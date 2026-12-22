@@ -64,8 +64,10 @@ export default function IdeasWidget() {
         : `${reviewCount} ideas need review`
       : hasIdeas
         ? exploringCount > 0
-          ? `${exploringCount} ideas are exploring`
-          : "Review queue is clear."
+          ? exploringCount === 1
+            ? "1 idea is exploring"
+            : `${exploringCount} ideas are exploring`
+          : "Review queue is clear"
         : "No ideas yet";
 
   const detailSubtext = loadError
@@ -82,10 +84,11 @@ export default function IdeasWidget() {
       ? CheckCheck
       : Lightbulb;
 
-  const detailVariant =
-    loadError || (!hasIdeas && !loadError)
-      ? "warning"
-      : reviewCount
+  const detailVariant = loadError
+    ? "warning"
+    : !hasIdeas
+      ? "accent"
+      : reviewCount > 0
         ? "warning"
         : promotedCount > 0
           ? "success"
@@ -106,7 +109,9 @@ export default function IdeasWidget() {
       >
         <WidgetStat
           value={loadError ? "—" : totalIdeas}
-          label="captured ideas"
+          label={
+            !loadError && totalIdeas === 1 ? "captured idea" : "captured ideas"
+          }
         />
         <WidgetHighlight
           icon={detailIcon}
