@@ -3,7 +3,11 @@
 import { ObjectId } from "mongodb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCalculatorsAdapter } from "../adapters/calculators";
-import { createEmiTrackerAdapter } from "../adapters/emi-tracker";
+import {
+  createEmiTrackerAdapter,
+  EmiPaymentInputSchema,
+  EmiPrepaymentInputSchema,
+} from "../adapters/emi-tracker";
 import {
   createExpenseSpaceEntriesAdapter,
   createExpenseSpacesAdapter,
@@ -265,6 +269,33 @@ describe("extended CLI finance adapters", () => {
     });
     expect((csvRes.data as any).csv).toContain("dueDate");
     expect((csvRes.data as any).csv).toContain("closing");
+
+    for (const badUrl of [
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "ftp://example.com/receipt.pdf",
+    ]) {
+      expect(
+        EmiPaymentInputSchema.safeParse({ receipt_url: badUrl }).success,
+      ).toBe(false);
+      expect(
+        EmiPrepaymentInputSchema.safeParse({
+          amount: 1000,
+          receipt_url: badUrl,
+        }).success,
+      ).toBe(false);
+    }
+    expect(
+      EmiPaymentInputSchema.safeParse({
+        receipt_url: "https://example.com/receipt.pdf",
+      }).success,
+    ).toBe(true);
+    expect(
+      EmiPrepaymentInputSchema.safeParse({
+        amount: 1000,
+        receipt_url: "http://example.com/receipt.png",
+      }).success,
+    ).toBe(true);
   });
 
   it("manages lending loans tied to People contacts and repayments with balance checks", async () => {

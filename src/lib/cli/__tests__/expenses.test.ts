@@ -5,7 +5,11 @@ import {
   createExpensesAdapter,
   normalizeExpenseDate,
 } from "../adapters/expenses";
-import { cliResources } from "../catalog";
+import {
+  cliResources,
+  ExpenseCreateInputSchema,
+  ExpenseUpdateInputSchema,
+} from "../catalog";
 import { recordVersion } from "../version";
 import { MockCollection, mockDb, matches } from "./mongo-mock";
 import { CliApiError } from "../errors";
@@ -845,5 +849,46 @@ describe("undefined stripping (BSON null parity)", () => {
     // The stored payload equals the digest input after a Mongo round trip
     // that would otherwise serialize undefined as null.
     expect(Object.keys(stripped)).not.toContain("merchant");
+  });
+});
+
+describe("expense CLI receipt_url schema", () => {
+  const validExpense = {
+    amount: 100,
+    description: "Lunch",
+    category: "Food",
+  };
+
+  it("rejects non-HTTP(S) receipt URLs and accepts HTTP(S) URLs on create and update", () => {
+    for (const badUrl of [
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "ftp://example.com/receipt.pdf",
+    ]) {
+      expect(
+        ExpenseCreateInputSchema.safeParse({
+          ...validExpense,
+          receipt_url: badUrl,
+        }).success,
+      ).toBe(false);
+      expect(
+        ExpenseUpdateInputSchema.safeParse({ receipt_url: badUrl }).success,
+      ).toBe(false);
+    }
+
+    for (const goodUrl of [
+      "https://example.com/receipt.pdf",
+      "http://example.com/receipt.png",
+    ]) {
+      expect(
+        ExpenseCreateInputSchema.safeParse({
+          ...validExpense,
+          receipt_url: goodUrl,
+        }).success,
+      ).toBe(true);
+      expect(
+        ExpenseUpdateInputSchema.safeParse({ receipt_url: goodUrl }).success,
+      ).toBe(true);
+    }
   });
 });

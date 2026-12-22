@@ -50,6 +50,9 @@ export const EmiUpdateInputSchema = EmiCreateInputSchema.partial()
     "Provide at least one field to update.",
   );
 
+const EmiPaymentReceiptUrlSchema =
+  EmiLoanSchema.shape.payments.unwrap().element.shape.receipt_url;
+
 export const EmiPaymentInputSchema = z
   .object({
     date: CliDateInputSchema.optional(),
@@ -58,7 +61,7 @@ export const EmiPaymentInputSchema = z
       .positive("Payment amount must be greater than 0")
       .optional(),
     note: z.string().trim().max(2000).optional(),
-    receipt_url: z.string().trim().url().max(2048).optional(),
+    receipt_url: EmiPaymentReceiptUrlSchema,
   })
   .strict();
 
@@ -67,7 +70,7 @@ export const EmiPrepaymentInputSchema = z
     date: CliDateInputSchema.optional(),
     amount: z.number().positive("Prepayment amount must be greater than 0"),
     note: z.string().trim().max(2000).optional(),
-    receipt_url: z.string().trim().url().max(2048).optional(),
+    receipt_url: EmiPaymentReceiptUrlSchema,
   })
   .strict();
 
