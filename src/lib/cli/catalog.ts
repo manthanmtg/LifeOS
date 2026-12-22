@@ -149,13 +149,13 @@ export const ExpenseCreateInputSchema = z
       merchant: true,
       category: true,
       subcategory: true,
+      receipt_url: true,
     }).shape,
     currency: ExpenseSchema.shape.currency.unwrap().optional(),
     account: ExpenseSchema.shape.account.unwrap().optional(),
     tags: ExpenseSchema.shape.tags.unwrap().optional(),
     date: ExpenseDateInputSchema.optional(),
     type: z.enum(["income", "expense"]).optional(),
-    receipt_url: z.string().trim().url().max(2048).optional(),
   })
   .strict();
 
