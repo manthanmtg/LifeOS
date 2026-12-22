@@ -1,137 +1,133 @@
 "use client";
 
 import {
-  Home,
-  ChevronRight,
-  Search,
+  CalendarDays,
+  ArrowDownWideNarrow,
+  ChevronDown,
   List,
   LayoutGrid,
-  Plus,
-  FolderPlus,
+  Search,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { sortOptions, type BillSort } from "../helpers";
 
-interface BillsHeaderProps {
-  breadcrumb: { id: string | null; name: string }[];
-  onNavigate: (id: string | null) => void;
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
-  viewMode: "grid" | "list";
-  onViewModeChange: (mode: "grid" | "list") => void;
-  onAddBill: () => void;
-  onAddFolder: () => void;
+interface Props {
+  query: string;
+  onSearch: (value: string) => void;
+  months: string[];
+  month: string;
+  setMonth: (month: string) => void;
+  sort: BillSort;
+  setSort: (sort: BillSort) => void;
+  grid: boolean;
+  setGrid: (grid: boolean) => void;
 }
 
 export default function BillsHeader({
-  breadcrumb,
-  onNavigate,
-  searchQuery,
-  onSearchChange,
-  viewMode,
-  onViewModeChange,
-  onAddBill,
-  onAddFolder,
-}: BillsHeaderProps) {
+  query,
+  onSearch,
+  months,
+  month,
+  setMonth,
+  sort,
+  setSort,
+  grid,
+  setGrid,
+}: Props) {
+  const select =
+    "w-full appearance-none rounded-lg border border-zinc-800 h-11 @2xl:h-10 pl-9 pr-7 font-medium text-[13px] text-zinc-200 bg-(--surface) hover:border-zinc-600";
   return (
-    <div className="flex flex-col gap-3 mb-4 sm:gap-6 sm:mb-8">
-      {/* Top Bar: Breadcrumb + Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar py-1"
-        >
-          {breadcrumb.map((crumb, i) => (
-            <div
-              key={crumb.id ?? "root"}
-              className="flex items-center gap-1 shrink-0"
-            >
-              {i > 0 && (
-                <ChevronRight className="w-4 h-4 text-zinc-700 shrink-0" />
-              )}
-              {i === breadcrumb.length - 1 ? (
-                <span className="text-lg font-bold text-zinc-100 px-2 py-1 bg-zinc-800/50 rounded-lg">
-                  {crumb.name}
-                </span>
-              ) : (
-                <button
-                  onClick={() => onNavigate(crumb.id)}
-                  aria-label={
-                    crumb.id === null ? "Portal Home" : `Go to ${crumb.name}`
-                  }
-                  className="text-sm font-bold text-zinc-500 hover:text-accent px-2 py-1 rounded-lg hover:bg-accent/5 transition-all flex items-center gap-1.5"
-                >
-                  {crumb.id === null ? (
-                    <>
-                      <Home className="w-4 h-4" />
-                      <span className="hidden sm:inline">Portal</span>
-                    </>
-                  ) : (
-                    crumb.name
-                  )}
-                </button>
-              )}
-            </div>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-2">
+    <div className="flex items-center flex-wrap gap-2 p-3 @2xl:p-4">
+      <div className="relative flex items-center w-full @2xl:flex-1 min-w-0">
+        <Search className="absolute left-3 size-4 text-zinc-400 pointer-events-none" />
+        <input
+          aria-label="Search bills"
+          placeholder="Search bills…"
+          value={query}
+          onChange={(e) => onSearch(e.target.value)}
+          className="w-full rounded-lg border border-zinc-800 bg-zinc-950/60 h-11 @2xl:h-10 px-9 text-base @2xl:text-sm placeholder:text-zinc-500"
+        />
+        {query && (
           <button
-            onClick={onAddFolder}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-bold text-zinc-300 border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800 hover:border-zinc-600 rounded-xl transition-all active:scale-95"
+            onClick={() => onSearch("")}
+            aria-label="Clear search"
+            className="absolute right-0 grid place-items-center size-10 text-zinc-400"
           >
-            <FolderPlus className="w-4 h-4" />
-            <span>New Folder</span>
+            <X size={16} />
           </button>
-          <button
-            onClick={onAddBill}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-black text-zinc-950 bg-accent hover:bg-accent-hover rounded-xl shadow-lg shadow-accent/20 transition-all active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Bill</span>
-          </button>
-        </div>
+        )}
       </div>
-
-      {/* Filter Bar: Search + View Toggles */}
-      <div className="flex flex-col sm:flex-row items-center gap-4 bg-zinc-900/40 backdrop-blur-md border border-zinc-800/50 p-2 rounded-2xl">
-        <div className="relative flex-1 w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search bills by name, description, tags..."
-            aria-label="Search bills"
-            className="w-full bg-zinc-950/30 border-none rounded-xl pl-10 pr-4 py-2.5 text-sm text-zinc-200 placeholder-zinc-600 focus:ring-2 focus:ring-accent/20 transition-all"
-          />
-        </div>
-
-        <div className="flex items-center gap-1 bg-zinc-950/30 p-1 rounded-xl shrink-0">
+      <div className="relative flex items-center flex-1 min-w-0 @2xl:flex-none @2xl:w-36">
+        <CalendarDays
+          size={16}
+          className="pointer-events-none absolute left-3 text-zinc-400 @max-[19rem]:hidden"
+        />
+        <select
+          aria-label="Filter by month"
+          value={month}
+          onChange={(e) => setMonth(e.target.value)}
+          className={cn(select, "@max-[19rem]:pl-2", month && "border-accent")}
+        >
+          <option value="">All dates</option>
+          {months.map((m) => (
+            <option key={m} value={m}>
+              {new Date(m + "-01").toLocaleDateString("en-US", {
+                month: "short",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          size={14}
+          className="pointer-events-none absolute right-2 text-zinc-400"
+        />
+      </div>
+      <div className="relative flex items-center @md:flex-1 @2xl:flex-none">
+        <ArrowDownWideNarrow
+          size={16}
+          className="pointer-events-none absolute left-3.5 text-zinc-300"
+        />
+        <select
+          title={sortOptions[sort]}
+          aria-label="Sort bills"
+          value={sort}
+          onChange={(e) => setSort(e.target.value as BillSort)}
+          className={cn(
+            select,
+            "@max-md:w-11 @max-md:px-0 @max-md:text-transparent",
+          )}
+        >
+          {Object.entries(sortOptions).map(([value, label]) => (
+            <option className="text-zinc-200" key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          size={14}
+          className="hidden @md:block pointer-events-none absolute right-2 text-zinc-400"
+        />
+      </div>
+      <div className="flex gap-0.5 p-0.5 rounded-lg bg-zinc-900 border border-zinc-800">
+        {[List, LayoutGrid].map((Icon, i) => (
           <button
-            onClick={() => onViewModeChange("grid")}
-            aria-label="Grid view"
+            key={i}
+            aria-label={i ? "Grid view" : "List view"}
+            aria-pressed={grid === !!i}
+            onClick={() => setGrid(!!i)}
             className={cn(
-              "p-2 rounded-lg transition-all",
-              viewMode === "grid"
-                ? "bg-accent text-zinc-950 shadow-md"
-                : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/80",
+              "grid size-[38px] @2xl:size-[34px] place-items-center rounded-md",
+              grid === !!i
+                ? "bg-(--surface) text-accent shadow-sm ring-1 ring-zinc-800"
+                : "text-zinc-400 hover:text-zinc-100",
             )}
           >
-            <LayoutGrid className="w-4 h-4" />
+            <Icon size={17} />
           </button>
-          <button
-            onClick={() => onViewModeChange("list")}
-            aria-label="List view"
-            className={cn(
-              "p-2 rounded-lg transition-all",
-              viewMode === "list"
-                ? "bg-accent text-zinc-950 shadow-md"
-                : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/80",
-            )}
-          >
-            <List className="w-4 h-4" />
-          </button>
-        </div>
+        ))}
       </div>
     </div>
   );

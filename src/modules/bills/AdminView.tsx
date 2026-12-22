@@ -1,629 +1,469 @@
 "use client";
-import { useDashboardItem } from "@/hooks/useDashboardItem";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { RefreshCw } from "lucide-react";
+import { FolderPlus, Plus, RefreshCw, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useDashboardItem } from "@/hooks/useDashboardItem";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import {
-  getBillsForFolder,
-  getSubfolders,
+  getArchive,
   getBreadcrumbPath,
   getAllDescendantFolderIds,
+  filterBills,
+  type BillSort,
 } from "./helpers";
-
-// Extracted Components
 import BillsHeader from "./components/BillsHeader";
-import BillsMetrics from "./components/BillsMetrics";
-import BillCard from "./components/BillCard";
-import BillListRow from "./components/BillListRow";
-import FolderCard from "./components/FolderCard";
-import NewFolderInlineCard from "./components/NewFolderInlineCard";
-import EmptyState from "./components/EmptyState";
+import FolderNav from "./components/FolderNav";
+import BillResults from "./components/BillResults";
 import BillDetail from "./components/BillDetail";
 import BillModal from "./components/BillModal";
 import MoveFolderModal from "./components/MoveFolderModal";
-
 import type { Bill, BillFolder } from "./types";
 
-// ─── Toast ───────────────────────────────────────────────────────────────────
-
-function useToast() {
-  const [toast, setToast] = useState<{
-    msg: string;
-    type: "success" | "error";
-  } | null>(null);
-
-  const show = useCallback((msg: string, type: "success" | "error") => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3000);
-  }, []);
-
-  return { toast, show };
-}
-
-// ─── Main AdminView ──────────────────────────────────────────────────────────
+type Item = Bill | BillFolder;
+type Editor =
+  | { mode: "detail"; bill: Bill }
+  | { mode: "edit"; bill: Bill | null }
+  | { mode: "move"; item: Item };
 
 export default function BillsAdminView() {
   const [bills, setBills] = useState<Bill[]>([]);
   const [folders, setFolders] = useState<BillFolder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [showNewFolder, setShowNewFolder] = useState(false);
-  const [creatingFolder, setCreatingFolder] = useState(false);
-
-  // Modals
-  const [billModal, setBillModal] = useState<{
-    open: boolean;
-    bill: Bill | null;
-  }>({ open: false, bill: null });
-  const [detailBill, setDetailBill] = useState<Bill | null>(null);
-  const detailOpenerIdRef = useRef<string | null>(null);
-  const [moveModal, setMoveModal] = useState<{
-    open: boolean;
-    type: "bill" | "folder";
-    id: string;
-    currentFolderId?: string;
-    excludeIds?: string[];
+  const [failed, setFailed] = useState(false);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [navOpen, setNavOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [month, setMonth] = useState("");
+  const [sort, setSort] = useState<BillSort>("recent");
+  const [grid, setGrid] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const request = useRef(0);
+  const [toast, setToast] = useState<{
+    message: string;
+    error: boolean;
   } | null>(null);
+  const notify = useCallback(
+    (message: string, error = false) => setToast({ message, error }),
+    [],
+  );
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
-  // Drag & drop
-  const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
-
-  const { toast, show: showToast } = useToast();
-
-  // ─── Load data ─────────────────────────────────────────────────────────
-
-  const loadData = useCallback(async (showLoading = false) => {
-    if (showLoading) setLoading(true);
-    setLoadError(null);
-
+  const load = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
     try {
-      const [billsResponse, foldersResponse] = await Promise.all([
+      const responses = await Promise.all([
         fetch("/api/bills?compact=true"),
         fetch("/api/bills/folders"),
       ]);
-      if (!billsResponse.ok || !foldersResponse.ok) throw new Error();
-
-      const [billsRes, foldersRes] = await Promise.all([
-        billsResponse.json(),
-        foldersResponse.json(),
-      ]);
-      setBills(billsRes.data || []);
-      setFolders(foldersRes.data || []);
+      if (responses.some((r) => !r.ok)) throw new Error();
+      const [records, dirs] = await Promise.all(responses.map((r) => r.json()));
+      setBills(records.data ?? []);
+      setFolders(dirs.data ?? []);
     } catch {
-      setLoadError("Couldn't load your bills. Please try again.");
+      setFailed(true);
     } finally {
       setLoading(false);
     }
   }, []);
-
   useEffect(() => {
-    void loadData(true);
-  }, [loadData]);
+    void load();
+  }, [load]);
 
-  const fetchFullBill = useCallback(
-    async (bill: Bill) => {
+  const showEditor = useCallback((next: Editor | null) => {
+    request.current++;
+    setOpening(null);
+    setEditor(next);
+  }, []);
+  const openBill = useCallback(
+    async (bill: Bill, mode: "detail" | "edit" = "detail") => {
+      const sequence = ++request.current;
+      setOpening(bill._id);
       try {
         const res = await fetch(`/api/bills/${bill._id}`);
-        if (!res.ok) {
-          showToast("Failed to load bill", "error");
-          return null;
-        }
-        const data = await res.json();
-        return (data.data as Bill | undefined) ?? bill;
+        if (!res.ok) throw new Error();
+        const { data } = await res.json();
+        if (!data) throw new Error();
+        if (sequence === request.current) showEditor({ mode, bill: data });
       } catch {
-        showToast("Failed to load bill", "error");
-        return null;
+        if (sequence === request.current) {
+          setOpening(null);
+          notify("Couldn’t open this bill. Try again.", true);
+        }
       }
     },
-    [showToast],
+    [notify, showEditor],
   );
+  useDashboardItem(bills, openBill);
 
-  const handleOpenBill = useCallback(
-    async (bill: Bill) => {
-      const fullBill = await fetchFullBill(bill);
-      if (fullBill) {
-        detailOpenerIdRef.current = bill._id;
-        setDetailBill(fullBill);
-      }
-    },
-    [fetchFullBill],
+  const { byId, counts, scoped, months } = useMemo(() => {
+    return getArchive(bills, folders, current);
+  }, [bills, folders, current]);
+  const selected = byId.get(current ?? "");
+  const visible = useMemo(
+    () => filterBills(scoped, query, month, sort),
+    [scoped, query, month, sort],
   );
+  const reset = () => {
+    setQuery("");
+    setMonth("");
+  };
+  function navigate(id: string | null) {
+    setCurrent(id);
+    setNavOpen(false);
+    setAdding(false);
+    reset();
+  }
 
-  useDashboardItem(bills, handleOpenBill);
-  const getDetailOpener = useCallback(() => {
-    const openerId = detailOpenerIdRef.current;
-    if (!openerId) return null;
-
-    return (
-      Array.from(
-        document.querySelectorAll<HTMLElement>("[data-bill-trigger-id]"),
-      ).find((element) => element.dataset.billTriggerId === openerId) ?? null
-    );
-  }, []);
-
-  const handleEditBill = useCallback(
-    async (bill: Bill) => {
-      const fullBill = await fetchFullBill(bill);
-      if (fullBill) setBillModal({ open: true, bill: fullBill });
-    },
-    [fetchFullBill],
-  );
-
-  // ─── Derived state ─────────────────────────────────────────────────────
-
-  const breadcrumb = useMemo(
-    () => getBreadcrumbPath(folders, currentFolderId),
-    [folders, currentFolderId],
-  );
-
-  const currentSubfolders = useMemo(
-    () => getSubfolders(folders, currentFolderId),
-    [folders, currentFolderId],
-  );
-
-  const displayedBills = useMemo(() => {
-    let list = getBillsForFolder(bills, currentFolderId);
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter(
-        (b) =>
-          b.payload.name.toLowerCase().includes(q) ||
-          b.payload.description?.toLowerCase().includes(q) ||
-          b.payload.tags?.some((tag) => tag.toLowerCase().includes(q)),
-      );
-    }
-    return list;
-  }, [bills, currentFolderId, searchQuery]);
-
-  const recentCount =
-    !currentFolderId &&
-    !searchQuery.trim() &&
-    currentSubfolders.length > 0 &&
-    !showNewFolder
-      ? 2
-      : 0;
-  // The API returns newest first and local creates prepend to that order.
-  const remainingBills = recentCount
-    ? displayedBills.slice(recentCount)
-    : displayedBills;
-
-  const hasContent =
-    currentSubfolders.length > 0 || displayedBills.length > 0 || showNewFolder;
-
-  // ─── Actions ────────────────────────────────────────────────────
-
-  const handleCreateFolder = async (name: string) => {
-    setCreatingFolder(true);
+  async function create(name: string) {
+    setCreating(true);
     try {
-      const payload: { name: string; parent_id?: string } = { name };
-      if (currentFolderId) payload.parent_id = currentFolderId;
-
       const res = await fetch("/api/bills/folders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload }),
+        body: JSON.stringify({ payload: { name, parent_id: selected?._id } }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        const newFolder: BillFolder = {
-          _id: data.data._id?.toString() ?? data.data.insertedId?.toString(),
-          module_type: "bill_folder",
-          is_public: false,
-          payload,
-          created_at: data.data.created_at,
-          updated_at: data.data.updated_at,
-        };
-        setFolders((prev) => [...prev, newFolder]);
-        setShowNewFolder(false);
-        showToast("Folder created", "success");
-      } else {
-        showToast(data.error ?? "Failed to create folder", "error");
-      }
+      if (!res.ok) throw new Error();
+      const { data } = await res.json();
+      setFolders((prev) => [...prev, data]);
+      setAdding(false);
+      notify("Folder created");
+    } catch {
+      notify("Couldn’t create the folder", true);
     } finally {
-      setCreatingFolder(false);
+      setCreating(false);
     }
-  };
-
-  const handleRenameFolder = async (id: string, name: string) => {
-    const folder = folders.find((f) => f._id === id);
-    if (!folder) return;
+  }
+  async function rename(id: string, name: string) {
     try {
+      const payload = { ...byId.get(id)?.payload, name };
       const res = await fetch(`/api/bills/folders/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload: { ...folder.payload, name } }),
+        body: JSON.stringify({ payload }),
       });
-      if (res.ok) {
-        setFolders((prev) =>
-          prev.map((f) =>
-            f._id === id ? { ...f, payload: { ...f.payload, name } } : f,
-          ),
-        );
-        showToast("Folder renamed", "success");
-      }
+      if (!res.ok) throw new Error();
+      setFolders((prev) =>
+        prev.map((f) => (f._id === id ? { ...f, payload } : f)),
+      );
+      notify("Folder renamed");
     } catch {
-      showToast("Failed to rename folder", "error");
+      notify("Couldn’t rename the folder", true);
     }
-  };
-
-  const handleDeleteFolder = async (id: string) => {
+  }
+  async function remove(folder: BillFolder) {
+    const ids = new Set([
+      folder._id,
+      ...getAllDescendantFolderIds(folders, folder._id),
+    ]);
     if (
       !confirm(
-        "Are you sure? This will delete the folder and all nested content.",
+        `Delete “${folder.payload.name}”${ids.size > 1 ? " and its subfolders" : ""}? All bills inside will be kept in Unfiled.`,
       )
     )
       return;
     try {
-      const res = await fetch(`/api/bills/folders/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        const descendantIds = getAllDescendantFolderIds(folders, id);
-        const allDeletedIds = [id, ...descendantIds];
-        setFolders((prev) =>
-          prev.filter((f) => !allDeletedIds.includes(f._id)),
-        );
+      const res = await fetch(`/api/bills/folders/${folder._id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error();
+      setFolders((prev) => prev.filter((f) => !ids.has(f._id)));
+      setBills((prev) =>
+        prev.map((b) =>
+          ids.has(b.payload.folder_id ?? "")
+            ? { ...b, payload: { ...b.payload, folder_id: undefined } }
+            : b,
+        ),
+      );
+      if (current && ids.has(current)) navigate(null);
+      notify("Folder deleted");
+    } catch {
+      notify("Couldn’t delete the folder", true);
+    }
+  }
+  async function move(item: Item, target: string | null) {
+    const isBill = item.module_type === "bill";
+    try {
+      const res = await fetch(
+        `/api/bills/${isBill ? "" : "folders/"}${item._id}/move`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            isBill ? { folder_id: target } : { parent_id: target },
+          ),
+        },
+      );
+      if (!res.ok) throw new Error();
+      if (isBill)
         setBills((prev) =>
           prev.map((b) =>
-            b.payload.folder_id && allDeletedIds.includes(b.payload.folder_id)
-              ? { ...b, payload: { ...b.payload, folder_id: undefined } }
-              : b,
-          ),
-        );
-        if (currentFolderId && allDeletedIds.includes(currentFolderId)) {
-          setCurrentFolderId(null);
-        }
-        showToast("Folder deleted", "success");
-      }
-    } catch {
-      showToast("Failed to delete folder", "error");
-    }
-  };
-
-  const handleBillSaved = (saved: Bill) => {
-    setBills((prev) => {
-      const idx = prev.findIndex((b) => b._id === saved._id);
-      if (idx >= 0) {
-        const updated = [...prev];
-        updated[idx] = saved;
-        return updated;
-      }
-      return [saved, ...prev];
-    });
-    setBillModal({ open: false, bill: null });
-    showToast(billModal.bill ? "Bill updated" : "Bill created", "success");
-  };
-
-  const handleDeleteBill = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this bill?")) return;
-    try {
-      const res = await fetch(`/api/bills/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        setBills((prev) => prev.filter((b) => b._id !== id));
-        setDetailBill(null);
-        showToast("Bill deleted", "success");
-      }
-    } catch {
-      showToast("Failed to delete bill", "error");
-    }
-  };
-
-  const handleMove = async (targetId: string | null) => {
-    if (!moveModal) return;
-    try {
-      const endpoint =
-        moveModal.type === "bill"
-          ? `/api/bills/${moveModal.id}`
-          : `/api/bills/folders/${moveModal.id}`;
-
-      const res = await fetch(endpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          payload:
-            moveModal.type === "bill"
+            b._id === item._id
               ? {
-                  ...bills.find((b) => b._id === moveModal.id)!.payload,
-                  folder_id: targetId || undefined,
+                  ...b,
+                  payload: { ...b.payload, folder_id: target ?? undefined },
                 }
-              : {
-                  ...folders.find((f) => f._id === moveModal.id)!.payload,
-                  parent_id: targetId || undefined,
-                },
-        }),
-      });
-
-      if (res.ok) {
-        if (moveModal.type === "bill") {
-          setBills((prev) =>
-            prev.map((b) =>
-              b._id === moveModal.id
-                ? {
-                    ...b,
-                    payload: { ...b.payload, folder_id: targetId || undefined },
-                  }
-                : b,
-            ),
-          );
-        } else {
-          setFolders((prev) =>
-            prev.map((f) =>
-              f._id === moveModal.id
-                ? {
-                    ...f,
-                    payload: { ...f.payload, parent_id: targetId || undefined },
-                  }
-                : f,
-            ),
-          );
-        }
-        showToast("Item moved", "success");
-        setMoveModal(null);
-      }
-    } catch {
-      showToast("Failed to move item", "error");
-    }
-  };
-
-  const handleDropOnFolder = async (billId: string, folderId: string) => {
-    try {
-      const bill = bills.find((b) => b._id === billId);
-      if (!bill || bill.payload.folder_id === folderId) return;
-
-      const res = await fetch(`/api/bills/${billId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          payload: { ...bill.payload, folder_id: folderId },
-        }),
-      });
-      if (res.ok) {
-        setBills((prev) =>
-          prev.map((b) =>
-            b._id === billId
-              ? { ...b, payload: { ...b.payload, folder_id: folderId } }
               : b,
           ),
         );
-        showToast(`Moved to folder`, "success");
-      }
+      else
+        setFolders((prev) =>
+          prev.map((f) =>
+            f._id === item._id
+              ? {
+                  ...f,
+                  payload: { ...f.payload, parent_id: target ?? undefined },
+                }
+              : f,
+          ),
+        );
+      setEditor((prev) =>
+        prev?.mode === "move" && prev.item === item ? null : prev,
+      );
+      notify(
+        `Moved to ${byId.get(target ?? "")?.payload.name ?? (isBill ? "Unfiled" : "top level")}`,
+      );
     } catch {
-      showToast("Failed to move bill", "error");
+      notify("Couldn’t move this item. Try again.", true);
     }
-  };
-
-  if (loading) return <AdminModuleSkeleton />;
-
-  function renderDocuments(title: string, documents: Bill[]) {
-    return (
-      <section>
-        <h3 className="text-xs font-black text-zinc-600 uppercase tracking-[0.2em] mb-4 flex items-center gap-3">
-          <span>{title}</span>
-          <div className="h-px bg-zinc-800/50 flex-1" />
-        </h3>
-
-        {viewMode === "grid" ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            <AnimatePresence mode="popLayout">
-              {documents.map((bill) => (
-                <BillCard
-                  key={bill._id}
-                  bill={bill}
-                  folder={folders.find((f) => f._id === bill.payload.folder_id)}
-                  onClick={() => handleOpenBill(bill)}
-                  onEdit={handleEditBill}
-                  onDragStart={() => {}}
-                />
-              ))}
-            </AnimatePresence>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            <AnimatePresence mode="popLayout">
-              {documents.map((bill) => (
-                <BillListRow
-                  key={bill._id}
-                  bill={bill}
-                  folder={folders.find((f) => f._id === bill.payload.folder_id)}
-                  onClick={() => handleOpenBill(bill)}
-                  onEdit={handleEditBill}
-                  onDragStart={() => {}}
-                />
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
-      </section>
+  }
+  function storeBill(saved: Bill) {
+    const compact = {
+      ...saved,
+      payload: {
+        ...saved.payload,
+        attachments: saved.payload.attachments.map(
+          ({ id, filename, content_type, size, uploaded_at }) => ({
+            id,
+            filename,
+            content_type,
+            size,
+            uploaded_at,
+          }),
+        ),
+      },
+    };
+    setBills((prev) =>
+      prev.some((b) => b._id === saved._id)
+        ? prev.map((b) => (b._id === saved._id ? compact : b))
+        : [compact, ...prev],
     );
   }
 
+  if (loading) return <AdminModuleSkeleton />;
+  const moving = editor?.mode === "move" ? editor.item : null;
+  const detail = editor?.mode === "detail" ? editor.bill : null;
+  const showMove = (item: Item) => showEditor({ mode: "move", item });
+  const close = () => showEditor(null);
   return (
-    <div className="max-w-7xl mx-auto sm:px-6 lg:px-8 sm:py-8 min-h-dvh">
-      <BillsHeader
-        breadcrumb={breadcrumb}
-        onNavigate={setCurrentFolderId}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        onAddBill={() => setBillModal({ open: true, bill: null })}
-        onAddFolder={() => setShowNewFolder(true)}
-      />
-
-      {loadError ? (
-        <div
-          role="alert"
-          aria-labelledby="bills-load-error-message"
-          className="mb-8 flex flex-col gap-3 rounded-2xl border border-danger/30 bg-danger-muted/20 p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between"
-        >
-          <span id="bills-load-error-message">{loadError}</span>
+    <div className="@container mx-auto max-w-7xl pb-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 className="text-2xl @xl:text-3xl font-semibold text-zinc-50">
+          Bills
+        </h1>
+        <div className="flex gap-2 text-sm font-semibold">
           <button
-            type="button"
-            onClick={() => void loadData(true)}
-            aria-label="Retry loading bills"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger/30 px-3 py-2 text-xs font-semibold transition-colors hover:bg-danger/10"
+            onClick={() => {
+              setAdding(true);
+              setNavOpen(true);
+            }}
+            className="flex gap-2 h-11 items-center px-3 @xl:px-4 bg-(--surface) rounded-xl border border-zinc-800 hover:border-zinc-600 text-zinc-200"
           >
-            <RefreshCw aria-hidden="true" className="h-4 w-4" />
-            Retry
+            <FolderPlus size={17} />
+            New folder
+          </button>
+          <button
+            onClick={() => showEditor({ mode: "edit", bill: null })}
+            className="flex gap-2 h-11 items-center px-3 @xl:px-4 rounded-xl bg-accent hover:bg-accent-hover text-zinc-950"
+          >
+            <Plus size={18} />
+            Add bill
           </button>
         </div>
-      ) : null}
-
-      {bills.length > 0 && !currentFolderId && !searchQuery && (
-        <BillsMetrics bills={bills} />
-      )}
-
-      {!hasContent ? (
-        loadError ? null : (
-          <EmptyState
-            isFolder={!!currentFolderId}
-            onAddBill={() => setBillModal({ open: true, bill: null })}
-            onAddFolder={() => setShowNewFolder(true)}
-          />
-        )
-      ) : (
-        <div className="space-y-5 sm:space-y-10">
-          {recentCount > 0 &&
-            displayedBills.length > 0 &&
-            renderDocuments(
-              "Recent files",
-              displayedBills.slice(0, recentCount),
-            )}
-          {/* Folders Section */}
-          {(currentSubfolders.length > 0 || showNewFolder) && (
-            <section>
-              <h3 className="text-xs font-black text-zinc-600 uppercase tracking-[0.2em] mb-4 flex items-center gap-3">
-                <span>Folders</span>
-                <div className="h-px bg-zinc-800/50 flex-1" />
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <AnimatePresence mode="popLayout">
-                  {showNewFolder && (
-                    <NewFolderInlineCard
-                      key="new-folder"
-                      creating={creatingFolder}
-                      onCancel={() => setShowNewFolder(false)}
-                      onSubmit={handleCreateFolder}
-                    />
+      </header>
+      <div className="surface grid @4xl:grid-cols-[minmax(16.25rem,23%)_minmax(0,1fr)]">
+        <FolderNav
+          current={current}
+          folders={folders}
+          counts={counts}
+          open={navOpen}
+          setOpen={setNavOpen}
+          adding={adding}
+          creating={creating}
+          cancel={() => setAdding(false)}
+          create={create}
+          navigate={navigate}
+          rename={rename}
+          move={showMove}
+          remove={remove}
+          dropBill={(id, target) => {
+            const bill = bills.find((b) => b._id === id);
+            if (bill && bill.payload.folder_id !== target)
+              void move(bill, target);
+          }}
+        />
+        <section className="@container min-w-0" aria-label="Bill archive">
+          {failed ? (
+            <div
+              role="alert"
+              aria-labelledby="bills-load-error-message"
+              className="m-5 flex items-center gap-4 flex-wrap text-sm"
+            >
+              <span id="bills-load-error-message">
+                Couldn&apos;t load your bills. Please try again.
+              </span>
+              <button
+                onClick={load}
+                aria-label="Retry loading bills"
+                className="flex items-center gap-2 p-3 rounded-lg border border-zinc-700"
+              >
+                <RefreshCw size={15} />
+                Retry
+              </button>
+            </div>
+          ) : (
+            <>
+              {current && (
+                <nav
+                  aria-label="Bill location"
+                  className="hidden @xl:flex items-center flex-wrap gap-2 px-4 pt-4 text-sm text-zinc-400"
+                >
+                  {(selected
+                    ? getBreadcrumbPath(folders, current)
+                    : [
+                        { name: "All Bills", id: null },
+                        { name: "Unfiled", id: current },
+                      ]
+                  ).map(({ id, name }) =>
+                    id === current ? (
+                      <span
+                        key={name}
+                        className="font-semibold text-zinc-100 wrap-anywhere"
+                      >
+                        {name}
+                      </span>
+                    ) : (
+                      <span key={id} className="flex items-center gap-2">
+                        <button
+                          className="hover:text-accent wrap-anywhere"
+                          onClick={() => navigate(id)}
+                        >
+                          {name}
+                        </button>
+                        <ChevronRight size={14} />
+                      </span>
+                    ),
                   )}
-                  {currentSubfolders.map((folder) => (
-                    <FolderCard
-                      key={folder._id}
-                      folder={folder}
-                      billCount={
-                        bills.filter((b) => b.payload.folder_id === folder._id)
-                          .length
-                      }
-                      subfolderCount={
-                        folders.filter(
-                          (f) => f.payload.parent_id === folder._id,
-                        ).length
-                      }
-                      onClick={() => setCurrentFolderId(folder._id)}
-                      onRename={(name) => handleRenameFolder(folder._id, name)}
-                      onMove={() =>
-                        setMoveModal({
-                          open: true,
-                          type: "folder",
-                          id: folder._id,
-                          currentFolderId: folder.payload.parent_id,
-                          excludeIds: [
-                            folder._id,
-                            ...getAllDescendantFolderIds(folders, folder._id),
-                          ],
-                        })
-                      }
-                      onDelete={() => handleDeleteFolder(folder._id)}
-                      isDragOver={dragOverFolderId === folder._id}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setDragOverFolderId(folder._id);
-                      }}
-                      onDragLeave={() => setDragOverFolderId(null)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setDragOverFolderId(null);
-                        const billId = e.dataTransfer.getData("billId");
-                        if (billId) handleDropOnFolder(billId, folder._id);
-                      }}
-                    />
-                  ))}
-                </AnimatePresence>
-              </div>
-            </section>
+                </nav>
+              )}
+              <BillsHeader
+                query={query}
+                onSearch={setQuery}
+                month={month}
+                months={
+                  month && !months.includes(month) ? [month, ...months] : months
+                }
+                setMonth={setMonth}
+                sort={sort}
+                setSort={setSort}
+                grid={grid}
+                setGrid={setGrid}
+              />
+              <BillResults
+                bills={visible}
+                folders={byId}
+                current={current}
+                filtered={!!(query.trim() || month)}
+                grid={grid}
+                opening={opening}
+                reset={reset}
+                open={openBill}
+                edit={(bill) => openBill(bill, "edit")}
+                move={showMove}
+              />
+            </>
           )}
-
-          {remainingBills.length > 0 &&
-            renderDocuments("Documents", remainingBills)}
+        </section>
+      </div>
+      {editor?.mode === "edit" && (
+        <BillModal
+          folders={folders}
+          bill={editor.bill}
+          defaultFolderId={selected?._id}
+          onClose={close}
+          onSaved={(bill) => {
+            storeBill(bill);
+            close();
+            notify(editor.bill ? "Bill updated" : "Bill created");
+            if (!editor.bill) navigate(bill.payload.folder_id ?? null);
+          }}
+        />
+      )}
+      {detail && (
+        <BillDetail
+          bill={detail}
+          folder={byId.get(detail.payload.folder_id ?? "")}
+          onClose={close}
+          onEdit={(bill) => showEditor({ mode: "edit", bill })}
+          onDelete={() => {
+            setBills((prev) => prev.filter((b) => b._id !== detail._id));
+            close();
+            notify("Bill deleted");
+          }}
+          onBillUpdated={(bill) => {
+            storeBill(bill);
+            setEditor((prev) =>
+              prev?.mode === "detail" && prev.bill._id === bill._id
+                ? { mode: "detail", bill }
+                : prev,
+            );
+          }}
+          getReturnFocusTarget={() =>
+            document.querySelector<HTMLElement>(
+              `[data-bill-trigger-id="${detail._id}"]`,
+            )
+          }
+        />
+      )}
+      {moving && (
+        <MoveFolderModal
+          folders={folders}
+          title={`Move “${moving.payload.name}”`}
+          currentFolderId={
+            moving.module_type === "bill"
+              ? moving.payload.folder_id
+              : moving.payload.parent_id
+          }
+          excludeFolderIds={
+            moving.module_type === "bill"
+              ? []
+              : [moving._id, ...getAllDescendantFolderIds(folders, moving._id)]
+          }
+          onClose={close}
+          onMove={(target) => move(moving, target)}
+        />
+      )}
+      {toast && (
+        <div
+          role={toast.error ? "alert" : "status"}
+          className={cn(
+            "fixed bottom-6 inset-x-4 mx-auto w-fit max-w-[90vw] wrap-anywhere z-[100] rounded-xl border bg-(--surface) px-5 py-3 text-sm font-medium shadow-lg",
+            toast.error
+              ? "text-danger border-danger/30"
+              : "text-zinc-100 border-zinc-700",
+          )}
+        >
+          {toast.message}
         </div>
       )}
-
-      {/* Modals */}
-      <AnimatePresence>
-        {billModal.open && (
-          <BillModal
-            folders={folders}
-            bill={billModal.bill}
-            defaultFolderId={currentFolderId || undefined}
-            onClose={() => setBillModal({ open: false, bill: null })}
-            onSaved={handleBillSaved}
-          />
-        )}
-        {detailBill && (
-          <BillDetail
-            bill={detailBill}
-            folder={folders.find((f) => f._id === detailBill.payload.folder_id)}
-            onClose={() => setDetailBill(null)}
-            onEdit={(b) => {
-              setDetailBill(null);
-              setBillModal({ open: true, bill: b });
-            }}
-            onDelete={() => handleDeleteBill(detailBill._id)}
-            onBillUpdated={handleBillSaved}
-            getReturnFocusTarget={getDetailOpener}
-          />
-        )}
-        {moveModal && (
-          <MoveFolderModal
-            folders={folders}
-            title={moveModal.type === "bill" ? "Move Bill" : "Move Folder"}
-            currentFolderId={moveModal.currentFolderId}
-            excludeFolderIds={moveModal.excludeIds}
-            onClose={() => setMoveModal(null)}
-            onMove={handleMove}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Toasts */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className={cn(
-              "fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-8 sm:right-8 z-[100] px-6 py-3 rounded-2xl shadow-2xl font-bold flex items-center gap-3 backdrop-blur-md border",
-              toast.type === "success"
-                ? "bg-success/10 border-success/20 text-success"
-                : "bg-danger/10 border-danger/20 text-danger",
-            )}
-          >
-            <div
-              className={cn(
-                "w-2 h-2 rounded-full",
-                toast.type === "success" ? "bg-success" : "bg-danger",
-              )}
-            />
-            {toast.msg}
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

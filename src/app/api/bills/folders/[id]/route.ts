@@ -70,41 +70,37 @@ async function handleDelete(
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
 
-    // Move all bills in this folder to root
+    const folders = await contentColl
+      .find(
+        { module_type: "bill_folder" },
+        { projection: { _id: 1, "payload.parent_id": 1 } },
+      )
+      .toArray();
+    const children = new Map<string, string[]>();
+    if (!folders.some((folder) => folder._id.toString() === id))
+      return ApiNotFound();
+    for (const folder of folders) {
+      const parent = (folder.payload as { parent_id?: string }).parent_id;
+      if (!parent) continue;
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent)!.push(folder._id.toString());
+    }
+    // A Set also terminates traversal if legacy data contains a cycle.
+    const ids = new Set([id]);
+    for (const parent of ids) {
+      for (const child of children.get(parent) ?? []) ids.add(child);
+    }
     await contentColl.updateMany(
-      { module_type: "bill", "payload.folder_id": id },
+      { module_type: "bill", "payload.folder_id": { $in: [...ids] } },
       {
         $unset: { "payload.folder_id": "" },
         $set: { updated_at: new Date().toISOString() },
       },
     );
-
-    // Delete all child folders recursively (simple: just delete direct children for now,
-    // and move their bills to root too)
-    const childFolders = await contentColl
-      .find({ module_type: "bill_folder", "payload.parent_id": id })
-      .toArray();
-
-    for (const child of childFolders) {
-      await contentColl.updateMany(
-        {
-          module_type: "bill",
-          "payload.folder_id": child._id!.toString(),
-        },
-        {
-          $unset: { "payload.folder_id": "" },
-          $set: { updated_at: new Date().toISOString() },
-        },
-      );
-      await contentColl.deleteOne({ _id: child._id });
-    }
-
-    const result = await contentColl.deleteOne({
-      _id: new ObjectId(id),
+    await contentColl.deleteMany({
       module_type: "bill_folder",
+      _id: { $in: [...ids].map((value) => new ObjectId(value)) },
     });
-
-    if (result.deletedCount === 0) return ApiNotFound();
     return ApiSuccess({ success: true });
   } catch (error) {
     console.error("DELETE /api/bills/folders/[id] failed:", error);

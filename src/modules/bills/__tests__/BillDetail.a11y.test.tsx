@@ -66,7 +66,7 @@ function BillListDetailHarness({ sourceBill = bill }: { sourceBill?: Bill }) {
         bill={sourceBill}
         onClick={() => setOpen(true)}
         onEdit={vi.fn()}
-        onDragStart={vi.fn()}
+        onMove={vi.fn()}
       />
       {open && (
         <BillDetail
@@ -92,7 +92,7 @@ describe("BillDetail accessibility", () => {
       name: "View details for Internet service",
     });
     opener.focus();
-    fireEvent.keyDown(opener, { key: "Enter" });
+    fireEvent.click(opener);
 
     const dialog = screen.getByRole("dialog", {
       name: "Internet service details",
@@ -160,14 +160,15 @@ describe("BillDetail accessibility", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens a list row with the Space key", () => {
+  it("uses a native button for keyboard activation", () => {
     render(<BillListDetailHarness />);
 
     const opener = screen.getByRole("button", {
       name: "View details for Internet service",
     });
     opener.focus();
-    fireEvent.keyDown(opener, { key: " " });
+    expect(opener.tagName).toBe("BUTTON");
+    fireEvent.click(opener);
 
     expect(
       screen.getByRole("dialog", { name: "Internet service details" }),
@@ -182,12 +183,15 @@ describe("BillDetail accessibility", () => {
         bill={bill}
         onClick={onClick}
         onEdit={onEdit}
-        onDragStart={vi.fn()}
+        onMove={vi.fn()}
       />,
     );
 
-    const edit = screen.getByRole("button", {
-      name: "Edit Internet service",
+    fireEvent.click(
+      screen.getByRole("button", { name: "More options for Internet service" }),
+    );
+    const edit = screen.getByRole("menuitem", {
+      name: "Edit",
     });
     const detailsTrigger = screen.getByRole("button", {
       name: "View details for Internet service",

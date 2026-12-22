@@ -12,8 +12,8 @@ Admin data is loaded through the bills-specific API family under `/api/bills`. T
 - **Folder Organization**: Create root folders and nested folders, move folders safely, and move bills between folders or back to the root.
 - **Attachments**: Upload multiple images or PDFs per bill. Files are stored inline as base64 attachment payloads with a 5 MB per-file limit.
 - **Compact Loading**: The admin list requests `/api/bills?compact=true` so attachment `data` blobs are omitted until a bill detail view needs the full record.
-- **Search And Views**: Filter by bill text and switch between grid and list views while preserving folder navigation.
-- **Metrics**: The admin view shows lifetime bills, current-month count, and current-month total with month-over-month trends.
+- **Search And Views**: Browse the newest additions first, including bills in nested folders. Search names, descriptions, notes, tags and filenames. Filter by month and sort by date, amount or name in list or grid view.
+- **Metrics**: The footer shows matching bills, how many lack an amount and separate recorded totals for each currency.
 - **Dashboard Widget**: Shows total archived bills, the latest bill preview, folder count, and attachment count.
 
 ## Data Schema
@@ -68,7 +68,7 @@ Bills use `module_type: "bill"` and are validated by `BillSchema` in `src/lib/sc
 | `GET`    | `/api/bills/folders`                       | List folders sorted oldest first.                                                                               |
 | `POST`   | `/api/bills/folders`                       | Create a private folder document after `BillFolderSchema` validation.                                           |
 | `PUT`    | `/api/bills/folders/:id`                   | Rename or update folder payload fields.                                                                         |
-| `DELETE` | `/api/bills/folders/:id`                   | Delete a folder and move its bills (including direct child folder bills) to root.                               |
+| `DELETE` | `/api/bills/folders/:id`                   | Delete a folder and its descendants, moving all their bills to Unfiled.                                         |
 | `PUT`    | `/api/bills/folders/:id/move`              | Move a folder with `{ "parent_id": "..." }` or `{ "parent_id": null }`; self and descendant moves are rejected. |
 
 ## Registration

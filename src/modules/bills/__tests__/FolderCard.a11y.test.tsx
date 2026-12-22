@@ -77,17 +77,17 @@ function renderFolderCard(
 }
 
 describe("FolderCard accessibility", () => {
-  it("opens the folder with Enter and Space when focused directly", () => {
+  it("opens the folder using a native button", () => {
     const onClick = vi.fn();
     renderFolderCard({ onClick });
 
     const card = screen.getByRole("button", { name: "Open folder Utilities" });
     card.focus();
 
-    fireEvent.keyDown(card, { key: "Enter" });
-    fireEvent.keyDown(card, { key: " " });
+    expect(card.tagName).toBe("BUTTON");
+    fireEvent.click(card);
 
-    expect(onClick).toHaveBeenCalledTimes(2);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it("does not open the folder from keyboard events on the more options button", () => {

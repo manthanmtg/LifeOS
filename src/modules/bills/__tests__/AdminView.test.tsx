@@ -1,4 +1,10 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import {
+  within,
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import BillsAdminView from "../AdminView";
 import React from "react";
@@ -129,21 +135,72 @@ describe("BillsAdminView", () => {
     expect(screen.getByText("Internet Bill February")).toBeDefined();
   });
 
-  it("shows recently added files first, ahead of folders and without duplicates", async () => {
+  it("keeps every bill together, newest first, in both views", async () => {
     render(<BillsAdminView />);
-    const recent = await screen.findByRole("heading", { name: "Recent files" });
-    const newer = screen.getByText("Internet Bill February");
-    const older = screen.getByText("Electricity Bill January");
-    const folders = screen.getByRole("heading", { name: "Folders" });
+    const list = within(await screen.findByRole("list", { name: "Bills" }));
+    for (const view of ["List view", "Grid view"]) {
+      fireEvent.click(screen.getByRole("button", { name: view }));
+      const rows = list.getAllByRole("listitem");
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toHaveTextContent("Internet Bill February");
+      expect(rows[1]).toHaveTextContent("Electricity Bill January");
+    }
+  });
+
+  it("combines month and file filters and resets a no-match state", async () => {
+    render(<BillsAdminView />);
+    const search = await screen.findByRole("textbox", { name: "Search bills" });
+    fireEvent.change(search, { target: { value: " invoice.pdf " } });
+    expect(screen.queryByText("Electricity Bill January")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Filter by month"), {
+      target: { value: "2026-01" },
+    });
+    expect(screen.getByText("No matching bills")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("moves compact records without replacing attachments", async () => {
+    render(<BillsAdminView />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "More options for Internet Bill February",
+      }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: /Move to/ }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Utilities",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Move here" }));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/bills/bill-2/move",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({ folder_id: "folder-1" }),
+        }),
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByLabelText("Open folder Utilities"));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("deletes a bill once after confirmation", async () => {
+    render(<BillsAdminView />);
+    fireEvent.click(await screen.findByText("Internet Bill February"));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete bill" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(screen.queryByText("Internet Bill February")).toBeNull(),
+    );
     expect(
-      recent.compareDocumentPosition(newer) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      newer.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      older.compareDocumentPosition(folders) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([, opts]) => opts?.method === "DELETE"),
+    ).toHaveLength(1);
   });
 
   it("renders folder names in content area", async () => {
@@ -153,10 +210,12 @@ describe("BillsAdminView", () => {
     });
   });
 
-  it("shows All Bills in breadcrumb", async () => {
+  it("shows All Bills in the folder navigation", async () => {
     render(<BillsAdminView />);
     await waitFor(() => {
-      expect(screen.getByText("All Bills")).toBeDefined();
+      expect(
+        screen.getByRole("button", { name: /All Bills/, current: "page" }),
+      ).toBeDefined();
     });
   });
 
@@ -164,7 +223,7 @@ describe("BillsAdminView", () => {
     render(<BillsAdminView />);
     await waitFor(() => {
       // Internet Bill February has 1 attachment
-      expect(screen.getByText("1")).toBeDefined();
+      expect(within(screen.getByRole("list")).getByText("1")).toBeDefined();
     });
   });
 
@@ -287,7 +346,7 @@ describe("BillsAdminView", () => {
       expect(screen.getByText("Electricity Bill January")).toBeDefined();
     });
 
-    const searchInput = screen.getByPlaceholderText(/Search bills by name/i);
+    const searchInput = screen.getByRole("textbox", { name: "Search bills" });
     fireEvent.change(searchInput, { target: { value: "Electricity" } });
 
     await waitFor(() => {
@@ -302,7 +361,7 @@ describe("BillsAdminView", () => {
       expect(screen.getByText("Electricity Bill January")).toBeDefined();
     });
 
-    const searchInput = screen.getByPlaceholderText(/Search bills by name/i);
+    const searchInput = screen.getByRole("textbox", { name: "Search bills" });
     fireEvent.change(searchInput, { target: { value: "utilities" } });
 
     await waitFor(() => {

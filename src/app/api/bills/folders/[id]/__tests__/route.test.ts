@@ -51,7 +51,7 @@ describe("/api/bills/folders/[id] route", () => {
   let mockToArray: any;
   let mockUpdateOne: any;
   let mockUpdateMany: any;
-  let mockDeleteOne: any;
+  let mockDeleteMany: any;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -60,13 +60,13 @@ describe("/api/bills/folders/[id] route", () => {
     mockFind = vi.fn().mockReturnValue({ toArray: mockToArray });
     mockUpdateOne = vi.fn().mockResolvedValue({ modifiedCount: 1 });
     mockUpdateMany = vi.fn().mockResolvedValue({ modifiedCount: 0 });
-    mockDeleteOne = vi.fn().mockResolvedValue({ deletedCount: 1 });
+    mockDeleteMany = vi.fn().mockResolvedValue({ deletedCount: 1 });
     mockCollection = vi.fn().mockReturnValue({
       findOne: mockFindOne,
       find: mockFind,
       updateOne: mockUpdateOne,
       updateMany: mockUpdateMany,
-      deleteOne: mockDeleteOne,
+      deleteMany: mockDeleteMany,
     });
 
     vi.mocked(getDb).mockResolvedValue({
@@ -177,52 +177,37 @@ describe("/api/bills/folders/[id] route", () => {
 
   it("moves root and child folder bills before deleting a folder tree", async () => {
     mockAdminCookie();
+    const grandchild = new ObjectId();
     mockToArray.mockResolvedValue([
-      {
-        _id: new ObjectId(childFolderId),
-        module_type: "bill_folder",
-        payload: { name: "Child", parent_id: folderId },
-      },
+      { _id: new ObjectId(folderId), payload: {} },
+      { _id: new ObjectId(childFolderId), payload: { parent_id: folderId } },
+      { _id: grandchild, payload: { parent_id: childFolderId } },
+      { _id: new ObjectId(), payload: {} },
     ]);
-
     const response = await DELETE(createDeleteRequest(), params);
-    const body = await response.json();
-
     expect(response.status).toBe(200);
-    expect(body.data).toEqual({ success: true });
-    expect(mockUpdateMany).toHaveBeenNthCalledWith(
-      1,
-      { module_type: "bill", "payload.folder_id": folderId },
+    expect(mockUpdateMany).toHaveBeenCalledWith(
+      {
+        module_type: "bill",
+        "payload.folder_id": {
+          $in: [folderId, childFolderId, grandchild.toString()],
+        },
+      },
       {
         $unset: { "payload.folder_id": "" },
         $set: { updated_at: expect.any(String) },
       },
     );
-    expect(mockFind).toHaveBeenCalledWith({
+    expect(mockDeleteMany).toHaveBeenCalledWith({
       module_type: "bill_folder",
-      "payload.parent_id": folderId,
-    });
-    expect(mockUpdateMany).toHaveBeenNthCalledWith(
-      2,
-      { module_type: "bill", "payload.folder_id": childFolderId },
-      {
-        $unset: { "payload.folder_id": "" },
-        $set: { updated_at: expect.any(String) },
+      _id: {
+        $in: [new ObjectId(folderId), new ObjectId(childFolderId), grandchild],
       },
-    );
-    expect(mockDeleteOne).toHaveBeenNthCalledWith(1, {
-      _id: expect.any(ObjectId),
-    });
-    expect(mockDeleteOne).toHaveBeenNthCalledWith(2, {
-      _id: expect.any(ObjectId),
-      module_type: "bill_folder",
     });
   });
 
   it("returns 404 when no folder is deleted", async () => {
     mockAdminCookie();
-    mockDeleteOne.mockResolvedValueOnce({ deletedCount: 0 });
-
     const response = await DELETE(createDeleteRequest(), params);
     const body = await response.json();
 

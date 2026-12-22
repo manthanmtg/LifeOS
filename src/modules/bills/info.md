@@ -7,10 +7,12 @@ The Bills module lets users upload, store, and organize bills with a flexible fo
 ## Features
 
 - **Folder system** — Create folders and subfolders to organize bills. Bills can also live at the root level.
-- **Bill management** — Each bill has a name, date, optional description and notes.
+- **Bill management** — Record a name and date, then optionally add an amount, currency, tags, description and notes.
 - **File attachments** — Attach multiple images (`image/*`) and PDFs to a bill. Files are stored as base64 in MongoDB (5 MB per file limit).
 - **Move bills** — Assign or reassign a bill to any folder at any time.
-- **Search** — Filter bills by name or description in real time.
+- **Search** — Find bills by name, description, notes, tags or filename. Filter by month or sort by date, name or amount.
+- **Totals** — The footer totals matching bills in each currency and counts missing amounts separately.
+- **Folders** — Parent folders include bills from subfolders. Deleting a folder removes its subfolders and keeps all their bills in Unfiled.
 - **Responsive UI** — Works on mobile and desktop. Folder tree collapses into a toggle on small screens.
 
 ## Data Model

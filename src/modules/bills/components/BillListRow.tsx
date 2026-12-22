@@ -1,131 +1,205 @@
 "use client";
 
 import {
-  Calendar,
-  Edit3,
-  Paperclip,
-  Receipt,
+  FileText,
   ImageIcon,
+  Receipt,
   Folder,
+  Paperclip,
+  Edit3,
+  FolderInput,
 } from "lucide-react";
-import dynamic from "next/dynamic";
-import { motion } from "framer-motion";
-import { formatDate } from "../helpers";
+import { cn } from "@/lib/utils";
+import { formatAmount, formatDate } from "../helpers";
 import type { Bill, BillFolder } from "../types";
-
-const PdfThumbnail = dynamic(() => import("./PdfThumbnail"), {
-  ssr: false,
-  loading: () => (
-    <div className="h-10 w-10 shrink-0 animate-pulse rounded-xl bg-zinc-800" />
-  ),
-});
+import ContextMenu from "./ContextMenu";
 
 interface BillListRowProps {
   bill: Bill;
   folder?: BillFolder;
   onClick: () => void;
   onEdit: (bill: Bill) => void;
-  onDragStart: () => void;
+  onMove: () => void;
+  grid?: boolean;
+  loading?: boolean;
 }
+
+export const columns =
+  "grid-cols-[minmax(0,1fr)_minmax(5rem,19%)_7rem_minmax(5rem,16%)]";
 
 export default function BillListRow({
   bill,
   folder,
   onClick,
   onEdit,
-  onDragStart,
+  onMove,
+  grid,
+  loading,
 }: BillListRowProps) {
-  const attachCount = bill.payload.attachments?.length ?? 0;
-  const firstPDF = bill.payload.attachments?.find(
-    (a) => a.data && a.content_type === "application/pdf",
+  const {
+    name,
+    attachments = [],
+    amount,
+    currency,
+    bill_date,
+    tags,
+  } = bill.payload;
+  const file = attachments[0];
+  const pdf = file?.content_type === "application/pdf";
+  const Icon = !file ? Receipt : pdf ? FileText : ImageIcon;
+  const date = formatDate(bill_date);
+  const price = amount != null ? formatAmount(amount, currency) : "—";
+  const metadata = (
+    <span className="flex min-w-0 items-center gap-1.5 text-xs text-zinc-400">
+      {file && (
+        <span
+          className="flex shrink-0 items-center gap-1"
+          aria-label={`${attachments.length} attachment${attachments.length === 1 ? "" : "s"}`}
+        >
+          <Paperclip size={12} />
+          {attachments.length}
+          <span aria-hidden className="ml-0.5 h-3 border-l border-zinc-700" />
+        </span>
+      )}
+      <span className="truncate">
+        {!grid && folder && (
+          <span className="@xl:hidden">{folder.payload.name} · </span>
+        )}
+        {tags?.length
+          ? tags.map((t) => "#" + t).join("  ")
+          : (file?.filename ?? "No files")}
+      </span>
+    </span>
   );
-  const hasImg = bill.payload.attachments?.some((a) =>
-    a.content_type.startsWith("image/"),
-  );
-
   return (
-    <motion.div
-      initial={{ opacity: 0, x: -4 }}
-      animate={{ opacity: 1, x: 0 }}
-      draggable
-      onDragStart={onDragStart}
-      className="group flex items-center justify-between gap-4 rounded-xl border border-zinc-800/50 bg-zinc-900/40 px-4 py-3 backdrop-blur-sm transition-all hover:border-accent/30 hover:bg-accent/5"
+    <li
+      className={cn(
+        "flex items-center gap-1 transition-colors hover:bg-accent/5",
+        grid
+          ? "relative rounded-xl border border-zinc-800 hover:border-accent/50"
+          : "px-3 @xl:pl-5 @xl:pr-2.5",
+      )}
     >
-      <div
-        role="button"
-        tabIndex={0}
-        aria-label={`View details for ${bill.payload.name}`}
+      <button
+        type="button"
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData("billId", bill._id);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        aria-label={`View details for ${name}`}
+        aria-describedby={`bill-summary-${bill._id}`}
+        aria-busy={loading}
         data-bill-trigger-id={bill._id}
         onClick={onClick}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            onClick();
-          }
-        }}
-        className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-4 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className={cn(
+          "min-w-0 flex-1 rounded-lg text-left",
+          grid
+            ? "self-stretch grid grid-rows-[1fr_auto_auto] gap-3 p-4"
+            : `flex items-center justify-between gap-2 py-3 @xl:grid @xl:gap-3 ${columns}`,
+        )}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          <div className="relative shrink-0">
-            {hasImg ? (
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent/20 bg-accent/10">
-                <ImageIcon className="h-5 w-5 text-accent" />
-              </div>
-            ) : firstPDF ? (
-              <PdfThumbnail
-                base64Data={firstPDF.data!}
-                className="pointer-events-none h-10 w-10 shrink-0 overflow-hidden rounded-xl"
-                isListRow
-              />
-            ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-700/30 bg-zinc-800/50">
-                <Receipt className="h-5 w-5 text-zinc-500" />
-              </div>
+        <span
+          className={cn(
+            "flex items-center gap-3 min-w-0",
+            grid && "pr-7 self-start",
+          )}
+        >
+          <span
+            className={cn(
+              "grid size-10 shrink-0 place-items-center rounded-xl",
+              pdf
+                ? "bg-danger/10 text-danger"
+                : file
+                  ? "bg-accent/10 text-accent"
+                  : "bg-zinc-800 text-zinc-400",
+              loading && "animate-pulse",
             )}
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h4 className="truncate text-sm font-bold text-zinc-100 transition-colors group-hover:text-accent">
-                {bill.payload.name}
-              </h4>
-              {bill.payload.amount !== undefined && (
-                <span className="shrink-0 text-xs font-bold text-success-muted">
-                  {bill.payload.currency} {bill.payload.amount.toLocaleString()}
-                </span>
-              )}
-            </div>
-            <div className="mt-1 flex items-center gap-3 truncate text-xs font-medium text-zinc-500">
-              <span className="flex items-center gap-1.5 italic">
-                <Calendar className="h-3.5 w-3.5" />
-                {formatDate(bill.payload.bill_date)}
+          >
+            <Icon size={20} strokeWidth={1.7} />
+          </span>
+          <span className="min-w-0 space-y-1">
+            <span
+              title={name}
+              className="line-clamp-2 wrap-anywhere text-sm font-semibold text-zinc-100"
+            >
+              {name}
+            </span>
+            {loading ? (
+              <span
+                role="status"
+                className="block h-4 w-20 animate-pulse rounded bg-zinc-800"
+              >
+                <span className="sr-only">Opening bill</span>
               </span>
-              {folder && (
-                <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
-                  <Folder className="h-3 w-3 text-accent/50" />
-                  {folder.payload.name}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {attachCount > 0 && (
-          <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-zinc-800/80 px-2 py-1 text-xs font-bold text-zinc-500">
-            <Paperclip className="h-3.5 w-3.5" />
-            {attachCount}
+            ) : (
+              metadata
+            )}
+          </span>
+        </span>
+        <span
+          className={cn(
+            "items-center gap-1.5 text-[13px] text-zinc-400",
+            grid ? "flex" : "hidden @xl:flex",
+          )}
+        >
+          <Folder size={14} className="shrink-0" />
+          <span className="truncate">{folder?.payload.name ?? "Unfiled"}</span>
+        </span>
+        {!grid && (
+          <span className="hidden @xl:block text-[13px] text-zinc-300">
+            {date}
           </span>
         )}
-      </div>
-
-      <button
-        onClick={() => onEdit(bill)}
-        aria-label={`Edit ${bill.payload.name}`}
-        title="Edit"
-        className="rounded-lg p-1.5 text-zinc-500 opacity-0 transition-all hover:bg-accent/10 hover:text-accent focus-visible:opacity-100"
-      >
-        <Edit3 className="h-4 w-4" />
+        <span
+          className={cn(
+            "flex text-right items-end gap-1",
+            grid
+              ? "items-center justify-between border-t border-zinc-800 pt-3"
+              : "flex-col-reverse max-w-[42%] @xl:max-w-none",
+          )}
+        >
+          <span
+            className={cn(
+              "text-xs text-zinc-400 whitespace-nowrap",
+              !grid && "@xl:hidden",
+            )}
+          >
+            {date}
+          </span>
+          <span
+            className={cn(
+              "font-semibold tabular-nums text-sm wrap-anywhere",
+              amount == null ? "text-zinc-500" : "text-zinc-100",
+              grid && "text-base",
+            )}
+          >
+            {price}
+          </span>
+        </span>
+        <span className="sr-only" id={`bill-summary-${bill._id}`}>
+          {date}, {folder?.payload.name ?? "Unfiled"},{" "}
+          {amount == null ? "no amount" : price}, {attachments.length}{" "}
+          {attachments.length === 1 ? "file" : "files"}
+        </span>
       </button>
-    </motion.div>
+      <div className={grid ? "absolute top-2 right-1" : undefined}>
+        <ContextMenu
+          name={name}
+          items={[
+            {
+              label: "Edit",
+              icon: <Edit3 size={16} />,
+              onClick: () => onEdit(bill),
+            },
+            {
+              label: "Move to…",
+              icon: <FolderInput size={16} />,
+              onClick: onMove,
+            },
+          ]}
+        />
+      </div>
+    </li>
   );
 }

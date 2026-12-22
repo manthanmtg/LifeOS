@@ -1,82 +1,114 @@
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
 
-interface ContextMenuItem {
+interface Action {
   label: string;
   icon: React.ReactNode;
   onClick: () => void;
   danger?: boolean;
-  disabled?: boolean;
-}
-
-interface ContextMenuProps {
-  items: ContextMenuItem[];
-  onClose: (reason?: "escape" | "outside" | "select") => void;
-  ariaLabel?: string;
 }
 
 export default function ContextMenu({
+  name,
   items,
-  onClose,
-  ariaLabel,
-}: ContextMenuProps) {
-  const ref = useRef<HTMLDivElement>(null);
-
+}: {
+  name: string;
+  items: Action[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [above, setAbove] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const handleMouseDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        onClose("outside");
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
+    if (!open) return;
+    menu.current?.querySelector("button")?.focus();
+    function dismiss(e: Event) {
+      if (
+        !menu.current?.contains(e.target as Node) &&
+        !trigger.current?.contains(e.target as Node)
+      )
+        setOpen(false);
+    }
+    function escape(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose("escape");
+        setOpen(false);
+        trigger.current?.focus();
       }
-    };
-    document.addEventListener("mousedown", handleMouseDown);
-    document.addEventListener("keydown", handleKeyDown);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
     return () => {
-      document.removeEventListener("mousedown", handleMouseDown);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
     };
-  }, [onClose]);
-
+  }, [open]);
   return (
-    <motion.div
-      ref={ref}
-      role="menu"
-      aria-label={ariaLabel}
-      initial={{ opacity: 0, scale: 0.95, y: -4 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95, y: -4 }}
-      transition={{ duration: 0.12 }}
-      className="absolute right-0 top-full mt-1 z-50 min-w-[180px] bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl shadow-black/40 py-1.5 overflow-hidden"
-    >
-      {items.map((item, i) => (
-        <button
-          key={i}
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            item.onClick();
-            onClose("select");
-          }}
-          disabled={item.disabled}
+    <div className="relative shrink-0">
+      <button
+        ref={trigger}
+        type="button"
+        aria-label={`More options for ${name}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          setAbove(rect.bottom + 160 > window.innerHeight && rect.top > 160);
+          setOpen(!open);
+        }}
+        className="grid size-10 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 aria-expanded:bg-zinc-800"
+      >
+        <MoreHorizontal size={18} />
+      </button>
+      {open && (
+        <div
+          ref={menu}
+          role="menu"
+          aria-label={`Actions for ${name}`}
           className={cn(
-            "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition-colors disabled:opacity-40 focus-visible:outline-none",
-            item.danger
-              ? "text-danger hover:bg-danger/10 focus-visible:bg-danger/10"
-              : "text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:bg-zinc-800 focus-visible:text-zinc-100",
+            "absolute right-0 z-30 w-40 p-1.5 rounded-xl border border-zinc-800 bg-(--surface) shadow-lg",
+            above ? "bottom-full" : "top-full",
           )}
+          onKeyDown={(e) => {
+            if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
+            e.preventDefault();
+            const buttons = Array.from(
+              e.currentTarget.querySelectorAll("button"),
+            );
+            const index = buttons.indexOf(
+              document.activeElement as HTMLButtonElement,
+            );
+            buttons[
+              (index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) %
+                buttons.length
+            ].focus();
+          }}
         >
-          {item.icon}
-          {item.label}
-        </button>
-      ))}
-    </motion.div>
+          {items.map((item) => (
+            <button
+              key={item.label}
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                trigger.current?.focus();
+                item.onClick();
+              }}
+              className={cn(
+                "flex w-full items-center gap-2.5 rounded-lg p-2.5 text-sm hover:bg-zinc-800",
+                item.danger ? "text-danger" : "text-zinc-200",
+              )}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

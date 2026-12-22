@@ -14,12 +14,11 @@ import {
   Download,
   ImageIcon,
   FileText,
-  DollarSign,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { motion, AnimatePresence } from "framer-motion";
-import { formatDate, formatBytes } from "../helpers";
+import { formatDate, formatBytes, formatAmount } from "../helpers";
 import AttachmentUpload from "./AttachmentUpload";
 import type { Bill, BillFolder } from "../types";
 
@@ -42,6 +41,8 @@ export default function BillDetail({
   onBillUpdated,
   getReturnFocusTarget,
 }: BillDetailProps) {
+  const [error, setError] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deletingAttachmentId, setDeletingAttachmentId] = useState<
@@ -50,6 +51,7 @@ export default function BillDetail({
   const [previewAttachment, setPreviewAttachment] = useState<
     Bill["payload"]["attachments"][0] | null
   >(null);
+  const busy = uploading || deleting || !!deletingAttachmentId;
   const closeDetailsRef = useRef<HTMLButtonElement>(null);
   const closePreviewRef = useRef<HTMLButtonElement>(null);
   const previewOpenerRef = useRef<HTMLButtonElement>(null);
@@ -57,7 +59,9 @@ export default function BillDetail({
   const previewTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
   const dialogRef = useDialogAccessibility({
     isOpen: true,
-    onClose,
+    onClose: () => {
+      if (!busy) onClose();
+    },
     initialFocusRef: closeDetailsRef,
     getRestoreFocusTarget: getReturnFocusTarget,
   });
@@ -71,28 +75,37 @@ export default function BillDetail({
   const handleDeleteBill = async () => {
     setDeleting(true);
     try {
-      await fetch(`/api/bills/${bill._id}`, { method: "DELETE" });
+      const res = await fetch(`/api/bills/${bill._id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
       onDelete();
     } catch {
+      setError("Couldn’t delete the bill. Try again.");
       setDeleting(false);
       setConfirmDelete(false);
     }
   };
 
   const handleDeleteAttachment = async (attachmentId: string) => {
+    if (!confirm("Permanently delete this attachment?")) return;
+    setError("");
     setDeletingAttachmentId(attachmentId);
     try {
       const res = await fetch(
         `/api/bills/${bill._id}/attachments/${attachmentId}`,
         { method: "DELETE" },
       );
-      if (res.ok) {
-        const billRes = await fetch(`/api/bills/${bill._id}`);
-        if (billRes.ok) {
-          const data = await billRes.json();
-          onBillUpdated(data.data);
-        }
-      }
+      if (!res.ok) throw new Error();
+      onBillUpdated({
+        ...bill,
+        payload: {
+          ...bill.payload,
+          attachments: bill.payload.attachments.filter(
+            (a) => a.id !== attachmentId,
+          ),
+        },
+      });
+    } catch {
+      setError("Couldn’t delete this file. Try again.");
     } finally {
       setDeletingAttachmentId(null);
     }
@@ -152,7 +165,7 @@ export default function BillDetail({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="absolute inset-0 bg-zinc-950/60 backdrop-blur-sm"
-          onClick={onClose}
+          onClick={busy ? undefined : onClose}
           aria-hidden="true"
         />
 
@@ -163,7 +176,7 @@ export default function BillDetail({
           exit={{ opacity: 0, y: 60 }}
           transition={{ type: "spring", damping: 28, stiffness: 350 }}
           className={cn(
-            "flex flex-col bg-zinc-900 shadow-2xl shadow-black/40",
+            "flex flex-col bg-(--surface) shadow-2xl",
             "fixed inset-0 z-10",
             "sm:absolute sm:inset-auto sm:top-[6vh] sm:left-1/2 sm:-translate-x-1/2",
             "sm:w-full sm:max-w-xl sm:max-h-[88vh]",
@@ -177,50 +190,49 @@ export default function BillDetail({
           tabIndex={-1}
         >
           {/* Header */}
-          <div className="shrink-0 flex items-start gap-3 px-5 py-4 border-b border-zinc-800">
+          <div className="shrink-0 max-h-[38dvh] overflow-y-auto wrap-anywhere flex items-start gap-3 px-5 py-4 border-b border-zinc-800">
             <div className="min-w-0 flex-1">
-              <h2 className="text-base font-bold text-zinc-100 leading-tight">
+              <h2 className="wrap-anywhere text-lg font-semibold text-zinc-100 leading-tight">
                 {bill.payload.name}
               </h2>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
-                <span className="text-xs text-zinc-500 flex items-center gap-1">
+                <span className="text-xs text-zinc-400 flex items-center gap-1">
                   <Calendar className="w-3 h-3" />
                   {formatDate(bill.payload.bill_date)}
                 </span>
                 {folder && (
-                  <span className="text-xs text-zinc-500 flex items-center gap-1">
+                  <span className="text-xs text-zinc-400 flex items-center gap-1">
                     <Folder className="w-3 h-3" />
                     {folder.payload.name}
                   </span>
                 )}
-                <span className="text-xs text-zinc-600 flex items-center gap-1">
+                <span className="text-xs text-zinc-400 flex items-center gap-1">
                   <Paperclip className="w-3 h-3" />
                   {bill.payload.attachments?.length ?? 0} file
                   {(bill.payload.attachments?.length ?? 0) !== 1 ? "s" : ""}
                 </span>
                 {bill.payload.amount !== undefined && (
-                  <span className="text-xs font-bold text-success-muted bg-success/5 px-2 py-0.5 rounded-lg border border-success/10 flex items-center gap-1">
-                    <DollarSign className="w-3 h-3" />
-                    {bill.payload.currency}{" "}
-                    {bill.payload.amount.toLocaleString()}
+                  <span className="text-base font-semibold text-zinc-100 tabular-nums">
+                    {formatAmount(bill.payload.amount, bill.payload.currency)}
                   </span>
                 )}
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button
+                disabled={busy}
                 onClick={() => onEdit(bill)}
                 aria-label="Edit bill"
                 title="Edit"
-                className="p-2 text-zinc-500 hover:text-accent rounded-lg hover:bg-zinc-800 transition-colors"
+                className="p-2.5 text-zinc-400 hover:text-accent rounded-lg hover:bg-zinc-800 transition-colors"
               >
                 <Edit3 className="w-4 h-4" />
               </button>
               <button
                 ref={closeDetailsRef}
-                onClick={onClose}
+                onClick={busy ? undefined : onClose}
                 aria-label="Close details"
-                className="p-2 text-zinc-500 hover:text-zinc-300 rounded-lg hover:bg-zinc-800 transition-colors"
+                className="p-2.5 text-zinc-400 hover:text-zinc-300 rounded-lg hover:bg-zinc-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -228,10 +240,22 @@ export default function BillDetail({
           </div>
 
           {/* Body */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-5">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-5 wrap-anywhere">
+            {!!bill.payload.tags?.length && (
+              <div className="flex flex-wrap gap-2">
+                {bill.payload.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="bg-accent/10 text-zinc-200 text-xs rounded-md px-2 py-1"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
             {bill.payload.description && (
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-1.5">
+                <p className="text-sm font-semibold text-zinc-400 mb-1.5">
                   Description
                 </p>
                 <p className="text-sm text-zinc-300 leading-relaxed">
@@ -242,7 +266,7 @@ export default function BillDetail({
 
             {bill.payload.notes && (
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-1.5">
+                <p className="text-sm font-semibold text-zinc-400 mb-1.5">
                   Notes
                 </p>
                 <p className="text-sm text-zinc-400 leading-relaxed whitespace-pre-wrap">
@@ -253,7 +277,7 @@ export default function BillDetail({
 
             {/* Attachments */}
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">
+              <p className="text-sm font-semibold text-zinc-400 mb-3">
                 Attachments ({bill.payload.attachments?.length ?? 0})
               </p>
 
@@ -301,11 +325,11 @@ export default function BillDetail({
                   return (
                     <div
                       key={att.id}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-zinc-900/40 backdrop-blur-sm border border-zinc-800/50 group hover:border-accent/30 hover:bg-accent/5 transition-all"
+                      className="flex items-center gap-2 pl-2 pr-1 py-2 rounded-xl border border-zinc-800"
                     >
                       <div
                         className={cn(
-                          "w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
+                          "w-8 h-8 rounded-lg hidden sm:flex items-center justify-center shrink-0",
                           isImage ? "bg-accent/10" : "bg-danger/10",
                         )}
                       >
@@ -316,14 +340,14 @@ export default function BillDetail({
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-zinc-200 truncate">
+                        <p className="text-sm font-medium text-zinc-200 wrap-anywhere">
                           {att.filename}
                         </p>
-                        <p className="text-xs text-zinc-600">
+                        <p className="text-xs text-zinc-400">
                           {formatBytes(att.size)}
                         </p>
                       </div>
-                      <div className="flex items-center gap-0.5 sm:opacity-100 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center shrink-0">
                         <button
                           ref={(button) =>
                             setPreviewTriggerRef(`action-${att.id}`, button)
@@ -331,26 +355,26 @@ export default function BillDetail({
                           onClick={() => handlePreview(att, `action-${att.id}`)}
                           aria-label={`Preview ${att.filename}`}
                           title="Preview"
-                          className="p-1.5 text-zinc-500 hover:text-zinc-200 rounded-lg hover:bg-zinc-700 transition-colors"
+                          className="p-2.5 text-zinc-400 hover:text-zinc-200 rounded-lg hover:bg-zinc-700 transition-colors"
                         >
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDownload(att)}
                           aria-label={`Download ${att.filename}`}
                           title="Download"
-                          className="p-1.5 text-zinc-500 hover:text-zinc-200 rounded-lg hover:bg-zinc-700 transition-colors"
+                          className="p-2.5 text-zinc-400 hover:text-zinc-200 rounded-lg hover:bg-zinc-700 transition-colors"
                         >
-                          <Download className="w-3.5 h-3.5" />
+                          <Download className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDeleteAttachment(att.id)}
-                          disabled={deletingAttachmentId === att.id}
+                          disabled={busy}
                           aria-label={`Delete ${att.filename}`}
                           title="Delete"
-                          className="p-1.5 text-zinc-500 hover:text-danger rounded-lg hover:bg-danger/10 transition-colors disabled:opacity-50"
+                          className="p-2.5 text-zinc-400 hover:text-danger rounded-lg hover:bg-danger/10 transition-colors disabled:opacity-50"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
@@ -360,13 +384,20 @@ export default function BillDetail({
 
               <div className="mt-3">
                 <AttachmentUpload
-                  billId={bill._id}
+                  bill={bill}
+                  disabled={busy}
+                  setUploading={setUploading}
                   onUploaded={onBillUpdated}
                 />
               </div>
             </div>
           </div>
 
+          {error && (
+            <p role="alert" className="p-3 text-danger text-sm">
+              {error}
+            </p>
+          )}
           {/* Footer */}
           <div className="shrink-0 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-zinc-800">
             {confirmDelete ? (
@@ -382,7 +413,7 @@ export default function BillDetail({
                 </button>
                 <button
                   onClick={handleDeleteBill}
-                  disabled={deleting}
+                  disabled={busy}
                   className="px-3 py-1.5 text-xs font-bold text-zinc-50 bg-danger hover:bg-danger/80 rounded-lg transition-colors disabled:opacity-50"
                 >
                   {deleting ? "Deleting..." : "Delete"}
@@ -390,10 +421,11 @@ export default function BillDetail({
               </div>
             ) : (
               <button
+                disabled={busy}
                 onClick={() => setConfirmDelete(true)}
-                className="flex items-center gap-2 text-xs text-zinc-500 hover:text-danger transition-colors"
+                className="flex items-center gap-2 py-2 text-sm text-danger hover:underline transition-colors"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Delete bill
+                <Trash2 className="w-4 h-4" /> Delete bill
               </button>
             )}
           </div>
@@ -421,7 +453,7 @@ export default function BillDetail({
                 <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3">
                   <p className="text-sm text-zinc-300 font-medium truncate">
                     {previewAttachment.filename}
-                    <span className="text-zinc-500 ml-2 text-xs">
+                    <span className="text-zinc-400 ml-2 text-xs">
                       {formatBytes(previewAttachment.size)}
                     </span>
                   </p>
@@ -469,9 +501,9 @@ export default function BillDetail({
                       initial={{ scale: 0.9, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
                       exit={{ scale: 0.9, opacity: 0 }}
-                      src={`data:application/pdf;base64,${previewAttachment.data}#toolbar=0&view=Fit`}
+                      src={`data:application/pdf;base64,${previewAttachment.data}#toolbar=0&view=FitH&navpanes=0`}
                       title={previewAttachment.filename}
-                      className="w-full h-full rounded-xl border border-zinc-800 shadow-2xl"
+                      className="block mx-auto w-full max-w-4xl h-full rounded-xl border border-zinc-800 shadow-2xl"
                     />
                   )}
                 </div>

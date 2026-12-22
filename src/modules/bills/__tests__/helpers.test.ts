@@ -3,9 +3,10 @@ import {
   formatBytes,
   formatDate,
   getAllDescendantFolderIds,
-  getBillsForFolder,
+  getArchive,
+  summarizeBills,
+  filterBills,
   getBreadcrumbPath,
-  getSubfolders,
 } from "../helpers";
 import type { Bill, BillFolder } from "../types";
 
@@ -50,27 +51,53 @@ describe("bill helpers", () => {
     expect(formatBytes(2.5 * 1024 * 1024)).toBe("2.5 MB");
   });
 
-  it("returns every bill for the all-bills folder", () => {
-    const bills = [bill("one"), bill("two", "folder-a")];
-
-    expect(getBillsForFolder(bills, null)).toEqual(bills);
-  });
-
-  it("returns bills assigned to the requested folder", () => {
-    const bills = [bill("one", "folder-a"), bill("two", "folder-b")];
-
-    expect(getBillsForFolder(bills, "folder-a")).toEqual([bills[0]]);
-  });
-
-  it("finds root folders and nested subfolders", () => {
+  it("counts descendants once and keeps unfiled records accessible", () => {
     const folders = [
       folder("root", "Root"),
       folder("child", "Child", "root"),
-      folder("orphan", "Orphan"),
+      folder("deep", "Deep", "child"),
     ];
+    const bills = [
+      bill("one"),
+      bill("two", "deep"),
+      bill("three", "root"),
+      bill("four", "missing"),
+    ];
+    const archive = getArchive(bills, folders, null);
+    expect(archive.scoped).toEqual(bills);
+    expect(archive.counts.get("root")).toBe(2);
+    expect(archive.counts.get("child")).toBe(1);
+    expect(getArchive(bills, folders, "child").scoped).toEqual([bills[1]]);
+    expect(getArchive(bills, folders, "root").scoped).toEqual([
+      bills[1],
+      bills[2],
+    ]);
+    expect(getArchive(bills, folders, "unfiled").scoped).toEqual([
+      bills[0],
+      bills[3],
+    ]);
+  });
 
-    expect(getSubfolders(folders, null)).toEqual([folders[0], folders[2]]);
-    expect(getSubfolders(folders, "root")).toEqual([folders[1]]);
+  it("keeps zero amounts and groups totals by currency without counting missing amounts", () => {
+    const usd = bill("usd"),
+      inr = bill("inr"),
+      free = bill("zero");
+    usd.payload.amount = 12.25;
+    inr.payload.amount = 76935;
+    inr.payload.currency = "INR";
+    free.payload.amount = 0;
+    const records = [bill("none"), usd, inr, free];
+    expect(summarizeBills(records)).toEqual({
+      priced: 3,
+      totals: ["$12.25", "₹76,935"],
+    });
+    expect(filterBills(records, "", "", "amount")).toEqual([
+      inr,
+      usd,
+      free,
+      records[0],
+    ]);
+    expect(records[0]._id).toBe("none");
   });
 
   it("builds breadcrumb paths from root to the current folder", () => {

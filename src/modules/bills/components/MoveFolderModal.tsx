@@ -11,7 +11,7 @@ interface MoveFolderModalProps {
   currentFolderId?: string;
   title: string;
   excludeFolderIds?: string[];
-  onMove: (targetFolderId: string | null) => void;
+  onMove: (targetFolderId: string | null) => Promise<void>;
   onClose: () => void;
 }
 
@@ -26,6 +26,7 @@ export default function MoveFolderModal({
   const [selected, setSelected] = useState<string | null>(
     currentFolderId ?? null,
   );
+  const [saving, setSaving] = useState(false);
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -39,6 +40,8 @@ export default function MoveFolderModal({
     return children.map((f) => (
       <div key={f._id}>
         <button
+          disabled={saving}
+          aria-pressed={selected === f._id}
           onClick={() => setSelected(f._id)}
           className={cn(
             "w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors",
@@ -46,7 +49,7 @@ export default function MoveFolderModal({
               ? "bg-accent/15 text-accent border border-accent/30"
               : "text-zinc-300 hover:bg-zinc-800 border border-transparent",
           )}
-          style={{ paddingLeft: `${12 + depth * 20}px` }}
+          style={{ paddingLeft: `${12 + Math.min(depth, 6) * 20}px` }}
         >
           <Folder className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">{f.payload.name}</span>
@@ -59,18 +62,24 @@ export default function MoveFolderModal({
   return (
     <Dialog
       isOpen
-      onClose={onClose}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
       aria-labelledby={titleId}
       initialFocusRef={cancelRef}
       containerClassName="z-[60]"
       className="max-w-sm rounded-2xl border-zinc-700 bg-zinc-900"
     >
       <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
-        <h2 id={titleId} className="text-sm font-bold text-zinc-100">
+        <h2
+          id={titleId}
+          className="line-clamp-3 text-base font-semibold wrap-anywhere text-zinc-100"
+        >
           {title}
         </h2>
         <button
           type="button"
+          disabled={saving}
           onClick={onClose}
           aria-label="Close move folder modal"
           className="p-1 text-zinc-500 hover:text-zinc-300 rounded-lg hover:bg-zinc-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
@@ -81,6 +90,8 @@ export default function MoveFolderModal({
 
       <div className="p-4 max-h-[50vh] overflow-y-auto space-y-1">
         <button
+          disabled={saving}
+          aria-pressed={selected === null}
           onClick={() => setSelected(null)}
           className={cn(
             "w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors",
@@ -99,6 +110,7 @@ export default function MoveFolderModal({
         <button
           ref={cancelRef}
           type="button"
+          disabled={saving}
           onClick={onClose}
           className="flex-1 px-3 py-2 rounded-xl border border-zinc-700 text-zinc-400 text-sm font-medium hover:bg-zinc-800 transition-colors"
         >
@@ -106,10 +118,18 @@ export default function MoveFolderModal({
         </button>
         <button
           type="button"
-          onClick={() => onMove(selected)}
-          className="flex-1 px-3 py-2 rounded-xl bg-accent text-zinc-950 text-sm font-bold hover:bg-accent-hover transition-colors"
+          disabled={saving || selected === (currentFolderId ?? null)}
+          onClick={async () => {
+            setSaving(true);
+            try {
+              await onMove(selected);
+            } finally {
+              setSaving(false);
+            }
+          }}
+          className="flex-1 px-3 py-2 rounded-xl disabled:opacity-40 bg-accent text-zinc-950 text-sm font-bold hover:bg-accent-hover transition-colors"
         >
-          Move Here
+          {saving ? "Moving…" : "Move here"}
         </button>
       </div>
     </Dialog>

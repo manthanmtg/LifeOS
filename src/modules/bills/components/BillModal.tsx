@@ -19,7 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { formatBytes } from "../helpers";
-import type { Bill, BillFolder, BillPayload } from "../types";
+import type { Bill, BillFolder, BillPayload, BillAttachment } from "../types";
 import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { Field, FieldLabel } from "@/components/ui/Field";
 
@@ -29,6 +29,23 @@ interface BillModalProps {
   defaultFolderId?: string;
   onClose: () => void;
   onSaved: (bill: Bill) => void;
+}
+
+async function encodeAttachment(file: File): Promise<BillAttachment> {
+  const url = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+  return {
+    id: crypto.randomUUID(),
+    filename: file.name,
+    data: url.split(",")[1],
+    size: file.size,
+    content_type: file.type,
+    uploaded_at: new Date().toISOString(),
+  };
 }
 
 export default function BillModal({
@@ -42,11 +59,12 @@ export default function BillModal({
   const [billDate, setBillDate] = useState(() =>
     bill?.payload.bill_date
       ? bill.payload.bill_date.substring(0, 10)
-      : new Date().toISOString().substring(0, 10),
+      : new Date().toLocaleDateString("sv-SE"),
   );
   const [description, setDescription] = useState(
     bill?.payload.description ?? "",
   );
+  const [tags, setTags] = useState(bill?.payload.tags?.join(", ") ?? "");
   const [notes, setNotes] = useState(bill?.payload.notes ?? "");
   const [folderId, setFolderId] = useState<string>(
     bill?.payload.folder_id ?? defaultFolderId ?? "",
@@ -54,7 +72,7 @@ export default function BillModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [amount, setAmount] = useState<string>(
     bill?.payload.amount !== undefined ? bill.payload.amount.toString() : "",
   );
@@ -68,7 +86,9 @@ export default function BillModal({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useDialogAccessibility({
     isOpen: true,
-    onClose,
+    onClose: () => {
+      if (!saving) onClose();
+    },
     initialFocusRef: nameInputRef,
   });
 
@@ -109,7 +129,8 @@ export default function BillModal({
 
           canvas.width = width;
           canvas.height = height;
-          const ctx = canvas.getContext("2d")!;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return resolve(file);
           ctx.drawImage(img, 0, 0, width, height);
 
           // Try decreasing quality until under maxSizeBytes
@@ -117,8 +138,9 @@ export default function BillModal({
           const tryCompress = () => {
             canvas.toBlob(
               (blob) => {
-                if (blob && (blob.size <= maxSizeBytes || quality <= 0.2)) {
-                  const compressed = new File([blob!], file.name, {
+                if (!blob) return resolve(file);
+                if (blob.size <= maxSizeBytes || quality <= 0.2) {
+                  const compressed = new File([blob], file.name, {
                     type: "image/jpeg",
                     lastModified: Date.now(),
                   });
@@ -153,11 +175,12 @@ export default function BillModal({
           return false;
         return true;
       });
-      if (accepted.length === 0 && files.length > 0) {
+      if (accepted.length !== files.length || files.some((f) => !f.size)) {
         setError("Only images and PDFs are accepted (PDFs max 5 MB).");
         return;
       }
 
+      setError("");
       setCompressing(true);
       try {
         const processed = await Promise.all(
@@ -165,6 +188,10 @@ export default function BillModal({
             f.type.startsWith("image/") ? compressImage(f) : Promise.resolve(f),
           ),
         );
+        if (processed.some((f) => f.size > 5 * 1024 * 1024)) {
+          setError("Files must be 5 MB or smaller after compression.");
+          return;
+        }
         setPendingFiles((prev) => [...prev, ...processed]);
       } finally {
         setCompressing(false);
@@ -177,131 +204,77 @@ export default function BillModal({
     setPendingFiles((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const uploadPendingFiles = async (billId: string) => {
-    for (const file of pendingFiles) {
-      try {
-        const raw = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-        const data = raw.split(",")[1];
-        await fetch(`/api/bills/${billId}/attachments`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            filename: file.name,
-            content_type: file.type,
-            data,
-          }),
-        });
-      } catch {
-        /* continue uploading others */
-      }
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setError("Bill name is required");
       return;
     }
+    if (saving || compressing) return;
+    const labels = Array.from(
+      new Set(
+        tags
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
+      ),
+    );
+    if (labels.length > 20 || labels.some((t) => t.length > 50)) {
+      setError("Use up to 20 tags, each 50 characters or fewer.");
+      return;
+    }
+    const existing = bill?.payload.attachments ?? [];
+    if (existing.length + pendingFiles.length > 50) {
+      setError("A bill can have up to 50 attachments.");
+      return;
+    }
+    // Leave room for metadata within MongoDB's 16 MiB document limit.
+    const encodedSize =
+      existing.reduce((n, f) => n + (f.data?.length ?? 0), 0) +
+      pendingFiles.reduce((n, f) => n + 4 * Math.ceil(f.size / 3), 0);
+    if (pendingFiles.length && encodedSize > 16 * 1024 * 1024 - 65536) {
+      setError(
+        "These files are too large together. Keep the combined size below 12 MB.",
+      );
+      return;
+    }
     setSaving(true);
     setError("");
-
-    const payload: BillPayload = {
-      name: name.trim(),
-      bill_date: new Date(billDate).toISOString(),
-      amount: amount.trim() ? parseFloat(amount) : undefined,
-      currency: currency,
-      description: description.trim() || undefined,
-      notes: notes.trim() || undefined,
-      folder_id: folderId || undefined,
-      attachments: bill?.payload.attachments ?? [],
-    };
-
     try {
-      let res: Response;
-      if (bill) {
-        res = await fetch(`/api/bills/${bill._id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ payload }),
-        });
-      } else {
-        res = await fetch("/api/bills", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ payload }),
-        });
-      }
-
-      const data = await res.json();
+      // A single write keeps the bill and its files together on validation failure.
+      const payload: BillPayload = {
+        name: name.trim(),
+        bill_date: new Date(billDate).toISOString(),
+        amount: amount.trim() ? Number(amount) : undefined,
+        currency,
+        description: description.trim() || undefined,
+        notes: notes.trim() || undefined,
+        folder_id: folderId || undefined,
+        tags:
+          bill && tags === (bill.payload.tags ?? []).join(", ")
+            ? bill.payload.tags
+            : labels,
+        attachments: [
+          ...existing,
+          ...(await Promise.all(pendingFiles.map(encodeAttachment))),
+        ],
+      };
+      const res = await fetch(bill ? `/api/bills/${bill._id}` : "/api/bills", {
+        method: bill ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payload }),
+      });
       if (!res.ok) {
-        setError(data.error ?? "Failed to save bill");
+        setError(
+          res.status === 413
+            ? "Attachments are too large. Try fewer files."
+            : "Couldn’t save the bill. Check the fields and files, then try again.",
+        );
         return;
       }
-
-      const savedId =
-        bill?._id ??
-        data.data._id?.toString() ??
-        data.data.insertedId?.toString();
-
-      // Upload pending files if any
-      if (pendingFiles.length > 0 && savedId) {
-        await uploadPendingFiles(savedId);
-      }
-
-      // Re-fetch the bill to get updated attachments
-      let finalBill: Bill;
-      if (pendingFiles.length > 0 && savedId) {
-        try {
-          const freshRes = await fetch(`/api/bills/${savedId}`);
-          if (freshRes.ok) {
-            const freshData = await freshRes.json();
-            finalBill = freshData.data;
-          } else {
-            finalBill = bill
-              ? { ...bill, payload }
-              : {
-                  _id: savedId,
-                  module_type: "bill",
-                  is_public: false,
-                  payload,
-                  created_at: data.data.created_at,
-                  updated_at: data.data.updated_at,
-                };
-          }
-        } catch {
-          finalBill = bill
-            ? { ...bill, payload }
-            : {
-                _id: savedId,
-                module_type: "bill",
-                is_public: false,
-                payload,
-                created_at: data.data.created_at,
-                updated_at: data.data.updated_at,
-              };
-        }
-      } else {
-        finalBill = bill
-          ? { ...bill, payload }
-          : {
-              _id: savedId,
-              module_type: "bill",
-              is_public: false,
-              payload,
-              created_at: data.data.created_at,
-              updated_at: data.data.updated_at,
-            };
-      }
-
-      onSaved(finalBill);
+      onSaved(bill ? { ...bill, payload } : (await res.json()).data);
     } catch {
-      setError("Network error. Please try again.");
+      setError("Couldn’t save the bill. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -310,7 +283,7 @@ export default function BillModal({
   const formId = "bill-modal-form";
 
   const inputClass =
-    "w-full px-3 py-2.5 bg-zinc-800 border border-zinc-700 rounded-xl text-zinc-100 text-sm focus:outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/30 transition-colors";
+    "w-full px-3 py-2.5 bg-zinc-950/50 border border-zinc-700 rounded-lg text-zinc-100 text-base sm:text-sm min-w-0 focus:outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/30 transition-colors";
 
   return (
     <div className="fixed inset-0 z-50">
@@ -320,7 +293,7 @@ export default function BillModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         className="absolute inset-0 bg-zinc-950/60 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={saving ? undefined : onClose}
       />
 
       {/* Modal — fixed fullscreen on mobile, centered card on desktop */}
@@ -331,12 +304,12 @@ export default function BillModal({
         exit={{ opacity: 0, y: 60 }}
         transition={{ type: "spring", damping: 28, stiffness: 350 }}
         className={cn(
-          "flex flex-col bg-zinc-900 shadow-2xl shadow-black/40",
+          "flex flex-col bg-(--surface) shadow-2xl",
           // Mobile: fixed fullscreen — gives flex container definite height
           "fixed inset-0 z-10",
           // Desktop: centered card with max-height
-          "sm:absolute sm:inset-auto sm:top-[8vh] sm:left-1/2 sm:-translate-x-1/2",
-          "sm:w-full sm:max-w-lg sm:max-h-[84vh]",
+          "sm:absolute sm:inset-auto sm:top-[6dvh] sm:left-1/2 sm:-translate-x-1/2",
+          "sm:w-full sm:max-w-xl sm:max-h-[88dvh]",
           "sm:rounded-2xl sm:border sm:border-zinc-700/80",
         )}
         role="dialog"
@@ -347,15 +320,12 @@ export default function BillModal({
       >
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between px-5 py-3.5 [padding-top:max(0.875rem,env(safe-area-inset-top))] border-b border-zinc-800">
-          <h2
-            id={titleId}
-            className="text-sm font-bold text-zinc-100 uppercase tracking-widest"
-          >
+          <h2 id={titleId} className="text-lg font-semibold text-zinc-100">
             {bill ? "Edit Bill" : "New Bill"}
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={saving ? undefined : onClose}
             aria-label="Close bill editor"
             className="min-h-11 min-w-11 p-2 -mr-2 text-zinc-500 hover:text-zinc-300 rounded-lg hover:bg-zinc-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
@@ -369,18 +339,10 @@ export default function BillModal({
           onSubmit={handleSubmit}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]"
         >
-          <div className="px-5 py-4 space-y-4">
-            {error && (
-              <div
-                id={errorId}
-                role="alert"
-                className="flex items-center gap-2 p-3 rounded-xl bg-danger/10 border border-danger/20 text-danger text-sm"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                {error}
-              </div>
-            )}
-
+          <fieldset
+            disabled={saving}
+            className="min-w-0 px-5 py-4 space-y-4 [&_label]:normal-case [&_label]:tracking-normal [&_label]:text-[13px] [&_label]:text-zinc-200"
+          >
             {/* Name */}
             <Field>
               <FieldLabel htmlFor="bill-name" required>
@@ -390,50 +352,57 @@ export default function BillModal({
                 ref={nameInputRef}
                 id="bill-name"
                 type="text"
+                maxLength={200}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Electricity Bill"
-                className={cn(inputClass, "placeholder-zinc-600")}
+                className={cn(inputClass, "placeholder-zinc-500")}
                 required
               />
             </Field>
 
-            {/* Date */}
-            <Field>
-              <FieldLabel htmlFor="bill-date" required>
-                Date
-              </FieldLabel>
-              <input
-                id="bill-date"
-                type="date"
-                value={billDate}
-                onChange={(e) => setBillDate(e.target.value)}
-                className={inputClass}
-                required
-              />
-            </Field>
+            <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] sm:grid-cols-[1.2fr_5.5rem_1fr] gap-3">
+              {/* Date */}
+              <Field>
+                <FieldLabel htmlFor="bill-date" required>
+                  Date
+                </FieldLabel>
+                <input
+                  id="bill-date"
+                  type="date"
+                  value={billDate}
+                  onChange={(e) => setBillDate(e.target.value)}
+                  className={inputClass}
+                  required
+                />
+              </Field>
 
-            <div className="flex gap-4">
               {/* Currency */}
-              <Field className="w-24 shrink-0">
+              <Field className="min-w-0">
                 <FieldLabel htmlFor="bill-currency">Currency</FieldLabel>
                 <input
                   id="bill-currency"
                   type="text"
+                  required
+                  pattern="[A-Z]{3}"
+                  title="Three-letter currency code"
+                  maxLength={3}
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
+                  onChange={(e) => setCurrency(e.target.value.toUpperCase())}
                   placeholder="INR"
                   className={cn(inputClass, "uppercase")}
                 />
               </Field>
 
               {/* Amount */}
-              <Field className="flex-1">
+              <Field className="min-w-0 col-span-full sm:col-span-1">
                 <FieldLabel htmlFor="bill-amount">Amount</FieldLabel>
                 <input
                   id="bill-amount"
                   type="number"
                   step="0.01"
+                  min="0"
+                  inputMode="decimal"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0.00"
@@ -442,50 +411,36 @@ export default function BillModal({
               </Field>
             </div>
 
-            {/* Folder */}
-            <Field>
-              <FieldLabel htmlFor="bill-folder">Folder</FieldLabel>
-              <select
-                id="bill-folder"
-                value={folderId}
-                onChange={(e) => setFolderId(e.target.value)}
-                className={inputClass}
-              >
-                <option value="">Root</option>
-                {flatFolders.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {"\u2014".repeat(f.depth)} {f.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <div className="grid sm:grid-cols-2 gap-3">
+              {/* Folder */}
+              <Field>
+                <FieldLabel htmlFor="bill-folder">Folder</FieldLabel>
+                <select
+                  id="bill-folder"
+                  value={folderId}
+                  onChange={(e) => setFolderId(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Unfiled</option>
+                  {flatFolders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {"\u2014".repeat(f.depth)} {f.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
 
-            {/* Description */}
-            <Field>
-              <FieldLabel htmlFor="bill-description">Description</FieldLabel>
-              <textarea
-                id="bill-description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Optional short description"
-                rows={2}
-                className={cn(inputClass, "placeholder-zinc-600 resize-none")}
-              />
-            </Field>
-
-            {/* Notes */}
-            <Field>
-              <FieldLabel htmlFor="bill-notes">Notes</FieldLabel>
-              <textarea
-                id="bill-notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Optional notes"
-                rows={2}
-                className={cn(inputClass, "placeholder-zinc-600 resize-none")}
-              />
-            </Field>
-
+              <Field>
+                <FieldLabel htmlFor="bill-tags">Tags</FieldLabel>
+                <input
+                  id="bill-tags"
+                  value={tags}
+                  onChange={(e) => setTags(e.target.value)}
+                  placeholder="Separate with commas"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
             {/* Attachments */}
             <Field>
               <FieldLabel htmlFor="bill-attachments">Attachments</FieldLabel>
@@ -499,10 +454,11 @@ export default function BillModal({
                 onDrop={(e: DragEvent<HTMLLabelElement>) => {
                   e.preventDefault();
                   setDragging(false);
-                  addFiles(Array.from(e.dataTransfer.files));
+                  if (!saving && !compressing)
+                    void addFiles(Array.from(e.dataTransfer.files));
                 }}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl border-2 border-dashed cursor-pointer transition-all",
+                  "flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl focus-within:ring-2 focus-within:ring-accent border border-dashed cursor-pointer transition-all",
                   dragging
                     ? "border-accent bg-accent/5"
                     : "border-zinc-700/60 hover:border-zinc-500 bg-zinc-800/20 hover:bg-zinc-800/40",
@@ -514,16 +470,16 @@ export default function BillModal({
                     ? "Compressing\u2026"
                     : "Drop files or click to browse"}
                 </p>
-                <p className="text-xs text-zinc-600">
+                <p className="text-xs text-zinc-400">
                   Images auto-compressed &middot; PDFs max 5 MB
                 </p>
                 <input
-                  ref={fileInputRef}
+                  disabled={compressing}
                   id="bill-attachments"
                   type="file"
                   accept="image/*,application/pdf"
                   multiple
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => {
                     addFiles(Array.from(e.target.files ?? []));
                     e.target.value = "";
@@ -555,7 +511,7 @@ export default function BillModal({
                         <span className="text-xs text-zinc-300 truncate flex-1 min-w-0">
                           {f.name}
                         </span>
-                        <span className="text-xs text-zinc-600 shrink-0">
+                        <span className="text-xs text-zinc-400 shrink-0">
                           {formatBytes(f.size)}
                         </span>
                         <button
@@ -565,9 +521,9 @@ export default function BillModal({
                             ev.stopPropagation();
                             removeFile(i);
                           }}
-                          className="p-0.5 text-zinc-500 hover:text-danger rounded transition-colors shrink-0"
+                          className="p-2 text-zinc-400 hover:text-danger rounded transition-colors shrink-0"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     );
@@ -576,21 +532,61 @@ export default function BillModal({
               )}
 
               {bill && (bill.payload.attachments?.length ?? 0) > 0 && (
-                <p className="text-xs text-zinc-600 mt-1">
+                <p className="text-xs text-zinc-400 mt-1">
                   {bill.payload.attachments.length} existing attachment
                   {bill.payload.attachments.length !== 1 ? "s" : ""} (manage in
                   bill detail)
                 </p>
               )}
             </Field>
-          </div>
+            <div className="grid sm:grid-cols-2 gap-3">
+              {/* Description */}
+              <Field>
+                <FieldLabel htmlFor="bill-description">Description</FieldLabel>
+                <textarea
+                  id="bill-description"
+                  maxLength={1000}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Optional short description"
+                  rows={2}
+                  className={cn(inputClass, "placeholder-zinc-500 resize-none")}
+                />
+              </Field>
+
+              {/* Notes */}
+              <Field>
+                <FieldLabel htmlFor="bill-notes">Notes</FieldLabel>
+                <textarea
+                  id="bill-notes"
+                  maxLength={5000}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Optional notes"
+                  rows={2}
+                  className={cn(inputClass, "placeholder-zinc-500 resize-none")}
+                />
+              </Field>
+            </div>
+          </fieldset>
         </form>
+
+        {error && (
+          <div
+            id={errorId}
+            role="alert"
+            className="mx-4 mb-2 flex items-center gap-2 p-3 rounded-xl bg-danger/10 border border-danger/20 text-danger text-sm"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </div>
+        )}
 
         {/* Footer — always pinned at bottom */}
         <div className="shrink-0 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-zinc-800 flex gap-3">
           <button
             type="button"
-            onClick={onClose}
+            onClick={saving ? undefined : onClose}
             className="flex-1 px-4 py-2.5 rounded-xl border border-zinc-700 text-zinc-400 text-sm font-medium hover:bg-zinc-800 transition-colors"
           >
             Cancel
@@ -598,7 +594,7 @@ export default function BillModal({
           <button
             type="submit"
             form={formId}
-            disabled={saving}
+            disabled={saving || compressing}
             className="flex-1 px-4 py-2.5 rounded-xl bg-accent text-zinc-950 text-sm font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? "Saving..." : bill ? "Save Changes" : "Create Bill"}
