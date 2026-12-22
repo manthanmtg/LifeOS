@@ -141,7 +141,7 @@ Every data-fetching component must show a rich skeleton/shimmer loading state �
 
 - **Widget components** — Track a `loading` state via `useState(true)`, set `false` in `.finally()`. Return an `animate-pulse` skeleton while loading.
 - **Dynamic imports** — Always pass a `{ loading: () => <Skeleton /> }` option to `next/dynamic`. Note: Next.js requires this to be an **object literal**, not a shared variable.
-- **Page-level loading** — Each route group has a `loading.tsx` file (`src/app/admin/loading.tsx`, `src/app/blog/loading.tsx`, etc.) that Next.js renders during server-side navigation.
+- **Page-level loading** — Route segments use `loading.tsx` files (`src/app/admin/loading.tsx`, `src/app/(home)/loading.tsx`, `src/app/[module]/loading.tsx`, etc.) that Next.js renders during server-side navigation. Public blog routes do not have `src/app/blog/loading.tsx`; delayed navigation skeletons are rendered by `src/modules/blog/components/BlogLink.tsx`, and `src/app/blog/[slug]/reader-skeleton.tsx` provides the post-loading shell.
 - **Client fetches** — Use `BlogListSkeleton`, `PublicModuleSkeleton`, etc. from the shared library instead of plain spinners.
 
 When adding a new module, ensure both its `Widget.tsx` and `AdminView.tsx` follow this pattern. If a new page route is added, create a corresponding `loading.tsx`.
