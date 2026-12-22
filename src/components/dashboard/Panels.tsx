@@ -25,7 +25,8 @@ import { label } from "./views";
 const quiet = "text-xs text-zinc-400 leading-relaxed";
 const action =
   "inline-flex items-center justify-center min-h-10 min-w-10 rounded-xl hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100";
-const link = "flex items-center gap-3 min-w-0 flex-1 py-3 hover:text-accent";
+const link =
+  "flex items-center gap-3 min-w-0 flex-1 py-3 rounded-xl hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70";
 const date = (
   key: string,
   options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" },
