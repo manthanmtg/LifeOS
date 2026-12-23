@@ -138,7 +138,7 @@ export interface CliErrorEnvelope {
 }
 
 /** Stable error codes of the v1 contract. */
-export const CLI_ERROR_CODES = [
+type CliErrorCodes = [
   "INVALID_INPUT",
   "INPUT_TOO_LARGE",
   "VALIDATION_FAILED",
@@ -157,6 +157,6 @@ export const CLI_ERROR_CODES = [
   "RATE_LIMITED",
   "SERVICE_UNAVAILABLE",
   "INTERNAL_ERROR",
-] as const;
+];
 
-export type CliErrorCode = (typeof CLI_ERROR_CODES)[number];
+export type CliErrorCode = CliErrorCodes[number];
