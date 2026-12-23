@@ -209,6 +209,26 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     description: "Vehicle details, service tracking, and ownership records.",
     tags: ["car", "service", "maintenance", "transport"],
   },
+  places: {
+    name: "Places",
+    icon: "MapPin",
+    defaultPublic: false,
+    adminOnly: true,
+    contentType: "place",
+    description:
+      "Save places to explore, log visits and keep your favourites by category.",
+    tags: [
+      "restaurants",
+      "cafes",
+      "travel",
+      "map",
+      "favourites",
+      "favorites",
+      "visited",
+      "locations",
+      "explore",
+    ],
+  },
   maintenance: {
     name: "Maintenance",
     icon: "Wrench",

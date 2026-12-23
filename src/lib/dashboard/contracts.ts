@@ -47,6 +47,7 @@ export const summaryModules = [
   "shopping-list",
   "ai-usage",
   "bills",
+  "places",
   "wishlist",
   "trips",
 ] as const;

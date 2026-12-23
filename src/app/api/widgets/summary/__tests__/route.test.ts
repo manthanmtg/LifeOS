@@ -97,6 +97,32 @@ describe("GET /api/widgets/summary", () => {
     });
     expect((await response.json()).data).toEqual({ count: 2, first });
   });
+  it("returns only counts for Places and handles an empty library", async () => {
+    const toArray = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ total: 7, explore: 3, favourites: 2 }]);
+    const aggregate = vi.fn(() => ({ toArray }));
+    mockCollection().aggregate = aggregate;
+    const summary = async () =>
+      (
+        await (
+          await GET(
+            createRequest(
+              "http://localhost/api/widgets/summary?module_type=place",
+            ),
+          )
+        ).json()
+      ).data;
+    expect(await summary()).toEqual({ explore: 0, visited: 0, favourites: 0 });
+    expect(await summary()).toEqual({ explore: 3, visited: 4, favourites: 2 });
+    expect(aggregate).toHaveBeenCalledWith([
+      { $match: { module_type: "place" } },
+      expect.objectContaining({ $group: expect.any(Object) }),
+    ]);
+    expect(mockFind).not.toHaveBeenCalled();
+  });
+
   it("counts overlapping calendar events in the viewer’s time zone", async () => {
     const first = {
       title: "Trip",

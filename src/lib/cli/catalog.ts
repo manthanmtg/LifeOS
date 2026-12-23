@@ -1,3 +1,4 @@
+import { PlaceSchema } from "@/modules/places/model";
 import { TripSchema } from "@/modules/trips/model";
 import {
   ReminderComplete,
@@ -3337,6 +3338,39 @@ export const cliResources: CliResourceDescriptor[] = [
     ],
   },
   vehicleResource,
+  {
+    name: "places",
+    owner: "places",
+    contentType: "place",
+    summary: "Private places, favourites and visit history.",
+    actions: crudActions({ resource: "places", state: "available" }).map(
+      (action) => {
+        if (action.verb === "list")
+          return {
+            ...action,
+            filters: [],
+            tableColumns: [
+              "id",
+              "payload.name",
+              "payload.category",
+              "payload.city",
+              "payload.favourite",
+            ],
+          };
+        if (action.verb === "create" || action.verb === "update")
+          return {
+            ...action,
+            inputSchema: z.toJSONSchema(
+              action.verb === "create"
+                ? PlaceSchema
+                : z.strictObject(PlaceSchema.shape).partial(),
+              { io: "input" },
+            ),
+          };
+        return action;
+      },
+    ),
+  },
   {
     name: "maintenance",
     owner: "maintenance",

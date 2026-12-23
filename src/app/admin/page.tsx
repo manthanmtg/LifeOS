@@ -153,6 +153,10 @@ const widgetImports: Record<string, ComponentType> = {
     ssr: false,
     loading: () => <WidgetSkeleton />,
   }),
+  places: dynamic(() => import("@/modules/places/Widget"), {
+    ssr: false,
+    loading: () => <WidgetSkeleton />,
+  }),
   maintenance: dynamic(() => import("@/modules/maintenance/Widget"), {
     ssr: false,
     loading: () => <WidgetSkeleton />,

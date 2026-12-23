@@ -127,6 +127,27 @@ describe("/api/content route", () => {
     );
   });
 
+  it("keeps places private and returns a version for edits", async () => {
+    const module_type = "place";
+    const payload = { name: "Hilltop", category: "nature" };
+    expect(
+      (await GET(new Request("http://localhost/api/content?module_type=place")))
+        .status,
+    ).toBe(401);
+    expect(
+      (await POST(createJsonRequest({ module_type, payload, is_public: true })))
+        .status,
+    ).toBe(400);
+    expect(mockInsertOne).not.toHaveBeenCalled();
+    const response = await POST(createJsonRequest({ module_type, payload }));
+    expect(response.status).toBe(201);
+    expect((await response.json()).data).toMatchObject({
+      is_public: false,
+      version: expect.any(String),
+      payload: { visits: [] },
+    });
+  });
+
   it("protects reminder reads and rejects public reminders", async () => {
     const response = await GET(
       new Request("http://localhost/api/content?module_type=reminder"),
@@ -278,6 +299,7 @@ describe("/api/content route", () => {
         module_type: {
           $nin: expect.arrayContaining([
             "calendar_event",
+            "place",
             "trip",
             "reminder",
             "crop_history",

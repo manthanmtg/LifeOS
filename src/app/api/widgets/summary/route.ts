@@ -184,6 +184,26 @@ async function handleSummaryQuery(
       return ApiSuccess({ count, first: first?.payload ?? null });
     }
 
+    if (module_type === "place") {
+      const [counts] = await contentColl
+        .aggregate([
+          { $match: { module_type } },
+          {
+            $group: {
+              _id: null,
+              explore: {
+                $sum: { $cond: [{ $eq: ["$payload.visits", []] }, 1, 0] },
+              },
+              favourites: { $sum: { $cond: ["$payload.favourite", 1, 0] } },
+              total: { $sum: 1 },
+            },
+          },
+        ])
+        .toArray();
+      const { total = 0, explore = 0, favourites = 0 } = counts ?? {};
+      return ApiSuccess({ explore, visited: total - explore, favourites });
+    }
+
     if (module_type === "reminder") {
       const active = { module_type, "payload.completed_at": null };
       const [count, first] = await Promise.all([

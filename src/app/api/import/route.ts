@@ -222,6 +222,7 @@ export async function POST(req: NextRequest) {
         );
       }
       if (
+        moduleType === "place" ||
         moduleType === "trip" ||
         moduleType === "reminder" ||
         moduleType === "calendar_event"

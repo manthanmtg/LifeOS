@@ -44,7 +44,35 @@ describe("/api/content/[id] route", () => {
     } as any);
   });
 
-  it.each(["reminder", "calendar_event"])(
+  it("protects place visits by id and rejects stale writes", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    const params = Promise.resolve({ id });
+    const payload = {
+      name: "Garden",
+      category: "restaurants",
+      visits: [{ date: "2026-12-22", note: "" }],
+    };
+    mockFindOne.mockResolvedValue({
+      _id: id,
+      module_type: "place",
+      is_public: true,
+      payload,
+    });
+    vi.mocked(cookies).mockResolvedValue({ get: () => undefined } as any);
+    expect(
+      (await GET(new Request("http://localhost/api/content/" + id), { params }))
+        .status,
+    ).toBe(401);
+    for (const method of [PUT, PATCH, DELETE]) {
+      const request = createJsonRequest({ payload });
+      request.headers.set("If-Match", "stale");
+      expect((await method(request, { params })).status).toBe(409);
+    }
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+    expect(mockDeleteOne).not.toHaveBeenCalled();
+  });
+
+  it.each(["reminder", "calendar_event", "place"])(
     "rejects publishing %s through either update method",
     async (module_type) => {
       const id = "507f1f77bcf86cd799439011";

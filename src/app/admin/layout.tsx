@@ -32,7 +32,7 @@ export default function AdminLayout({
             <AdminSidebar />
             <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-950 relative">
               <div
-                className={`px-4 sm:px-6 lg:px-8 ${pathname === "/admin/trips" ? "max-w-[1680px]" : "max-w-7xl"} mx-auto w-full pt-[calc(3.5rem+env(safe-area-inset-top))] lg:pt-4 [padding-bottom:max(1.5rem,env(safe-area-inset-bottom))]`}
+                className={`px-4 sm:px-6 lg:px-8 ${pathname === "/admin/trips" || pathname === "/admin/places" ? "max-w-[1680px]" : "max-w-7xl"} mx-auto w-full pt-[calc(3.5rem+env(safe-area-inset-top))] lg:pt-4 [padding-bottom:max(1.5rem,env(safe-area-inset-bottom))]`}
               >
                 <AdminHeader />
                 <motion.div

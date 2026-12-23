@@ -1,0 +1,73 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import PlacesAdmin from "../AdminView";
+import { PlaceSchema } from "../model";
+vi.unmock("framer-motion");
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it("moves a saved restaurant into visit history and favourites only after saving", async () => {
+  const entry = {
+    _id: "one",
+    payload: PlaceSchema.parse({
+      name: "Garden Kitchen",
+      category: "restaurants",
+      priority: true,
+    }),
+    version: "first",
+    created_at: "2026-02-01",
+  };
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ data: [entry] }))
+    .mockResolvedValueOnce(
+      Response.json({ error: "Try again" }, { status: 500 }),
+    )
+    .mockResolvedValueOnce(Response.json({ data: { version: "second" } }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<PlacesAdmin />);
+  fireEvent.click(await screen.findByRole("button", { name: "Log visit" }));
+  fireEvent.click(screen.getByRole("button", { name: "Favourite" }));
+  fireEvent.click(screen.getByRole("button", { name: "5 stars" }));
+  fireEvent.change(screen.getByLabelText("Visit note"), {
+    target: { value: "Great dosa" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save visit" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
+  expect(screen.getByLabelText("Visit note")).toHaveValue("Great dosa");
+  fireEvent.click(screen.getByRole("button", { name: "Save visit" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const [url, request] = fetcher.mock.calls[2];
+  expect(url).toBe("/api/content/one");
+  expect(request.headers["If-Match"]).toBe("first");
+  expect(JSON.parse(request.body)).toMatchObject({
+    is_public: false,
+    payload: {
+      rating: 5,
+      priority: false,
+      favourite: true,
+      visits: [{ note: "Great dosa" }],
+    },
+  });
+  expect(screen.getByRole("button", { name: /Visited 1/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Favourites 1/ }));
+  expect(screen.getByText("Garden Kitchen")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /To explore 0/ }));
+  expect(screen.queryByText("Garden Kitchen")).toBeNull();
+}, 20000);
+
+it("lets users retry a failed initial load and add a place in the selected category", async () => {
+  const fetcher = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Response.json({ data: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<PlacesAdmin />);
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Outdoors" }));
+  expect(screen.getByLabelText("Category")).toHaveValue("nature");
+}, 20000);

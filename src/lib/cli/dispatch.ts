@@ -155,6 +155,10 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["ideas", createIdeasAdapter()],
     ["lending", createLendingAdapter()],
     ["people", createPeopleAdapter()],
+    [
+      "places",
+      createContentAdapter({ resource: "places", contentType: "place" }),
+    ],
     ["portfolio", createPortfolioAdapter()],
     ["reading", createReadingAdapter()],
     ["recurring-expenses", createRecurringExpensesAdapter()],
