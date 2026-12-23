@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   List,
   Plus,
+  RefreshCw,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { dueDay } from "@/lib/dashboard/reminders";
@@ -40,7 +41,7 @@ const control =
 async function read<T>(type: string, signal: AbortSignal): Promise<T[]> {
   const response = await fetch(
     "/api/content?module_type=" + type + "&view=calendar",
-    { signal },
+    { signal, cache: "no-store" },
   );
   if (!response.ok) throw Error();
   const { data } = await response.json();
@@ -48,22 +49,26 @@ async function read<T>(type: string, signal: AbortSignal): Promise<T[]> {
   return data;
 }
 
-async function loadCalendar(signal: AbortSignal) {
-  const response = await fetchSystem({ reuse: true });
+async function loadSources(reuse: boolean) {
+  const response = await fetchSystem({ reuse });
   if (!response.ok) throw Error();
   const disabled = getDisabledModules((await response.json()).data);
-  const [events, tasks, reminders] = await Promise.all([
-    read<EventRecord>("calendar_event", signal),
-    disabled.has("todo")
-      ? []
-      : read<Parameters<typeof taskEntry>[0]>("todo", signal),
-    disabled.has("reminders")
-      ? []
-      : read<Parameters<typeof reminderEntry>[0]>("reminder", signal),
-  ]);
   const available: Source[] = ["Events"];
   if (!disabled.has("todo")) available.push("Tasks");
   if (!disabled.has("reminders")) available.push("Reminders");
+  return available;
+}
+
+async function loadCalendar(signal: AbortSignal, available: Source[]) {
+  const [events, tasks, reminders] = await Promise.all([
+    read<EventRecord>("calendar_event", signal),
+    available.includes("Tasks")
+      ? read<Parameters<typeof taskEntry>[0]>("todo", signal)
+      : [],
+    available.includes("Reminders")
+      ? read<Parameters<typeof reminderEntry>[0]>("reminder", signal)
+      : [],
+  ]);
   return {
     available,
     entries: [
@@ -84,27 +89,59 @@ export default function AdminView() {
   const selectedDay = useRef<HTMLButtonElement>(null);
   const [data, setData] = useState<Awaited<ReturnType<typeof loadCalendar>>>();
   const [failed, setFailed] = useState(false);
-  const [attempt, retry] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const enabledSources = useRef<Source[] | null>(null);
   const [view, setView] = useState<keyof typeof views>("Month");
   const [hidden, hide] = useState<Source[]>([]);
   const [draft, setDraft] = useState<{ record?: EventRecord }>();
   const [notice, setNotice] = useState("");
 
-  useEffect(() => {
+  const refresh = useCallback(async (mode: "open" | "poll" | "manual") => {
+    if (mode === "poll" && (document.hidden || request.current)) return;
+    request.current?.abort();
     const controller = new AbortController();
-    loadCalendar(controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setData(result);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    const timer = setInterval(() => setToday(localDay(new Date())), 60000);
-    return () => {
-      controller.abort();
-      clearInterval(timer);
+    request.current = controller;
+    const { signal } = controller;
+    setRefreshing(mode === "manual");
+    setToday(localDay(new Date()));
+    try {
+      // Avoid fetching the whole system configuration on each five-second tick.
+      const available =
+        mode === "poll" && enabledSources.current
+          ? enabledSources.current
+          : await loadSources(mode === "open");
+      if (signal.aborted) return;
+      enabledSources.current = available;
+      const result = await loadCalendar(signal, available);
+      if (signal.aborted) return;
+      setData(result);
+      setFailed(false);
+      if (mode === "manual") setNotice("Calendar refreshed");
+    } catch {
+      if (!signal.aborted) setFailed(true);
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setRefreshing(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh("open");
+    const timer = setInterval(() => void refresh("poll"), 5000);
+    const onVisible = () => {
+      if (!document.hidden) void refresh("open");
     };
-  }, [attempt]);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh]);
 
   const month = monthStart(day);
   const days = useMemo(() => monthDays(month), [month]);
@@ -117,18 +154,16 @@ export default function AdminView() {
   );
   const groups = useMemo(() => groupDays(days, visible), [days, visible]);
 
-  if (failed)
+  if (failed && !data)
     return (
       <div role="alert" className="py-20 text-center">
         Couldn’t load your calendar.{" "}
         <button
           className="underline"
-          onClick={() => {
-            setFailed(false);
-            retry((n) => n + 1);
-          }}
+          disabled={refreshing}
+          onClick={() => void refresh("manual")}
         >
-          Try again
+          {refreshing ? "Retrying…" : "Try again"}
         </button>
       </div>
     );
@@ -148,14 +183,14 @@ export default function AdminView() {
     <div className="@container space-y-5 pb-3 tabular-nums">
       <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 @sm:gap-x-3">
         <h1
-          className="text-xl @[20rem]:text-2xl font-semibold @2xl:text-3xl"
+          className="text-xl @[23rem]:text-2xl font-semibold @2xl:text-3xl"
           aria-live="polite"
         >
           <span className="sr-only">Calendar, </span>
           {formatDay(day, { month: "long" })}{" "}
           <span className="font-normal text-zinc-400">{day.slice(0, 4)}</span>
         </h1>
-        <div className="order-3 flex items-center @3xl:order-none">
+        <div className="order-3 flex items-center @4xl:order-none">
           <button
             disabled={month === "0001-01-01"}
             aria-label="Previous month"
@@ -180,7 +215,7 @@ export default function AdminView() {
           </button>
         </div>
         <div
-          className="order-4 flex rounded-xl border border-zinc-800 bg-zinc-900/60 p-1 @3xl:order-none @3xl:ml-auto"
+          className="order-4 flex rounded-xl border border-zinc-800 bg-zinc-900/60 p-1 @4xl:order-none @4xl:ml-auto"
           role="group"
           aria-label="Calendar view"
         >
@@ -204,12 +239,42 @@ export default function AdminView() {
             );
           })}
         </div>
-        <button className={cn(primary, "px-3 @sm:px-4")} onClick={() => edit()}>
-          <Plus size={17} />
-          New event
-        </button>
-        <div className="order-2 h-0 basis-full @3xl:hidden" />
+        <div className="flex items-center gap-1.5">
+          <button
+            aria-label="New event"
+            className={cn(primary, "px-3 @sm:px-4")}
+            onClick={() => edit()}
+          >
+            <Plus size={17} />
+            <span className="hidden @[20rem]:inline">New event</span>
+          </button>
+          <button
+            aria-label="Refresh calendar"
+            title="Refresh calendar"
+            aria-busy={refreshing}
+            disabled={refreshing}
+            onClick={() => void refresh("manual")}
+            className={cn(
+              control,
+              "border border-zinc-800 bg-zinc-900/60 disabled:text-accent",
+            )}
+          >
+            <RefreshCw
+              size={17}
+              aria-hidden="true"
+              className={cn(refreshing && "motion-safe:animate-spin")}
+            />
+          </button>
+        </div>
+        <div className="order-2 h-0 basis-full @4xl:hidden" />
       </div>
+
+      {failed && (
+        <p role="alert" className="text-sm text-zinc-300">
+          Couldn’t refresh the calendar. Showing the last schedule and retrying
+          automatically.
+        </p>
+      )}
 
       <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_17rem] @6xl:grid-cols-[minmax(0,1fr)_19rem]">
         <section
@@ -419,13 +484,20 @@ export default function AdminView() {
           record={draft.record}
           close={() => setDraft(undefined)}
           onChange={(id, payload) => {
-            const entries = data.entries.filter((item) => item.id !== id);
+            // A read started before the write could undo the saved change.
+            request.current?.abort();
+            request.current = null;
+            setRefreshing(false);
+            setData((current) => {
+              if (!current) return current;
+              const entries = current.entries.filter((item) => item.id !== id);
+              if (payload) entries.push(eventEntry({ _id: id, payload }));
+              return { ...current, entries };
+            });
             if (payload) {
-              entries.push(eventEntry({ _id: id, payload }));
               hide(hidden.filter((name) => name !== "Events"));
               select(payload.date);
             }
-            setData({ ...data, entries });
             setNotice(
               !payload
                 ? "Event deleted"
