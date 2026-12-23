@@ -253,7 +253,7 @@ export default function CommandPalette() {
           >
             <div className="bg-zinc-900/90 backdrop-blur-2xl border border-zinc-800/50 rounded-2xl shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden">
               {/* Search input */}
-              <div className="flex items-center gap-3 px-4 border-b border-zinc-800">
+              <div className="flex items-center gap-3 px-4 border-b border-zinc-800 focus-within:bg-accent/5">
                 <Search className="w-5 h-5 text-zinc-500 shrink-0" />
                 <input
                   ref={inputRef}
@@ -265,7 +265,7 @@ export default function CommandPalette() {
                     setSelectedIndex(0);
                   }}
                   onKeyDown={handleKeyDown}
-                  className="flex-1 bg-transparent py-4 text-sm text-zinc-100 placeholder-zinc-500 outline-none"
+                  className="flex-1 bg-transparent py-4 text-sm text-zinc-100 placeholder-zinc-500 outline-hidden!"
                   aria-label="Search commands"
                   role="combobox"
                   aria-expanded="true"
