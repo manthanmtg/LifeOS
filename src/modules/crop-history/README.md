@@ -15,6 +15,7 @@ The Crop History module stores periodic crop records in the polymorphic `content
 
 - The season picker controls the summary and Analytics. Opening a period keeps the summary selection intact. The default season is the latest with yield recorded for every area.
 - **Choose columns** saves per-crop hidden fields in `cropHistoryDisplaySettings.hidden` through the system settings API. New fields appear by default. This preference only affects the harvest list. It never removes data from the period editor, formulas, exports or reader links.
+- For saved, unlocked periods, use **+** on a Sum field to add an amount or the pencil on an Average field to replace one area’s value. Both the harvest list and period details preview the change before saving. Finish or discard an open period draft first. Quick edits use the record version to reject stale saves.
 - Open a period to inspect and edit individual records. On desktop, **Matrix** opens the bulk spreadsheet and its reordering controls.
 - The module loads local cover art from `public/crop-history`. Names matching Coffee, Areca, Pepper, Coconut and Cardamom have botanical illustrations. Other crops use the plantation landscape.
 

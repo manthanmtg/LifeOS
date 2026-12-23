@@ -42,6 +42,18 @@ export function CropCover({ name }: { name: string }) {
     </div>
   );
 }
+// Keep a deep-linked choice visible without scrolling the page or the admin shell.
+export function revealSelection(button: HTMLButtonElement | null) {
+  const strip = button?.parentElement;
+  if (!button || !strip || strip.scrollWidth <= strip.clientWidth) return;
+  const left = button.offsetLeft;
+  if (
+    left < strip.scrollLeft ||
+    left + button.offsetWidth > strip.scrollLeft + strip.clientWidth
+  )
+    strip.scrollLeft = left - (strip.clientWidth - button.offsetWidth) / 2;
+}
+
 export function CropPicker({
   crops,
   crop,
@@ -54,42 +66,44 @@ export function CropPicker({
   onConfigure?: (mode: "add" | "edit") => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-1">
-      <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-1">
+    <div className="flex min-w-0 items-center gap-1">
+      <div className="relative mr-auto flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
         {crops.map((c) => (
           <button
             key={c.id}
+            ref={crop.id === c.id ? revealSelection : undefined}
             type="button"
             aria-pressed={crop.id === c.id}
             onClick={() => onSelect(c.id)}
-            className="inline-flex min-h-11 min-w-0 items-center gap-1 rounded-xl px-1.5 text-[13px] sm:gap-2 sm:text-sm font-semibold text-zinc-300 transition-colors hover:bg-zinc-800 aria-pressed:bg-success/15 aria-pressed:text-zinc-50 sm:px-4"
+            className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-1 rounded-xl px-2 focus-visible:-outline-offset-2 text-[13px] sm:gap-2 sm:text-sm font-semibold text-zinc-300 transition-colors hover:bg-zinc-800 aria-pressed:bg-success/15 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-success/25 aria-pressed:text-zinc-50 sm:px-4"
           >
             <CropIcon name={c.name} />
             <span className="[overflow-wrap:anywhere]">{c.name}</span>
           </button>
         ))}
-        {onConfigure && (
-          <button
-            type="button"
-            onClick={() => onConfigure("add")}
-            aria-label="Add crop"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-zinc-300 hover:bg-zinc-800"
-          >
-            <Plus className="size-4" />
-            <span className="hidden sm:inline">Add crop</span>
-          </button>
-        )}
       </div>
+      {onConfigure && (
+        <button
+          type="button"
+          onClick={() => onConfigure("add")}
+          aria-label="Add crop"
+          title="Add crop"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 px-2 text-sm text-zinc-300 sm:border-transparent hover:bg-zinc-800"
+        >
+          <Plus className="size-4" />
+          <span className="hidden lg:inline">Add crop</span>
+        </button>
+      )}
       {onConfigure && (
         <button
           type="button"
           onClick={() => onConfigure("edit")}
           aria-label="Edit fields"
           title="Edit fields"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 sm:text-sm"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-800 px-2 text-xs font-medium sm:border-transparent text-zinc-300 hover:bg-zinc-800 sm:text-sm"
         >
           <Pencil className="size-4" />
-          <span className="hidden sm:inline">Edit fields</span>
+          <span className="hidden lg:inline">Edit fields</span>
         </button>
       )}
     </div>

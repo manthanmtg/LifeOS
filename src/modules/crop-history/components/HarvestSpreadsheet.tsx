@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useCallback,
   useMemo,
   useId,
@@ -31,6 +30,8 @@ import {
 import Dialog from "@/components/ui/Dialog";
 import { confirmDiscard, useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { cn } from "@/lib/utils";
+import { QuickEdit, type RenderQuickEdit } from "./QuickEdit";
+import { useReaderViewport } from "./useReaderViewport";
 import { CropPicker } from "./CropArtwork";
 import { HarvestRecords, SeasonSummary } from "./HarvestOverview";
 import { buildCropAnalyticsModel } from "../lib/analytics-data";
@@ -90,7 +91,11 @@ interface Props {
     closePeriod: () => void;
   };
   calculate: (data?: PeriodData) => Record<string, number>;
-  onSave: (period: string, data: PeriodData) => Promise<boolean>;
+  onSave: (
+    period: string,
+    data: PeriodData,
+    options?: { quick: boolean },
+  ) => Promise<boolean>;
   onDelete: (period: string, onDeleted: () => void) => void;
   onLock: (period: string) => void;
   onRetryLocks: () => void;
@@ -168,6 +173,37 @@ export function HarvestSpreadsheet({
       else next.delete(period);
       return next;
     });
+  };
+
+  const renderQuickEdit: RenderQuickEdit = (period, area, field, compact) => {
+    const record = data[period];
+    if (
+      field.type !== "number" ||
+      !record?._id ||
+      drafts.has(period) ||
+      byPeriod.get(period)?.duplicate ||
+      lockedPeriods.has(period) ||
+      lockStatus !== "ready" ||
+      recordsError
+    )
+      return null;
+    return (
+      <QuickEdit
+        period={period}
+        area={area}
+        field={field}
+        compact={compact}
+        record={record}
+        busy={saving || changingLock}
+        onSave={(value) =>
+          onSave(
+            period,
+            withSourceValue(record, area.id, field, String(value)),
+            { quick: true },
+          )
+        }
+      />
+    );
   };
 
   const addPeriod = (event: FormEvent<HTMLFormElement>) => {
@@ -301,12 +337,8 @@ export function HarvestSpreadsheet({
         </button>
       )}
 
-      {shown.length > 0 && (
-        <p className="text-xs text-zinc-400">
-          Open a period to review records or edit unlocked entries.
-        </p>
-      )}
       <HarvestRecords
+        renderQuickEdit={renderQuickEdit}
         crop={crop}
         areas={areas}
         rows={shown.map((name) => ({
@@ -334,6 +366,7 @@ export function HarvestSpreadsheet({
 
       {selected && (periods.includes(selected) || selectedDraft) && (
         <PeriodReader
+          renderQuickEdit={renderQuickEdit}
           key={selected}
           period={selected}
           crop={crop}
@@ -383,6 +416,7 @@ export function HarvestSpreadsheet({
 }
 
 function PeriodReader({
+  renderQuickEdit,
   period,
   crop,
   areas,
@@ -404,6 +438,7 @@ function PeriodReader({
   onMove,
   calculate,
 }: {
+  renderQuickEdit: RenderQuickEdit;
   period: string;
   crop: CropConfig;
   areas: AreaDef[];
@@ -429,31 +464,7 @@ function PeriodReader({
   const actionsId = useId();
   const back = useRef<HTMLButtonElement>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
-  const viewportStyles = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const syncViewport = () => {
-      const style = viewportStyles.current?.style;
-      if (!style) return;
-      if (viewport.scale !== 1) {
-        style.removeProperty("--crop-reader-height");
-        style.removeProperty("--crop-reader-top");
-        return;
-      }
-      style.setProperty("--crop-reader-height", `${viewport.height}px`);
-      style.setProperty("--crop-reader-top", `${viewport.offsetTop}px`);
-    };
-    syncViewport();
-    viewport.addEventListener("resize", syncViewport);
-    viewport.addEventListener("scroll", syncViewport);
-    return () => {
-      viewport.removeEventListener("resize", syncViewport);
-      viewport.removeEventListener("scroll", syncViewport);
-    };
-  }, []);
-
+  const viewportStyles = useReaderViewport();
   const current = draft ?? saved ?? emptyPeriod();
   const editing = Boolean(draft) && !locked;
   const changed = !!draft && periodChanged(draft, saved);
@@ -639,6 +650,8 @@ function PeriodReader({
                           key={field.id}
                           field={field}
                           value={current.source_data[area.id]?.[field.id]}
+                          source
+                          action={renderQuickEdit(period, area, field)}
                           onChange={
                             editing
                               ? (value) =>
@@ -795,28 +808,33 @@ function PeriodReader({
 }
 
 function MetricRow({
+  source,
+  action,
   field,
   value,
   format,
   disabled,
   onChange,
 }: {
+  source?: boolean;
+  action?: ReactNode;
   field: Pick<FieldDef, "name" | "unit">;
   value?: number | string;
   format?: string;
   disabled?: boolean;
   onChange?: (value: string) => void;
 }) {
+  const Row = onChange ? "label" : "div";
   const displayValue =
     value === undefined || value === ""
       ? "—"
       : format
         ? formatCalcValue(Number(value), format)
-        : formatNum(Number(value));
+        : formatNum(Number(value), source ? 10 : 1);
 
   return (
-    <label className="flex min-h-11 items-center justify-between gap-3 border-b border-zinc-800/70 py-2 text-sm last:border-b-0">
-      <span className="min-w-0 break-words text-zinc-300 [overflow-wrap:anywhere]">
+    <Row className="flex min-h-11 items-center gap-2 border-b border-zinc-800/70 text-sm last:border-b-0">
+      <span className="mr-auto min-w-0 break-words py-2 text-zinc-300 [overflow-wrap:anywhere]">
         {field.name}
         {field.unit && (
           <span className="ml-1 text-xs text-zinc-400">({field.unit})</span>
@@ -830,13 +848,14 @@ function MetricRow({
           value={value ?? ""}
           onChange={(event) => onChange(event.target.value)}
           disabled={disabled}
-          className={cn(input, "w-24 shrink-0 text-right tabular-nums")}
+          className={cn(input, "my-2 w-24 shrink-0 text-right tabular-nums")}
         />
       ) : (
         <span className="min-w-0 break-all text-right font-semibold tabular-nums text-zinc-100">
           {displayValue}
         </span>
       )}
-    </label>
+      {action}
+    </Row>
   );
 }

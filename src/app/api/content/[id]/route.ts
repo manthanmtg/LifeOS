@@ -158,7 +158,7 @@ export async function PUT(
     const versionedContent = blog || existing.module_type === "place";
     const suppliedVersion = request.headers.get("if-match");
     if (
-      versionedContent &&
+      (versionedContent || existing.module_type === "crop_history") &&
       suppliedVersion &&
       suppliedVersion !== recordVersion(existing)
     ) {

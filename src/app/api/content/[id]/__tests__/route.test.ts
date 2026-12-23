@@ -329,6 +329,32 @@ describe("/api/content/[id] route", () => {
     );
   });
 
+  it("rejects quick edits based on stale crop history", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    const record = {
+      _id: id,
+      module_type: "crop_history",
+      is_public: false,
+      created_at: "2026-01-01",
+      updated_at: "2026-01-02",
+      payload: {
+        crop_id: "coffee",
+        schedule_period: "2026",
+        source_data: { area: { kg: 10 } },
+      },
+    };
+    mockFindOne.mockResolvedValue(record);
+    const request = createJsonRequest({ payload: record.payload });
+    request.headers.set(
+      "If-Match",
+      recordVersion({ ...record, updated_at: "2026-01-01" }),
+    );
+    expect(
+      (await PUT(request, { params: Promise.resolve({ id }) })).status,
+    ).toBe(409);
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+  });
+
   it("blocks anonymous reads of legacy public crop records", async () => {
     const id = "507f1f77bcf86cd799439011";
     mockFindOne.mockResolvedValue({

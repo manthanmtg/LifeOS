@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Funnel,
   Lock,
+  MapPin,
   X,
 } from "lucide-react";
 import { useUnsavedChanges, confirmDiscard } from "@/hooks/useUnsavedChanges";
@@ -15,7 +16,9 @@ import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
-import type { AreaDef, CropConfig } from "../AdminView";
+import { revealSelection } from "./CropArtwork";
+import type { RenderQuickEdit } from "./QuickEdit";
+import type { AreaDef, CropConfig, SourceFieldDef } from "../AdminView";
 import type { Period, Cell, Metric } from "../lib/analytics-data";
 import { formatMetric } from "../lib/analytics-format";
 import { formatCalcValue, type PeriodData } from "../lib/period-data";
@@ -108,14 +111,15 @@ export function SeasonSummary({
           <CalendarDays className="size-4" />
           Season summary
         </h2>
-        <div className="flex min-w-0 flex-wrap gap-1">
+        <div className="relative flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
           {[...periods].reverse().map((p) => (
             <button
               key={p.label}
+              ref={p === current ? revealSelection : undefined}
               type="button"
               onClick={() => choose?.(p.label)}
               aria-pressed={p === current}
-              className="inline-flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 aria-pressed:bg-success/15 aria-pressed:text-zinc-50 sm:px-3 [overflow-wrap:anywhere]"
+              className="inline-flex min-h-11 max-w-full flex-none items-center justify-center gap-1 rounded-xl px-3 focus-visible:-outline-offset-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 aria-pressed:bg-success/15 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-success/25 aria-pressed:text-zinc-50 [overflow-wrap:anywhere]"
             >
               {p.label}
               {key && p.cells.get(key)?.status === "partial" && (
@@ -223,14 +227,15 @@ function SummaryItem({
 interface Column {
   id: string;
   label: string;
-  area?: string;
+  area?: AreaDef;
+  field?: SourceFieldDef;
   title: string;
   unit?: string;
   read: (value: PeriodData, period?: Period) => string;
 }
 function display(value: unknown) {
   return typeof value === "number"
-    ? value.toLocaleString("en-IN", { maximumFractionDigits: 4 })
+    ? value.toLocaleString("en-IN", { maximumFractionDigits: 10 })
     : String(value ?? "").trim() || "—";
 }
 function harvestColumns(crop: CropConfig, areas: AreaDef[]): Column[] {
@@ -239,7 +244,8 @@ function harvestColumns(crop: CropConfig, areas: AreaDef[]): Column[] {
       crop.sourceFields.map((f) => ({
         id: JSON.stringify(["area", area.id, f.id]),
         label: area.name + " · " + f.name,
-        area: area.id,
+        area,
+        field: f,
         title: area.name,
         unit: f.name + (f.unit ? " (" + f.unit + ")" : ""),
         read: (v: PeriodData) => display(v.source_data[area.id]?.[f.id]),
@@ -273,6 +279,7 @@ function harvestColumns(crop: CropConfig, areas: AreaDef[]): Column[] {
 type DisplaySettings = { hidden: Record<string, string[]> };
 const defaults: DisplaySettings = { hidden: {} };
 export function HarvestRecords({
+  renderQuickEdit,
   crop,
   areas,
   rows,
@@ -281,6 +288,7 @@ export function HarvestRecords({
 }: {
   crop: CropConfig;
   areas: AreaDef[];
+  renderQuickEdit?: RenderQuickEdit;
   rows: {
     name: string;
     record: PeriodData;
@@ -449,7 +457,7 @@ export function HarvestRecords({
                 Period
               </th>
               {groups.map((g) => (
-                <th className="min-w-24 px-2 py-3 font-medium" key={g[0].id}>
+                <th className="min-w-20 px-2 py-3 font-semibold" key={g[0].id}>
                   {g[0].title}
                   <span className="block text-xs font-normal text-zinc-400">
                     {g
@@ -466,16 +474,16 @@ export function HarvestRecords({
             {rows.map(({ name, record, period, locked, draft }) => (
               <tr
                 key={name}
-                className="relative grid grid-cols-2 gap-3 border-t border-zinc-800 px-3 pb-4 hover:bg-zinc-800/30 @xs:grid-cols-3 @md:grid-cols-4 @5xl:table-row"
+                className="relative grid grid-cols-2 gap-x-4 gap-y-3 border-t border-zinc-800 bg-zinc-950/50 px-3 pb-4 @lg:px-4 @2xl:grid-cols-3 @5xl:table-row @5xl:hover:bg-zinc-800/30"
               >
                 <th
                   scope="row"
-                  className="col-span-full text-left @5xl:sticky @5xl:left-0 @5xl:bg-zinc-900 @5xl:pl-4"
+                  className="col-span-full -mx-3 border-b border-zinc-800 bg-zinc-900 px-3 text-left @lg:-mx-4 @lg:px-4 @5xl:sticky @5xl:left-0 @5xl:z-10 @5xl:border-0 @5xl:bg-zinc-900 @5xl:px-4"
                 >
                   <button
                     type="button"
                     aria-label={"Open period " + name}
-                    className="flex min-h-11 w-full flex-wrap items-center gap-2 text-left font-semibold text-zinc-100 hover:underline @5xl:min-w-24"
+                    className="flex min-h-12 w-full flex-wrap items-center gap-2 text-left text-base @5xl:text-sm font-semibold text-zinc-100 hover:underline @5xl:min-w-24"
                     onClick={(event) => {
                       event.currentTarget.focus({ preventScroll: true });
                       open(name);
@@ -507,35 +515,63 @@ export function HarvestRecords({
                   <td
                     key={g[0].id}
                     className={cn(
-                      "min-w-0 [overflow-wrap:anywhere] @5xl:px-2 @5xl:py-3",
-                      g[0].id === "notes"
-                        ? "col-span-full @5xl:min-w-28 @5xl:max-w-56"
-                        : "@5xl:whitespace-nowrap",
+                      "min-w-0 [overflow-wrap:anywhere] @5xl:px-2 @5xl:py-2",
+                      g[0].area
+                        ? "col-span-full border-b border-zinc-800 pb-2 @lg:col-span-1 @5xl:min-w-28 @5xl:border-0"
+                        : g[0].id === "notes"
+                          ? cn(
+                              "@5xl:min-w-20 @5xl:max-w-56",
+                              record.notes && "col-span-full",
+                            )
+                          : "@5xl:whitespace-nowrap",
                     )}
                   >
-                    <span className="mb-1 block min-h-8 text-xs text-zinc-400 @5xl:hidden">
+                    <span
+                      className={cn(
+                        "mb-1 block text-xs text-zinc-400 @5xl:hidden",
+                        g[0].area &&
+                          "flex items-center gap-1.5 font-semibold text-sm text-zinc-100",
+                      )}
+                    >
+                      {g[0].area && (
+                        <MapPin
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-success-muted"
+                        />
+                      )}
                       {g[0].title}
-                      {g[0].unit ? " · " + g[0].unit : ""}
+                      {!g[0].area && g[0].unit ? " · " + g[0].unit : ""}
                     </span>
                     {g.map((c, i) => (
-                      <span
+                      <div
                         key={c.id}
                         className={cn(
-                          "block",
-                          i ? "text-xs text-zinc-400" : "text-zinc-100",
+                          "flex items-center gap-1.5 @5xl:justify-end",
+                          i ? "text-zinc-300 @5xl:text-xs" : "text-zinc-100",
                           c.id ===
                             "calculated:" +
                               crop.analyticsConfig?.revenueFieldId &&
                             "font-semibold text-[color-mix(in_srgb,var(--success-muted)_62%,var(--zinc-50))]",
                         )}
                       >
-                        {c.read(record, period)}
-                        {c.area && i > 0 && (
-                          <span className="ml-1 text-xs text-zinc-400 @5xl:hidden">
+                        {c.area && (
+                          <span className="mr-auto py-1 text-xs text-zinc-400 @5xl:hidden">
                             {c.unit}
                           </span>
                         )}
-                      </span>
+                        <span
+                          className={cn(
+                            "min-w-0",
+                            c.area &&
+                              "text-right font-medium @5xl:whitespace-nowrap",
+                          )}
+                        >
+                          {c.read(record, period)}
+                        </span>
+                        {c.area &&
+                          c.field &&
+                          renderQuickEdit?.(name, c.area, c.field, true)}
+                      </div>
                     ))}
                   </td>
                 ))}

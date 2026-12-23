@@ -50,6 +50,7 @@ import type {
 } from "./AdminView";
 
 interface CropRecord {
+  version?: string;
   _id: string;
   payload: {
     crop_id: string;
@@ -392,7 +393,7 @@ export function SpreadsheetTab({
   const handleSavePeriod = async (
     period: string,
     draft?: PeriodData,
-    batch = false,
+    { batch = false, quick = false }: { batch?: boolean; quick?: boolean } = {},
   ) => {
     const periodData = draft ?? drafts[period];
     if (
@@ -418,11 +419,26 @@ export function SpreadsheetTab({
       const reqBody = periodData._id
         ? { payload }
         : { module_type: "crop_history", is_public: false, payload };
+      const version = quick
+        ? records.find((r) => r._id === periodData._id)?.version
+        : undefined;
       const res = await fetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(version ? { "If-Match": version } : {}),
+        },
         body: JSON.stringify(reqBody),
       });
+      if (quick && res.status === 409) {
+        setLockRefresh((value) => value + 1);
+        await onRefresh();
+        showToast(
+          "This period changed. Check the refreshed values before editing again.",
+          "error",
+        );
+        return false;
+      }
       await requireSuccessfulWrite(res, "Failed to save records.");
       await onRefresh();
       if (!draft)
@@ -453,7 +469,7 @@ export function SpreadsheetTab({
       for (const period of changedPeriods) {
         if (
           !lockedPeriods.has(period) &&
-          !(await handleSavePeriod(period, undefined, true))
+          !(await handleSavePeriod(period, undefined, { batch: true }))
         )
           break;
       }
@@ -1140,7 +1156,7 @@ export function SpreadsheetTab({
   );
 
   return (
-    <div className="min-w-0 space-y-4 lg:space-y-6">
+    <div className="min-w-0 space-y-4 lg:space-y-5">
       {harvestNavigation && (
         <HarvestSpreadsheet
           records={records}
@@ -1176,7 +1192,7 @@ export function SpreadsheetTab({
         createPortal(
           <>
             {confirmation}
-            <div className="relative z-[95] [&>div]:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
+            <div className="relative z-[105] [&>div]:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
               {toast}
             </div>
           </>,

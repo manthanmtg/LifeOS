@@ -369,6 +369,25 @@ describe("/api/content route", () => {
         expect.objectContaining({ module_type: "deck", is_public: true }),
       );
     });
+    it("includes a record version for admin crop edits", async () => {
+      vi.mocked(cookies).mockResolvedValue({
+        get: () => ({ value: "admin" }),
+      } as any);
+      vi.mocked(verifyToken).mockResolvedValue({ sub: "admin" });
+      mockFindChain.toArray.mockResolvedValue([
+        {
+          module_type: "crop_history",
+          is_public: false,
+          payload: { crop_id: "coffee" },
+          created_at: "2026-01-01",
+          updated_at: "2026-01-02",
+        },
+      ]);
+      const response = await GET(
+        new Request("http://localhost/api/content?module_type=crop_history"),
+      );
+      expect((await response.json()).data[0].version).toMatch(/^v1-/);
+    });
     it("blocks explicit anonymous crop history", async () => {
       expect(
         (

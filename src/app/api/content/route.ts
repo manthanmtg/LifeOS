@@ -223,6 +223,7 @@ export async function GET(request: Request) {
     return ApiSuccess(
       isAdmin
         ? results.map((record) =>
+            record.module_type === "crop_history" ||
             record.module_type === "place" ||
             record.module_type === "blog_post" ||
             record.module_type === "insurance_policy" ||
