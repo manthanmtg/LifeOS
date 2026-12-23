@@ -184,6 +184,10 @@ const widgetImports: Record<string, ComponentType> = {
     ssr: false,
     loading: () => <WidgetSkeleton />,
   }),
+  trips: dynamic(() => import("@/modules/trips/Widget"), {
+    ssr: false,
+    loading: () => <WidgetSkeleton />,
+  }),
   wishlist: dynamic(() => import("@/modules/wishlist/Widget"), {
     ssr: false,
     loading: () => <WidgetSkeleton />,

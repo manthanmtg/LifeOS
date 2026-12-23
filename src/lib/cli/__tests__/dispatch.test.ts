@@ -592,6 +592,64 @@ describe("cli dispatcher", () => {
     ).toBe(200);
   });
 
+  it("manages private trips with validated payloads and versioned updates", async () => {
+    const call = (action: string, body?: unknown, id?: string) =>
+      dispatchCliRequest({
+        resource: "trips",
+        action,
+        request: jsonRequest(`http://localhost/x${id ? `?id=${id}` : ""}`, {
+          token: VALID_TOKEN,
+          body,
+        }),
+      });
+    const input = {
+      title: "Spring",
+      destination: "Goa",
+      start: "2027-04-01",
+      end: "2027-04-03",
+      notes: "",
+      companions: "",
+      cover: "coast",
+      budget: 1000,
+      currency: "INR",
+      entries: [],
+    };
+    expect(
+      (await call("create", { input: { ...input, is_public: true } })).status,
+    ).toBe(422);
+    const created = await call("create", { input });
+    expect(created.status).toBe(201);
+    const { id, version, is_public } = created.body.data as any;
+    expect(is_public).toBe(false);
+    expect((await call("list")).body.data).toHaveLength(1);
+    expect((await call("get", undefined, id)).body.data).toMatchObject({
+      id,
+      version,
+    });
+    expect(
+      (await call("update", { input: { end: "2026-02-01" }, version }, id))
+        .status,
+    ).toBe(422);
+    expect(
+      (await call("update", { input: { is_public: true }, version }, id))
+        .status,
+    ).toBe(400);
+    const edited = await call(
+      "update",
+      { input: { title: "Goa weekend" }, version },
+      id,
+    );
+    expect(edited.body.data).toMatchObject({
+      payload: { title: "Goa weekend", destination: "Goa" },
+    });
+    expect((await call("delete", { version }, id)).status).toBe(409);
+    expect(
+      (await call("delete", { version: (edited.body.data as any).version }, id))
+        .status,
+    ).toBe(200);
+    expect((await call("get", undefined, id)).status).toBe(404);
+  });
+
   it("filters rain areas and readings and normalizes calendar dates", async () => {
     const call = (
       resource: string,

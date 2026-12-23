@@ -275,6 +275,24 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
       "Track product coverage, uploaded documents, and service history.",
     tags: ["warranty", "devices", "appliances", "service", "documents"],
   },
+  trips: {
+    name: "Trips",
+    icon: "Plane",
+    defaultPublic: false,
+    adminOnly: true,
+    contentType: "trip",
+    description:
+      "Plan daily itineraries, keep bookings, pack and track travel costs.",
+    tags: [
+      "trips",
+      "travel",
+      "itinerary",
+      "bookings",
+      "packing",
+      "vacation",
+      "history",
+    ],
+  },
   wishlist: {
     name: "Wishlist",
     icon: "Gift",

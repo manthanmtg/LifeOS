@@ -68,6 +68,44 @@ describe("/api/content/[id] route", () => {
     },
   );
 
+  it("protects trip details and rejects stale writes and deletes", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    const params = Promise.resolve({ id });
+    const record = {
+      _id: id,
+      module_type: "trip",
+      is_public: true,
+      payload: {},
+      updated_at: "2026-12-23",
+      created_at: "2026-12-23",
+    };
+    mockFindOne.mockResolvedValue(record);
+    vi.mocked(cookies).mockResolvedValue({ get: () => undefined } as any);
+    expect((await GET(createJsonRequest({}), { params })).status).toBe(401);
+    expect(
+      (await PATCH(createJsonRequest({ is_public: true }, "PATCH"), { params }))
+        .status,
+    ).toBe(405);
+    expect(
+      (await PUT(createJsonRequest({ is_public: true }), { params })).status,
+    ).toBe(400);
+    for (const method of [PUT, DELETE]) {
+      const request = createJsonRequest({});
+      request.headers.set("If-Match", "stale");
+      expect((await method(request, { params })).status).toBe(409);
+    }
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+    expect(mockDeleteOne).not.toHaveBeenCalled();
+    const valid = createJsonRequest({ is_public: false });
+    valid.headers.set("If-Match", recordVersion(record));
+    mockUpdateOne.mockResolvedValue({ matchedCount: 1 });
+    const response = await PUT(valid, { params });
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.version).not.toBe(
+      recordVersion(record),
+    );
+    expect(mockUpdateOne.mock.calls[0][0]).toMatchObject(record);
+  });
   it("blocks bypassing version history and trash for notes", async () => {
     mockFindOne.mockResolvedValue({
       module_type: "note",

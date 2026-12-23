@@ -62,6 +62,40 @@ describe("/api/content route", () => {
     vi.restoreAllMocks();
   });
 
+  it("restricts trip lists and prevents publishing private bookings", async () => {
+    expect(
+      (await GET(new Request("http://localhost/api/content?module_type=trip")))
+        .status,
+    ).toBe(401);
+    const payload = {
+      title: "Trip",
+      destination: "Goa",
+      cover: "coast",
+      start: "2026-12-23",
+      end: "2026-12-24",
+      companions: "",
+      notes: "",
+      budget: 0,
+      currency: "INR",
+      entries: [],
+    };
+    expect(
+      (
+        await POST(
+          createJsonRequest({ module_type: "trip", payload, is_public: true }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(mockInsertOne).not.toHaveBeenCalled();
+    const response = await POST(
+      createJsonRequest({ module_type: "trip", payload }),
+    );
+    expect(response.status).toBe(201);
+    expect((await response.json()).data).toMatchObject({
+      is_public: false,
+      version: expect.any(String),
+    });
+  });
   it("restricts calendar reads and writes to private events", async () => {
     const module_type = "calendar_event";
     const payload = {
@@ -244,6 +278,7 @@ describe("/api/content route", () => {
         module_type: {
           $nin: expect.arrayContaining([
             "calendar_event",
+            "trip",
             "reminder",
             "crop_history",
             "note",

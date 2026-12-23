@@ -56,6 +56,7 @@ export async function GET(request: Request) {
       module_type &&
       (compactHealth ||
         module_type === "calendar_event" ||
+        module_type === "trip" ||
         module_type === "reminder" ||
         module_type === "note" ||
         module_type === "crop_history" ||
@@ -88,6 +89,7 @@ export async function GET(request: Request) {
         query.module_type = {
           $nin: [
             "calendar_event",
+            "trip",
             "reminder",
             "note",
             "crop_history",
@@ -181,7 +183,7 @@ export async function GET(request: Request) {
     return ApiSuccess(
       isAdmin
         ? results.map((record) =>
-            record.module_type === "blog_post"
+            record.module_type === "blog_post" || record.module_type === "trip"
               ? { ...record, version: recordVersion(record) }
               : record,
           )
@@ -209,6 +211,8 @@ export async function POST(request: Request) {
     if (module_type === "calendar_event" && is_public === true)
       return ApiError("Calendar events are private.", 400);
 
+    if (module_type === "trip" && is_public === true)
+      return ApiError("Trips are private.", 400);
     if (module_type === "reminder" && is_public === true)
       return ApiError("Reminders are private.", 400);
 
@@ -287,7 +291,9 @@ export async function POST(request: Request) {
         ...doc,
         _id: result.insertedId,
         insertedId: result.insertedId,
-        ...(module_type === "blog_post" ? { version: recordVersion(doc) } : {}),
+        ...(module_type === "blog_post" || module_type === "trip"
+          ? { version: recordVersion(doc) }
+          : {}),
       },
       201,
     );

@@ -221,7 +221,11 @@ export async function POST(req: NextRequest) {
           400,
         );
       }
-      if (moduleType === "reminder" || moduleType === "calendar_event") {
+      if (
+        moduleType === "trip" ||
+        moduleType === "reminder" ||
+        moduleType === "calendar_event"
+      ) {
         document.payload = parsed.data;
         document.is_public = false;
       }

@@ -162,6 +162,7 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["slides", createSlidesAdapter()],
     ["reminders", createRemindersAdapter()],
     ["todo", createTodoAdapter()],
+    ["trips", createContentAdapter({ resource: "trips", contentType: "trip" })],
     ["vehicle", createVehicleAdapter()],
     ["warranty", createWarrantyAdapter()],
     ["whiteboard", createWhiteboardAdapter()],

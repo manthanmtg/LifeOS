@@ -1,3 +1,4 @@
+import { TripSchema } from "@/modules/trips/model";
 import { FOLDER_COLORS, FOLDER_ICONS } from "@/modules/wishlist/types";
 import { MAX_ALERT_MINUTES, MAX_ALERT_TIMES } from "@/modules/reminders/alerts";
 import { FORMATS as deckFormats } from "@/modules/slides/types";
@@ -2038,6 +2039,7 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   bill_folder: BillFolderSchema,
   warranty_item: WarrantyItemSchema,
   warranty_document: WarrantyDocumentSchema,
+  trip: TripSchema,
   wishlist_list: WishlistListSchema,
   wishlist_item: WishlistItemSchema,
 };

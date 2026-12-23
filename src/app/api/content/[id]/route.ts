@@ -67,6 +67,7 @@ export async function GET(
       !result.is_public ||
       result.module_type === "calendar_event" ||
       result.module_type === "reminder" ||
+      result.module_type === "trip" ||
       result.module_type === "note" ||
       result.module_type === "crop_history" ||
       (result.module_type === "blog_post" && !isPublicBlog(result)) ||
@@ -84,7 +85,8 @@ export async function GET(
     }
 
     return ApiSuccess(
-      result.module_type === "note" ||
+      result.module_type === "trip" ||
+        result.module_type === "note" ||
         isFitnessContent(result.module_type) ||
         result.module_type === "blog_post"
         ? { ...result, version: recordVersion(result) }
@@ -148,11 +150,13 @@ export async function PUT(
       return ApiError("Calendar events are private.", 400);
     if (existing.module_type === "reminder" && is_public === true)
       return ApiError("Reminders are private.", 400);
+    const trip = existing.module_type === "trip";
+    if (trip && is_public === true) return ApiError("Trips are private.", 400);
     if (fitness && is_public === true) {
       return ApiError("Fitness records are private.", 400);
     }
     if (
-      fitness &&
+      (fitness || trip) &&
       request.headers.get("if-match") !== recordVersion(existing)
     ) {
       return ApiError("This record changed. Reload it and try again.", 409);
@@ -212,10 +216,10 @@ export async function PUT(
           ? stripUndefinedDeep(parsedPayload.data)
           : parsedPayload.data;
     }
-    if (fitness) updateData.is_public = false;
+    if (fitness || trip) updateData.is_public = false;
 
     const versioned =
-      fitness || blog || existing.module_type === "crop_history";
+      fitness || trip || blog || existing.module_type === "crop_history";
     const updated = await writeCropHistory(
       db,
       existing.module_type,
@@ -242,7 +246,7 @@ export async function PUT(
       );
     return ApiSuccess({
       success: true,
-      ...(blog
+      ...(blog || trip
         ? { version: recordVersion({ ...existing, ...updateData }) }
         : {}),
     });
@@ -310,6 +314,8 @@ export async function PATCH(
       return warrantyDomainManagedError();
     }
 
+    if (existing.module_type === "trip")
+      return ApiError("Use a versioned PUT to update trips.", 405);
     if (isFitnessContent(existing.module_type)) {
       return ApiError("Use a versioned PUT to update Fitness records.", 405);
     }
@@ -490,9 +496,13 @@ export async function DELETE(
     let filter: Record<string, unknown> = { _id: contentObjectId };
     const fitness = isFitnessContent(existing.module_type);
     const blog = existing.module_type === "blog_post";
-    if (blog) {
+    const trip = existing.module_type === "trip";
+    if (blog || trip) {
       const suppliedVersion = request.headers.get("if-match");
-      if (suppliedVersion && suppliedVersion !== recordVersion(existing)) {
+      if (
+        (trip || suppliedVersion) &&
+        suppliedVersion !== recordVersion(existing)
+      ) {
         return ApiError("This record changed. Reload it and try again.", 409);
       }
       filter = conditionFilter(existing);
@@ -514,7 +524,7 @@ export async function DELETE(
       [existing.payload],
       () => contentColl.deleteOne(filter),
     );
-    if ((fitness || cropHistory || blog) && !result.deletedCount) {
+    if ((fitness || trip || cropHistory || blog) && !result.deletedCount) {
       return ApiError("This record changed. Reload it and try again.", 409);
     }
     if (result.deletedCount === 0) return ApiNotFound();

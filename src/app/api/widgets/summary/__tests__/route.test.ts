@@ -76,6 +76,27 @@ describe("GET /api/widgets/summary", () => {
     vi.useRealTimers();
   });
 
+  it("limits the Trips widget to current and future trips and projects no private booking fields", async () => {
+    const first = { title: "Kyoto", start: "2026-04-21", end: "2026-04-26" };
+    const findOne = vi.fn().mockResolvedValue({ payload: first });
+    mockCollection().findOne = findOne;
+    mockCountDocuments.mockResolvedValue(2);
+    const response = await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=trip&zone=Pacific/Auckland",
+      ),
+    );
+    const filter = {
+      module_type: "trip",
+      "payload.end": { $gte: "2026-04-24" },
+    };
+    expect(mockCountDocuments).toHaveBeenCalledWith(filter);
+    expect(findOne).toHaveBeenCalledWith(filter, {
+      sort: { "payload.start": 1 },
+      projection: { "payload.start": 1, "payload.end": 1, "payload.title": 1 },
+    });
+    expect((await response.json()).data).toEqual({ count: 2, first });
+  });
   it("counts overlapping calendar events in the viewer’s time zone", async () => {
     const first = {
       title: "Trip",

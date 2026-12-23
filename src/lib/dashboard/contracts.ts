@@ -48,4 +48,5 @@ export const summaryModules = [
   "ai-usage",
   "bills",
   "wishlist",
+  "trips",
 ] as const;

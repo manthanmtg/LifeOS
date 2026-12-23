@@ -1,3 +1,4 @@
+import { TripSchema } from "@/modules/trips/model";
 import {
   ReminderComplete,
   ReminderSnooze,
@@ -3530,6 +3531,39 @@ export const cliResources: CliResourceDescriptor[] = [
   billsResource,
   billFoldersResource,
   warrantyResource,
+  {
+    name: "trips",
+    owner: "trips",
+    contentType: "trip",
+    summary: "Private travel plans, bookings, packing lists and history.",
+    actions: crudActions({ resource: "trips", state: "available" }).map(
+      (action) => {
+        if (action.verb === "list")
+          return {
+            ...action,
+            filters: [],
+            tableColumns: [
+              "id",
+              "payload.title",
+              "payload.destination",
+              "payload.start",
+              "payload.end",
+            ],
+          };
+        if (action.verb === "create" || action.verb === "update")
+          return {
+            ...action,
+            inputSchema: z.toJSONSchema(
+              action.verb === "create"
+                ? TripSchema
+                : z.strictObject(TripSchema.shape).partial(),
+              { io: "input" },
+            ),
+          };
+        return action;
+      },
+    ),
+  },
   {
     name: "wishlist",
     owner: "wishlist",

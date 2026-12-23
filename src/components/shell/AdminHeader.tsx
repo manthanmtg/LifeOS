@@ -42,6 +42,7 @@ import {
   HandCoins,
   Receipt,
   ShieldCheck,
+  Plane,
   Gift,
   type LucideIcon,
 } from "lucide-react";
@@ -78,6 +79,7 @@ const IconMap: Record<string, LucideIcon> = {
   HandCoins,
   Receipt,
   ShieldCheck,
+  Plane,
   Gift,
 };
 
