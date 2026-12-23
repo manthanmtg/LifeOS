@@ -449,7 +449,7 @@ export function Planner({
               onClick={() => setTab(s)}
               aria-pressed={tab === s}
               className={cn(
-                "flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 border-b-2 py-3 text-[11px] font-medium min-[375px]:text-xs @2xl:flex-row @2xl:gap-2 @2xl:text-sm @3xl:px-3",
+                "flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 border-b-2 py-3 text-xs font-medium @2xl:flex-row @2xl:gap-2 @2xl:text-sm @3xl:px-3",
                 tab === s
                   ? "border-accent text-accent"
                   : "border-transparent text-zinc-400 hover:text-zinc-100",

@@ -1,8 +1,9 @@
 "use client";
 import Image from "next/image";
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import type { Trip } from "./model";
+import { covers } from "./model";
+import { unsplashImage } from "./unsplash";
 
 export function Action({
   className,
@@ -50,13 +51,20 @@ export function Cover({
   small = false,
   priority = false,
 }: {
-  cover: Trip["cover"];
+  cover: string;
   small?: boolean;
   priority?: boolean;
 }) {
+  const [failed, setFailed] = useState<string>();
+  const remote = failed === cover ? null : unsplashImage(cover);
+  const preset = Object.hasOwn(covers, cover) ? cover : "alpine";
   return (
     <Image
-      src={`/trips/${cover}.webp`}
+      key={remote ?? preset}
+      src={remote ?? `/trips/${preset}.webp`}
+      unoptimized={!!remote}
+      referrerPolicy="no-referrer"
+      onError={remote ? () => setFailed(cover) : undefined}
       alt=""
       fill
       sizes={small ? "(max-width: 640px) 90vw, 32vw" : "100vw"}

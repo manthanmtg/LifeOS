@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { unsplashImage } from "./unsplash";
 import { distance, shift } from "@/lib/dashboard/period";
 
 export const covers = {
@@ -74,7 +75,17 @@ export const TripSchema = z
   .strictObject({
     title: label,
     destination: label,
-    cover: z.enum(coversKeys()),
+    cover: z.union(
+      [
+        z.enum(coversKeys()),
+        z
+          .string()
+          .trim()
+          .max(2048)
+          .refine((value) => !!unsplashImage(value)),
+      ],
+      { error: "Choose a cover or paste an Unsplash photo URL." },
+    ),
     start: z.iso.date(),
     end: z.iso.date(),
     companions: z.string().trim().max(300),

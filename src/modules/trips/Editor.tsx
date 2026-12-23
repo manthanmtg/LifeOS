@@ -1,6 +1,8 @@
 "use client";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Check, Trash2, X } from "lucide-react";
+import { Check, Images, Link2, Trash2, X } from "lucide-react";
+import Image from "next/image";
+import { unsplashImage } from "./unsplash";
 import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
 import { shift } from "@/lib/dashboard/period";
@@ -44,10 +46,131 @@ function Field({
     </label>
   );
 }
-function TripFields({ trip, template }: { trip?: Trip; template?: Template }) {
+function CoverPicker({ initial }: { initial: string }) {
   const [cover, setCover] = useState(
-    trip?.cover ?? template?.cover ?? "alpine",
+    Object.hasOwn(covers, initial) ? initial : "alpine",
   );
+  const [custom, setCustom] = useState(!Object.hasOwn(covers, initial));
+  const [url, setUrl] = useState(custom ? initial : "");
+  const [failed, setFailed] = useState<string>();
+  const src = unsplashImage(url);
+  const invalid = !!url && !src;
+  const unavailable = !!src && failed === src;
+  return (
+    <fieldset className="col-span-full min-w-0">
+      <legend className="sr-only">Cover photo</legend>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span aria-hidden="true" className="text-sm font-medium">
+          Cover photo
+        </span>
+        <button
+          type="button"
+          className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+          onClick={() => setCustom(!custom)}
+        >
+          {custom ? (
+            <>
+              <Images size={16} />
+              Built-in covers
+            </>
+          ) : (
+            <>
+              <Link2 size={16} />
+              Unsplash URL
+            </>
+          )}
+        </button>
+      </div>
+      {custom ? (
+        <div className="space-y-2">
+          <input
+            type="url"
+            required
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={2048}
+            className={input}
+            name="cover"
+            value={url}
+            aria-label="Unsplash photo URL"
+            aria-describedby="cover-help"
+            aria-invalid={invalid}
+            placeholder="https://unsplash.com/photos/…"
+            onChange={(e) => {
+              const next = e.currentTarget.value;
+              e.currentTarget.setCustomValidity(
+                next && !unsplashImage(next)
+                  ? "Paste an Unsplash photo page or direct image URL."
+                  : "",
+              );
+              setFailed(undefined);
+              setUrl(next);
+            }}
+          />
+          <p
+            id="cover-help"
+            role="status"
+            className={cn(
+              "text-xs leading-relaxed",
+              invalid || unavailable ? "text-danger" : "text-zinc-400",
+            )}
+          >
+            {invalid
+              ? "Use an HTTPS photo link from unsplash.com/photos or images.unsplash.com."
+              : unavailable
+                ? "Couldn’t load this photo. Try another link or the lake cover will be used."
+                : "Paste an Unsplash photo page or direct image link."}
+          </p>
+          {src && !unavailable && (
+            <div className="relative h-32 overflow-hidden rounded-xl bg-zinc-900">
+              <div className="absolute inset-0 animate-pulse bg-zinc-800" />
+              <Image
+                key={src}
+                src={src}
+                alt="Unsplash cover preview"
+                fill
+                unoptimized
+                loading="eager"
+                referrerPolicy="no-referrer"
+                className="object-cover"
+                onError={() => setFailed(src)}
+              />
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {coversKeys().map((key) => (
+              <button
+                type="button"
+                aria-label={covers[key]}
+                key={key}
+                aria-pressed={cover === key}
+                onClick={() => setCover(key)}
+                className={cn(
+                  "relative h-14 cursor-pointer overflow-hidden rounded-lg",
+                  cover === key &&
+                    "ring-2 ring-accent ring-offset-2 ring-offset-zinc-950",
+                )}
+              >
+                <Cover small cover={key} />
+                {cover === key && (
+                  <Check
+                    size={21}
+                    className="absolute right-1 bottom-1 rounded-full bg-zinc-950 p-1"
+                  />
+                )}
+              </button>
+            ))}
+          </div>
+          <input type="hidden" name="cover" value={cover} />
+        </>
+      )}
+    </fieldset>
+  );
+}
+function TripFields({ trip, template }: { trip?: Trip; template?: Template }) {
   const [start, setStart] = useState(trip?.start ?? "");
   const [end, setEnd] = useState(trip?.end ?? "");
   return (
@@ -104,34 +227,7 @@ function TripFields({ trip, template }: { trip?: Trip; template?: Template }) {
           onChange={(e) => setEnd(e.target.value)}
         />
       </Field>
-      <fieldset className="col-span-full">
-        <legend className="mb-2 text-sm font-medium">Cover photo</legend>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {coversKeys().map((key) => (
-            <button
-              type="button"
-              aria-label={covers[key]}
-              key={key}
-              aria-pressed={cover === key}
-              onClick={() => setCover(key)}
-              className={cn(
-                "relative h-14 cursor-pointer overflow-hidden rounded-lg",
-                cover === key &&
-                  "ring-2 ring-accent ring-offset-2 ring-offset-zinc-950",
-              )}
-            >
-              <Cover small cover={key} />
-              {cover === key && (
-                <Check
-                  size={21}
-                  className="absolute right-1 bottom-1 rounded-full bg-zinc-950 p-1"
-                />
-              )}
-            </button>
-          ))}
-        </div>
-        <input type="hidden" name="cover" value={cover} />
-      </fieldset>
+      <CoverPicker initial={trip?.cover ?? template?.cover ?? "alpine"} />
       <Field label="Budget (optional)">
         <input
           className={input}
