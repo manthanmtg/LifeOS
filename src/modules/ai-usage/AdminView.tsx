@@ -1840,7 +1840,7 @@ export default function AiUsageAdminView() {
                       <span className={cn("text-xs font-bold", cfg.color)}>
                         {cfg.name}
                       </span>
-                      <p className="text-xs text-zinc-700 mt-0.5">
+                      <p className="text-xs text-zinc-400 mt-0.5">
                         {cfg.reason}
                       </p>
                     </div>
@@ -2112,7 +2112,7 @@ export default function AiUsageAdminView() {
                       <span className={cn("text-xs font-bold", cfg.color)}>
                         {cfg.name}
                       </span>
-                      <p className="text-xs text-zinc-700 mt-0.5">
+                      <p className="text-xs text-zinc-400 mt-0.5">
                         {cfg.reason}
                       </p>
                     </div>
