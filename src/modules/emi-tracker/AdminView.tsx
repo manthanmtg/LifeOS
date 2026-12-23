@@ -8,7 +8,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { ChevronDown, Plus, RotateCcw } from "lucide-react";
+import { ChevronDown, Plus, RotateCcw, CircleCheckBig } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
@@ -71,7 +71,9 @@ export default function EmiTrackerAdminView() {
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [closedLoansExpanded, setClosedLoansExpanded] = useState(false);
+  const [closedLoansExpanded, setClosedLoansExpanded] = useState<
+    boolean | null
+  >(null);
   const [pendingNavigationLabel, setPendingNavigationLabel] = useState<
     string | null
   >(null);
@@ -200,12 +202,20 @@ export default function EmiTrackerAdminView() {
         : closedLoanCards;
   const showClosedSection =
     statusFilter !== "closed" && closedLoanCards.length > 0;
+  const changeQuery = (query: string) => {
+    setSearchQuery(query);
+    setClosedLoansExpanded(null);
+  };
+  const changeStatus = (status: PortfolioStatusFilter) => {
+    setStatusFilter(status);
+    setClosedLoansExpanded(null);
+  };
   const showClosedLoans =
-    statusFilter === "all" ||
-    closedLoansExpanded ||
-    searchQuery.trim().length > 0 ||
-    allLoanCards.find(({ loan }) => loan._id === selectedLoan?._id)
-      ?.effectiveStatus === "closed";
+    closedLoansExpanded ??
+    (statusFilter === "all" ||
+      searchQuery.trim().length > 0 ||
+      allLoanCards.find(({ loan }) => loan._id === selectedLoan?._id)
+        ?.effectiveStatus === "closed");
   const filterCounts = useMemo(
     () => ({
       active: portfolioModel.activeCount,
@@ -255,7 +265,9 @@ export default function EmiTrackerAdminView() {
       await fetchLoans({ keepExisting: true });
       setIsEditorOpen(false);
       setEditLoan(null);
-      setUrlState({ loan: data.data._id, section: "overview" }, "replace");
+      // PUT acknowledges the update without returning the loan.
+      if (!editLoan)
+        setUrlState({ loan: data.data._id, section: "overview" }, "replace");
     } catch {
       setFormError("Changes were not saved. Try again.");
     } finally {
@@ -275,7 +287,9 @@ export default function EmiTrackerAdminView() {
       const data = await res.json();
       if (!data.success) throw new Error(data.error || "Update failed");
       setLoans((prev) =>
-        prev.map((loan) => (loan._id === selectedLoan._id ? data.data : loan)),
+        prev.map((loan) =>
+          loan._id === selectedLoan._id ? { ...loan, payload } : loan,
+        ),
       );
     } catch {
       setFetchError("Changes were not saved. Try again.");
@@ -299,13 +313,12 @@ export default function EmiTrackerAdminView() {
     if (loans.length === 0) openCreate();
     else {
       setSearchQuery("");
-      setStatusFilter("active");
-      setClosedLoansExpanded(false);
+      changeStatus("all");
     }
   };
   const emptyTitle =
     loans.length === 0
-      ? "A clearer path out of debt starts here"
+      ? "Track your first loan"
       : statusFilter === "active" &&
           searchQuery.trim().length === 0 &&
           closedLoanCards.length > 0
@@ -321,29 +334,52 @@ export default function EmiTrackerAdminView() {
         : "Try another search or show all loans.";
   const emptyActionLabel =
     loans.length === 0 ? "Add your first loan" : "Clear filters";
+  const onlyClosedResults =
+    showClosedSection &&
+    primaryLoanCards.length === 0 &&
+    (statusFilter === "all" || searchQuery.trim().length > 0);
+  const primaryList = onlyClosedResults ? null : (
+    <LoanList
+      loanCards={primaryLoanCards}
+      selectedId={selectedLoan?._id ?? null}
+      onSelect={selectLoan}
+      decimals={settings.roundingDecimals}
+      numberFormat={settings.numberFormat}
+      loading={false}
+      variant={hasSelectedView ? "navigator" : "portfolio"}
+      emptyTitle={emptyTitle}
+      emptyBody={emptyBody}
+      emptyActionLabel={emptyActionLabel}
+      onEmptyAction={emptyAction}
+    />
+  );
   const closedLoansSection = showClosedSection ? (
-    <section className="space-y-3 pt-1" aria-label="Closed loans">
+    <section className="space-y-4" aria-label="Closed loans">
       <button
         type="button"
         aria-expanded={showClosedLoans}
         aria-controls="closed-loans-panel"
         aria-label={`Closed loans ${closedLoanCards.length}`}
-        onClick={() => setClosedLoansExpanded((expanded) => !expanded)}
+        onClick={() => setClosedLoansExpanded(!showClosedLoans)}
         className={cn(
-          "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-900/35 px-4 py-3 text-left hover:border-zinc-700 hover:bg-zinc-900/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70",
+          "flex min-h-16 w-full items-center gap-3 rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] px-4 py-3 text-left text-sm hover:border-zinc-700 sm:px-5",
           PRESSABLE,
         )}
       >
-        <span className="min-w-0">
-          <span className="block text-sm font-black text-zinc-200">
-            Closed loans
-          </span>
-          <span className="mt-0.5 block text-xs text-zinc-500">
-            Paid off and kept for history
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2 text-sm font-black text-zinc-400">
+        <CircleCheckBig
+          aria-hidden="true"
+          className="size-5 shrink-0 text-zinc-400"
+        />
+        <span className="font-semibold text-zinc-200">Closed loans</span>
+        <span className="rounded-md bg-zinc-800/60 px-2 py-0.5 text-xs font-semibold text-zinc-300">
           {closedLoanCards.length}
+        </span>
+        <span className="ml-auto flex items-center gap-3 text-zinc-400">
+          {!hasSelectedView && (
+            <span className="hidden text-[13px] sm:inline">
+              {showClosedLoans ? "Hide history" : "Show history"}
+            </span>
+          )}
           <ChevronDown
             className={cn(
               "h-4 w-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
@@ -369,22 +405,19 @@ export default function EmiTrackerAdminView() {
   ) : null;
 
   return (
-    <div ref={root} className="min-h-dvh space-y-6">
+    <div ref={root} className="space-y-5 tabular-nums">
       {!hasSelectedView && (
-        <header className="flex items-start justify-between gap-4">
+        <header className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-3xl font-black tracking-tight text-zinc-50">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
               EMI Tracker
             </h1>
-            <p className="mt-1 text-sm text-zinc-500">
-              Know what remains. Finish sooner.
-            </p>
           </div>
           <button
             type="button"
             onClick={openCreate}
             className={cn(
-              "flex min-h-[44px] shrink-0 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-black text-zinc-50 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70",
+              "flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-zinc-50 px-4 py-2 text-sm font-semibold text-zinc-950 shadow-sm hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70",
               PRESSABLE,
             )}
           >
@@ -434,63 +467,44 @@ export default function EmiTrackerAdminView() {
       )}
 
       {!selectedLoan ? (
-        <main className="min-w-0 space-y-4">
-          <PortfolioHero
-            model={portfolioModel}
-            defaultCurrency={settings.defaultCurrency}
-            decimals={settings.roundingDecimals}
-            numberFormat={settings.numberFormat}
-          />
-          <LoanFilters
-            query={searchQuery}
-            onQueryChange={setSearchQuery}
-            status={statusFilter}
-            onStatusChange={setStatusFilter}
-            counts={filterCounts}
-          />
-          <LoanList
-            loanCards={primaryLoanCards}
-            selectedId={null}
-            onSelect={selectLoan}
-            decimals={settings.roundingDecimals}
-            numberFormat={settings.numberFormat}
-            loading={false}
-            variant="portfolio"
-            emptyTitle={emptyTitle}
-            emptyBody={emptyBody}
-            emptyActionLabel={emptyActionLabel}
-            onEmptyAction={emptyAction}
-          />
+        <div className="@container min-w-0 space-y-4 [overflow-wrap:anywhere]">
+          {loans.length > 0 && (
+            <>
+              <PortfolioHero
+                model={portfolioModel}
+                defaultCurrency={settings.defaultCurrency}
+                decimals={settings.roundingDecimals}
+                numberFormat={settings.numberFormat}
+              />
+              <LoanFilters
+                query={searchQuery}
+                onQueryChange={changeQuery}
+                status={statusFilter}
+                onStatusChange={changeStatus}
+                counts={filterCounts}
+              />
+            </>
+          )}
+          {primaryList}
           {closedLoansSection}
-        </main>
+        </div>
       ) : (
         <div className="grid gap-6 2xl:grid-cols-[288px_minmax(0,1fr)]">
-          <aside className="hidden min-w-0 space-y-4 2xl:sticky 2xl:top-6 2xl:block 2xl:self-start">
+          <aside className="hidden min-w-0 space-y-4 [overflow-wrap:anywhere] 2xl:sticky 2xl:top-6 2xl:block 2xl:self-start">
             <LoanFilters
               query={searchQuery}
-              onQueryChange={setSearchQuery}
+              onQueryChange={changeQuery}
               status={statusFilter}
-              onStatusChange={setStatusFilter}
+              onStatusChange={changeStatus}
               counts={filterCounts}
               density="navigator"
             />
-            <LoanList
-              loanCards={primaryLoanCards}
-              selectedId={selectedLoan._id}
-              onSelect={selectLoan}
-              decimals={settings.roundingDecimals}
-              numberFormat={settings.numberFormat}
-              loading={false}
-              variant="navigator"
-              emptyTitle={emptyTitle}
-              emptyBody={emptyBody}
-              emptyActionLabel={emptyActionLabel}
-              onEmptyAction={emptyAction}
-            />
+            {primaryList}
             {closedLoansSection}
           </aside>
-          <main className="min-w-0">
+          <div className="min-w-0">
             <LoanDetails
+              key={selectedLoan._id}
               loan={selectedLoan}
               settings={settings}
               isSubmitting={isSaving}
@@ -500,7 +514,7 @@ export default function EmiTrackerAdminView() {
               onUpdate={handleUpdateLoanPayload}
               onEdit={() => openEdit(selectedLoan)}
             />
-          </main>
+          </div>
         </div>
       )}
 

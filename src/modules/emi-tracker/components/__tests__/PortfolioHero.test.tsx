@@ -46,6 +46,10 @@ describe("PortfolioHero", () => {
     expect(amount).not.toHaveClass("break-words");
     expect(screen.getByText(/Next EMI/i)).toBeInTheDocument();
     expect(screen.getByText(/Monthly commitment/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Portfolio principal paid" }),
+    ).toHaveAttribute("aria-valuenow", "17");
+    expect(screen.getByText("5 Feb 2026")).toBeVisible();
     expect(screen.getByText(/Home loan/i)).toBeInTheDocument();
   });
 
@@ -85,9 +89,12 @@ describe("PortfolioHero", () => {
     );
 
     expect(screen.getByText(/2 currencies tracked/i)).toBeInTheDocument();
-    expect(screen.getByText(/INR/)).toBeInTheDocument();
-    expect(screen.getByText(/USD/)).toBeInTheDocument();
+    expect(screen.getByText("INR")).toBeInTheDocument();
+    expect(screen.getByText("USD")).toBeInTheDocument();
     expect(screen.getByText("₹1,000")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByText("USD $100")).toBeVisible();
+    expect(screen.getByText("INR ₹200")).toBeVisible();
+    expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.getByText("$500")).toHaveClass("whitespace-nowrap");
   });
 });

@@ -48,16 +48,19 @@ export default function EmiEntryDialog({
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-lg border border-zinc-800 bg-zinc-950 sm:rounded-lg ${widthClassName}`}
+            className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--hairline)] bg-[var(--surface)] shadow-xl sm:rounded-2xl ${widthClassName}`}
           >
-            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800 bg-zinc-900/70 p-5">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800 p-5">
               <div>
                 <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 sm:hidden" />
-                <h2 id={titleId} className="text-xl font-black text-zinc-50">
+                <h2
+                  id={titleId}
+                  className="text-xl font-bold tracking-tight text-zinc-50"
+                >
                   {title}
                 </h2>
                 {description && (
-                  <p id={descriptionId} className="mt-1 text-sm text-zinc-500">
+                  <p id={descriptionId} className="mt-1 text-sm text-zinc-400">
                     {description}
                   </p>
                 )}

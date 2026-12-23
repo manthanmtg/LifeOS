@@ -69,9 +69,9 @@ export default function LoanList({
 
   if (loanCards.length === 0) {
     return (
-      <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-7 text-center">
-        <h3 className="text-lg font-black text-zinc-100">{emptyTitle}</h3>
-        <p className="mx-auto mt-2 max-w-xs text-sm text-zinc-500">
+      <div className="surface p-8 text-center">
+        <h3 className="text-lg font-bold text-zinc-100">{emptyTitle}</h3>
+        <p className="mx-auto mt-2 max-w-xs text-sm text-zinc-400">
           {emptyBody}
         </p>
         {onEmptyAction && (
@@ -79,7 +79,7 @@ export default function LoanList({
             type="button"
             onClick={onEmptyAction}
             className={cn(
-              "mt-5 min-h-[44px] rounded-md bg-accent px-5 py-2 text-sm font-black text-zinc-50 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70",
+              "mt-5 min-h-[44px] rounded-xl bg-zinc-50 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70",
               PRESSABLE,
             )}
           >
@@ -93,10 +93,8 @@ export default function LoanList({
   return (
     <div
       className={cn(
-        "grid gap-3",
-        variant === "portfolio"
-          ? "md:grid-cols-2 2xl:grid-cols-3"
-          : "grid-cols-1",
+        "grid gap-4",
+        variant === "portfolio" ? "@min-[42rem]:grid-cols-2" : "grid-cols-1",
       )}
     >
       {loanCards.map(

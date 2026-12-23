@@ -24,6 +24,8 @@ import {
   type LoanSection,
 } from "../lib/emi-view-model";
 import type { EmiLoan, EmiTrackerSettings } from "../types";
+import BalancePanel from "./BalancePanel";
+import { loanDate, financialValueClass } from "./financial-value";
 import PayoffRunway from "./PayoffRunway";
 import LoanOverviewTab from "./LoanOverviewTab";
 import ScheduleTable from "./ScheduleTable";
@@ -100,15 +102,14 @@ export default function LoanDetails({
     onSectionChange(section);
   };
 
+  const balance = formatMoney(model.outstanding, sym, decimals, numberFormat);
   const facts = [
     {
       label: "Next EMI",
       value: model.nextDue
         ? formatMoney(model.nextDue.emi, sym, decimals, numberFormat)
         : "None",
-      sub: model.nextDue
-        ? model.nextDue.due_date.slice(0, 10)
-        : "No upcoming due",
+      sub: model.nextDue ? loanDate(model.nextDue.due_date) : "No upcoming due",
       icon: CalendarClock,
     },
     {
@@ -147,23 +148,23 @@ export default function LoanDetails({
 
   return (
     <article className="min-w-0 space-y-5">
-      <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-950/85 px-4 py-3 backdrop-blur 2xl:static 2xl:mx-0 2xl:rounded-lg 2xl:border 2xl:bg-zinc-900/60 2xl:p-5">
+      <header className="sticky top-[calc(3rem+env(safe-area-inset-top))] lg:top-0 z-20 flex items-center gap-3 bg-zinc-950/95 py-2 backdrop-blur 2xl:static">
         <button
           type="button"
           onClick={onBack}
+          aria-label="Back to loans"
           className={cn(
-            "flex min-h-[44px] items-center gap-2 rounded-md border border-zinc-800 px-3 py-2 text-sm font-bold text-zinc-300 hover:bg-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 2xl:hidden",
+            "grid size-11 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-[var(--surface)] text-zinc-300 hover:text-zinc-50 hover:border-zinc-600",
             pressableClass(),
           )}
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to loans
+          <ArrowLeft aria-hidden="true" className="size-5" />
         </button>
-        <div className="min-w-0 flex-1 2xl:flex-none">
-          <h2 className="text-lg font-black leading-tight text-zinc-50 2xl:text-2xl">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <h2 className="text-lg font-bold leading-tight tracking-tight text-zinc-50 sm:text-2xl">
             {loan.payload.title}
           </h2>
-          <p className="mt-1 text-sm capitalize text-zinc-500">
+          <p className="mt-1 text-sm capitalize text-zinc-400">
             {loan.payload.lender_name ? `${loan.payload.lender_name} · ` : ""}
             {loan.payload.category} · {model.effectiveStatus}
           </p>
@@ -171,31 +172,33 @@ export default function LoanDetails({
         <button
           type="button"
           onClick={onEdit}
+          aria-label="Edit loan"
           className={cn(
-            "flex min-h-[44px] shrink-0 items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-black text-zinc-50 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70",
+            "flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-zinc-50 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-zinc-200",
             pressableClass(),
           )}
         >
-          <Edit3 className="h-4 w-4" />
+          <Edit3 aria-hidden="true" className="size-4" />
           <span className="hidden sm:inline">Edit loan</span>
           <span className="sm:hidden">Edit</span>
         </button>
       </header>
 
-      <section className="rounded-lg border border-zinc-800 bg-zinc-900/55 p-5 md:p-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <div className="min-w-0 space-y-5">
+      <section className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+        <BalancePanel>
+          <div className="min-w-0 space-y-6 p-5 sm:p-7">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">
-                Balance left
-              </p>
+              <p className="text-sm font-medium opacity-85">Balance left</p>
               <h3
                 data-financial-value="loan-balance"
-                className="mt-2 whitespace-nowrap font-mono text-3xl font-black tabular-nums leading-tight text-zinc-50 md:text-4xl"
+                className={cn(
+                  financialValueClass(balance, "hero"),
+                  "mt-1 text-inherit",
+                )}
               >
-                {formatMoney(model.outstanding, sym, decimals, numberFormat)}
+                {balance}
               </h3>
-              <p className="mt-2 text-sm font-semibold text-zinc-400">
+              <p className="mt-2 text-sm font-semibold text-[var(--ink-chart)]">
                 {model.progressPercent}% of principal repaid
               </p>
             </div>
@@ -215,26 +218,29 @@ export default function LoanDetails({
               warning={warning}
             />
           </div>
-
-          <dl className="grid min-w-0 grid-cols-1 divide-y divide-zinc-800 rounded-lg border border-zinc-800 bg-zinc-950/25 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-1 lg:divide-x-0 lg:divide-y">
-            {facts.map((fact) => (
-              <div key={fact.label} className="min-w-0 p-4">
-                <div className="mb-2 flex items-center gap-2 text-zinc-500">
-                  <fact.icon className="h-4 w-4" />
-                  <dt className="text-xs font-bold uppercase tracking-[0.12em]">
-                    {fact.label}
-                  </dt>
-                </div>
-                <dd className="whitespace-nowrap font-mono text-lg font-black tabular-nums text-zinc-50">
-                  {fact.value}
-                </dd>
-                <p className="mt-1 text-xs text-zinc-500 capitalize">
-                  {fact.sub}
-                </p>
-              </div>
-            ))}
-          </dl>
-        </div>
+        </BalancePanel>
+        <dl className="surface grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-3 gap-y-5 p-4 sm:grid-cols-2 sm:p-6">
+          {facts.map((fact) => (
+            <div
+              key={fact.label}
+              className="min-w-0 self-center [overflow-wrap:anywhere]"
+            >
+              <dt className="mb-1.5 flex items-center gap-2 text-[13px] font-medium text-zinc-400">
+                <fact.icon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-accent"
+                />
+                {fact.label}
+              </dt>
+              <dd className="text-lg font-bold tracking-tight text-zinc-50 sm:text-xl">
+                {fact.value}
+              </dd>
+              <dd className="mt-1 text-xs capitalize text-zinc-400">
+                {fact.sub}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <div className="sm:hidden">
@@ -269,7 +275,7 @@ export default function LoanDetails({
             aria-controls={`emi-section-${section.id}`}
             onClick={() => selectSection(section.id)}
             className={cn(
-              "min-h-[44px] border-b-2 px-4 py-2 text-sm font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+              "min-h-[44px] border-b-2 px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
               pressableClass(),
               activeSection === section.id
                 ? "border-accent text-zinc-50"

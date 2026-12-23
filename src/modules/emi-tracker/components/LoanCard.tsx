@@ -1,10 +1,21 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Car,
+  ChevronRight,
+  GraduationCap,
+  House,
+  Landmark,
+  UserRound,
+  BriefcaseBusiness,
+  Bike,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CURR_SYM, formatMoney } from "../lib/emi-utils";
 import type { EmiLoan, ScheduleRow } from "../types";
-import { financialValueClass } from "./financial-value";
+import { financialValueClass, loanDate } from "./financial-value";
 
 interface LoanCardProps {
   loan: EmiLoan;
@@ -25,8 +36,22 @@ function statusLabel(status: EmiLoan["payload"]["status"]) {
   return "Active";
 }
 
-const PRESSABLE =
-  "transition-all duration-200 ease-out active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:scale-100";
+function categoryStyle(category: string) {
+  const name = category.toLowerCase();
+  if (/home|housing|mortgage/.test(name))
+    return { Icon: House, color: "var(--series-primary)" };
+  if (/\b(car|auto|vehicle)\b/.test(name))
+    return { Icon: Car, color: "var(--series-third)" };
+  if (/bike|two.wheeler/.test(name))
+    return { Icon: Bike, color: "var(--series-third)" };
+  if (/education|student/.test(name))
+    return { Icon: GraduationCap, color: "var(--series-fourth)" };
+  if (/personal/.test(name))
+    return { Icon: UserRound, color: "var(--series-secondary)" };
+  if (/business/.test(name))
+    return { Icon: BriefcaseBusiness, color: "var(--series-primary)" };
+  return { Icon: Landmark, color: "var(--accent)" };
+}
 
 export default function LoanCard({
   loan,
@@ -43,73 +68,129 @@ export default function LoanCard({
   const sym = CURR_SYM[loan.payload.currency] || `${loan.payload.currency} `;
   const pct = Math.round(progress * 100);
   const balance = formatMoney(outstanding, sym, decimals, numberFormat);
-  const dueLabel = nextDue
-    ? `Due ${nextDue.due_date.slice(0, 10)} · ${formatMoney(
-        nextDue.emi,
-        sym,
-        decimals,
-        numberFormat,
-      )}`
-    : "No upcoming EMI";
   const isNavigator = variant === "navigator";
+  const active = effectiveStatus === "active";
+  const { Icon, color } = categoryStyle(loan.payload.category);
+  const due = active ? nextDue : null;
+  const amount = formatMoney(
+    due ? due.emi : loan.payload.principal,
+    sym,
+    decimals,
+    numberFormat,
+  );
+  const date = due
+    ? due.due_date
+    : effectiveStatus === "closed" && loan.payload.closed_at;
 
   return (
     <button
       type="button"
       onClick={() => onClick(loan._id)}
       aria-current={isSelected ? "true" : undefined}
+      style={{ "--loan-color": color } as React.CSSProperties}
       className={cn(
-        "group relative w-full overflow-hidden rounded-lg border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70",
-        isNavigator ? "min-h-[72px] p-3" : "min-h-[148px] p-4",
-        PRESSABLE,
+        "@container group flex w-full min-w-0 flex-col rounded-2xl border bg-[var(--surface)] text-left shadow-[var(--elevation)] transition-[box-shadow,border-color,translate] duration-200 hover:border-[var(--loan-color)]/60 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none",
+        isNavigator ? "p-3" : "p-4 sm:p-6",
         isSelected
-          ? "border-accent/50 bg-zinc-900/80"
-          : "border-zinc-800 bg-zinc-900/45 hover:border-zinc-700 hover:bg-zinc-900/70",
+          ? "border-accent ring-1 ring-accent"
+          : "border-[var(--hairline)]",
       )}
     >
-      {isSelected && (
-        <span className="absolute inset-y-0 left-0 w-1 bg-accent" />
-      )}
-
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-black leading-tight text-zinc-50">
-              {loan.payload.title}
-            </h3>
-            <span
-              className={cn(
-                "rounded-full border px-2 py-0.5 text-xs font-bold",
-                effectiveStatus === "active"
-                  ? "border-success/20 bg-success/10 text-success"
-                  : "border-zinc-700 bg-zinc-900 text-zinc-400",
-              )}
-            >
-              {statusLabel(effectiveStatus)}
-            </span>
-          </div>
-          <p className="mt-1 text-sm leading-relaxed text-zinc-500">
+      <div className="flex w-full items-start gap-3 @[17rem]:items-center">
+        <span
+          className={cn(
+            "grid shrink-0 place-items-center rounded-xl bg-[var(--loan-color)]/12 text-[color-mix(in_srgb,var(--loan-color)_80%,var(--zinc-100))]",
+            isNavigator ? "size-9" : "size-12",
+          )}
+        >
+          <Icon
+            aria-hidden="true"
+            className={isNavigator ? "size-5" : "size-6"}
+          />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3
+            className={cn(
+              "font-bold leading-tight tracking-tight",
+              isNavigator ? "text-sm" : "text-base @[22rem]:text-lg",
+            )}
+          >
+            {loan.payload.title}
+          </h3>
+          <p className="mt-1 text-[13px] text-zinc-400">
             {loan.payload.lender_name ? `${loan.payload.lender_name} · ` : ""}
             {loan.payload.category}
           </p>
         </div>
-        <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-zinc-500 transition-transform duration-200 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
+        {isNavigator ? (
+          <ChevronRight
+            className="size-4 shrink-0 text-zinc-400"
+            aria-hidden="true"
+          />
+        ) : (
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
+              active
+                ? "bg-[var(--series-secondary)]/12 text-[color-mix(in_srgb,var(--series-secondary)_50%,var(--zinc-50))]"
+                : "bg-zinc-800/60 text-zinc-300",
+            )}
+          >
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                active ? "bg-[var(--series-secondary)]" : "bg-zinc-500",
+              )}
+            />
+            {statusLabel(effectiveStatus)}
+          </span>
+        )}
       </div>
-
-      <div className={cn(isNavigator ? "mt-2" : "mt-4")}>
-        <p className="text-xs font-semibold text-zinc-500">Balance left</p>
-        <p
-          data-financial-value={`loan-card-${loan._id}-balance`}
-          className={cn("mt-1", financialValueClass(balance, "major"))}
-        >
-          {balance}
-        </p>
-        <p className="mt-1 text-sm text-zinc-400">{dueLabel}</p>
+      <div
+        className={cn(
+          "flex w-full flex-1 flex-wrap items-end justify-between gap-2",
+          isNavigator ? "mt-3" : "mt-6",
+        )}
+      >
+        <div>
+          <p className="text-[13px] font-medium text-zinc-400">Balance left</p>
+          <p
+            data-financial-value={`loan-card-${loan._id}-balance`}
+            className={cn(
+              "mt-1",
+              financialValueClass(balance),
+              isNavigator && "text-base",
+            )}
+          >
+            {balance}
+          </p>
+        </div>
+        {!isNavigator && (
+          <div className="text-right">
+            <p className="text-[13px] font-medium text-zinc-400">
+              {due ? "Next EMI" : "Borrowed"}
+            </p>
+            <p className={cn("mt-1", financialValueClass(amount))}>{amount}</p>
+          </div>
+        )}
+        {isNavigator && (
+          <span className="text-xs font-semibold text-zinc-400">
+            {active ? `${pct}% repaid` : statusLabel(effectiveStatus)}
+          </span>
+        )}
       </div>
-
-      <div className={cn(isNavigator ? "mt-3" : "mt-4")}>
+      <div className={cn("w-full", isNavigator ? "mt-2" : "mt-5")}>
+        {!isNavigator && (
+          <div className="mb-2 flex justify-between gap-2 text-[13px] font-medium text-zinc-400">
+            Principal repaid{" "}
+            <span className="font-semibold text-zinc-200">{pct}%</span>
+          </div>
+        )}
         <div
-          className="h-2 overflow-hidden rounded-full border border-zinc-800 bg-zinc-950/80"
+          className={cn(
+            "overflow-hidden rounded-full bg-zinc-800/65",
+            isNavigator ? "h-1" : "h-2",
+          )}
           role="progressbar"
           aria-label={`${loan.payload.title} principal paid`}
           aria-valuemin={0}
@@ -117,15 +198,32 @@ export default function LoanCard({
           aria-valuenow={pct}
         >
           <div
-            className="h-full rounded-full bg-accent"
-            style={{ width: `${pct}%` }}
+            className="h-full rounded-full bg-[var(--loan-color)]"
+            style={{ width: `${progress * 100}%` }}
           />
         </div>
-        <p className="mt-2 text-xs font-semibold text-zinc-500">
-          <span className="font-mono tabular-nums text-zinc-300">{pct}%</span>{" "}
-          principal paid
-        </p>
       </div>
+      {!isNavigator && (
+        <div className="mt-5 flex w-full flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] pt-4 text-[13px]">
+          <span className="flex items-center gap-2 text-zinc-400">
+            <CalendarDays aria-hidden="true" className="size-4" />
+            {date ? (
+              <time dateTime={date}>
+                {due ? "Due" : "Closed"} {loanDate(date)}
+              </time>
+            ) : (
+              "No upcoming EMI"
+            )}
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 group-hover:text-[color-mix(in_srgb,var(--loan-color)_65%,var(--zinc-50))]">
+            View loan{" "}
+            <ArrowRight
+              aria-hidden="true"
+              className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+            />
+          </span>
+        </div>
+      )}
     </button>
   );
 }

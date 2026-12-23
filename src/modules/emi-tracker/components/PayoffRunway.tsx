@@ -69,48 +69,48 @@ export default function PayoffRunway({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={safeProgress}
-        className="relative h-3 rounded-full border border-zinc-800 bg-zinc-950/70"
+        className="relative h-2 rounded-full bg-[var(--ink-text)]/20"
       >
         <div
-          className="h-full rounded-full bg-success"
+          className="h-full rounded-full bg-[var(--ink-chart)]"
           style={{ width: `${safeProgress}%` }}
         />
-        <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-zinc-950 bg-success" />
+        <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--ink-panel)] bg-[var(--ink-chart)]" />
         <span
-          className="absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-zinc-950 bg-accent"
+          className="absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--ink-panel)] bg-accent"
           style={{ left: `${safeProgress}%` }}
           aria-hidden="true"
         />
         {simulatedPosition !== null && (
           <span
-            className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-zinc-950 bg-warning"
+            className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--ink-panel)] bg-warning"
             style={{ left: `${simulatedPosition}%` }}
             aria-hidden="true"
           />
         )}
         <span
-          className="absolute right-0 top-1/2 h-5 w-5 translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-zinc-700 bg-zinc-950"
+          className="absolute right-0 top-1/2 h-5 w-5 translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--ink-text)]/60 bg-[var(--ink-panel)]"
           aria-hidden="true"
         />
       </div>
 
-      <div className="grid grid-cols-3 gap-3 text-xs text-zinc-500">
+      <div className="grid grid-cols-3 gap-3 text-xs opacity-80">
         <div>
-          <p className="font-bold text-zinc-300">Start</p>
+          <p className="font-bold text-[var(--ink-text)]">Start</p>
           <p>{monthYear(startDate)}</p>
         </div>
         <div className="text-center">
-          <p className="font-bold text-zinc-300">Today</p>
+          <p className="font-bold text-[var(--ink-text)]">Today</p>
           <p>{monthYear(today)}</p>
         </div>
         <div className="text-right">
-          <p className="font-bold text-zinc-300">Payoff</p>
+          <p className="font-bold text-[var(--ink-text)]">Payoff</p>
           <p>{monthYear(baselinePayoffDate)}</p>
         </div>
       </div>
 
       {hasSimulation && (
-        <p className="rounded-lg border border-accent/20 bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">
+        <p className="rounded-lg border border-accent/20 bg-accent/10 px-4 py-3 text-sm font-semibold text-[var(--ink-text)]">
           Finish {monthsSaved} {monthsSaved === 1 ? "month" : "months"} earlier
           with {extraMonthlyLabel} extra monthly.
         </p>

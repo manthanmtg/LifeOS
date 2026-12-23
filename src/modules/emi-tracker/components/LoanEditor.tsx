@@ -7,12 +7,14 @@ import {
   ArrowRight,
   CheckCircle2,
 } from "lucide-react";
+import { loanDate } from "./financial-value";
 import { cn } from "@/lib/utils";
 import {
   computeEmiFromFormula,
   computeSchedule,
   formatMoney,
   parseDateInputToISO,
+  roundTo,
   toDateInputValue,
   CURR_SYM,
 } from "../lib/emi-utils";
@@ -116,6 +118,7 @@ export default function LoanEditor({
   const effectiveEmi =
     Number(monthlyEmi) > 0 ? Number(monthlyEmi) : suggestedEmi;
   const summary = useMemo(() => {
+    if (!startDate) return null;
     const result = computeSchedule(
       {
         title: title || "Loan",
@@ -223,6 +226,7 @@ export default function LoanEditor({
     await onSubmit(nextPayload);
   };
 
+  const payoffDate = summary?.rows.at(-1)?.due_date;
   const stepTitles = ["Loan", "Terms", "Review"] as const;
 
   return (
@@ -240,12 +244,13 @@ export default function LoanEditor({
             <button
               key={label}
               type="button"
+              aria-current={step === index ? "step" : undefined}
               onClick={() => setStep(index as Step)}
               className={cn(
                 "min-h-[44px] flex-1 rounded-lg border px-3 py-2 text-sm font-bold transition-colors",
                 pressableClass(),
                 step === index
-                  ? "border-accent/30 bg-accent/10 text-accent"
+                  ? "border-accent/30 bg-accent/10 text-zinc-100"
                   : "border-zinc-800 bg-zinc-900/60 text-zinc-400",
               )}
             >
@@ -345,6 +350,7 @@ export default function LoanEditor({
               <input
                 id="loan-principal"
                 type="number"
+                step="any"
                 inputMode="decimal"
                 min={1}
                 value={principal}
@@ -448,6 +454,7 @@ export default function LoanEditor({
               <input
                 id="loan-start-date"
                 type="date"
+                required
                 value={startDate}
                 onChange={(event) => setStartDate(event.target.value)}
                 className={fieldClass()}
@@ -463,16 +470,24 @@ export default function LoanEditor({
               <input
                 id="loan-emi"
                 type="number"
+                step="any"
                 min={1}
                 inputMode="decimal"
                 value={monthlyEmi || ""}
-                placeholder={Math.round(suggestedEmi).toString()}
+                placeholder={roundTo(
+                  suggestedEmi,
+                  settings.roundingDecimals,
+                ).toString()}
                 onChange={(event) => setMonthlyEmi(Number(event.target.value))}
                 className={fieldClass()}
               />
               <button
                 type="button"
-                onClick={() => setMonthlyEmi(suggestedEmi)}
+                onClick={() =>
+                  setMonthlyEmi(
+                    roundTo(suggestedEmi, settings.roundingDecimals),
+                  )
+                }
                 className={cn(
                   "mt-3 min-h-[44px] rounded-lg border border-accent/20 bg-accent/10 px-4 py-2 text-sm font-bold text-accent hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
                   pressableClass(),
@@ -540,6 +555,7 @@ export default function LoanEditor({
                 <input
                   id="fee-amount"
                   type="number"
+                  step="any"
                   min={0}
                   value={feeAmount}
                   onChange={(event) => setFeeAmount(Number(event.target.value))}
@@ -558,6 +574,7 @@ export default function LoanEditor({
                 <input
                   id="fee-percent"
                   type="number"
+                  step="any"
                   min={0}
                   max={100}
                   value={feePercent}
@@ -613,7 +630,7 @@ export default function LoanEditor({
             type="submit"
             disabled={isSaving}
             className={cn(
-              "flex min-h-[44px] items-center gap-2 rounded-lg bg-accent px-5 py-2 text-sm font-black text-zinc-50 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 disabled:opacity-50 disabled:active:scale-100",
+              "flex min-h-[44px] items-center gap-2 rounded-xl bg-zinc-50 px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 disabled:opacity-50 disabled:active:scale-100",
               pressableClass(),
             )}
           >
@@ -632,54 +649,60 @@ export default function LoanEditor({
         </div>
       </form>
 
-      <aside className="rounded-lg border border-zinc-800 bg-zinc-900/70 p-5 lg:sticky lg:top-4 lg:self-start">
-        <div className="mb-4 flex items-center gap-2 text-success">
+      <aside className="rounded-2xl bg-[var(--ink-panel)] p-6 text-[var(--ink-text)] lg:sticky lg:top-4 lg:self-start">
+        <div className="mb-4 flex items-center gap-2 text-[var(--ink-chart)]">
           <CheckCircle2 className="h-4 w-4" />
           <p className="text-xs font-bold uppercase tracking-[0.16em]">
             Live summary
           </p>
         </div>
-        <dl className="space-y-4 text-sm">
-          <div>
-            <dt className="text-zinc-500">Suggested EMI</dt>
-            <dd className="font-mono text-lg font-black text-zinc-50">
-              {formatMoney(
-                suggestedEmi,
-                sym,
-                settings.roundingDecimals,
-                settings.numberFormat,
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-zinc-500">Total interest</dt>
-            <dd className="font-mono font-bold text-zinc-100">
-              {formatMoney(
-                summary.totals.total_interest,
-                sym,
-                settings.roundingDecimals,
-                settings.numberFormat,
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-zinc-500">Total payable</dt>
-            <dd className="font-mono font-bold text-zinc-100">
-              {formatMoney(
-                Number(principal) + summary.totals.total_interest,
-                sym,
-                settings.roundingDecimals,
-                settings.numberFormat,
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-zinc-500">Projected payoff</dt>
-            <dd className="font-mono font-bold text-zinc-100">
-              {summary.rows.at(-1)?.due_date.slice(0, 10) ?? "Unavailable"}
-            </dd>
-          </div>
-        </dl>
+        {summary ? (
+          <dl className="space-y-4 text-sm">
+            <div>
+              <dt className="opacity-80">Suggested EMI</dt>
+              <dd className="mt-1 text-2xl font-bold tracking-tight">
+                {formatMoney(
+                  suggestedEmi,
+                  sym,
+                  settings.roundingDecimals,
+                  settings.numberFormat,
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="opacity-80">Total interest</dt>
+              <dd className="mt-1 text-lg font-semibold">
+                {formatMoney(
+                  summary.totals.total_interest,
+                  sym,
+                  settings.roundingDecimals,
+                  settings.numberFormat,
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="opacity-80">Total payable</dt>
+              <dd className="mt-1 text-lg font-semibold">
+                {formatMoney(
+                  Number(principal) + summary.totals.total_interest,
+                  sym,
+                  settings.roundingDecimals,
+                  settings.numberFormat,
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="opacity-80">Projected payoff</dt>
+              <dd className="mt-1 text-lg font-semibold">
+                {payoffDate ? loanDate(payoffDate) : "Unavailable"}
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="text-sm">
+            Enter a start date to see the repayment schedule.
+          </p>
+        )}
       </aside>
     </div>
   );

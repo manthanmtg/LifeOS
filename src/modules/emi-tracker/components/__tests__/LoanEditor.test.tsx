@@ -49,6 +49,33 @@ const editLoan: EmiLoan = {
 };
 
 describe("LoanEditor", () => {
+  it("accepts the suggested fractional EMI and lets the start date be replaced", () => {
+    render(
+      <LoanEditor
+        editLoan={null}
+        settings={settings}
+        isSaving={false}
+        formError={null}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Terms" }));
+    const start = screen.getByLabelText("Start date");
+    fireEvent.change(start, { target: { value: "" } });
+    expect(start).toBeInvalid();
+    fireEvent.change(start, { target: { value: "2026-01-05" } });
+    fireEvent.click(screen.getByRole("button", { name: "Use suggested EMI" }));
+    const emi = screen.getByLabelText("Monthly EMI");
+    expect(emi).toHaveValue(12939.76);
+    expect(emi).toBeValid();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("button", { name: "Review" })).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
+  });
+
   it("shows an accessible saving state while the final save is in progress", () => {
     render(
       <LoanEditor

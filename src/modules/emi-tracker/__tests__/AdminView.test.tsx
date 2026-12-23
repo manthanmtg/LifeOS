@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import EmiTrackerAdminView from "../AdminView";
 import React from "react";
@@ -19,42 +19,6 @@ vi.mock("@/hooks/useModuleSettings", () => ({
     saving: false,
     loaded: true,
   })),
-}));
-
-// Mock lucide-react
-vi.mock("lucide-react", () => ({
-  Plus: () => <div data-testid="plus-icon" />,
-  Search: () => <div data-testid="search-icon" />,
-  Calculator: () => <div data-testid="calculator-icon" />,
-  TrendingUp: () => <div data-testid="trending-up-icon" />,
-  TrendingDown: () => <div data-testid="trending-down-icon" />,
-  Info: () => <div data-testid="info-icon" />,
-  History: () => <div data-testid="history-icon" />,
-  Files: () => <div data-testid="files-icon" />,
-  Edit3: () => <div data-testid="edit-icon" />,
-  Settings: () => <div data-testid="settings-icon" />,
-  BarChart3: () => <div data-testid="barchart-icon" />,
-  Calendar: () => <div data-testid="calendar-icon" />,
-  Landmark: () => <div data-testid="landmark-icon" />,
-  CreditCard: () => <div data-testid="credit-card-icon" />,
-  AlertCircle: () => <div data-testid="alert-circle-icon" />,
-  AlertTriangle: () => <div data-testid="alert-triangle-icon" />,
-  ArrowDownToLine: () => <div data-testid="arrow-down-icon" />,
-  ArrowLeft: () => <div data-testid="arrow-left-icon" />,
-  ArrowRight: () => <div data-testid="arrow-right-icon" />,
-  CalendarClock: () => <div data-testid="calendar-clock-icon" />,
-  CheckCircle2: () => <div data-testid="check-circle-icon" />,
-  ChevronDown: () => <div data-testid="chevron-down-icon" />,
-  ChevronRight: () => <div data-testid="chevron-right-icon" />,
-  FileText: () => <div data-testid="file-text-icon" />,
-  Link: () => <div data-testid="link-icon" />,
-  PiggyBank: () => <div data-testid="piggy-bank-icon" />,
-  RotateCcw: () => <div data-testid="rotate-icon" />,
-  Trash2: () => <div data-testid="trash-icon" />,
-  UploadCloud: () => <div data-testid="upload-icon" />,
-  WalletCards: () => <div data-testid="wallet-icon" />,
-  Percent: () => <div data-testid="percent-icon" />,
-  X: () => <div data-testid="x-icon" />,
 }));
 
 // Mock framer-motion to avoid animation issues in tests
@@ -241,6 +205,31 @@ describe("EmiTrackerAdminView", () => {
     expect(screen.getByRole("button", { name: /car loan/i })).toBeVisible();
   }, 15000);
 
+  it("lets a search surface closed loans without a false empty state and respects collapsing them", async () => {
+    vi.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: [
+          makeLoan("loan-1", "Home Loan", "HDFC"),
+          makeLoan("loan-2", "Car Loan", "SBI", { status: "closed" }),
+        ],
+      }),
+    } as Response);
+    render(<EmiTrackerAdminView />);
+    const search = await screen.findByLabelText(/search by loan or lender/i);
+    fireEvent.change(search, { target: { value: "SBI" } });
+    expect(screen.queryByText("No matching loans")).toBeNull();
+    const toggle = screen.getByRole("button", { name: /closed loans 1/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.change(search, { target: { value: "missing" } });
+    fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
+    expect(screen.getByRole("button", { name: /car loan/i })).toBeVisible();
+    expect(search).toHaveValue("");
+  });
+
   it("keeps schedule-complete loans out of the active tab", async () => {
     vi.spyOn(global, "fetch").mockImplementation((url) => {
       if (url.toString().includes("/api/content")) {
@@ -296,7 +285,11 @@ describe("EmiTrackerAdminView", () => {
     expect(
       screen.getByRole("button", { name: /paid off loan/i }),
     ).toBeVisible();
-    expect(screen.getByText("Closed")).toBeVisible();
+    expect(
+      within(screen.getByRole("button", { name: /paid off loan/i })).getByText(
+        "Closed",
+      ),
+    ).toBeVisible();
   }, 15000);
 
   it("keeps PortfolioHero out of selected-loan mode and renders a back action", async () => {
@@ -330,6 +323,37 @@ describe("EmiTrackerAdminView", () => {
       "/admin/emi-tracker",
     );
   }, 15000);
+
+  it("keeps the current loan and section after an edit acknowledged without a document", async () => {
+    const query = "?loan=loan-1&section=documents";
+    window.history.replaceState(null, "", "/admin/emi-tracker" + query);
+    navigationState.searchParams = new URLSearchParams(query);
+    const loan = makeLoan("loan-1", "Home Loan", "HDFC");
+    const updated = makeLoan("loan-1", "Renamed loan", "HDFC");
+    const request = vi
+      .spyOn(global, "fetch")
+      .mockResolvedValueOnce(Response.json({ success: true, data: [loan] }))
+      .mockResolvedValueOnce(
+        Response.json({ success: true, data: { success: true } }),
+      )
+      .mockResolvedValueOnce(Response.json({ success: true, data: [updated] }));
+    render(<EmiTrackerAdminView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit loan" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Loan name"), {
+      target: { value: "Renamed loan" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Review" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Renamed loan" }),
+    ).toBeVisible();
+    expect(request).toHaveBeenCalledWith(
+      "/api/content/loan-1",
+      expect.objectContaining({ method: "PUT" }),
+    );
+    expect(window.location.search).toBe(query);
+  });
 
   it("shows pending feedback when opening a loan workspace", async () => {
     const mockData = {
