@@ -1,11 +1,12 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { navigationState } from "@/test/mocks/navigation";
 import AdminHeader from "../AdminHeader";
 
@@ -14,11 +15,83 @@ vi.mock("@/components/shell/GlobalModuleSearch", () => ({
 }));
 
 describe("AdminHeader", () => {
+  let resize: (width: number) => void;
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
+    resize = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resize = (width) =>
+            callback(
+              [{ contentRect: { width, height: 44 } } as ResizeObserverEntry],
+              this,
+            );
+        }
+        observe() {
+          resize(352);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     navigationState.pathname = "/admin/blog";
     global.fetch = vi.fn().mockResolvedValue({
       json: async () => ({ data: {} }),
     } as Response);
+  });
+
+  it("reserves a whole slot for More only when shortcuts overflow", async () => {
+    render(<AdminHeader />);
+    const nav = within(
+      screen.getByRole("navigation", { name: "Mobile quick access" }),
+    );
+    await waitFor(() => expect(nav.getAllByRole("link")).toHaveLength(8));
+    const names = nav
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("aria-label"));
+
+    act(() => resize(219));
+    expect(nav.getAllByRole("link")).toHaveLength(3);
+    const more = nav.getByRole("button", { name: "More shortcuts" });
+    fireEvent.click(more);
+    const panel = nav.getByRole("group", { name: "More shortcuts" });
+    expect(
+      within(panel)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(names.slice(3));
+    fireEvent.keyDown(panel, { key: "Escape" });
+    expect(more).toHaveFocus();
+    expect(more).toHaveAttribute("aria-expanded", "false");
+
+    act(() => resize(220));
+    expect(nav.getAllByRole("link")).toHaveLength(4);
+    act(() => resize(352));
+    expect(nav.queryByRole("button")).toBeNull();
+    expect(nav.getAllByRole("link")).toHaveLength(8);
+  });
+
+  it("keeps the active page accessible when only More fits", async () => {
+    render(<AdminHeader />);
+    const nav = within(
+      screen.getByRole("navigation", { name: "Mobile quick access" }),
+    );
+    await nav.findByRole("link", { name: "Blog" });
+    act(() => resize(44));
+    expect(nav.queryByRole("link")).toBeNull();
+    const more = nav.getByRole("button", { name: "More shortcuts" });
+    fireEvent.click(more);
+    const blog = nav.getByRole("link", { name: "Blog" });
+    expect(blog).toHaveAttribute("aria-current", "page");
+    expect(blog).toHaveAttribute("href", "/admin/blog");
+    fireEvent.pointerDown(document.body);
+    expect(more).toHaveAttribute("aria-expanded", "false");
   });
 
   it("loads modules from /api/system, sorts by visit count, and marks the active module", async () => {

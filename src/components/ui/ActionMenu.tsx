@@ -9,12 +9,14 @@ export default function ActionMenu({
   icon: Icon,
   active,
   showLabel,
+  panelClassName,
   children,
 }: {
   label: string;
   icon: LucideIcon;
   active?: boolean;
   showLabel?: boolean;
+  panelClassName?: string;
   children: ReactNode;
 }) {
   const menuId = useId();
@@ -77,6 +79,7 @@ export default function ActionMenu({
           className={cn(
             "absolute right-0 z-40 max-h-[60dvh] w-52 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-lg",
             above ? "bottom-full mb-1" : "top-full mt-1",
+            panelClassName,
           )}
           onClick={(event) => {
             if (

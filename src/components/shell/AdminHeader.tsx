@@ -3,13 +3,15 @@ import { InboxButton } from "@/components/notifications/Inbox";
 
 import { fetchSystem } from "@/lib/fetch-system";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { moduleRegistry } from "@/registry";
 import { cn } from "@/lib/utils";
 import GlobalModuleSearch from "@/components/shell/GlobalModuleSearch";
+import ActionMenu from "@/components/ui/ActionMenu";
 import {
+  Ellipsis,
   User,
   FileText,
   DollarSign,
@@ -96,6 +98,8 @@ interface SystemConfig {
 
 export default function AdminHeader() {
   const pathname = usePathname();
+  const mobileNav = useRef<HTMLElement>(null);
+  const [slots, setSlots] = useState(0);
   const [notesEnabled, setNotesEnabled] = useState(false);
   const [topModules, setTopModules] = useState<
     Array<{ slug: string; name: string; icon: LucideIcon; visits: number }>
@@ -143,7 +147,22 @@ export default function AdminHeader() {
     loadTopModules();
   }, []);
 
+  useEffect(() => {
+    const nav = mobileNav.current;
+    if (!nav) return;
+    const observer = new ResizeObserver(([entry]) => {
+      // The row and its square tap targets share the same height (h-11).
+      const { width, height } = entry.contentRect;
+      setSlots(height ? Math.floor(width / height) : 0);
+    });
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, []);
+
   const currentModule = pathname.split("/")[2] || "";
+  const visibleCount =
+    topModules.length > slots ? Math.max(0, slots - 1) : topModules.length;
+  const overflow = topModules.slice(visibleCount);
 
   return (
     <>
@@ -169,10 +188,14 @@ export default function AdminHeader() {
 
           {/* Quick Access Icons */}
           <nav
-            className="flex items-center gap-0.5 overflow-x-auto no-scrollbar px-2 flex-1"
+            ref={mobileNav}
+            className={cn(
+              "flex h-11 min-w-0 flex-1 items-center px-1",
+              overflow.length > 0 && "justify-around",
+            )}
             aria-label="Mobile quick access"
           >
-            {topModules.map((mod) => {
+            {topModules.slice(0, visibleCount).map((mod) => {
               const Icon = mod.icon;
               const isActive = currentModule === mod.slug;
               return (
@@ -199,6 +222,27 @@ export default function AdminHeader() {
                 </Link>
               );
             })}
+            {slots > 0 && overflow.length > 0 && (
+              <ActionMenu
+                label="More shortcuts"
+                icon={Ellipsis}
+                active={overflow.some((mod) => mod.slug === currentModule)}
+                panelClassName="max-w-[calc(100vw-8rem)]"
+              >
+                {overflow.map(({ slug, name, icon: Icon }) => (
+                  <Link
+                    key={slug}
+                    prefetch={false}
+                    href={`/admin/${slug}`}
+                    aria-current={currentModule === slug ? "page" : undefined}
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800 focus-visible:outline-accent aria-[current=page]:bg-accent/15 aria-[current=page]:text-accent"
+                  >
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="wrap-anywhere">{name}</span>
+                  </Link>
+                ))}
+              </ActionMenu>
+            )}
           </nav>
           <InboxButton mobile />
           {notesEnabled && (
