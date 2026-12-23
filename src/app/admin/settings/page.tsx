@@ -36,6 +36,7 @@ import {
   KeyRound,
 } from "lucide-react";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
+import { ScheduledBackups } from "@/components/settings/backups/ScheduledBackups";
 import { AboutSettingsTab } from "@/components/settings/AboutSettingsTab";
 import { NotificationSettingsTab } from "@/components/settings/NotificationSettingsTab";
 import { CliAccessSettings } from "@/components/settings/CliAccessSettings";
@@ -434,6 +435,7 @@ export default function SettingsPage() {
   const handleExport = async () => {
     try {
       const res = await fetch("/api/export");
+      if (!res.ok) throw new Error("Export failed");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -456,23 +458,24 @@ export default function SettingsPage() {
     setImporting(true);
     setImportResult(null);
     try {
-      const text = await file.text();
-      const data = JSON.parse(text);
+      const gzip = /\.gz$/i.test(file.name);
       const res = await fetch("/api/import", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        headers: {
+          "Content-Type": gzip ? "application/gzip" : "application/json",
+        },
+        body: file,
       });
       const result = await res.json();
       if (result.success) {
         setImportResult(
-          `Restored: ${result.restored.system || 0} system, ${result.restored.content || 0} content, ${result.restored.metrics || 0} metrics docs`,
+          `Restored: ${result.data.restored.system || 0} system, ${result.data.restored.content || 0} content, ${result.data.restored.metrics || 0} metrics docs`,
         );
       } else {
         setImportResult(`Error: ${result.error}`);
       }
     } catch {
-      setImportResult("Import failed — invalid JSON");
+      setImportResult("Import failed — check the JSON or gzip file");
     } finally {
       setImporting(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -1815,7 +1818,8 @@ export default function SettingsPage() {
                     </h3>
                     <p className="text-sm text-zinc-500 mt-1">
                       Download all system, content, and metrics as a single JSON
-                      file. Crop History sharing links are excluded.
+                      file. Includes personal records and attachments. Stored
+                      credentials and sharing tokens are excluded.
                     </p>
                   </div>
                   <button
@@ -1826,6 +1830,7 @@ export default function SettingsPage() {
                   </button>
                 </div>
 
+                <ScheduledBackups />
                 <div className="bg-danger/5 border border-danger/40 rounded-2xl p-6 flex flex-col items-start gap-4 relative overflow-hidden">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-danger/5 rounded-full blur-3xl pointer-events-none" />
                   <div>
@@ -1836,18 +1841,18 @@ export default function SettingsPage() {
                       <AlertTriangle className="w-4 h-4 text-danger" />
                     </div>
                     <p className="text-sm text-zinc-500">
-                      Upload a JSON backup to overwrite the current database.
-                      This is an irreversible action. Restoring system or
-                      content data also revokes all Crop History links.
+                      Upload a JSON or .json.gz backup to overwrite the current
+                      database. This is an irreversible action. Restoring system
+                      or content data also revokes all Crop History links.
                     </p>
                   </div>
                   <label className="mt-auto focus-within:ring-2 focus-within:ring-danger flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-danger font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors cursor-pointer w-fit shadow-sm relative z-10">
                     <Upload className="w-4 h-4 text-danger" />{" "}
-                    {importing ? "Importing Data..." : "Upload JSON Backup"}
+                    {importing ? "Importing Data..." : "Upload Backup"}
                     <input
                       ref={fileRef}
                       type="file"
-                      accept=".json"
+                      accept=".json,.gz,application/gzip"
                       onChange={handleImport}
                       className="sr-only"
                       disabled={importing}

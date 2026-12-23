@@ -1,9 +1,10 @@
 import "server-only";
+import { runBackup } from "@/lib/backups/service";
 import { getDb } from "@/lib/mongodb";
 import type { SystemConfig } from "@/lib/types";
 import { runNotificationDispatch } from "./dispatcher";
 
-const intervals = { reminders: 15_000, modules: 60_000 };
+const intervals = { reminders: 15_000, modules: 60_000, backups: 60_000 };
 type Lane = keyof typeof intervals;
 const runtime = globalThis as typeof globalThis & {
   lifeosWorkers?: NodeJS.Timeout[];
@@ -15,6 +16,10 @@ const runtime = globalThis as typeof globalThis & {
 export async function tick(lane: Lane, at?: Date) {
   const now = at ?? new Date();
   const db = await getDb();
+  if (lane === "backups") {
+    await runBackup(db);
+    return;
+  }
   const system = db.collection<SystemConfig>("system");
   const slot = Math.floor(now.getTime() / intervals[lane]);
   const path = "notificationWorker." + lane;

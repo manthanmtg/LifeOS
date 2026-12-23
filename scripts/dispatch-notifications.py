@@ -58,6 +58,14 @@ def main() -> int:
         else:
             print("Batch limit reached. Run again to check remaining work.", file=sys.stderr)
             return 1
+        backup = Request(origin + "/api/backups", data=b'{"action":"due"}',
+                         headers={"Content-Type": "application/json", "Origin": origin,
+                                  "Cookie": "lifeos_token=" + token.value}, method="POST")
+        with opener.open(backup, timeout=180) as response:
+            result = json.load(response)
+        if not result.get("success") or result.get("data", {}).get("run", {}).get("status", "sent") != "sent":
+            print("Check Scheduled Backups history.", file=sys.stderr)
+            return 1
         if issues:
             print("Delivery or source errors occurred. Check notification activity.", file=sys.stderr)
             return 1

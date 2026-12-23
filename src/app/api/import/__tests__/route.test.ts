@@ -8,6 +8,17 @@ vi.mock("@/lib/mongodb", () => ({
 }));
 
 describe("POST /api/import", () => {
+  it("rejects corrupt gzip without touching the database", async () => {
+    const response = await POST(
+      new NextRequest("http://localhost/api/import", {
+        method: "POST",
+        headers: { "content-type": "application/gzip" },
+        body: "corrupt",
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(getDb).not.toHaveBeenCalled();
+  });
   it("rejects malformed JSON as an invalid backup without touching the database", async () => {
     const request = new NextRequest("http://localhost/api/import", {
       method: "POST",
@@ -224,6 +235,7 @@ it("strips imported links and epochs and leaves metrics-only imports alone", asy
       insertMany,
       updateOne,
       insertOne,
+      findOne: vi.fn(),
       deleteOne,
       deleteMany: vi.fn(),
     }),

@@ -53,9 +53,9 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
-    // Keep encoded 10 MiB files intact for restore and single-request uploads.
+    // Allow compressed Telegram backups up to 50 MB through the proxy.
     // Individual routes still enforce their own request and decoded file limits.
-    proxyClientMaxBodySize: 15 * 1024 * 1024,
+    proxyClientMaxBodySize: 50_000_000,
     serverActions: {
       bodySizeLimit: "2mb",
     },

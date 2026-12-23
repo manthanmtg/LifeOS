@@ -73,6 +73,38 @@ describe("Export API Route", () => {
       expect(mockDb.collection).toHaveBeenCalledWith("metrics");
     });
 
+    it("keeps personal records and files but removes stored secrets and share metadata", async () => {
+      mockCollections.system.find().toArray.mockResolvedValue([
+        {
+          notificationEncryptionKey: "private",
+          bingeSettings: { tmdb_api_key: "private", language: "en" },
+          customSettings: {
+            nested: [
+              {
+                botToken: "private",
+                password: "private",
+                webhook_url: "private",
+              },
+            ],
+          },
+        },
+      ]);
+      mockCollections.content.find().toArray.mockResolvedValue([
+        {
+          noteShare: { nonce: "private" },
+          payload: { body: "Keep me" },
+          blobs: { file: "YWJj" },
+        },
+      ]);
+      const response = await GET();
+      const text = await response.text();
+      expect(text).not.toContain("private");
+      expect(JSON.parse(text).data).toMatchObject({
+        system: [{ bingeSettings: { language: "en" } }],
+        content: [{ payload: { body: "Keep me" }, blobs: { file: "YWJj" } }],
+      });
+    });
+
     it("sets the correct Content-Disposition filename based on current date", async () => {
       const response = await GET();
       expect(response.headers.get("Content-Disposition")).toBe(

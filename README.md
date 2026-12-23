@@ -205,6 +205,35 @@ in its environment. Set `LIFEOS_DISPATCH_ORIGIN` for a different loopback origin
 (default `http://127.0.0.1:3091`). The script exits nonzero on failure or when
 the batch limit is reached.
 
+### Scheduled Backups
+
+In **Settings → Notifications**, enable global delivery and test and enable a
+Telegram channel. In **Settings → Data → Data Integrity**, turn on **Scheduled
+Backups**, select that chat, choose a daily, weekly or monthly time and timezone,
+and save. Months without the selected date use their last day. **Send Backup
+Now** leaves the next scheduled time unchanged.
+
+**The file is unencrypted.** Everyone in the chat can read your records and
+attachments. Use a trusted private chat. Both manual JSON and Telegram gzip
+exports contain the application’s system, content and metrics collections.
+LifeOS omits stored credentials, notification keys and sharing tokens. Text
+and attachments you supplied are retained verbatim, including any secrets
+you put in them. Channel connections, backup schedules, execution history and
+other collections are outside the export.
+
+The same worker or host script described above checks for due backups once
+a minute. After downtime it sends one current snapshot. Global delivery must
+be on. If you change the chat or bot, review and save the destination again.
+The card shows recent attempts, with metadata retained for 90 days. For an
+unconfirmed upload, check the chat before resending.
+
+Download the Telegram document and select it directly in **Restore System**.
+Restore replaces the included collections. Existing local notification and TMDB
+keys stay on the installation. On a new installation, reconnect integrations.
+Scheduled delivery checks restore validation, 50,000 records per collection,
+128 MiB of expanded JSON and Telegram’s 50 MB file limit. Your hosting provider
+may impose a smaller request limit.
+
 ---
 
 ## 🗺️ Roadmap

@@ -46,6 +46,7 @@ export default async function proxy(request: NextRequest) {
   // (collection + per-token subroutes + device approvals). The generic
   // same-origin CSRF check below still applies to mutations.
   if (
+    path === "/api/backups" ||
     path === "/api/admin/cli-token" ||
     path.startsWith("/api/admin/cli-token/") ||
     path === "/api/admin/cli-device" ||
@@ -125,6 +126,7 @@ export default async function proxy(request: NextRequest) {
     path === "/portfolio-preview" ||
     path.startsWith("/api/portfolio/themes") ||
     path.startsWith("/api/ai-usage") ||
+    path.startsWith("/api/backups") ||
     path.startsWith("/api/export") ||
     path.startsWith("/api/import") ||
     path.startsWith("/api/db-stats") ||

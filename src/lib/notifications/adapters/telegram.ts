@@ -72,17 +72,21 @@ function classifyTelegramError(
 async function fetchTelegram(
   token: string,
   method: string,
-  body?: Record<string, unknown>,
+  body?: Record<string, unknown> | FormData,
 ): Promise<TelegramApiResponse> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TELEGRAM_TIMEOUT_MS);
+  const upload = body instanceof FormData;
+  const timeout = setTimeout(
+    () => controller.abort(),
+    upload ? 120_000 : TELEGRAM_TIMEOUT_MS,
+  );
 
   try {
     const response = await fetch(`${TELEGRAM_API_BASE}/bot${token}/${method}`, {
       method: "POST",
       redirect: "error",
-      headers: { "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : "{}",
+      headers: upload ? undefined : { "Content-Type": "application/json" },
+      body: upload ? body : JSON.stringify(body ?? {}),
       signal: controller.signal,
     });
     const json = (await response
@@ -182,3 +186,26 @@ export const telegramAdapter: NotificationAdapter<TelegramRuntimeConfig> = {
     return { external_message_id: readMessageId(response.result) };
   },
 };
+
+export const TELEGRAM_DOCUMENT_LIMIT = 50_000_000;
+
+export async function sendTelegramDocument(
+  config: TelegramRuntimeConfig,
+  file: Blob,
+  filename: string,
+  caption: string,
+  silent: boolean,
+) {
+  if (file.size > TELEGRAM_DOCUMENT_LIMIT)
+    throw new NotificationError(
+      "file_too_large",
+      "Backup exceeds Telegram’s 50 MB limit.",
+    );
+  const form = new FormData();
+  form.set("chat_id", config.chatId);
+  form.set("document", file, filename);
+  form.set("caption", caption);
+  form.set("disable_notification", String(silent));
+  const response = await fetchTelegram(config.botToken, "sendDocument", form);
+  return readMessageId(response.result);
+}
