@@ -322,7 +322,9 @@ describe("wishlist cli adapters", () => {
           },
         },
       }),
-    ).rejects.toBeInstanceOf(CliApiError);
+    ).rejects.toMatchObject({
+      message: "No wishlist found with the specified title.",
+    });
 
     // Creating with create_list_if_missing creates the list and attaches the item.
     const autoCreatedItem = await itemAdapter.create({

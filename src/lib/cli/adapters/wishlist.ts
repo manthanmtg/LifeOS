@@ -269,7 +269,7 @@ async function resolveListTarget(
   if (!options.createIfMissing) {
     throw CliErrors.recordNotFound(
       "wishlist",
-      `No wishlist found with title "${options.listName}".`,
+      "No wishlist found with the specified title.",
       {
         hint: "Pass `create_list_if_missing: true` (or `--create-list true`) or run `lifeos run wishlist ensure` first.",
       },
