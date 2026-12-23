@@ -50,6 +50,13 @@ export const sourceCatalog = {
     events: ["task_due"],
     defaultEnabled: false,
   },
+  insurance_policy: {
+    slug: "insurance",
+    label: "Insurance",
+    detail: "Premiums, expiry, maturity and claim follow-ups",
+    events: ["premium", "expiry", "maturity", "claim_follow_up"],
+    defaultEnabled: true,
+  },
   vehicle: {
     slug: "vehicle",
     label: "Vehicle",
@@ -177,6 +184,7 @@ export function eventEnabled(id: SourceId, route: SourceRoute, family: string) {
   );
 }
 export const leadDays: Partial<Record<SourceId, number[]>> = {
+  insurance_policy: [7, 1, 0],
   vehicle: [30, 7, 1, 0],
   emi_loan: [3, 1, 0],
   lending_loan: [3, 1, 0],

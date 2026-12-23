@@ -223,6 +223,7 @@ export async function POST(req: NextRequest) {
       }
       if (
         moduleType === "place" ||
+        moduleType === "insurance_policy" ||
         moduleType === "trip" ||
         moduleType === "reminder" ||
         moduleType === "calendar_event"

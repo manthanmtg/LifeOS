@@ -132,6 +132,13 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["bills", createBillsAdapter()],
     ["bills.folders", createBillFoldersAdapter()],
     ["blog", createBlogAdapter()],
+    [
+      "insurance",
+      createContentAdapter({
+        resource: "insurance",
+        contentType: "insurance_policy",
+      }),
+    ],
     ["bookshelf", createBookshelfAdapter()],
     ["calculators", createCalculatorsAdapter()],
     [

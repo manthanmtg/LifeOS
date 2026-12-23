@@ -56,6 +56,7 @@ import {
   HandCoins,
   ShieldCheck,
   Plane,
+  Umbrella,
   Gift,
   type LucideIcon,
 } from "lucide-react";
@@ -79,6 +80,7 @@ const sections = {
     "emi-tracker",
     "bills",
     "lending",
+    "insurance",
     "calculators",
     "wishlist",
   ],
@@ -219,6 +221,7 @@ const IconMap: Record<string, LucideIcon> = {
   HandCoins,
   ShieldCheck,
   Plane,
+  Umbrella,
   Gift,
 };
 

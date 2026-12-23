@@ -47,6 +47,7 @@ import {
   HandCoins,
   ShieldCheck,
   Plane,
+  Umbrella,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getOrderedAdminModules, type SystemConfig } from "@/lib/admin-modules";
@@ -97,6 +98,7 @@ const IconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   HandCoins,
   ShieldCheck,
   Plane,
+  Umbrella,
 };
 
 export default function CommandPalette() {

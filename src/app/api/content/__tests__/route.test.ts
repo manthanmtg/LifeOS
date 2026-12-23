@@ -148,6 +148,32 @@ describe("/api/content route", () => {
     });
   });
 
+  it("keeps policies private and returns the initial edit version", async () => {
+    const module_type = "insurance_policy";
+    const payload = { name: "Plan", insurer: "Provider", category: "Life" };
+    expect(
+      (
+        await GET(
+          new Request(
+            "http://localhost/api/content?module_type=insurance_policy",
+          ),
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (await POST(createJsonRequest({ module_type, payload, is_public: true })))
+        .status,
+    ).toBe(400);
+    expect(mockInsertOne).not.toHaveBeenCalled();
+    const res = await POST(createJsonRequest({ module_type, payload }));
+    expect(res.status).toBe(201);
+    expect((await res.json()).data).toMatchObject({
+      is_public: false,
+      version: expect.any(String),
+      payload: { notify: false },
+    });
+  });
+
   it("protects reminder reads and rejects public reminders", async () => {
     const response = await GET(
       new Request("http://localhost/api/content?module_type=reminder"),
@@ -304,6 +330,7 @@ describe("/api/content route", () => {
             "reminder",
             "crop_history",
             "note",
+            "insurance_policy",
             "fitness_workout",
             "fitness_weigh_in",
             "fitness_bca",

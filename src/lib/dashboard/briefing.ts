@@ -9,6 +9,11 @@ import {
   type VehicleDates,
 } from "./reminders";
 import { nextInstallment } from "./emi";
+import {
+  milestones,
+  ScheduleSchema,
+  scheduleFields,
+} from "@/lib/insurance/model";
 import { sources, recentSources, continueStatus } from "./contracts";
 import type { PersonPayload } from "@/modules/people/types";
 import {
@@ -141,6 +146,7 @@ const projection = Object.fromEntries(
     "due_on",
     "principal",
     "repayments.amount",
+    ...scheduleFields,
   ].map((k) => ["payload." + k, 1]),
 );
 export function summarize(
@@ -358,6 +364,16 @@ export function summarize(
             });
         }
         break;
+      case "insurance_policy": {
+        const parsed = ScheduleSchema.safeParse(p);
+        if (parsed.success)
+          for (const { date, kind, index } of milestones(parsed.data, today)) {
+            schedule(date, name || "Insurance", kind, kind + (index ?? ""), {
+              href: "/admin/insurance?id=" + id,
+            });
+          }
+        break;
+      }
       case "warranty_item":
         if (
           !p.archived &&

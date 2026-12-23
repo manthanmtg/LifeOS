@@ -76,6 +76,25 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     description: "Quick access to personal finance and utility calculators.",
     tags: ["math", "tools", "finance", "utility"],
   },
+  insurance: {
+    name: "Insurance",
+    icon: "Umbrella",
+    defaultPublic: false,
+    adminOnly: true,
+    contentType: "insurance_policy",
+    description:
+      "Track policies, premiums, nominees, maturity dates and claims.",
+    tags: [
+      "insurance",
+      "money",
+      "policies",
+      "coverage",
+      "premiums",
+      "nominees",
+      "claims",
+      "maturity",
+    ],
+  },
   reading: {
     name: "Reading",
     icon: "BookOpen",

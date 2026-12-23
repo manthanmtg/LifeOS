@@ -184,6 +184,9 @@ const widgetImports: Record<string, ComponentType> = {
     ssr: false,
     loading: () => <WidgetSkeleton />,
   }),
+  insurance: dynamic(() => import("@/modules/insurance/Widget"), {
+    loading: () => <WidgetSkeleton />,
+  }),
   warranty: dynamic(() => import("@/modules/warranty/Widget"), {
     ssr: false,
     loading: () => <WidgetSkeleton />,

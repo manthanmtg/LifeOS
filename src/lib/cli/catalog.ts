@@ -1,5 +1,6 @@
 import { PlaceSchema } from "@/modules/places/model";
 import { TripSchema } from "@/modules/trips/model";
+import { PolicySchema } from "@/lib/insurance/model";
 import {
   ReminderComplete,
   ReminderSnooze,
@@ -3591,6 +3592,40 @@ export const cliResources: CliResourceDescriptor[] = [
               action.verb === "create"
                 ? TripSchema
                 : z.strictObject(TripSchema.shape).partial(),
+              { io: "input" },
+            ),
+          };
+        return action;
+      },
+    ),
+  },
+  {
+    name: "insurance",
+    owner: "insurance",
+    contentType: "insurance_policy",
+    summary: "Private insurance policies, payments and claims.",
+    actions: crudActions({ resource: "insurance", state: "available" }).map(
+      (action) => {
+        if (action.verb === "list")
+          return {
+            ...action,
+            filters: [],
+            tableColumns: [
+              "id",
+              "payload.name",
+              "payload.insurer",
+              "payload.category",
+              "payload.expiry",
+              "payload.maturity",
+            ],
+          };
+        if (action.verb === "create" || action.verb === "update")
+          return {
+            ...action,
+            inputSchema: z.toJSONSchema(
+              action.verb === "create"
+                ? PolicySchema
+                : z.strictObject(PolicySchema.shape).partial(),
               { io: "input" },
             ),
           };

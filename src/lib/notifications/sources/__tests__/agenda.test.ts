@@ -268,3 +268,23 @@ describe("agenda collectors", () => {
     ]);
   });
 });
+
+it("schedules insurance deadlines without leaking policy details", async () => {
+  const { collect } = fixture("insurance_policy", [
+    {
+      notify: true,
+      name: "Sensitive",
+      number: "123456",
+      firstDue: day,
+      expiry: "2026-08-01",
+      claims: [{ status: "Submitted", followUp: "2026-08-02" }],
+    },
+  ]);
+  const { candidates } = await collect();
+  expect(candidates.map((c) => c.source.event)).toEqual([
+    "premium",
+    "expiry",
+    "claim_follow_up",
+  ]);
+  expect(JSON.stringify(candidates)).not.toMatch(/Sensitive|123456/);
+});

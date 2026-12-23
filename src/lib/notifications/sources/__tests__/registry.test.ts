@@ -12,6 +12,7 @@ describe("notification source registry", () => {
       "reminder",
       "wishlist_item",
       "maintenance_task",
+      "insurance_policy",
       "vehicle",
       "emi_loan",
       "lending_loan",

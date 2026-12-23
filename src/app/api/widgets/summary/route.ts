@@ -49,6 +49,12 @@ import {
 } from "@/lib/schemas";
 import type { EmiLoan } from "@/modules/emi-tracker/types";
 import { calculateQuickStats } from "@/modules/emi-tracker/lib/emi-utils";
+import {
+  milestones,
+  ScheduleSchema,
+  scheduleProjection,
+  state,
+} from "@/lib/insurance/model";
 import { buildWarrantySummary } from "@/lib/warranty/coverage";
 import {
   PRIORITY_RANK,
@@ -410,6 +416,22 @@ async function handleSummaryQuery(
       });
     }
 
+    if (module_type === "insurance_policy") {
+      const rows = await contentColl
+        .find({ module_type }, { projection: scheduleProjection })
+        .toArray();
+      const today = localDay();
+      let active = 0;
+      let next: { kind: string; date: string } | null = null;
+      for (const row of rows) {
+        const p = ScheduleSchema.parse(row.payload);
+        if (state(p, today) === "Active") active++;
+        const event = milestones(p, today)[0];
+        if (event && (!next || event.date < next.date))
+          next = { kind: event.kind, date: event.date };
+      }
+      return ApiSuccess({ active, next, overdue: !!next && next.date < today });
+    }
     if (module_type === "warranty_item") {
       const warrantyItems = (await contentColl
         .find(

@@ -123,6 +123,33 @@ describe("GET /api/widgets/summary", () => {
     expect(mockFind).not.toHaveBeenCalled();
   });
 
+  it("summarizes insurance deadlines without exposing policy details", async () => {
+    mockCollection().toArray.mockResolvedValue([
+      {
+        payload: {
+          name: "Private plan",
+          number: "Private number",
+          firstDue: "2026-04-01",
+          frequency: "Monthly",
+          payments: [{ due: "2026-04-01" }],
+          claims: [{ status: "Submitted", followUp: "2026-04-22" }],
+        },
+      },
+      { payload: { archived: true, firstDue: "2026-03-01" } },
+      { payload: { expiry: "2026-02-28" } },
+    ]);
+    const response = await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=insurance_policy",
+      ),
+    );
+    expect((await response.json()).data).toEqual({
+      active: 1,
+      next: { kind: "Follow-up", date: "2026-04-22" },
+      overdue: true,
+    });
+  });
+
   it("counts overlapping calendar events in the viewer’s time zone", async () => {
     const first = {
       title: "Trip",

@@ -1,0 +1,256 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
+import { PolicySchema, type Item } from "@/lib/insurance/model";
+import { Details } from "./Details";
+import { Editor } from "./Editor";
+import { Portfolio } from "./Portfolio";
+import { button, secondary, type Panel } from "./shared";
+
+export default function InsuranceAdminView() {
+  const [items, setItems] = useState<Item[]>();
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [panel, setPanel] = useState<Panel>();
+  const [busy, setBusy] = useState(false);
+  const [today, setToday] = useState(() =>
+    new Date().toLocaleDateString("sv-SE"),
+  );
+  const dialog = useRef<HTMLDialogElement>(null);
+  const dirty = useRef(false);
+  useEffect(() => {
+    const tick = setInterval(
+      () => setToday(new Date().toLocaleDateString("sv-SE")),
+      60000,
+    );
+    const controller = new AbortController();
+    async function load() {
+      const response = await fetch(
+        "/api/content?module_type=insurance_policy",
+        { signal: controller.signal, cache: "no-store" },
+      );
+      if (!response.ok) throw new Error();
+      const data: Item[] = (await response.json()).data;
+      if (controller.signal.aborted) return;
+      const id = new URLSearchParams(location.search).get("id");
+      const item = data.find((i) => i._id === id);
+      setItems(data);
+      if (item) setPanel({ view: "details", item });
+    }
+    load().catch(() => {
+      if (!controller.signal.aborted)
+        setError("Could not load insurance policies.");
+    });
+    return () => {
+      controller.abort();
+      clearInterval(tick);
+    };
+  }, [retry]);
+  useEffect(() => {
+    const el = dialog.current;
+    if (panel && el) {
+      if (!el.open) el.showModal();
+      el.scrollTop = 0;
+      el.querySelector<HTMLElement>("h2")?.focus();
+    } else el?.close();
+  }, [panel]);
+  function open(next?: Panel) {
+    if (busy) return;
+    if (dirty.current && !confirm("Discard unsaved changes?")) return;
+    dirty.current = false;
+    setError("");
+    setPanel(next);
+  }
+  function cancel() {
+    if (panel && panel.view !== "new" && panel.view !== "details")
+      open({ view: "details", item: panel.item });
+    else open();
+  }
+  async function save(item: Item | undefined, input: unknown) {
+    if (busy) return;
+    const deleting = input === null;
+    const parsed = PolicySchema.safeParse(input);
+    if (!deleting && !parsed.success) {
+      const issue = parsed.error.issues[0];
+      setError(issue.path.join(" · ") + " — " + issue.message);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(
+        item ? "/api/content/" + item._id : "/api/content",
+        {
+          method: deleting ? "DELETE" : item ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(item && { "If-Match": item.version }),
+          },
+          body: deleting
+            ? undefined
+            : JSON.stringify({
+                module_type: "insurance_policy",
+                payload: parsed.data,
+                is_public: false,
+              }),
+        },
+      );
+      if (!response.ok) {
+        setError(
+          response.status === 409
+            ? "This policy changed elsewhere. Reload the page before making further changes."
+            : response.status === 401
+              ? "Session expired. Sign in again."
+              : "Could not save. Check your entries and try again.",
+        );
+        return;
+      }
+      const { data } = await response.json();
+      dirty.current = false;
+      if (deleting) {
+        setItems((list) => list?.filter((i) => i._id !== item?._id));
+        setPanel(undefined);
+      } else if (parsed.success) {
+        const saved: Item = {
+          _id: item?._id ?? data._id,
+          payload: parsed.data,
+          version: data.version,
+        };
+        setItems((list) =>
+          item
+            ? list?.map((i) => (i._id === item._id ? saved : i))
+            : [saved, ...(list ?? [])],
+        );
+        setPanel({ view: "details", item: saved });
+      }
+    } catch {
+      setError(
+        "Could not confirm the change. Reload to check before retrying.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!items)
+    return error ? (
+      <div role="alert">
+        {error}{" "}
+        <button
+          className={secondary}
+          onClick={() => {
+            setError("");
+            setRetry(retry + 1);
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    ) : (
+      <AdminModuleSkeleton />
+    );
+  const title =
+    panel?.view === "details"
+      ? panel.item.payload.name
+      : panel?.view === "delete"
+        ? "Delete policy?"
+        : panel?.view === "payment"
+          ? panel.index === undefined
+            ? "Record payment"
+            : "Edit payment"
+          : panel?.view === "claim"
+            ? panel.index === undefined
+              ? "Add claim"
+              : "Edit claim"
+            : panel?.view === "new"
+              ? "Add policy"
+              : "Edit policy";
+  return (
+    <>
+      <Portfolio items={items} open={open} today={today} />
+      <dialog
+        ref={dialog}
+        aria-labelledby="insurance-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          cancel();
+        }}
+        className="fixed inset-0 m-auto max-h-dvh w-full max-w-2xl overflow-y-auto overscroll-contain bg-(--surface) text-zinc-50 shadow-2xl [overflow-wrap:anywhere] backdrop:bg-(--glass-bg) backdrop:backdrop-blur-sm max-sm:h-dvh sm:max-h-[90dvh] sm:rounded-3xl sm:border sm:border-zinc-800"
+      >
+        {panel && (
+          <>
+            <div className="sticky top-0 z-10 border-b border-zinc-800 bg-(--surface) px-5 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="insurance-title"
+                  tabIndex={-1}
+                  className="text-xl font-semibold outline-none"
+                >
+                  {title}
+                </h2>
+                <button
+                  className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-zinc-800"
+                  aria-label="Close"
+                  onClick={() => open()}
+                  disabled={busy}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              {error && (
+                <p role="alert" className="pb-2 text-sm text-danger">
+                  {error}
+                </p>
+              )}
+            </div>
+            {panel.view === "details" ? (
+              <Details
+                item={panel.item}
+                today={today}
+                save={save}
+                busy={busy}
+                open={open}
+              />
+            ) : panel.view === "delete" ? (
+              <div className="space-y-5 p-6">
+                <p>
+                  Permanently delete {panel.item.payload.name}, including its
+                  nominees, payments and claims?
+                </p>
+                <div className="flex justify-end gap-2">
+                  <button
+                    className={secondary}
+                    disabled={busy}
+                    onClick={cancel}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className={button + " bg-danger text-zinc-950"}
+                    disabled={busy}
+                    onClick={() => save(panel.item, null)}
+                  >
+                    Delete policy
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <Editor
+                key={panel.view}
+                panel={panel}
+                items={items}
+                busy={busy}
+                today={today}
+                save={save}
+                cancel={cancel}
+                dirty={() => {
+                  dirty.current = true;
+                }}
+              />
+            )}
+          </>
+        )}
+      </dialog>
+    </>
+  );
+}

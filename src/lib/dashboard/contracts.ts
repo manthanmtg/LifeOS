@@ -12,6 +12,7 @@ export const sources = {
   health_profile: "health",
   person: "people",
   vehicle: "vehicle",
+  insurance_policy: "insurance",
   warranty_item: "warranty",
   lending_loan: "lending",
   fitness_workout: "fitness",

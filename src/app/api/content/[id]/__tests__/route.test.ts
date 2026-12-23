@@ -134,6 +134,41 @@ describe("/api/content/[id] route", () => {
     );
     expect(mockUpdateOne.mock.calls[0][0]).toMatchObject(record);
   });
+  it("requires the current version for insurance edits and deletes", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    const params = Promise.resolve({ id });
+    const payload = { name: "Plan", insurer: "Provider", category: "Health" };
+    const record = {
+      _id: id,
+      payload,
+      module_type: "insurance_policy",
+      is_public: false,
+      created_at: "a",
+      updated_at: "a",
+    };
+    mockFindOne.mockResolvedValue(record);
+    expect(
+      (await PATCH(createJsonRequest({ payload }, "PATCH"), { params })).status,
+    ).toBe(405);
+    expect(
+      (await PUT(createJsonRequest({ payload, is_public: true }), { params }))
+        .status,
+    ).toBe(400);
+    for (const method of [PUT, DELETE]) {
+      expect(
+        (await method(createJsonRequest({ payload }), { params })).status,
+      ).toBe(409);
+    }
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+    expect(mockDeleteOne).not.toHaveBeenCalled();
+    mockUpdateOne.mockResolvedValue({ matchedCount: 1 });
+    const request = createJsonRequest({ payload });
+    request.headers.set("if-match", recordVersion(record));
+    const res = await PUT(request, { params });
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.version).not.toBe(recordVersion(record));
+  });
+
   it("blocks bypassing version history and trash for notes", async () => {
     mockFindOne.mockResolvedValue({
       module_type: "note",

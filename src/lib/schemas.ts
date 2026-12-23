@@ -1,4 +1,5 @@
 import { TripSchema } from "@/modules/trips/model";
+import { PolicySchema } from "./insurance/model";
 import { FOLDER_COLORS, FOLDER_ICONS } from "@/modules/wishlist/types";
 import { MAX_ALERT_MINUTES, MAX_ALERT_TIMES } from "@/modules/reminders/alerts";
 import { FORMATS as deckFormats } from "@/modules/slides/types";
@@ -2039,6 +2040,7 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   deck: DeckSchema,
   bill: BillSchema,
   bill_folder: BillFolderSchema,
+  insurance_policy: PolicySchema,
   warranty_item: WarrantyItemSchema,
   warranty_document: WarrantyDocumentSchema,
   trip: TripSchema,

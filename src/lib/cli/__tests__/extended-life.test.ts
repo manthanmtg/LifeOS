@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
+import { createContentAdapter } from "../adapters/content";
 import { ObjectId } from "mongodb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAiUsageAdapter } from "../adapters/ai-usage";
@@ -32,6 +33,42 @@ describe("extended CLI life & media adapters", () => {
     metrics = new MockCollection();
     aiProviders = new MockCollection();
     db = mockDb({ content, metrics, ai_providers: aiProviders }) as any;
+  });
+
+  it("validates and versions private insurance policy CRUD", async () => {
+    const adapter = createContentAdapter({
+      resource: "insurance",
+      contentType: "insurance_policy",
+    });
+    const ctx = { db, query: new URLSearchParams(), body: null };
+    const input = { name: "Family", insurer: "Example", category: "Health" };
+    await expect(
+      adapter.create({
+        ...ctx,
+        body: { input: { ...input, nominees: [{ name: "A", share: 50 }] } },
+      }),
+    ).rejects.toThrow();
+    const { data } = await adapter.create({ ...ctx, body: { input } });
+    expect(data.is_public).toBe(false);
+    const record = { ...ctx, id: data.id };
+    expect((await adapter.list(ctx)).data).toHaveLength(1);
+    expect((await adapter.get(record)).data.version).toBe(data.version);
+    const updated = await adapter.update({
+      ...record,
+      body: { version: data.version, input: { cover: 50000 } },
+    });
+    await expect(
+      adapter.delete({ ...record, body: { version: data.version } }),
+    ).rejects.toThrow();
+    expect(
+      (
+        await adapter.delete({
+          ...record,
+          body: { version: updated.data.version },
+        })
+      ).data.deleted,
+    ).toBe(true);
+    await expect(adapter.get(record)).rejects.toThrow();
   });
 
   it("initializes and updates portfolio singleton profiles", async () => {

@@ -44,6 +44,7 @@ import {
   Receipt,
   ShieldCheck,
   Plane,
+  Umbrella,
   Gift,
   type LucideIcon,
 } from "lucide-react";
@@ -82,6 +83,7 @@ const IconMap: Record<string, LucideIcon> = {
   Receipt,
   ShieldCheck,
   Plane,
+  Umbrella,
   Gift,
 };
 

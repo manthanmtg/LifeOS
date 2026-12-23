@@ -1,3 +1,8 @@
+import {
+  milestones,
+  ScheduleSchema,
+  scheduleProjection,
+} from "@/lib/insurance/model";
 import type { Filter } from "mongodb";
 import { z } from "zod";
 import { nextInstallment } from "@/lib/dashboard/emi";
@@ -347,6 +352,27 @@ const compass = agendaSource({
 });
 
 export const agendaSources: NotificationSource[] = [
+  agendaSource({
+    moduleType: "insurance_policy",
+    schema: ScheduleSchema,
+    filter: { "payload.notify": true, "payload.archived": { $ne: true } },
+    projection: scheduleProjection,
+    occurrences(policy, record, { today }) {
+      return milestones(policy, today)
+        .filter((item) => item.date >= today)
+        .map(({ date, kind }) => ({
+          event: kind === "Follow-up" ? "claim_follow_up" : kind.toLowerCase(),
+          date,
+          message: {
+            title:
+              "Insurance · " +
+              (kind === "Follow-up" ? "Claim follow-up" : kind),
+            body: "Scheduled for " + date,
+            url: "/admin/insurance?id=" + record._id,
+          },
+        }));
+    },
+  }),
   vehicle,
   emi,
   lending,

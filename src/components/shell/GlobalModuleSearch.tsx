@@ -46,6 +46,7 @@ import {
   HandCoins,
   ShieldCheck,
   Plane,
+  Umbrella,
   Receipt,
   Gift,
   type LucideIcon,
@@ -94,6 +95,7 @@ const IconMap: Record<string, LucideIcon> = {
   HandCoins,
   ShieldCheck,
   Plane,
+  Umbrella,
   Receipt,
   Gift,
 };

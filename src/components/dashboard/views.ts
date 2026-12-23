@@ -34,6 +34,7 @@ export function defaults(modules: string[]): DashboardSettings {
         "recurring-expenses",
         "emi-tracker",
         "lending",
+        "insurance",
         "expense-spaces",
         "bills",
         "wishlist",

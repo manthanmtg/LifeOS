@@ -374,6 +374,7 @@ it.skipIf(!port)(
             },
           ],
         },
+        insurance_policy: { notify: true, firstDue: day, premium: 100 },
         warranty_item: {
           warranty_key: randomUUID(),
           name: "Mixer",

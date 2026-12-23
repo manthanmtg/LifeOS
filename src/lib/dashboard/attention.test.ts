@@ -458,3 +458,17 @@ it("links the dashboard count to all active ideas without archived work", async 
     { count: 2, href: "/admin/ideas?view=review" },
   ]);
 });
+
+it("includes insurance deadlines and ignores archived policies", async () => {
+  const result = await brief(
+    [
+      row("insurance_policy", { name: "Plan", firstDue: past, maturity: next }),
+      row("insurance_policy", { archived: true, firstDue: today }, "two"),
+    ],
+    ["insurance"],
+  );
+  expect(result.queue).toMatchObject([
+    { detail: "Premium", href: "/admin/insurance?id=one" },
+  ]);
+  expect(result.agenda).toMatchObject([{ detail: "Maturity", date: next }]);
+});
