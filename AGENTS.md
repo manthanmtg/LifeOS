@@ -54,7 +54,7 @@ Core workflows use these MongoDB collections: `system` (global config), `content
 
 ### Module System
 
-Each module is a self-contained folder under `src/modules/[name]/` with up to three files:
+Each module is a self-contained folder under `src/modules/[name]/`. Its entry points can include:
 
 - `AdminView.tsx` — CRUD interface, rendered at `/admin/[name]` via dynamic import
 - `Widget.tsx` — Dashboard summary card for the admin bento grid at `/admin`
