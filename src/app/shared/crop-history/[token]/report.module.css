@@ -339,15 +339,37 @@
   .report [data-crops] {
     gap: 0.15rem;
   }
-  .report [data-season] label span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 }
 @media (max-width: 30rem) {
+  .report [data-crops] {
+    container-type: inline-size;
+    width: 100%;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+  .report [data-crops] a {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 0.2rem;
+    padding: 0.35rem 0.1rem;
+    line-height: 1.25;
+    font-size: 0.8125rem;
+  }
+  .report [data-crops]:has(a:nth-child(5)) a {
+    flex-basis: 30%;
+  }
+  .report [data-crops-form] {
+    width: 100%;
+  }
+  @container (max-width: 17rem) {
+    .report [data-crops]:has(a:nth-child(4)) a {
+      flex-basis: 45%;
+    }
+  }
+}
+@media (max-width: 30rem), (min-width: 48rem) and (max-width: 55rem) {
   .report [data-crops] a span[aria-label] {
     display: none;
   }
@@ -456,7 +478,8 @@
   color: var(--zinc-100);
   border-radius: 0.65rem;
   padding: 0.45rem 0.6rem;
-  min-height: 2.75rem;
+  /* WebKit's native select ignores min-height alone. */
+  height: 2.75rem;
   min-width: 0;
   max-width: 100%;
   flex: 1 1 auto;
@@ -524,6 +547,7 @@
   }
 }
 .report [data-harvest] {
+  container-type: inline-size;
   overflow: hidden;
   padding: 0;
 }
@@ -553,9 +577,13 @@
   height: 0.95rem;
 }
 .report [data-headlines] {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
+}
+.report [data-headlines] > div {
+  flex: 1 1 7rem;
+  max-width: 100%;
 }
 .report [data-headlines] > div + div {
   border-left: 1px solid var(--tint-border);
@@ -569,7 +597,8 @@
 .report [data-hero-value] {
   display: block;
   margin-top: 0.35rem;
-  font-size: clamp(1.35rem, 3.25vw, 2.2rem);
+  font-size: clamp(1.2rem, 6.5cqi, 2.2rem);
+  overflow-wrap: break-word;
   font-weight: 750;
   line-height: 1.15;
   letter-spacing: -0.04em;
@@ -604,9 +633,10 @@
   width: 1rem;
   height: 1rem;
 }
-@media (max-width: 28rem), (min-width: 46rem) and (max-width: 58rem) {
+@container (max-width: 27rem) {
   .report [data-swap] {
     width: 2.75rem;
+    flex: none;
     justify-content: center;
     border-radius: 0.75rem;
     background: var(--tint);
@@ -620,31 +650,41 @@
   }
   .report [data-compare] [data-section-head] {
     gap: 0.45rem;
+    flex-wrap: nowrap;
+    align-items: flex-end;
   }
   .report [data-compare] [data-inline-form] {
-    flex-basis: min(10rem, 100%);
+    flex-wrap: wrap;
+  }
+  .report [data-compare] select {
+    flex-basis: 6.5rem;
   }
   .report [data-compare] label {
     font-size: 0.8125rem;
   }
-}
-@media (max-width: 23rem) {
-  .report [data-crops] a {
-    padding: 0.3rem;
-    font-size: 0.8125rem;
+  @media not (scripting: enabled) {
+    .report [data-compare] label {
+      width: 100%;
+    }
   }
-  .report [data-crops] {
-    gap: 0.15rem;
-  }
-  .report [data-crops] a [aria-hidden] {
-    width: 1.15rem;
-  }
-  .report [data-ledger-head] h2 svg {
-    display: none;
+  .report [data-headlines] {
+    gap: 0.75rem;
   }
   .report [data-headlines] > div + div {
     border: 0;
     padding: 0;
+  }
+  .report [data-coverage] span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 23rem) {
+  .report [data-ledger-head] h2 svg {
+    display: none;
   }
   .report [data-views] [data-view-item] {
     font-size: 0.75rem;
@@ -728,7 +768,7 @@
 
 .report [data-pair-value] {
   margin-top: 0.25rem;
-  font-size: clamp(1.1875rem, 4vw, 1.5rem);
+  font-size: clamp(1.0625rem, 5.5cqi, 1.5rem);
   font-weight: 750;
   line-height: 1.2;
   color: var(--zinc-100);
@@ -743,6 +783,7 @@
   border-radius: 0.75rem;
   font-size: 0.9375rem;
   font-weight: 650;
+  text-wrap: balance;
 }
 
 .report [data-change="up"] {
@@ -840,6 +881,7 @@
 
 .report [data-area-sub] {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -848,6 +890,9 @@
   color: var(--zinc-400);
 }
 
+.report [data-area-sub] [data-delta] {
+  margin-left: auto;
+}
 .report [data-delta] {
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
@@ -959,6 +1004,20 @@
   font-size: 1.125rem;
   font-weight: 750;
   color: var(--zinc-100);
+  text-wrap: balance;
+}
+
+@media (max-width: 30rem) {
+  .report [data-kpi-grid] {
+    grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  }
+  .report [data-kpi-card] {
+    padding: 0.65rem;
+  }
+  .report [data-report-footer] {
+    flex-direction: column-reverse;
+    gap: 0.25rem;
+  }
 }
 
 .report [data-notes] {

@@ -54,7 +54,9 @@ function Coverage({
   const count = period.yield?.recorded;
   return count !== undefined && (show || count < period.areas.length) ? (
     <p data-coverage="">
-      Recorded in {count} of {period.areas.length} areas
+      <span>Recorded in </span>
+      {count} of {period.areas.length}{" "}
+      {period.areas.length === 1 ? "area" : "areas"}
     </p>
   ) : null;
 }
