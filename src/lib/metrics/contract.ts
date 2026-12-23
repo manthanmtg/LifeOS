@@ -1,6 +1,6 @@
 // Shared by the collector, dispatcher, browser and report. Missing source = legacy web event.
 export const METRIC_VERSION = 1;
-export type MetricSource = "browser" | "api" | "cli";
+type MetricSource = "browser" | "api" | "cli";
 export const VISITS = ["session_start", "page_view"] as const;
 export function isVisit(action: string) {
   return VISITS.some((name) => name === action);
