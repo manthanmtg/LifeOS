@@ -1,393 +1,356 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ArrowDown, Check, Eye, Settings2, RefreshCw } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronDown, Search, X } from "lucide-react";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
+import Dialog from "@/components/ui/Dialog";
+import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 import {
   buildDefaultCalculatorsSettings,
   CALCULATOR_CATEGORIES,
   CALCULATOR_DEFINITIONS,
 } from "./catalog";
-import { CalculatorsModuleSettings } from "./types";
-import CalculatorsPublicView from "./PublicView";
+import { visibleCalculatorIds } from "./catalog-visibility";
+import { categoryIcons } from "./icons";
+import type { CalculatorsModuleSettings } from "./types";
+import CalculatorsPublicView, { matchesTool } from "./PublicView";
 
-const DEFAULT_SETTINGS: CalculatorsModuleSettings =
-  buildDefaultCalculatorsSettings();
-
-function normalizeSettings(
-  settings: CalculatorsModuleSettings,
-): CalculatorsModuleSettings {
-  return {
-    ...DEFAULT_SETTINGS,
-    ...settings,
-    enabledCategories: {
-      ...DEFAULT_SETTINGS.enabledCategories,
-      ...(settings.enabledCategories || {}),
-    },
-    enabledCalculators: {
-      ...DEFAULT_SETTINGS.enabledCalculators,
-      ...(settings.enabledCalculators || {}),
-    },
-  };
-}
+const defaults = buildDefaultCalculatorsSettings();
+type Scope = "enabledCategories" | "enabledCalculators";
 
 export default function CalculatorsAdminView() {
-  const [categoryId, setCategoryId] = useState("all");
-  const [search, setSearch] = useState("");
-  const { settings, updateSettings, saving, loaded } =
+  const { settings, loaded, error, updateResult, updateSettings } =
     useModuleSettings<CalculatorsModuleSettings>(
       "calculatorsSettings",
-      DEFAULT_SETTINGS,
+      defaults,
     );
-
-  const normalized = useMemo(() => normalizeSettings(settings), [settings]);
-
-  const enabledCategoryCount = CALCULATOR_CATEGORIES.filter(
-    (category) => normalized.enabledCategories[category.id] !== false,
-  ).length;
-  const enabledCalculatorCount = CALCULATOR_DEFINITIONS.filter(
-    (calculator) => normalized.enabledCalculators[calculator.id] !== false,
-  ).length;
-
-  const groupedAll = useMemo(() => {
-    const map: Record<string, typeof CALCULATOR_DEFINITIONS> = {};
-    for (const calculator of CALCULATOR_DEFINITIONS) {
-      if (!map[calculator.categoryId]) map[calculator.categoryId] = [];
-      map[calculator.categoryId].push(calculator);
-    }
-    return map;
-  }, []);
-
-  const query = search.trim().toLowerCase();
-  const shownCalculators = CALCULATOR_DEFINITIONS.filter(
-    (calc) =>
-      (categoryId === "all" || calc.categoryId === categoryId) &&
-      [calc.shortName, calc.name, calc.description].some((label) =>
-        label.toLowerCase().includes(query),
-      ),
+  const [editing, setEditing] = useState(false);
+  // The settings hook updates optimistically. Keep the last confirmed catalog on failed saves.
+  const [confirmed, setConfirmed] = useState<CalculatorsModuleSettings | null>(
+    null,
   );
-  const shownCategories = CALCULATOR_CATEGORIES.filter(
-    (category) =>
-      (categoryId === "all" || category.id === categoryId) &&
-      (!query ||
-        shownCalculators.some((calc) => calc.categoryId === category.id)),
-  );
-  const filtered = Boolean(query) || categoryId !== "all";
+  const saved = confirmed ?? settings;
 
-  if (!loaded) {
+  if (!loaded)
     return (
       <div
         role="status"
         aria-label="Loading calculator settings"
         aria-busy="true"
-        aria-live="polite"
-        className="animate-fade-in-up"
       >
         <AdminModuleSkeleton />
       </div>
     );
-  }
-
-  const toggleCategory = (categoryId: string) => {
-    const next = !(normalized.enabledCategories[categoryId] !== false);
-    void updateSettings({
-      enabledCategories: {
-        ...normalized.enabledCategories,
-        [categoryId]: next,
-      },
-    });
-  };
-
-  const toggleCalculator = (calculatorId: string) => {
-    const next = !(normalized.enabledCalculators[calculatorId] !== false);
-    void updateSettings({
-      enabledCalculators: {
-        ...normalized.enabledCalculators,
-        [calculatorId]: next,
-      },
-    });
-  };
-
-  const setAllCategories = (enabled: boolean) => {
-    const next: Record<string, boolean> = {};
-    for (const category of CALCULATOR_CATEGORIES) {
-      next[category.id] = enabled;
-    }
-    void updateSettings({ enabledCategories: next });
-  };
-
-  const setAllCalculators = (enabled: boolean) => {
-    const next: Record<string, boolean> = {};
-    for (const calculator of CALCULATOR_DEFINITIONS) {
-      next[calculator.id] = enabled;
-    }
-    void updateSettings({ enabledCalculators: next });
-  };
+  if (error && updateResult.status === "idle")
+    return (
+      <div role="alert" className="surface space-y-4 p-6">
+        <h1 className="text-2xl font-bold">Calculators</h1>
+        <p>Couldn’t load calculator visibility settings.</p>
+        <Button onClick={() => window.location.reload()}>Try again</Button>
+      </div>
+    );
 
   return (
-    <div className="animate-fade-in-up space-y-6">
-      <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900 p-6">
-        <div className="absolute -top-14 right-0 h-44 w-44 rounded-full bg-accent/15 blur-3xl" />
-        <div className="absolute -bottom-16 left-1/4 h-40 w-40 rounded-full bg-accent/10 blur-3xl" />
+    <>
+      <CalculatorsPublicView
+        calculatorIds={visibleCalculatorIds(saved)}
+        onManage={() => setEditing(true)}
+      />
+      {editing &&
+        createPortal(
+          <VisibilityDialog
+            initial={saved}
+            onClose={() => setEditing(false)}
+            onSave={async (next) => {
+              setConfirmed(saved);
+              const ok = await updateSettings(next);
+              if (ok) {
+                setConfirmed(next);
+                setEditing(false);
+              }
+              return ok;
+            }}
+          />,
+          document.body,
+        )}
+    </>
+  );
+}
 
-        <div className="relative space-y-4">
-          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight text-zinc-50">
-                Calculators Module
-              </h1>
-              <p className="text-zinc-400 mt-1">
-                Configure category and calculator visibility for your public
-                calculators.
-              </p>
-            </div>
-            <p className="text-xs text-zinc-500 self-start md:self-center inline-flex items-center gap-1.5">
-              {saving ? (
-                <RefreshCw className="w-3.5 h-3.5 text-accent animate-spin" />
-              ) : (
-                <Check className="w-3.5 h-3.5 text-accent" />
-              )}
-              {saving ? "Saving settings..." : "Settings saved"}
-            </p>
-          </div>
+function Toggle({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  onChange: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-label={label}
+      aria-checked={checked}
+      onClick={onChange}
+      className="grid size-11 shrink-0 place-items-center rounded-xl"
+    >
+      <span
+        className={cn(
+          "flex h-[22px] w-[38px] rounded-full p-[3px] transition-colors",
+          checked ? "bg-[var(--series-secondary)]" : "bg-zinc-600/60",
+        )}
+      >
+        <span
+          className={cn(
+            "size-4 rounded-full bg-[var(--ink-text)] shadow-sm motion-safe:transition-transform",
+            checked && "translate-x-4",
+          )}
+        />
+      </span>
+    </button>
+  );
+}
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2.5">
-              <p className="text-xs text-zinc-500">Total calculators</p>
-              <p className="text-lg font-semibold text-zinc-50">
-                {CALCULATOR_DEFINITIONS.length}
-              </p>
-            </div>
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2.5">
-              <p className="text-xs text-zinc-500">Enabled calculators</p>
-              <p className="text-lg font-semibold text-zinc-50">
-                {enabledCalculatorCount}
-              </p>
-            </div>
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2.5">
-              <p className="text-xs text-zinc-500">Categories enabled</p>
-              <p className="text-lg font-semibold text-zinc-50">
-                {enabledCategoryCount}
-              </p>
-            </div>
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-2.5">
-              <p className="text-xs text-zinc-500">Public experience</p>
-              <p className="text-lg font-semibold text-zinc-50">Top-tier</p>
-            </div>
-          </div>
+function VisibilityDialog({
+  initial,
+  onSave,
+  onClose,
+}: {
+  initial: CalculatorsModuleSettings;
+  onSave: (next: CalculatorsModuleSettings) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [category, setCategory] = useState("all");
+  const [query, setQuery] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const filtered = !!query.trim() || category !== "all";
+  const visible = visibleCalculatorIds(draft);
+  const groups = CALCULATOR_CATEGORIES.filter(
+    (c) => category === "all" || c.id === category,
+  )
+    .map((c) => ({
+      ...c,
+      tools: CALCULATOR_DEFINITIONS.filter(
+        (tool) => tool.categoryId === c.id && matchesTool(tool, query),
+      ),
+    }))
+    .filter((group) => group.tools.length);
+  function change(scope: Scope, values: Record<string, boolean>) {
+    setDraft((current) => ({
+      ...current,
+      [scope]: { ...current[scope], ...values },
+    }));
+  }
+  function setAll(scope: Scope, enabled: boolean) {
+    change(
+      scope,
+      Object.fromEntries(
+        Object.keys(defaults[scope]).map((id) => [id, enabled]),
+      ),
+    );
+  }
+  async function save() {
+    setSaving(true);
+    setFailed(false);
+    if (!(await onSave(draft))) {
+      setFailed(true);
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog
+      isOpen
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      aria-label="Manage visibility"
+      className="flex max-h-[calc(100dvh-2rem)] max-w-2xl flex-col rounded-2xl bg-[var(--surface)]"
+    >
+      <header className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:px-6 sm:py-4">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-zinc-50">
+            Catalog visibility
+          </h2>
+          <p aria-live="polite" className="mt-1 text-sm text-zinc-400">
+            {visible.length} of {CALCULATOR_DEFINITIONS.length} calculators
+            visible
+          </p>
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <div className="xl:col-span-1 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-zinc-50 inline-flex items-center gap-2">
-              <Settings2 className="w-4 h-4 text-accent" /> Visibility Controls
-            </h2>
-            <span className="text-xs text-zinc-500">Public scope</span>
+        <button
+          type="button"
+          aria-label="Close visibility settings"
+          disabled={saving}
+          onClick={onClose}
+          className="grid size-11 place-items-center rounded-xl text-zinc-300 hover:bg-zinc-800/50"
+        >
+          <X className="size-5" />
+        </button>
+      </header>
+      <div className="min-h-0 overflow-y-auto overscroll-contain">
+        <fieldset
+          disabled={saving}
+          className="min-w-0 space-y-4 px-4 pb-4 sm:px-6"
+        >
+          <div className="sticky top-0 z-10 grid gap-2 bg-[var(--surface)] py-3 sm:grid-cols-[1fr_13rem]">
+            <label className="relative min-w-0">
+              <Search
+                className="absolute left-3 top-3.5 size-4 text-zinc-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search calculator settings"
+                placeholder="Search calculators"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 pl-9 pr-3 text-base sm:text-sm"
+              />
+            </label>
+            <select
+              aria-label="Filter settings by category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="min-h-11 min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-base sm:text-sm"
+            >
+              <option value="all">All categories</option>
+              {CALCULATOR_CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </div>
-
-          <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-2 z-10 space-y-2 bg-zinc-900 py-2">
-            <div className="flex gap-2">
-              <select
-                value={categoryId}
-                onChange={(event) => setCategoryId(event.target.value)}
-                aria-label="Filter settings by category"
-                className="min-w-0 flex-1 min-h-11 rounded-xl border border-zinc-700 bg-zinc-950 px-2 text-sm text-zinc-100"
-              >
-                <option value="all">All categories</option>
-                {CALCULATOR_CATEGORIES.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-              <a
-                href="#calculator-preview"
-                className="flex min-h-11 items-center rounded-xl border border-zinc-700 px-3 text-sm text-accent xl:hidden"
-              >
-                Preview <ArrowDown aria-hidden className="ml-1 size-4" />
-              </a>
-            </div>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search calculators"
-              aria-label="Search calculator settings"
-              className="block min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
-            />
-          </div>
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-2 items-center justify-between">
-              <p className="text-xs uppercase tracking-[0.14em] text-zinc-500">
-                Categories
-              </p>
-              {!filtered && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAllCategories(true)}
-                    className="min-h-11 text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
-                  >
-                    Enable all
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAllCategories(false)}
-                    className="min-h-11 text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
-                  >
-                    Disable all
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {shownCategories.map((category) => {
-              const enabled =
-                normalized.enabledCategories[category.id] !== false;
-              const count = groupedAll[category.id]?.length || 0;
-
-              return (
-                <button
-                  type="button"
-                  key={category.id}
-                  onClick={() => toggleCategory(category.id)}
-                  aria-label={`Toggle ${category.name} category`}
-                  aria-pressed={enabled}
-                  className={cn(
-                    "w-full flex items-center justify-between rounded-lg border px-3 py-2 text-left transition-colors",
-                    enabled
-                      ? "bg-accent/10 border-accent/30"
-                      : "bg-zinc-950/70 border-zinc-800 hover:border-zinc-700",
-                  )}
-                >
-                  <div>
-                    <p
-                      className={cn(
-                        "text-sm font-medium",
-                        enabled ? "text-accent" : "text-zinc-300",
-                      )}
+          {!filtered && (
+            <details className="group rounded-xl bg-zinc-800/30 px-3 text-sm">
+              <summary className="flex min-h-11 list-none items-center justify-between font-semibold">
+                Bulk actions
+                <ChevronDown className="size-4 group-open:rotate-180" />
+              </summary>
+              {(["enabledCategories", "enabledCalculators"] as const).map(
+                (scope) => {
+                  const label =
+                    scope === "enabledCategories"
+                      ? "Categories"
+                      : "Calculators";
+                  return (
+                    <div
+                      key={scope}
+                      role="group"
+                      aria-label={label}
+                      className="grid grid-cols-2 items-center gap-x-2 border-t border-zinc-800 sm:flex"
                     >
-                      {category.name}
-                    </p>
-                    <p className="text-xs text-zinc-500">{count} calculators</p>
-                  </div>
-                  <span
-                    className={cn(
-                      "inline-flex h-5 min-w-5 items-center justify-center rounded-full text-xs px-1.5 border",
-                      enabled
-                        ? "bg-accent/15 border-accent/40 text-accent"
-                        : "bg-zinc-900 border-zinc-700 text-zinc-500",
-                    )}
-                  >
-                    {enabled ? "ON" : "OFF"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-2 pt-1">
-            <div className="flex flex-wrap gap-2 items-center justify-between">
-              <p className="text-xs uppercase tracking-[0.14em] text-zinc-500">
-                Calculators
-              </p>
-              {!filtered && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAllCalculators(true)}
-                    className="min-h-11 text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
-                  >
-                    Enable all
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAllCalculators(false)}
-                    className="min-h-11 text-xs px-2 py-1 rounded-md border border-zinc-700 text-zinc-300 hover:text-zinc-50"
-                  >
-                    Disable all
-                  </button>
+                      <span className="col-span-2 mr-auto pt-2 font-medium text-zinc-400 sm:pt-0">
+                        {label}
+                      </span>
+                      {[true, false].map((enabled) => (
+                        <button
+                          type="button"
+                          key={String(enabled)}
+                          onClick={() => setAll(scope, enabled)}
+                          className="min-h-11 rounded-lg px-2 text-[13px] font-semibold hover:bg-zinc-800/50"
+                        >
+                          {enabled ? "Enable all" : "Disable all"}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                },
+              )}
+            </details>
+          )}
+          {groups.map((group) => {
+            const Icon = categoryIcons[group.id];
+            const enabled = draft.enabledCategories?.[group.id] !== false;
+            return (
+              <section
+                key={group.id}
+                className="overflow-hidden rounded-xl border border-[var(--hairline)]"
+              >
+                <div className="flex items-center gap-3 bg-zinc-800/30 py-1 pl-3 pr-2">
+                  <Icon
+                    aria-hidden="true"
+                    className="size-5 shrink-0 text-zinc-300"
+                  />
+                  <h3 className="mr-auto text-sm font-semibold">
+                    {group.name}
+                  </h3>
+                  <Toggle
+                    label={group.name + " category"}
+                    checked={enabled}
+                    onChange={() =>
+                      change("enabledCategories", { [group.id]: !enabled })
+                    }
+                  />
                 </div>
-              )}
-            </div>
-
-            <div className="max-h-[380px] overflow-y-auto space-y-2 pr-1">
-              {!shownCalculators.length && (
-                <p role="status" className="text-sm text-zinc-400">
-                  No matching calculators.
-                </p>
-              )}
-              {shownCalculators.map((calculator) => {
-                const enabled =
-                  normalized.enabledCalculators[calculator.id] !== false;
-                const categoryEnabled =
-                  normalized.enabledCategories[calculator.categoryId] !== false;
-
-                return (
-                  <button
-                    type="button"
-                    key={calculator.id}
-                    onClick={() => toggleCalculator(calculator.id)}
-                    aria-label={`Toggle ${calculator.name} calculator`}
-                    aria-pressed={enabled}
-                    className={cn(
-                      "w-full flex items-center justify-between rounded-lg border px-3 py-2 text-left transition-colors",
-                      enabled && categoryEnabled
-                        ? "bg-zinc-900 border-zinc-700"
-                        : "bg-zinc-950/70 border-zinc-800",
-                    )}
-                  >
-                    <div>
-                      <p
+                {!enabled && (
+                  <p className="px-4 py-2 text-[13px] text-zinc-400">
+                    Category hidden. Your individual choices are preserved.
+                  </p>
+                )}
+                <ul className="divide-y divide-[var(--hairline)]">
+                  {group.tools.map((tool) => {
+                    const checked =
+                      draft.enabledCalculators?.[tool.id] !== false;
+                    return (
+                      <li
+                        key={tool.id}
                         className={cn(
-                          "text-sm",
-                          enabled ? "text-zinc-100" : "text-zinc-500",
+                          "flex items-center justify-between gap-2 pl-4 pr-2 text-sm",
+                          (!enabled || !checked) && "text-zinc-400",
                         )}
                       >
-                        {calculator.shortName}
-                      </p>
-                      <p className="text-xs text-zinc-500">{calculator.name}</p>
-                    </div>
-                    <span
-                      className={cn(
-                        "inline-flex h-5 min-w-5 items-center justify-center rounded-full text-xs px-1.5 border",
-                        enabled
-                          ? "bg-success/10 border-success/30 text-success"
-                          : "bg-zinc-900 border-zinc-700 text-zinc-500",
-                      )}
-                    >
-                      {enabled ? "ON" : "OFF"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <div
-          id="calculator-preview"
-          tabIndex={-1}
-          className="scroll-mt-[calc(4rem+env(safe-area-inset-top))] min-w-0 xl:col-span-2 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 space-y-4"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-zinc-50 inline-flex items-center gap-2">
-              <Eye className="w-4 h-4 text-accent" /> Public Preview
-            </h2>
-            <p className="text-xs text-zinc-500">
-              Same component as public route (live)
+                        {tool.name}
+                        <Toggle
+                          label={tool.name}
+                          checked={checked}
+                          onChange={() =>
+                            change("enabledCalculators", {
+                              [tool.id]: !checked,
+                            })
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+          {!groups.length && (
+            <p role="status" className="pb-8 text-center text-sm text-zinc-400">
+              No matching calculators.
             </p>
-          </div>
-
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3">
-            <CalculatorsPublicView items={[]} settingsOverride={normalized} />
-          </div>
-        </div>
+          )}
+        </fieldset>
       </div>
-    </div>
+      <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--hairline)] p-4 sm:px-6">
+        {failed && (
+          <p role="alert" className="mr-auto text-sm text-danger">
+            Couldn’t save. Try again.
+          </p>
+        )}
+        <Button
+          variant="ghost"
+          className="h-11 rounded-xl px-3 text-sm normal-case tracking-normal"
+          onClick={onClose}
+          disabled={saving}
+        >
+          Cancel
+        </Button>
+        <Button
+          className="h-11 rounded-xl text-sm normal-case tracking-normal"
+          onClick={save}
+          disabled={saving || draft === initial}
+        >
+          {saving ? "Saving…" : "Save changes"}
+        </Button>
+      </footer>
+    </Dialog>
   );
 }

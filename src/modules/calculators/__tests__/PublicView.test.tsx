@@ -2,17 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import CalculatorsPublicView from "../PublicView";
 
-vi.mock("@/hooks/useModuleSettings", () => ({
-  useModuleSettings: () => ({
-    settings: {
-      enabledCategories: {},
-      enabledCalculators: {},
-    },
-    updateSettings: vi.fn(),
-    saving: false,
-    loaded: true,
-  }),
-}));
+vi.unmock("framer-motion");
 
 describe("CalculatorsPublicView", () => {
   beforeEach(() => {
@@ -72,5 +62,44 @@ describe("CalculatorsPublicView", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
+  });
+
+  it("only renders server-approved calculators and their categories", () => {
+    render(<CalculatorsPublicView calculatorIds={["emi"]} />);
+    expect(
+      screen.getByRole("button", { name: "Open EMI Calculator" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Open SIP Calculator" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Investing & Planning" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Manage visibility" }),
+    ).toBeNull();
+  });
+
+  it("respects an empty public catalog", () => {
+    render(<CalculatorsPublicView calculatorIds={[]} />);
+    expect(
+      screen.getByText("No calculators available right now."),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Open / })).toBeNull();
+  });
+
+  it("swaps the two units, then resets to defaults", () => {
+    render(<CalculatorsPublicView calculatorIds={["length-converter"]} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open Length Converter" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Swap units" }));
+    expect(screen.getByLabelText("From")).toHaveValue("ft");
+    expect(screen.getByLabelText("To")).toHaveValue("m");
+    expect(
+      screen.getByText("1.000000 ft equals 0.304800 m"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByLabelText("From")).toHaveValue("m");
   });
 });

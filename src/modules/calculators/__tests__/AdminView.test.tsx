@@ -1,7 +1,24 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import CalculatorsAdminView from "../AdminView";
 import { _resetSystemCache } from "@/hooks/useModuleSettings";
+
+vi.unmock("framer-motion");
+
+async function manage() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Manage visibility" }),
+  );
+  const dialog = screen.getByRole("dialog");
+  await waitFor(() => expect(dialog).toBeVisible());
+  return within(dialog);
+}
 
 describe("CalculatorsAdminView", () => {
   beforeEach(() => {
@@ -26,18 +43,16 @@ describe("CalculatorsAdminView", () => {
 
   it("renders the Calculators view", async () => {
     render(<CalculatorsAdminView />);
-    await waitFor(
-      () => {
-        expect(screen.queryByText(/Loading/i)).toBeNull();
-      },
-      { timeout: 2000 },
-    );
-
-    expect(screen.getByText(/Calculators Module/i)).toBeDefined();
+    expect(
+      await screen.findByRole("heading", { name: "Calculators", level: 1 }),
+    ).toBeVisible();
+    expect(screen.getByText("28 of 28 visible")).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("filters controls without changing the public preview or exposing global bulk actions", async () => {
     render(<CalculatorsAdminView />);
+    await manage();
     const picker = await screen.findByRole("combobox", {
       name: "Filter settings by category",
     });
@@ -51,10 +66,56 @@ describe("CalculatorsAdminView", () => {
     expect(
       screen.getByRole("button", { name: /open sip calculator/i }),
     ).toBeVisible();
-    expect(screen.getByRole("link", { name: /preview/i })).toHaveAttribute(
-      "href",
-      "#calculator-preview",
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves category and tool changes together without losing selections in a hidden category", async () => {
+    render(<CalculatorsAdminView />);
+    const panel = await manage();
+    fireEvent.click(panel.getByRole("switch", { name: "SIP Calculator" }));
+    fireEvent.click(
+      panel.getByRole("switch", { name: "Loans & Debt category" }),
     );
+    expect(panel.getByText("23 of 28 calculators visible")).toBeVisible();
+    expect(panel.getByRole("switch", { name: "EMI Calculator" })).toBeChecked();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(panel.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("23 of 28 visible")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Open EMI Calculator" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Open SIP Calculator" }),
+    ).toBeNull();
+    expect(
+      JSON.parse(vi.mocked(global.fetch).mock.calls[1][1]?.body as string),
+    ).toMatchObject({
+      calculatorsSettings: {
+        enabledCategories: { debt: false },
+        enabledCalculators: { sip: false, emi: true },
+      },
+    });
+  });
+
+  it("preserves the saved catalog if a bulk edit fails and is cancelled", async () => {
+    render(<CalculatorsAdminView />);
+    const panel = await manage();
+    fireEvent.click(panel.getByText("Bulk actions"));
+    const controls = within(panel.getByRole("group", { name: "Calculators" }));
+    fireEvent.click(controls.getByRole("button", { name: "Disable all" }));
+    expect(panel.getByText("0 of 28 calculators visible")).toBeVisible();
+    vi.mocked(global.fetch).mockResolvedValueOnce(
+      new Response(null, { status: 500 }),
+    );
+    fireEvent.click(panel.getByRole("button", { name: "Save changes" }));
+    expect(await panel.findByRole("alert")).toHaveTextContent("Couldn’t save");
+    fireEvent.click(panel.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("28 of 28 visible")).toBeVisible();
+    expect(
+      (await manage()).getByRole("switch", { name: "SIP Calculator" }),
+    ).toBeChecked();
   });
 
   it("shows a skeleton while calculator settings load", () => {
@@ -68,6 +129,6 @@ describe("CalculatorsAdminView", () => {
     render(<CalculatorsAdminView />);
 
     expect(screen.getByLabelText("Loading calculator settings")).toBeDefined();
-    expect(screen.queryByText(/Calculators Module/i)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Calculators" })).toBeNull();
   });
 });

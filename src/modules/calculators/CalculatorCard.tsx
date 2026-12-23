@@ -1,27 +1,135 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { CalculatorDefinition, CalculatorMetric } from "./types";
-import { ChevronDown, RotateCcw } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { ArrowLeftRight, ChevronDown, Info, RotateCcw, X } from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
+import { ToolIcon } from "./icons";
+import type { CalculatorDefinition, CalculatorMetric } from "./types";
 
 interface CalculatorCardProps {
   definition: CalculatorDefinition;
   categoryLabel: string;
   startExpanded?: boolean;
+  onClose?: () => void;
 }
 
 function metricToneClass(tone: CalculatorMetric["tone"]) {
-  if (tone === "good") return "text-success";
-  if (tone === "warn") return "text-warning";
-  if (tone === "bad") return "text-danger";
-  return "text-zinc-300";
+  if (tone === "good")
+    return "text-[color-mix(in_srgb,var(--series-secondary)_58%,var(--zinc-50))]";
+  if (tone === "warn")
+    return "text-[color-mix(in_srgb,var(--warning)_54%,var(--zinc-50))]";
+  if (tone === "bad")
+    return "text-[color-mix(in_srgb,var(--danger)_62%,var(--zinc-50))]";
+  return "text-zinc-100";
 }
 
-export default function CalculatorCard({
+function display(value: string) {
+  return value.replace(/\bRs /g, "₹").replaceAll(" | ", " · ");
+}
+
+type Field = CalculatorDefinition["inputs"][number];
+
+function CalculatorField({
+  input,
+  value,
+  onChange,
+}: {
+  input: Field;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const props = {
+    id,
+    value,
+    "aria-describedby": input.helper ? id + "-hint" : undefined,
+    onChange: (
+      event: React.ChangeEvent<
+        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+      >,
+    ) => onChange(event.target.value),
+  };
+  const fieldClass =
+    "min-h-11 w-full min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-zinc-100 sm:text-sm";
+  return (
+    <div className="min-w-0">
+      <label
+        htmlFor={id}
+        className="mb-1.5 block text-sm font-medium text-zinc-300"
+      >
+        {input.label}
+      </label>
+      {input.kind === "textarea" ? (
+        <textarea
+          {...props}
+          rows={6}
+          placeholder={input.placeholder}
+          className={cn(fieldClass, "font-mono")}
+        />
+      ) : input.kind === "select" ? (
+        <select {...props} className={fieldClass}>
+          {input.options?.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <>
+          <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 pr-3 focus-within:border-accent">
+            <input
+              {...props}
+              type="number"
+              min={input.min}
+              max={input.max}
+              step={input.step}
+              className="min-h-11 w-full min-w-0 rounded-xl bg-transparent pl-3 text-base font-semibold text-zinc-50"
+            />
+            {input.unit && (
+              <span
+                aria-hidden="true"
+                className="shrink-0 text-sm font-medium text-zinc-400"
+              >
+                {input.unit.replace("Rs", "₹")}
+              </span>
+            )}
+          </div>
+          {input.min !== undefined && input.max !== undefined && (
+            <input
+              type="range"
+              aria-label={`Adjust ${input.label}`}
+              min={input.min}
+              max={input.max}
+              step={input.step}
+              value={value || input.min}
+              onChange={props.onChange}
+              style={{
+                background: `linear-gradient(to right, var(--series-secondary) ${Math.min(100, Math.max(0, ((Number(value) - input.min) / (input.max - input.min)) * 100))}%, var(--zinc-800) 0) center / 100% 5px no-repeat`,
+              }}
+              className="mt-1 block h-8 w-full cursor-pointer appearance-none rounded-md accent-[var(--series-secondary)] [&::-webkit-slider-thumb]:size-[18px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-[var(--series-secondary)] [&::-webkit-slider-thumb]:bg-[var(--surface)] [&::-webkit-slider-thumb]:shadow-sm"
+            />
+          )}
+        </>
+      )}
+      {input.helper && (
+        <span
+          id={id + "-hint"}
+          className="mt-1 block text-[13px] text-zinc-400"
+        >
+          {input.helper}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function CalculatorBody({
   definition,
   categoryLabel,
   startExpanded = false,
+  onClose,
 }: CalculatorCardProps) {
   const defaults = useMemo(
     () =>
@@ -30,229 +138,186 @@ export default function CalculatorCard({
       ),
     [definition],
   );
-
-  const [isExpanded, setIsExpanded] = useState(startExpanded);
+  const [isExpanded, setExpanded] = useState(startExpanded);
   const [values, setValues] = useState<Record<string, string>>(defaults);
 
-  useEffect(() => {
-    setValues(defaults);
-  }, [defaults]);
+  const invalid = definition.inputs.find((input) => {
+    if (input.kind !== "number") return false;
+    const n = Number(values[input.key]);
+    return (
+      !values[input.key] ||
+      !Number.isFinite(n) ||
+      (input.min !== undefined && n < input.min) ||
+      (input.max !== undefined && n > input.max)
+    );
+  });
 
-  const result = useMemo(
-    () => definition.compute(values),
-    [definition, values],
-  );
+  const result = invalid ? null : definition.compute(values);
 
   return (
-    <article className="group rounded-2xl border border-zinc-800 bg-zinc-900/80 shadow-[0_10px_40px_-20px_rgba(0,0,0,0.7)] overflow-hidden transition-all duration-300 hover:border-zinc-700/50 hover:shadow-2xl hover:shadow-black/60">
-      <div className="relative p-4 sm:p-5 bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950">
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent" />
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs uppercase tracking-[0.16em] text-zinc-500">
-              {categoryLabel}
-            </p>
-            <h3 className="text-base sm:text-lg font-semibold text-zinc-50 mt-1">
-              {definition.name}
-            </h3>
-            <p className="text-xs sm:text-sm text-zinc-400 mt-1 leading-relaxed">
-              {definition.description}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsExpanded((prev) => !prev)}
-            className="shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-700 bg-zinc-800/70 text-zinc-300 hover:text-zinc-50 hover:border-zinc-600 transition-colors"
-            aria-label={
-              isExpanded
-                ? `Collapse ${definition.name}`
-                : `Expand ${definition.name}`
-            }
-          >
-            <ChevronDown
-              className={cn(
-                "w-4 h-4 transition-transform",
-                isExpanded && "rotate-180",
-              )}
-            />
-          </button>
+    <>
+      <header className="flex shrink-0 items-center gap-3 border-b border-[var(--hairline)] px-4 py-4 sm:px-6">
+        <ToolIcon tool={definition} />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-zinc-400">{categoryLabel}</p>
+          <h2 className="mt-0.5 text-lg font-bold leading-tight tracking-tight sm:text-xl">
+            {definition.name}
+          </h2>
         </div>
-
-        <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 sm:p-4">
-          <p className="text-xs uppercase tracking-[0.16em] text-zinc-500">
-            {result.primaryLabel}
-          </p>
-          <p className="text-2xl sm:text-3xl font-bold text-zinc-50 mt-1 tabular-nums">
-            {result.primaryValue}
-          </p>
-          {result.secondaryValue && (
-            <p className="text-xs sm:text-sm text-zinc-400 mt-1 tabular-nums">
-              {result.secondaryValue}
-            </p>
+        <button
+          type="button"
+          className="grid size-11 shrink-0 place-items-center rounded-xl text-zinc-300 hover:bg-zinc-800/60"
+          aria-label={
+            onClose
+              ? "Close calculator"
+              : `${isExpanded ? "Collapse" : "Expand"} ${definition.name}`
+          }
+          aria-expanded={onClose ? undefined : isExpanded}
+          onClick={onClose ?? (() => setExpanded(!isExpanded))}
+        >
+          {onClose ? (
+            <X className="size-5" />
+          ) : (
+            <ChevronDown className={cn("size-5", isExpanded && "rotate-180")} />
           )}
-        </div>
-      </div>
-
-      {isExpanded && (
-        <div className="p-4 sm:p-5 border-t border-zinc-800 bg-zinc-950/60">
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-xs uppercase tracking-[0.16em] text-zinc-500">
-              Inputs
-            </p>
-            <button
-              type="button"
-              onClick={() => setValues(defaults)}
-              className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-300 transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Reset
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {definition.inputs.map((input) => {
-              const value = values[input.key] ?? "";
-
-              if (input.kind === "textarea") {
-                return (
-                  <div key={input.key} className="sm:col-span-2 space-y-1.5">
-                    <label
-                      htmlFor={`calc-${definition.id}-${input.key}`}
-                      className="block text-xs text-zinc-400"
+        </button>
+      </header>
+      <div className="min-h-0 overflow-y-auto overscroll-contain">
+        <div
+          className={cn(
+            "grid items-start gap-5 p-4 tabular-nums [overflow-wrap:anywhere] sm:gap-6 sm:p-6",
+            isExpanded && "md:grid-cols-2",
+          )}
+        >
+          {isExpanded && (
+            <div className="min-w-0 space-y-4">
+              <div className="flex min-h-8 items-center justify-between gap-2">
+                <h3 className="font-semibold">Inputs</h3>
+                <div className="-my-1.5 flex flex-wrap justify-end gap-3 text-[13px] font-semibold text-zinc-300">
+                  {definition.categoryId === "conversion" && (
+                    <button
+                      type="button"
+                      aria-label="Swap units"
+                      className="flex min-h-11 items-center gap-1.5 rounded-md hover:text-zinc-50"
+                      onClick={() =>
+                        setValues({
+                          ...values,
+                          fromUnit: values.toUnit,
+                          toUnit: values.fromUnit,
+                        })
+                      }
                     >
-                      {input.label}
-                    </label>
-                    <textarea
-                      id={`calc-${definition.id}-${input.key}`}
-                      rows={5}
-                      value={value}
-                      onChange={(event) => {
-                        const next = event.target.value;
-                        setValues((prev) => ({ ...prev, [input.key]: next }));
-                      }}
-                      placeholder={input.placeholder}
-                      className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/35 font-mono"
-                    />
-                    {input.helper && (
-                      <span className="mt-1 block text-xs text-zinc-500">
-                        {input.helper}
-                      </span>
-                    )}
-                  </div>
-                );
-              }
-
-              if (input.kind === "select") {
-                return (
-                  <div key={input.key} className="space-y-1.5">
-                    <label
-                      htmlFor={`calc-${definition.id}-${input.key}`}
-                      className="block text-xs text-zinc-400"
-                    >
-                      {input.label}
-                    </label>
-                    <select
-                      id={`calc-${definition.id}-${input.key}`}
-                      value={value}
-                      onChange={(event) => {
-                        const next = event.target.value;
-                        setValues((prev) => ({ ...prev, [input.key]: next }));
-                      }}
-                      className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-accent/35 appearance-none bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2371717a%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[length:1rem_1rem] bg-[right_0.75rem_center] bg-no-repeat"
-                    >
-                      {(input.options || []).map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                    {input.helper && (
-                      <span className="mt-1 block text-xs text-zinc-500">
-                        {input.helper}
-                      </span>
-                    )}
-                  </div>
-                );
-              }
-
-              return (
-                <div key={input.key} className="space-y-1.5">
-                  <label
-                    htmlFor={`calc-${definition.id}-${input.key}`}
-                    className="block text-xs text-zinc-400"
-                  >
-                    {input.label}
-                  </label>
-                  <div className="relative">
-                    <input
-                      id={`calc-${definition.id}-${input.key}`}
-                      type="number"
-                      value={value}
-                      min={input.min}
-                      max={input.max}
-                      step={input.step}
-                      onChange={(event) => {
-                        const next = event.target.value;
-                        setValues((prev) => ({ ...prev, [input.key]: next }));
-                      }}
-                      className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 tabular-nums focus:outline-none focus:ring-2 focus:ring-accent/35"
-                    />
-                    {input.unit && (
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">
-                        {input.unit}
-                      </span>
-                    )}
-                  </div>
-                  {input.helper && (
-                    <span className="mt-1 block text-xs text-zinc-500">
-                      {input.helper}
-                    </span>
+                      <ArrowLeftRight className="size-4" />
+                      Swap
+                    </button>
                   )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-5">
-            <p className="text-xs uppercase tracking-[0.16em] text-zinc-500 mb-2">
-              Breakdown
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {result.metrics.map((metric) => (
-                <div
-                  key={metric.label}
-                  className="rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-2"
-                >
-                  <p className="text-xs text-zinc-500">{metric.label}</p>
-                  <p
-                    className={cn(
-                      "text-sm font-medium mt-1 tabular-nums",
-                      metricToneClass(metric.tone),
-                    )}
+                  <button
+                    type="button"
+                    onClick={() => setValues(defaults)}
+                    className="flex min-h-11 items-center gap-1.5 rounded-md hover:text-zinc-50"
                   >
-                    {metric.value}
-                  </p>
+                    <RotateCcw className="size-3.5" />
+                    Reset
+                  </button>
                 </div>
+              </div>
+              {definition.inputs.map((input) => (
+                <CalculatorField
+                  key={input.key}
+                  input={input}
+                  value={values[input.key] ?? ""}
+                  onChange={(value) =>
+                    setValues((current) => ({ ...current, [input.key]: value }))
+                  }
+                />
               ))}
             </div>
-          </div>
-
-          {result.notes && result.notes.length > 0 && (
-            <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900/70 p-3">
-              <p className="text-xs uppercase tracking-[0.16em] text-zinc-500 mb-2">
-                Notes
-              </p>
-              <ul className="space-y-1">
+          )}
+          <div className="contents md:sticky md:top-6 md:block md:min-w-0 md:space-y-4">
+            <div
+              role="status"
+              aria-atomic="true"
+              className="order-first overflow-hidden rounded-2xl bg-[var(--ink-panel)] bg-[radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--series-primary)_55%,transparent),transparent_80%)] p-5 text-[var(--ink-text)]"
+            >
+              {!result ? (
+                <p className="text-sm">
+                  Enter a valid value for {invalid?.label.toLowerCase()}
+                  {invalid?.min !== undefined
+                    ? ` (minimum ${invalid.min}${invalid.max === undefined ? "" : `, maximum ${invalid.max}`})`
+                    : ""}
+                  .
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-[var(--ink-chart)]">
+                    {result.primaryLabel}
+                  </p>
+                  <p className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+                    {display(result.primaryValue)}
+                  </p>
+                  {result.secondaryValue && (
+                    <p className="mt-3 text-[13px] leading-5 opacity-85">
+                      {display(result.secondaryValue)}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+            {result && isExpanded && result.metrics.length > 0 && (
+              <dl className="divide-y divide-[var(--hairline)]">
+                {result.metrics.map((metric) => (
+                  <div
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 text-sm"
+                    key={metric.label}
+                  >
+                    <dt className="text-zinc-400">{metric.label}</dt>
+                    <dd
+                      className={cn(
+                        "font-semibold",
+                        metricToneClass(metric.tone),
+                      )}
+                    >
+                      {display(metric.value)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {result && isExpanded && !!result.notes?.length && (
+              <ul className="space-y-2 rounded-xl bg-zinc-800/40 p-3">
                 {result.notes.map((note) => (
-                  <li key={note} className="text-xs text-zinc-400">
-                    • {note}
+                  <li
+                    key={note}
+                    className="flex gap-2 text-[13px] leading-5 text-zinc-300"
+                  >
+                    <Info
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0"
+                    />
+                    {display(note)}
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      )}
-    </article>
+      </div>
+    </>
+  );
+}
+
+export default function CalculatorCard(props: CalculatorCardProps) {
+  const body = <CalculatorBody key={props.definition.id} {...props} />;
+  if (!props.onClose) return <article className="surface">{body}</article>;
+  return createPortal(
+    <Dialog
+      isOpen
+      aria-label={props.definition.name}
+      onClose={props.onClose}
+      className="flex max-h-[calc(100dvh-2rem)] max-w-[52rem] flex-col rounded-2xl bg-[var(--surface)] text-zinc-50"
+    >
+      {body}
+    </Dialog>,
+    document.body,
   );
 }

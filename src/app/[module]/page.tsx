@@ -1,3 +1,4 @@
+import { getPublicCalculatorIds } from "@/modules/calculators/public-catalog";
 import PortfolioView from "@/modules/portfolio/View";
 import PublicModuleClient from "./PublicModuleClient";
 import { notFound } from "next/navigation";
@@ -17,7 +18,11 @@ export default async function PublicModulePage({
   if (!site.publicModules.some((module) => module.slug === slug)) notFound();
 
   if (slug === "portfolio") return <PortfolioView site={site} />;
-  const items = await getPublicContent(moduleConfig.contentType);
+  const calculatorIds =
+    slug === "calculators" ? await getPublicCalculatorIds() : undefined;
+  const items = calculatorIds
+    ? []
+    : await getPublicContent(moduleConfig.contentType);
 
   return (
     <PublicModuleClient
@@ -25,6 +30,7 @@ export default async function PublicModulePage({
       userName={site.userName}
       publicModules={site.publicModules}
       socialLinks={site.socialLinks}
+      calculatorIds={calculatorIds}
       items={items}
     />
   );

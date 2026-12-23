@@ -45,8 +45,9 @@ The calculator tool definitions are static in `src/modules/calculators/catalog.t
 - **Admin controls**:
   - Load/sync persisted visibility settings from system config.
   - Toggle each category and each calculator independently.
-  - One-click enable/disable controls per section.
-  - Summary counters for total calculators, enabled calculators, and enabled categories.
+  - Open Visibility to filter or toggle tools. Bulk actions are available when the filters are clear.
+  - Review the effective visible count, then use Save changes to apply the draft or Cancel to discard it.
+  - The admin catalog doubles as the public preview.
 - **Widget behavior**:
   - Dashboard card reads the same settings via `useModuleSettings`.
   - Shows enabled calculator count and mini-stats by category (Investing, Debt, Tax).
@@ -64,8 +65,8 @@ flowchart LR
   AdminView["/admin/calculators"] --> |read settings| SystemAPI["/api/system"]
   SystemAPI --> SystemDoc["system config: calculatorsSettings"]
   SystemDoc --> Widget["Admin widget"]
-  PublicView["/calculators"] --> |read settings| SystemAPI
-  PublicView --> Catalog["catalog.ts + enabled flags"]
+  SystemDoc --> |server-side visibility filter| PublicView["/calculators"]
+  PublicView --> Catalog["catalog.ts + visible calculator IDs"]
   Catalog --> Rendering["CalculatorCard renderers"]
 ```
 

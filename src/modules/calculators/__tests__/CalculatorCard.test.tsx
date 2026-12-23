@@ -192,4 +192,26 @@ describe("CalculatorCard", () => {
 
     expect(screen.queryByLabelText("Amount")).not.toBeInTheDocument();
   });
+
+  it("keeps the slider and number field in sync and skips invalid computations", () => {
+    const definition = createDefinition();
+    render(
+      <CalculatorCard
+        definition={definition}
+        categoryLabel="Utilities"
+        startExpanded
+      />,
+    );
+    const slider = screen.getByRole("slider", { name: "Adjust Amount" });
+    const amount = screen.getByLabelText("Amount");
+    fireEvent.change(slider, { target: { value: "500" } });
+    expect(amount).toHaveValue(500);
+    expect(screen.getByText("500-monthly-baseline")).toBeVisible();
+    fireEvent.change(amount, { target: { value: "750" } });
+    expect(slider).toHaveValue("750");
+    vi.mocked(definition.compute).mockClear();
+    fireEvent.change(amount, { target: { value: "1050" } });
+    expect(screen.getByRole("status")).toHaveTextContent("maximum 1000");
+    expect(definition.compute).not.toHaveBeenCalled();
+  });
 });

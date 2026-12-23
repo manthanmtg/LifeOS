@@ -79,8 +79,6 @@ const moduleDescriptions: Record<string, string> = {
   habits: "Tracking consistency and building streaks.",
   expenses: "Expense tracking and spending insights.",
   "recurring-expenses": "Recurring expenses and monthly burn.",
-  calculators:
-    "A rich collection of calculators for money, planning, and everyday conversions.",
   blog: "Thoughts, guides, and stories.",
   analytics: "Site analytics and visitor insights.",
   whiteboard: "Sketches, diagrams, and visual brainstorms.",
@@ -93,6 +91,7 @@ interface Props {
   publicModules: PublicModuleLink[];
   socialLinks: SocialLink[];
   items: Record<string, unknown>[];
+  calculatorIds?: string[];
 }
 
 export default function PublicModuleClient({
@@ -101,6 +100,7 @@ export default function PublicModuleClient({
   publicModules,
   socialLinks,
   items,
+  calculatorIds,
 }: Props) {
   const modConfig = moduleRegistry[slug];
   if (!modConfig) return null;
@@ -112,18 +112,23 @@ export default function PublicModuleClient({
       <PublicHeader initialUserName={userName} publicModules={publicModules} />
       <main className="flex-1 py-16 px-6">
         <div className="max-w-5xl mx-auto">
-          <div className="mb-10">
-            <h1 className="text-3xl font-bold tracking-tight text-zinc-50">
-              {modConfig.name}
-            </h1>
-            {moduleDescriptions[slug] && (
-              <p className="text-zinc-500 mt-1">{moduleDescriptions[slug]}</p>
-            )}
-          </div>
+          {slug !== "calculators" && (
+            <div className="mb-10">
+              <h1 className="text-3xl font-bold tracking-tight text-zinc-50">
+                {modConfig.name}
+              </h1>
+              {moduleDescriptions[slug] && (
+                <p className="text-zinc-500 mt-1">{moduleDescriptions[slug]}</p>
+              )}
+            </div>
+          )}
 
           <Suspense key={slug} fallback={<ViewLoadingFallback />}>
             {PublicView ? (
-              <PublicView items={items} />
+              <PublicView
+                items={items}
+                {...(slug === "calculators" ? { calculatorIds } : {})}
+              />
             ) : /* Fallback for modules without a dedicated public view */
             items.length === 0 ? (
               <div className="text-center text-zinc-500 py-20">

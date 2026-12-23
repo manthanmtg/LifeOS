@@ -1,21 +1,13 @@
 # Calculators
 
-A collection of financial calculators to help you plan investments and compare returns.
+Search by name or purpose, or choose a category to narrow the catalog. Open a calculator to see the result and its breakdown.
 
-## Features
+- Type a value or drag an available slider to update the result.
+- Use **Swap** to reverse a unit conversion and **Reset** to restore the starting values.
+- Press Escape to return to the catalog without losing your filters.
 
-- SIP (Systematic Investment Plan) calculator with projected growth
-- Fixed Deposit calculator with maturity amount
-- Lumpsum investment calculator
-- EMI calculator for quick loan estimates
-- Compare different scenarios side by side
+## Choose what visitors see
 
-## How to Use
+Open **Visibility** using the sliders button next to search. Turn off a category to hide its calculators while preserving their individual settings. Clear the filters to use **Bulk actions**.
 
-Select the calculator type you need, enter the required values (amount, rate, tenure), and view the results instantly. Adjust the inputs to compare different scenarios — for example, see how increasing your monthly SIP by a small amount affects the final corpus over 10 years.
-
-## Tips
-
-- Use the SIP calculator to set realistic long-term savings goals
-- Compare FD returns against SIP to understand the power of compounding in equity
-- Try different tenures to find the sweet spot between EMI affordability and total interest paid
+Review the visible count, then select **Save changes** or **Cancel**. The catalog shows the saved selection. The module’s public access is controlled separately in System Settings.

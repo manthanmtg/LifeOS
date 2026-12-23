@@ -1,388 +1,274 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import {
+  ArrowUpRight,
+  LayoutGrid,
   Search,
-  Sparkles,
-  PiggyBank,
-  HandCoins,
-  ReceiptText,
-  TrendingUp,
-  Ruler,
-  Wrench,
-  ArrowRight,
+  SearchX,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
-import { useModuleSettings } from "@/hooks/useModuleSettings";
-import {
-  buildDefaultCalculatorsSettings,
-  CALCULATOR_CATEGORIES,
-  CALCULATOR_DEFINITIONS,
-} from "./catalog";
-import { CalculatorsModuleSettings } from "./types";
 import { cn } from "@/lib/utils";
-import { useDialogAccessibility } from "@/components/ui/Dialog";
+import { CALCULATOR_CATEGORIES, CALCULATOR_DEFINITIONS } from "./catalog";
+import { categoryIcons, ToolIcon } from "./icons";
+import CatalogArt from "./CatalogArt";
 import CalculatorCard from "./CalculatorCard";
+import type { CalculatorDefinition } from "./types";
 
-const DEFAULT_SETTINGS: CalculatorsModuleSettings =
-  buildDefaultCalculatorsSettings();
-
-function normalizeSettings(
-  settings: CalculatorsModuleSettings,
-): CalculatorsModuleSettings {
-  return {
-    ...DEFAULT_SETTINGS,
-    ...settings,
-    enabledCategories: {
-      ...DEFAULT_SETTINGS.enabledCategories,
-      ...(settings.enabledCategories || {}),
-    },
-    enabledCalculators: {
-      ...DEFAULT_SETTINGS.enabledCalculators,
-      ...(settings.enabledCalculators || {}),
-    },
-  };
+interface Props {
+  items?: Record<string, unknown>[];
+  calculatorIds?: string[];
+  onManage?: () => void;
 }
 
-const CATEGORY_ICON_MAP: Record<
-  string,
-  React.ComponentType<{ className?: string }>
-> = {
-  core: PiggyBank,
-  debt: HandCoins,
-  tax: ReceiptText,
-  returns: TrendingUp,
-  conversion: Ruler,
-  utilities: Wrench,
-};
-
-interface CalculatorsPublicViewProps {
-  items: Record<string, unknown>[];
-  settingsOverride?: CalculatorsModuleSettings;
+export function matchesTool(tool: CalculatorDefinition, query: string) {
+  return `${tool.name} ${tool.shortName} ${tool.description}`
+    .toLowerCase()
+    .includes(query.trim().toLowerCase());
 }
 
 export default function CalculatorsPublicView({
-  items: _items,
-  settingsOverride,
-}: CalculatorsPublicViewProps) {
-  void _items;
-  const { settings } = useModuleSettings<CalculatorsModuleSettings>(
-    "calculatorsSettings",
-    DEFAULT_SETTINGS,
+  calculatorIds,
+  onManage,
+}: Props) {
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+  const [active, setActive] = useState<CalculatorDefinition | null>(null);
+  const tools = CALCULATOR_DEFINITIONS.filter(
+    (tool) => !calculatorIds || calculatorIds.includes(tool.id),
   );
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState<string>("all");
-  const [activeCalculatorId, setActiveCalculatorId] = useState<string | null>(
-    null,
-  );
-  const searchInputId = useId();
-  const modalTitleId = useId();
-  const modalDescriptionId = useId();
-
-  const normalized = useMemo(
-    () => normalizeSettings(settingsOverride ?? settings),
-    [settingsOverride, settings],
-  );
-
-  const visibleCategories = useMemo(
-    () =>
-      CALCULATOR_CATEGORIES.filter(
-        (category) => normalized.enabledCategories[category.id] !== false,
-      ),
-    [normalized.enabledCategories],
-  );
-
-  const visibleCalculators = useMemo(() => {
-    return CALCULATOR_DEFINITIONS.filter((calculator) => {
-      const categoryEnabled =
-        normalized.enabledCategories[calculator.categoryId] !== false;
-      const calculatorEnabled =
-        normalized.enabledCalculators[calculator.id] !== false;
-      if (!categoryEnabled || !calculatorEnabled) return false;
-
-      if (activeCategory !== "all" && calculator.categoryId !== activeCategory)
-        return false;
-
-      const query = searchQuery.trim().toLowerCase();
-      if (!query) return true;
-
-      const haystack =
-        `${calculator.name} ${calculator.description} ${calculator.shortName}`.toLowerCase();
-      return haystack.includes(query);
-    });
-  }, [
-    normalized.enabledCategories,
-    normalized.enabledCalculators,
-    activeCategory,
-    searchQuery,
-  ]);
-  const hasActiveFilters =
-    searchQuery.trim().length > 0 || activeCategory !== "all";
-
-  const groupedCalculators = useMemo(() => {
-    const map: Record<string, typeof visibleCalculators> = {};
-    for (const calculator of visibleCalculators) {
-      if (!map[calculator.categoryId]) map[calculator.categoryId] = [];
-      map[calculator.categoryId].push(calculator);
-    }
-    return map;
-  }, [visibleCalculators]);
-
-  const activeCalculator = useMemo(
-    () =>
-      visibleCalculators.find(
-        (calculator) => calculator.id === activeCalculatorId,
-      ) || null,
-    [activeCalculatorId, visibleCalculators],
-  );
-
-  const activeCategoryMeta = useMemo(() => {
-    if (!activeCalculator) return null;
-    return (
-      CALCULATOR_CATEGORIES.find(
-        (category) => category.id === activeCalculator.categoryId,
-      ) || null
-    );
-  }, [activeCalculator]);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useDialogAccessibility({
-    isOpen: Boolean(activeCalculator),
-    onClose: () => setActiveCalculatorId(null),
-    initialFocusRef: closeButtonRef,
-  });
-
+  const groups = CALCULATOR_CATEGORIES.map((meta) => ({
+    ...meta,
+    tools: tools.filter((tool) => tool.categoryId === meta.id),
+  })).filter((group) => group.tools.length);
+  const selected = groups.some((group) => group.id === category)
+    ? category
+    : "all";
+  const filtered = !!search.trim() || selected !== "all";
+  const matches = groups
+    .filter((group) => selected === "all" || group.id === selected)
+    .map((group) => ({
+      ...group,
+      tools: group.tools.filter((tool) => matchesTool(tool, search)),
+    }))
+    .filter((group) => group.tools.length);
+  const count = matches.reduce((sum, group) => sum + group.tools.length, 0);
+  const categories = [
+    {
+      id: "all",
+      name: "All calculators",
+      Icon: LayoutGrid,
+      count: tools.length,
+    },
+    ...groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      Icon: categoryIcons[group.id],
+      count: group.tools.length,
+    })),
+  ];
+  function clear() {
+    setSearch("");
+    setCategory("all");
+  }
   return (
-    <section className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/80 p-6 sm:p-8">
-        <div className="absolute -top-16 -right-8 h-44 w-44 rounded-full bg-accent/20 blur-3xl" />
-        <div className="absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-accent/10 blur-3xl" />
-
+    <section
+      aria-label="Calculator catalog"
+      className="@container min-w-0 text-zinc-50"
+    >
+      <header className="relative isolate overflow-hidden rounded-[22px] bg-[var(--ink-panel)] bg-[radial-gradient(ellipse_at_88%_0%,color-mix(in_srgb,var(--series-primary)_58%,transparent),transparent_64%)] px-5 py-6 text-[var(--ink-text)] @[43rem]:px-8 @[43rem]:py-7">
+        <CatalogArt />
         <div className="relative">
-          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-zinc-50">
+          <h1 className="text-[1.7rem] font-bold leading-tight tracking-tight @[43rem]:text-4xl">
             Calculators
-          </h2>
-          <p className="text-zinc-400 mt-3 max-w-3xl text-sm sm:text-base">
-            Browse available tools with a clean catalog. Click any calculator to
-            open it in a focused modal.
-          </p>
-        </div>
-      </div>
-
-      <div
-        className={cn(
-          "rounded-2xl border border-zinc-800 bg-zinc-900 p-2 sm:p-5 space-y-2",
-          settingsOverride &&
-            "sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-2 z-10",
-        )}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-            <input
-              type="text"
-              id={searchInputId}
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search calculators by purpose..."
-              aria-label="Search calculators"
-              className="w-full min-h-11 rounded-xl border border-zinc-800 bg-zinc-950/70 pl-9 pr-3 py-2 text-base text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/35"
+          </h1>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 pr-20 text-xs font-medium text-[var(--ink-text)]/85 @[26rem]:text-sm">
+            <span>
+              {onManage
+                ? `${tools.length} of ${CALCULATOR_DEFINITIONS.length} visible`
+                : `${tools.length} calculator${tools.length === 1 ? "" : "s"}`}
+            </span>
+            <span
+              aria-hidden="true"
+              className="hidden size-1 rounded-full bg-[var(--ink-chart)] @[20rem]:inline-block"
             />
-          </div>
-          <p className="text-xs text-zinc-500">
-            {hasActiveFilters
-              ? `${visibleCalculators.length} matches`
-              : `${visibleCalculators.length} calculators available`}
+            <span className="w-full @[20rem]:w-auto">
+              {groups.length} {groups.length === 1 ? "category" : "categories"}
+            </span>
           </p>
-
-          {hasActiveFilters ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setActiveCategory("all");
-              }}
-              className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-50"
-            >
-              Reset filters
-            </button>
-          ) : null}
-        </div>
-
-        <select
-          aria-label="Calculator category"
-          value={activeCategory}
-          onChange={(event) => setActiveCategory(event.target.value)}
-          className="block w-full min-h-11 rounded-xl border border-zinc-700 bg-zinc-950 px-2 text-base text-zinc-100 sm:hidden"
-        >
-          <option value="all">All categories</option>
-          {visibleCategories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-        <div className="hidden sm:flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveCategory("all")}
-            className={cn(
-              "px-3 py-1.5 rounded-lg text-xs border transition-colors",
-              activeCategory === "all"
-                ? "bg-accent/15 border-accent/35 text-accent"
-                : "bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-300",
-            )}
-          >
-            All Categories
-          </button>
-
-          {visibleCategories.map((category) => (
-            <button
-              key={category.id}
-              type="button"
-              onClick={() => setActiveCategory(category.id)}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-xs border transition-colors",
-                activeCategory === category.id
-                  ? "bg-accent/15 border-accent/35 text-accent"
-                  : "bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-300",
-              )}
-            >
-              {category.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {visibleCalculators.length === 0 ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-10 text-center">
-          <p className="text-zinc-300 text-lg font-medium">
-            {hasActiveFilters
-              ? "No calculators match your current filters."
-              : "No calculators available right now."}
-          </p>
-          <p className="text-zinc-500 mt-1 text-sm">
-            {hasActiveFilters
-              ? "Try a broader search or reset the category filter."
-              : "This module is currently configured with no public calculators."}
-          </p>
-          {hasActiveFilters ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setActiveCategory("all");
-              }}
-              className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-50"
-            >
-              Clear filters
-            </button>
-          ) : null}
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {visibleCategories.map((category) => {
-            const calculators = groupedCalculators[category.id] || [];
-            if (calculators.length === 0) return null;
-
-            const CategoryIcon = CATEGORY_ICON_MAP[category.id] || Sparkles;
-
-            return (
-              <div key={category.id} className="space-y-3">
-                <div>
-                  <h3 className="text-xl font-semibold text-zinc-50 inline-flex items-center gap-2">
-                    <CategoryIcon className="w-4 h-4 text-accent" />{" "}
-                    {category.name}
-                  </h3>
-                  <p className="text-sm text-zinc-500 mt-0.5">
-                    {category.description}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {calculators.map((calculator) => (
-                    <button
-                      key={calculator.id}
-                      type="button"
-                      onClick={() => setActiveCalculatorId(calculator.id)}
-                      className="text-left group rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 hover:border-zinc-700 transition-colors"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs uppercase tracking-[0.16em] text-zinc-500">
-                          {calculator.shortName}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-xs text-zinc-500 group-hover:text-accent transition-colors">
-                          Open <ArrowRight className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
-                      <h4 className="text-base font-semibold text-zinc-50">
-                        {calculator.name}
-                      </h4>
-                      <p className="text-sm text-zinc-400 mt-1 line-clamp-3">
-                        {calculator.description}
-                      </p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {activeCalculator && (
-        <div className="fixed inset-0 z-50 px-4 py-6 sm:px-6 sm:py-8">
-          <div
-            className="absolute inset-0 bg-zinc-950/60 backdrop-blur-sm"
-            onClick={() => setActiveCalculatorId(null)}
-          />
-
-          <div className="relative max-w-5xl mx-auto max-h-full overflow-y-auto">
-            <div
-              ref={dialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={modalTitleId}
-              aria-describedby={modalDescriptionId}
-              tabIndex={-1}
-              className="rounded-2xl border border-zinc-700 bg-zinc-950/95 p-4 sm:p-5"
-            >
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.16em] text-zinc-500">
-                    {activeCategoryMeta?.name || "Calculator"}
-                  </p>
-                  <h3
-                    id={modalTitleId}
-                    className="text-xl font-semibold text-zinc-50 mt-1"
-                  >
-                    {activeCalculator.name}
-                  </h3>
-                  <p
-                    id={modalDescriptionId}
-                    className="text-sm text-zinc-400 mt-1"
-                  >
-                    Adjust inputs and see instant results.
-                  </p>
-                </div>
-                <button
-                  ref={closeButtonRef}
-                  type="button"
-                  onClick={() => setActiveCalculatorId(null)}
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 hover:text-zinc-50 hover:border-zinc-600 transition-colors"
-                  aria-label="Close calculator"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <CalculatorCard
-                definition={activeCalculator}
-                categoryLabel={activeCategoryMeta?.name || "Calculator"}
-                startExpanded
+          <div className="mt-6 flex max-w-[36rem] gap-2.5 @[43rem]:w-[62%]">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-[var(--ink-panel)]/60"
               />
+              <input
+                aria-label="Search calculators"
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-12 w-full rounded-xl bg-[var(--ink-text)] pl-11 pr-3 text-base [&:not(:placeholder-shown)]:pr-11 text-[var(--ink-panel)] placeholder:text-sm placeholder:text-[var(--ink-panel)]/65 focus-visible:outline-[var(--ink-chart)] @[30rem]:text-sm"
+                placeholder="Search calculators"
+              />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearch("")}
+                  className="absolute right-0 top-0 grid size-12 place-items-center rounded-xl text-[var(--ink-panel)]"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
+            {onManage && (
+              <button
+                type="button"
+                onClick={onManage}
+                aria-haspopup="dialog"
+                aria-label="Manage visibility"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--ink-chart)] px-3.5 text-sm font-semibold text-[var(--ink-panel)] transition-colors hover:bg-[var(--ink-text)] focus-visible:outline-[var(--ink-text)]"
+              >
+                <SlidersHorizontal aria-hidden="true" className="size-[18px]" />
+                <span className="hidden @[24rem]:inline">Visibility</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="mt-5 grid items-start gap-5 @[49rem]:mt-7 @[49rem]:grid-cols-[14rem_minmax(0,1fr)] @[49rem]:gap-7">
+        <nav
+          aria-label="Calculator categories"
+          className="@[49rem]:sticky @[49rem]:top-16"
+        >
+          <select
+            aria-label="Calculator category"
+            value={selected}
+            onChange={(e) => setCategory(e.target.value)}
+            className="min-h-11 w-full rounded-xl border border-zinc-800 bg-[var(--surface)] px-3 text-base font-medium @[49rem]:hidden"
+          >
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.count})
+              </option>
+            ))}
+          </select>
+          <div className="hidden @[49rem]:block">
+            <h2 className="mb-3 flex h-7 items-center pl-3 text-xs font-semibold uppercase tracking-[.13em] text-zinc-400">
+              Categories
+            </h2>
+            <div className="space-y-1">
+              {categories.map(({ id, name, Icon, count }) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={selected === id}
+                  onClick={() => setCategory(id)}
+                  className={cn(
+                    "flex min-h-12 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm transition-colors",
+                    selected === id
+                      ? "bg-[var(--series-primary)]/12 font-semibold text-[color-mix(in_srgb,var(--series-primary)_65%,var(--zinc-50))]"
+                      : "font-medium text-zinc-300 hover:bg-zinc-800/45",
+                  )}
+                >
+                  <Icon aria-hidden="true" className="size-[18px] shrink-0" />
+                  {name}
+                  <span className="ml-auto text-xs tabular-nums">{count}</span>
+                </button>
+              ))}
             </div>
           </div>
+        </nav>
+        <div className="@container/results min-w-0 space-y-7">
+          <div role="status" className="sr-only">
+            {count} calculators found
+          </div>
+          {matches.map((group, i) => (
+            <section key={group.id} aria-labelledby={`category-${group.id}`}>
+              <div className="mb-3 flex min-h-7 items-center gap-3">
+                <h2
+                  id={`category-${group.id}`}
+                  className="text-xl font-bold tracking-tight"
+                >
+                  {group.name}
+                </h2>
+                <span className="h-px flex-1 bg-[var(--hairline)]" />
+                {i === 0 && filtered && (
+                  <button
+                    type="button"
+                    onClick={clear}
+                    className="-my-2 min-h-11 text-sm font-semibold text-zinc-300 underline-offset-4 hover:underline"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
+              <div className="grid gap-3.5 @[30rem]/results:grid-cols-2 @[46rem]/results:grid-cols-3">
+                {group.tools.map((tool) => (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    aria-label={`Open ${tool.name}`}
+                    aria-haspopup="dialog"
+                    onClick={() => setActive(tool)}
+                    className="surface group relative flex min-w-0 items-start gap-3.5 p-4 text-left transition-[border-color,box-shadow,translate] hover:border-accent/60 hover:shadow-md motion-safe:hover:-translate-y-0.5 @[30rem]/results:flex-col @[30rem]/results:p-[18px]"
+                  >
+                    <ToolIcon tool={tool} />
+                    <span className="min-w-0 pr-5 @[30rem]/results:pr-0">
+                      <span className="block text-base font-semibold leading-snug tracking-tight">
+                        {tool.name}
+                      </span>
+                      <span className="mt-1 block text-[13px] leading-5 text-zinc-400">
+                        {tool.description}
+                      </span>
+                    </span>
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="absolute right-4 top-5 size-[18px] text-zinc-400 transition-colors group-hover:text-accent"
+                    />
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+          {!matches.length && (
+            <div className="surface flex flex-col items-center gap-3 px-5 py-12 text-center">
+              <SearchX aria-hidden="true" className="size-8 text-zinc-400" />
+              <h2 className="text-lg font-semibold">
+                {tools.length
+                  ? "No calculators match your current filters."
+                  : "No calculators available right now."}
+              </h2>
+              {tools.length ? (
+                <button
+                  type="button"
+                  onClick={clear}
+                  className="min-h-11 rounded-xl bg-zinc-50 px-4 text-sm font-semibold text-zinc-950"
+                >
+                  Clear filters
+                </button>
+              ) : (
+                onManage && (
+                  <p className="text-sm text-zinc-400">
+                    Open Visibility to show a category and its calculators.
+                  </p>
+                )
+              )}
+            </div>
+          )}
         </div>
+      </div>
+      {active && (
+        <CalculatorCard
+          definition={active}
+          categoryLabel={
+            CALCULATOR_CATEGORIES.find((c) => c.id === active.categoryId)!.name
+          }
+          onClose={() => setActive(null)}
+          startExpanded
+        />
       )}
     </section>
   );
