@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ReminderSchema } from "@/lib/schemas";
-import { inMinutes, snoozeReminder, toggleComplete } from "../schedule";
+import {
+  completeReminderInZone,
+  inMinutes,
+  snoozeReminder,
+  toggleComplete,
+} from "../schedule";
 
 const at = (date: string) => new Date(date + "T09:30:00");
 const base = {
@@ -84,4 +89,78 @@ it.each([
   { channel_ids: ["not-an-id"] },
 ])("rejects invalid alert settings %o", (options) => {
   expect(ReminderSchema.safeParse({ ...base, ...options }).success).toBe(false);
+});
+
+describe("calendar recurrence and follow-up alerts are independent", () => {
+  it.each([
+    ["daily", "2028-02-28", "2028-02-29"],
+    ["weekly", "2027-12-29", "2028-01-05"],
+  ] as const)(
+    "advances %s across calendar boundaries and preserves preferences",
+    (repeat, day, next) => {
+      const reminder = ReminderSchema.parse({
+        ...base,
+        due_at: at(day).toISOString(),
+        repeat,
+        notify: true,
+        flagged: true,
+        notes: "Private",
+        alert_offsets_minutes: [0, 10, 45],
+        repeat_alert_minutes: 7,
+        channel_ids: ["a".repeat(24)],
+      });
+      const done = toggleComplete(reminder, at(day));
+      expect(done).toEqual({ ...reminder, due_at: at(next).toISOString() });
+      expect(
+        completeReminderInZone(
+          reminder,
+          at(day),
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ),
+      ).toEqual(done);
+    },
+  );
+
+  it.each([
+    ["daily", "2026-12-05T09:29:59", "2026-12-05"],
+    ["daily", "2026-12-05T09:30:00", "2026-12-06"],
+    ["weekly", "2026-12-15T09:29:59", "2026-12-15"],
+    ["weekly", "2026-12-15T09:30:00", "2026-12-22"],
+  ] as const)(
+    "skips missed %s occurrences up to %s, even with alerts disabled",
+    (repeat, now, next) => {
+      const reminder = ReminderSchema.parse({ ...base, repeat });
+      const expected = { ...reminder, due_at: at(next).toISOString() };
+      expect(toggleComplete(reminder, new Date(now))).toEqual(expected);
+      expect(
+        completeReminderInZone(
+          reminder,
+          new Date(now),
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ),
+      ).toEqual(expected);
+    },
+  );
+
+  it.each([
+    // In a gap advance by its length. During a fold use the earlier instant,
+    // matching the browser's Date.setDate for a local calendar recurrence.
+    [
+      "America/New_York",
+      "2026-03-07T07:30:23.456Z",
+      "2026-03-08T07:30:23.456Z",
+    ],
+    ["Europe/Berlin", "2026-10-24T00:30:00.000Z", "2026-10-25T00:30:00.000Z"],
+    [
+      "America/New_York",
+      "2026-10-31T13:00:00.000Z",
+      "2026-11-01T14:00:00.000Z",
+    ],
+    ["Asia/Kathmandu", "2026-12-31T18:30:00.000Z", "2027-01-01T18:30:00.000Z"],
+  ])("keeps the local daily schedule for %s from %s", (zone, due_at, next) => {
+    const reminder = ReminderSchema.parse({ ...base, due_at, repeat: "daily" });
+    expect(
+      completeReminderInZone(reminder, new Date(due_at), zone).due_at,
+    ).toBe(next);
+  });
 });

@@ -301,9 +301,13 @@ Settings creates paused connections. Direct Telegram API creation retains the
 legacy enabled default. Keep credentials out of DTOs, error text and logs.
 The environment encryption key takes precedence over the generated system key.
 
-Run the opt-in integration test against a disposable local MongoDB server with
+Run the reminder regression suite with
+`pnpm test src/modules/reminders src/lib/notifications src/lib/cli/__tests__/reminders.test.ts src/components/notifications`.
+The cross-stack CI job also runs the delivery tests against MongoDB. To run those locally, use a disposable MongoDB server with
 `LIFEOS_TEST_MONGO_PORT=27937 pnpm test src/lib/notifications/__tests__/integration.test.ts`.
-The test creates and removes a random database and mocks provider HTTP calls.
+Each test creates and removes a random database and mocks provider HTTP calls.
+The recurrence tests advance the worker clock through two occurrences and check
+the delivery ledger, inbox actions and channel restrictions.
 
 ## Related docs
 

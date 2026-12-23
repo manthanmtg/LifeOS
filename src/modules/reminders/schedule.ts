@@ -1,9 +1,6 @@
 import type { Reminder } from "@/lib/schemas";
 import { distance, shift } from "@/lib/dashboard/period";
-import {
-  utcToZonedInput,
-  zonedTimeToUtc,
-} from "@/modules/expenses/lib/timezone";
+import { utcToZonedInput } from "@/modules/expenses/lib/timezone";
 
 export type Item = { _id: string; payload: Reminder };
 
@@ -73,7 +70,21 @@ export function toggleComplete(payload: Reminder, now: Date): Reminder {
   return { ...payload, due_at: next.toISOString(), original_due_at: null };
 }
 
-// Use the same wall clock as the browser's reminder editor, including DST.
+// Match Date.setDate in the selected zone. Try the offset before a possible
+// transition first, so a repeated wall minute uses its earlier instant. If
+// neither offset reproduces the wall time, move forward through the gap.
+function occurrenceTime(wall: string, zone: string) {
+  const target = Date.parse(wall + ":00Z");
+  const local = (ms: number) =>
+    utcToZonedInput(new Date(ms).toISOString(), zone);
+  const usingOffsetAt = (ms: number) =>
+    target + ms - Date.parse(local(ms) + ":00Z");
+  const before = usingOffsetAt(target - 86400000);
+  if (local(before) === wall) return before;
+  const after = usingOffsetAt(target + 86400000);
+  return local(after) === wall ? after : before;
+}
+
 export function completeReminderInZone(
   payload: Reminder,
   now: Date,
@@ -90,13 +101,13 @@ export function completeReminderInZone(
     day,
     utcToZonedInput(now.toISOString(), zone).slice(0, 10),
   );
+  const instant = new Date(payload.original_due_at ?? payload.due_at);
   const subMinute =
-    Date.parse(payload.original_due_at ?? payload.due_at) % 60000;
+    instant.getUTCSeconds() * 1000 + instant.getUTCMilliseconds();
   const every = (n: number) =>
     new Date(
-      Date.parse(
-        zonedTimeToUtc(shift(day, n * step) + original.slice(10), zone),
-      ) + subMinute,
+      occurrenceTime(shift(day, n * step) + original.slice(10), zone) +
+        subMinute,
     ).toISOString();
   const n = Math.max(1, Math.floor(elapsed / step));
   const next = every(n);

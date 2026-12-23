@@ -12,7 +12,8 @@ const runtime = globalThis as typeof globalThis & {
 // Independent timers keep a large digest or slow endpoint from blocking the
 // next reminder scan. Replicas compete for each slot in MongoDB. The delivery
 // ledger still arbitrates overlapping manual calls and individual retries.
-export async function tick(lane: Lane, now = new Date()) {
+export async function tick(lane: Lane, at?: Date) {
+  const now = at ?? new Date();
   const db = await getDb();
   const system = db.collection<SystemConfig>("system");
   const slot = Math.floor(now.getTime() / intervals[lane]);
@@ -27,7 +28,12 @@ export async function tick(lane: Lane, now = new Date()) {
     { $set: { [key]: slot } },
   );
   if (!claimed.modifiedCount) return;
-  const summary = await runNotificationDispatch({ lane, batchSize: 100 });
+  // Preserve the live clock for claims and sends unless a tick time was supplied.
+  const summary = await runNotificationDispatch({
+    lane,
+    batchSize: 100,
+    now: at,
+  });
   const issues =
     (summary.sources_failed?.length ?? 0) +
     summary.deliveries_dead_lettered +

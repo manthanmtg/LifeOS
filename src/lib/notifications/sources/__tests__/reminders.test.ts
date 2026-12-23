@@ -94,7 +94,7 @@ function fixture() {
     title: "Call home",
     due_at: dueAt,
     alert_offsets_minutes: [0, 10, 30],
-    repeat_alert_minutes: 5,
+    repeat_alert_minutes: 5 as number | undefined,
     original_due_at: null as string | null,
     channel_ids: [String(new ObjectId())],
   };
@@ -110,7 +110,7 @@ function fixture() {
       findOne,
     }),
   } as unknown as NotificationSourceContext["db"];
-  const settings = {
+  const settings: NotificationSourceContext["settings"] = {
     enabled: true,
     timezone: "Asia/Kolkata",
     deliveryHour: 9,
@@ -212,4 +212,97 @@ it("holds during snooze, fires at the snoozed time, and restarts the interval", 
   expect(await collect(20)).toEqual([]);
   expect((await collect(30))[0].scheduled_at).toBe(at(30).toISOString());
   expect((await collect(35))[0].scheduled_at).toBe(at(35).toISOString());
+});
+
+it.each([1, 5, 7, 10, 15, 30, 60, 120, 1440, 10080])(
+  "emits each %i-minute follow-up on its exact boundary and never drifts with polling",
+  async (interval) => {
+    const { collect, payload, db } = fixture();
+    payload.repeat_alert_minutes = interval;
+    const ids = new Set<string>();
+    for (const n of [1, 2, 3, 100]) {
+      const minutes = interval * n;
+      const before = await collect(minutes - 1 / 60000);
+      const current = await collect(minutes);
+      expect(current).toHaveLength(1);
+      const [candidate] = current;
+      expect(candidate.scheduled_at).toBe(at(minutes).toISOString());
+      expect(candidate.message.body).toContain("Still due");
+      expect(before).not.toEqual(current);
+      expect(await collect(minutes + 0.25)).toEqual(current);
+      expect(
+        await currentReminderTitle(
+          db,
+          candidate.source,
+          at(minutes + interval),
+        ),
+      ).toBeUndefined();
+      ids.add(candidate.source.event);
+    }
+    expect(ids.size).toBe(4);
+  },
+);
+
+it("honors the inclusive catch-up boundary and leaves long intervals silent between eligible windows", async () => {
+  const { collect, payload } = fixture();
+  payload.repeat_alert_minutes = 1440;
+  expect((await collect(60))[0].scheduled_at).toBe(dueAt);
+  expect(await collect(60 + 1 / 60000)).toEqual([]);
+  expect(await collect(1439.99)).toEqual([]);
+  expect((await collect(1440))[0].scheduled_at).toBe(at(1440).toISOString());
+  expect(await collect(1500.01)).toEqual([]);
+});
+
+it("handles ten unordered advance times, including the maximum lead, and invalidates removed slots", async () => {
+  const { collect, payload, record, db } = fixture();
+  record.updated_at = at(-10080).toISOString();
+  payload.alert_offsets_minutes = [10, 15, 1, 10080, 35, 5, 120, 60, 1440, 30];
+  expect(await collect(-10080.01)).toEqual([]);
+  for (const offset of payload.alert_offsets_minutes) {
+    const [alert] = await collect(-offset);
+    expect(alert.scheduled_at).toBe(at(-offset).toISOString());
+    expect(alert.message.body).toContain("Upcoming");
+  }
+  const [removed] = await collect(-10);
+  payload.alert_offsets_minutes = [5];
+  expect(
+    await currentReminderTitle(db, removed.source, at(-9)),
+  ).toBeUndefined();
+  expect(await collect(-9)).toEqual([]);
+  expect(await collect(0)).toEqual([]);
+});
+
+it("disabling follow-ups invalidates queued repeats even when the due alert remains enabled", async () => {
+  const { collect, payload, db } = fixture();
+  const [followUp] = await collect(10);
+  payload.repeat_alert_minutes = undefined;
+  expect(
+    await currentReminderTitle(db, followUp.source, at(11)),
+  ).toBeUndefined();
+  expect((await collect(15))[0].scheduled_at).toBe(dueAt);
+  expect(await collect(90)).toEqual([]);
+});
+
+it("respects overnight quiet hours and event opt-outs even for repeating alerts", async () => {
+  const { settings, collect } = fixture();
+  settings.quietHours = { start: "23:00", end: "00:15" };
+  expect(await collect(-10)).toEqual([]);
+  expect(await collect(0)).toEqual([]);
+  expect(await collect(5)).toEqual([]);
+  expect((await collect(10)).map((c) => c.scheduled_at)).toEqual([
+    at(10).toISOString(),
+  ]);
+  settings.routes = {
+    reminder: {
+      enabled: true,
+      events: { due: { enabled: true, urgent: true } },
+    },
+  };
+  expect((await collect(5))[0].scheduled_at).toBe(at(5).toISOString());
+  settings.routes = {
+    reminder: { enabled: true, events: { due: { enabled: false } } },
+  };
+  expect(await collect(15)).toEqual([]);
+  settings.routes = { reminder: { enabled: false } };
+  expect(await collect(20)).toEqual([]);
 });

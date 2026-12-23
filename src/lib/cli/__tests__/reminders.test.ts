@@ -1,9 +1,18 @@
 // @vitest-environment node
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Db } from "mongodb";
 import { getHandlerIndex } from "../dispatch";
 import { getCliAction } from "../catalog";
 import { mockDb, MockCollection } from "./mongo-mock";
+
+// Keep the March DST fixtures in the future regardless of the CI clock.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2032-03-12T09:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 it("exposes private, versioned reminder CRUD with validated input", async () => {
   const context = {
@@ -235,4 +244,39 @@ it("only lists permitted reminder destinations without credentials", async () =>
     channels: [{ id: channel }],
   });
   expect(JSON.stringify(result)).not.toContain("never-include");
+});
+
+it("keeps weekly recurrence independent of follow-ups through a partial update, snooze and completion", async () => {
+  const { call, channel } = fixture();
+  const reminder = await call("create", undefined, {
+    ...timed,
+    repeat: "weekly",
+    notes: "Private",
+    channel_ids: [channel],
+  });
+  const paused = await call("update", reminder, { repeat_alert_minutes: null });
+  expect(paused.payload).not.toHaveProperty("repeat_alert_minutes");
+  expect(paused.payload).toMatchObject({
+    repeat: "weekly",
+    alert_offsets_minutes: [10, 0],
+  });
+  const changed = await call("update", paused, {
+    repeat_alert_minutes: 7,
+    flagged: true,
+  });
+  const snoozed = await call("snooze", changed, { minutes: 15 });
+  const next = await call("complete", snoozed, { timezone: "Asia/Kolkata" });
+  expect(next.payload).toEqual({
+    ...changed.payload,
+    due_at: "2032-03-20T14:00:00.000Z",
+    original_due_at: null,
+  });
+  await expect(call("complete", snoozed)).rejects.toMatchObject({
+    failure: { status: 409 },
+  });
+  const last = await call("update", next, { repeat: "none" });
+  expect(last.payload.repeat_alert_minutes).toBe(7);
+  const done = await call("complete", last);
+  expect(done.payload.completed_at).toBeTruthy();
+  expect((await call("reopen", done)).payload).toEqual(last.payload);
 });
