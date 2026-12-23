@@ -65,6 +65,7 @@ describe("POST /api/warranty/[id]/documents", () => {
           size: 6,
         }),
       }),
+      { ignoreUndefined: true },
     );
     const body = await response.json();
     expect(body).toMatchObject({

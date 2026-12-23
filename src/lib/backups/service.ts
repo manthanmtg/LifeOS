@@ -148,11 +148,10 @@ async function upload(db: Db, state: State, run: Run) {
   const prepared = prepareRestore(JSON.parse(file.json));
   if (prepared instanceof Response) {
     const issue = await prepared.json();
-    throw new BackupError(
-      issue.error.startsWith("Too many documents")
-        ? issue.error
-        : "Backup failed restore validation. Check your saved records.",
-    );
+    const hint = issue.details?.field
+      ? ` Check the ${issue.details.field} field.`
+      : "";
+    throw new BackupError(issue.error + hint);
   }
   const compressed = await promisify(gzip)(file.json);
   run.bytes = compressed.byteLength;

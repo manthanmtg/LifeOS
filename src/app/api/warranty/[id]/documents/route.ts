@@ -123,7 +123,9 @@ async function handlePost(request: Request, { params }: Params) {
       updated_at: timestamp,
       payload: parsed.data,
     };
-    const inserted = await content.insertOne(document as ContentDocument);
+    const inserted = await content.insertOne(document as ContentDocument, {
+      ignoreUndefined: true,
+    });
     return ApiSuccess(
       documentMetadata({ ...document, _id: inserted.insertedId }),
       201,

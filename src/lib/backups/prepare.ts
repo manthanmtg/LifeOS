@@ -9,6 +9,9 @@ import {
 } from "@/modules/notes/model";
 import { z } from "zod";
 import {
+  EmiLoanSchema,
+  IdeaSchema,
+  VehicleSchema,
   EXPENSE_SCHEDULE_TYPE,
   ExpensePostingBatchSchema,
   ExpenseScheduleSchema,
@@ -23,6 +26,43 @@ import {
 import { ApiError } from "@/lib/api-response";
 const MAX_IMPORT_DOCS = 50000;
 const BackupTimestampSchema = z.iso.datetime();
+
+// Earlier LifeOS versions accepted these values. Preserve them on restore
+// without guessing a fee unit, inventing a year, or truncating the description.
+// Keep normal writes and every other field on the current module schemas.
+const legacySchemas = new Map<string, z.ZodType>([
+  [
+    "emi_loan",
+    EmiLoanSchema.extend({
+      processing_fee_percent: z.number().nonnegative().optional(),
+    }),
+  ],
+  [
+    "idea",
+    IdeaSchema.extend({ description: z.string().trim().min(1).optional() }),
+  ],
+  [
+    "vehicle",
+    VehicleSchema.extend({
+      year: z
+        .int()
+        .positive()
+        .max(new Date().getFullYear() + 1)
+        .optional(),
+    }),
+  ],
+]);
+
+function normalizeWarrantyDocument(payload: unknown) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload))
+    return payload;
+  // Older document uploads persisted missing optional fields as BSON null.
+  const normalized: Record<string, unknown> = { ...payload };
+  for (const field of ["coverage_id", "service_id", "notes"]) {
+    if (normalized[field] === null) delete normalized[field];
+  }
+  return normalized;
+}
 
 function isPlainObjectArray(arr: unknown): arr is Record<string, unknown>[] {
   return (
@@ -217,13 +257,25 @@ export function prepareRestore(input: unknown) {
   for (const [index, document] of (contentDocs ?? []).entries()) {
     const moduleType = document.module_type;
     if (typeof moduleType !== "string") continue;
-    const schema = SchemaRegistry[moduleType];
-    if (!schema) continue;
+    if (!Object.hasOwn(SchemaRegistry, moduleType)) continue;
+    const schema = legacySchemas.get(moduleType) ?? SchemaRegistry[moduleType];
+    if (moduleType === "warranty_document")
+      document.payload = normalizeWarrantyDocument(document.payload);
     const parsed = schema.safeParse(document.payload);
     if (!parsed.success) {
+      // Only expose field names defined by the schema, never user-supplied
+      // object keys, Zod messages, or rejected values.
+      const key = parsed.error.issues[0]?.path[0];
+      const field =
+        typeof key === "string" &&
+        schema instanceof z.ZodObject &&
+        Object.hasOwn(schema.shape, key)
+          ? key
+          : undefined;
       return ApiError(
         `Backup contains an invalid ${moduleType} payload (document ${index}).`,
         400,
+        field ? { field } : undefined,
       );
     }
     if (

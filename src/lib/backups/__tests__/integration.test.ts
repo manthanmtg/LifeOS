@@ -75,6 +75,11 @@ it.skipIf(!port)(
         blobs: { [id]: "YWJj" },
       };
       await db.collection("content").insertOne(note);
+      const oldIdea = {
+        module_type: "idea",
+        payload: { title: "An idea", description: "a".repeat(1100) },
+      };
+      await db.collection("content").insertOne({ ...oldIdea });
       const channel = {
         name: "Telegram",
         enabled: true,
@@ -145,7 +150,12 @@ it.skipIf(!port)(
         }),
       );
       expect(result.status).toBe(200);
-      expect(await db.collection("content").findOne({})).toMatchObject({
+      expect(
+        await db.collection("content").findOne({ module_type: "idea" }),
+      ).toMatchObject(oldIdea);
+      expect(
+        await db.collection("content").findOne({ module_type: "note" }),
+      ).toMatchObject({
         payload: note.payload,
         blobs: note.blobs,
       });
@@ -204,6 +214,18 @@ it.skipIf(!port)(
       expect(
         JSON.stringify(await db.collection("backup_runs").find().toArray()),
       ).not.toContain("hidden");
+      await db.collection("content").insertOne({
+        module_type: "vehicle",
+        payload: { name: "hidden", year: "hidden" },
+      });
+      expect((await manual()).status).toBe(202);
+      await queued.shift()!();
+      const failed = (await (await GET()).json()).data.history[0];
+      expect(failed.status).toBe("failed");
+      expect(failed.message).toContain("vehicle");
+      expect(failed.message).toContain("year");
+      expect(failed.message).not.toContain("hidden");
+      expect(provider).toHaveBeenCalledTimes(4);
       await db
         .collection("backup_schedules")
         .updateOne({}, { $set: { leaseUntil: new Date(0) } });
