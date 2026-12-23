@@ -117,6 +117,7 @@ export default function DocumentList({
             </label>
             <input
               placeholder="e.g. Sanction Letter / NOC / Certificate"
+              maxLength={200}
               value={docTitle}
               onChange={(e) => setDocTitle(e.target.value)}
               className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-md px-4 py-3 text-base text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all"
