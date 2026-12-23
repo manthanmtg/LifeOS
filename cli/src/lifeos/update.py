@@ -281,9 +281,11 @@ def dependency_install_command(requirements: list[str]) -> list[str]:
     return [sys.executable, "-m", "pip", "install", *requirements]
 
 
-def run_installer(command: list[str], runner=None) -> None:
+def run_installer(command: list[str], runner=None, *, quiet: bool = False) -> None:
     runner = runner or subprocess.run
-    result = runner(command, check=False)
+    # Keep both streams reserved for the CLI envelope in machine mode.
+    stream = subprocess.DEVNULL if quiet else None
+    result = runner(command, check=False, stdout=stream, stderr=stream)
     if getattr(result, "returncode", 0) != 0:
         raise LocalError(
             9,
@@ -337,7 +339,7 @@ def cmd_update_self(args) -> int:
             )
         else:
             print(f"Update available: server has {server_version}, installed {installed}.")
-            print("Run `lifeos update` (without --check) to install it, or:")
+            print("Run `lifeos update-self` (without --check) to install it, or:")
             print(f"  pipx install --force {info.get('wheelUrl')}")
         return 0
 
@@ -358,9 +360,9 @@ def cmd_update_self(args) -> int:
                     "Installing missing dependencies (from your pip index): "
                     + ", ".join(missing)
                 )
-            run_installer(dependency_install_command(missing))
+            run_installer(dependency_install_command(missing), quiet=machine)
         command = installer_command(wheel)
-        run_installer(command)
+        run_installer(command, quiet=machine)
     finally:
         shutil.rmtree(os.path.dirname(wheel), ignore_errors=True)
 

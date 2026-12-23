@@ -1,3 +1,10 @@
+import {
+  ReminderComplete,
+  ReminderSnooze,
+  ReminderCreate,
+  ReminderUpdate,
+  reminderFilters,
+} from "./adapters/reminders";
 import { NoteInput, NoteUpdate, NoteAppend } from "@/modules/notes/model";
 import { CropPeriodSchema } from "@/lib/crop-history-locks";
 import {
@@ -121,7 +128,6 @@ import type {
 import {
   ExpenseSchema,
   ExpenseScheduleInputSchema,
-  ReminderSchema,
   SchemaRegistry,
 } from "@/lib/schemas";
 
@@ -2277,35 +2283,134 @@ export const cliResources: CliResourceDescriptor[] = [
     owner: "reminders",
     contentType: "reminder",
     summary:
-      "Private reminders. Use UTC timestamps with milliseconds for due_at.",
-    actions: crudActions({ resource: "reminders", state: "available" }).map(
-      (action) => {
-        if (action.verb === "list")
-          return {
-            ...action,
-            tableColumns: [
-              "id",
-              "payload.title",
-              "payload.due_at",
-              "payload.repeat",
-              "payload.flagged",
-              "payload.completed_at",
-            ],
-            filters: [],
-          };
-        if (action.verb === "create" || action.verb === "update")
-          return {
-            ...action,
-            inputSchema: z.toJSONSchema(
-              action.verb === "create"
-                ? ReminderSchema
-                : ReminderSchema.partial(),
-              { io: "input" },
-            ),
-          };
-        return action;
+      "Private reminders. Use ISO timestamps with Z or an offset. Zero alert minutes means at the due time.",
+    actions: [
+      ...crudActions({ resource: "reminders", state: "available" }).map(
+        (action): CliActionDescriptor => {
+          if (action.verb === "list")
+            return {
+              ...action,
+              tableColumns: [
+                "id",
+                "payload.title",
+                "payload.due_at",
+                "payload.repeat",
+                "payload.flagged",
+                "payload.notify",
+                "payload.completed_at",
+              ],
+              filters: reminderFilters.map((name) => {
+                if (name === "search")
+                  return {
+                    name,
+                    type: "string",
+                    description:
+                      "Literal text in title or notes, ignoring case",
+                  };
+                if (name === "from" || name === "to")
+                  return {
+                    name,
+                    type: "date",
+                    description:
+                      "Inclusive due time bound (UTC date or timestamp with offset)",
+                  };
+                if (name === "repeat")
+                  return {
+                    name,
+                    type: "enum",
+                    values: ["none", "daily", "weekly"],
+                    description: "Recurrence",
+                  };
+                return {
+                  name,
+                  type: "enum",
+                  values: ["true", "false"],
+                  description: "Filter by " + name,
+                };
+              }),
+            };
+          if (action.verb === "create" || action.verb === "update")
+            return {
+              ...action,
+              inputSchema: z.toJSONSchema(
+                action.verb === "create" ? ReminderCreate : ReminderUpdate,
+                { io: "input" },
+              ),
+              examples:
+                action.verb === "create"
+                  ? [
+                      {
+                        title:
+                          "Alert ten minutes early and at the due time, then every five minutes",
+                        command:
+                          'lifeos create reminders --title "Call home" --due-at 2030-06-12T09:00+05:30 --notify true --alert-offset-minutes 10 0 --repeat-alert-minutes 5',
+                      },
+                    ]
+                  : [
+                      {
+                        title: "Pause alerts",
+                        command:
+                          'lifeos update reminders "$id" --version "$version" --notify false',
+                      },
+                    ],
+            };
+          return action;
+        },
+      ),
+      {
+        name: "destinations",
+        verb: "run",
+        mode: "read",
+        method: "GET",
+        state: "available",
+        outputKind: "value",
+        examples: [
+          {
+            title: "Inspect available reminder channels and inbox settings",
+            command: "lifeos run reminders destinations",
+          },
+        ],
       },
-    ),
+      ...(["complete", "snooze", "reopen"] as const).map(
+        (name): CliActionDescriptor => ({
+          name,
+          verb: "run",
+          mode: "write",
+          method: "POST",
+          requiresId: true,
+          requiresVersion: true,
+          outputKind: "record",
+          state: "available",
+          inputSchema: z.toJSONSchema(
+            name === "complete"
+              ? ReminderComplete
+              : name === "snooze"
+                ? ReminderSnooze
+                : z.strictObject({}),
+            { io: "input" },
+          ),
+          examples: [
+            {
+              title:
+                name === "snooze"
+                  ? "Push the deadline back by ten minutes"
+                  : name === "complete"
+                    ? "Complete or advance a recurring reminder"
+                    : "Reopen a completed reminder",
+              command:
+                "lifeos run reminders " +
+                name +
+                ' "$id" --version "$version"' +
+                (name === "snooze"
+                  ? " --minutes 10"
+                  : name === "complete"
+                    ? " --timezone Asia/Kolkata"
+                    : ""),
+            },
+          ],
+        }),
+      ),
+    ],
   },
   cropHistoryResource,
   bingeResource,

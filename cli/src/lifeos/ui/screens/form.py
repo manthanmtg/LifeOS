@@ -147,6 +147,10 @@ class FormScreen(Screen):
                         hint = "(true/false)"
                     elif kind == "repeat-string":
                         hint = "(comma separated)"
+                    elif kind == "repeat-nonneg-int":
+                        hint = "(minutes before, e.g. 10, 0 for early and at due time)"
+                    elif self.resource == "reminders" and field in ("due_at", "until"):
+                        hint = "(ISO timestamp with Z or offset)"
                     elif (
                         field
                         in (
@@ -238,7 +242,7 @@ class FormScreen(Screen):
     def _unchanged(self, field: str, kind: str, text: str) -> bool:
         """True when the field matches the record's current value."""
         original = self._original.get(field)
-        if kind == "repeat-string":
+        if kind in ("repeat-string", "repeat-nonneg-int"):
             if original is None:
                 return False
             joined = (
@@ -334,6 +338,13 @@ class FormScreen(Screen):
                     widget = self.query_one(f"#field-{field}", Input)
                     text = widget.value.strip()
                 if not text:
+                    if self.resource == "reminders" and self.mode == "update" and self._original.get(field):
+                        if field in ("alert_offsets_minutes", "repeat_alert_minutes"):
+                            values[field] = None
+                        elif field == "notes":
+                            values[field] = ""
+                        elif field == "channel_ids":
+                            raise LocalFormError("Use JSON input to explicitly restore all permitted channels.")
                     if (
                         self.resource == "blog"
                         and self.mode == "update"
@@ -347,6 +358,8 @@ class FormScreen(Screen):
                     continue
                 if kind == "repeat-string":
                     values[field] = [part.strip() for part in text.split(",") if part.strip()]
+                elif kind == "repeat-nonneg-int":
+                    values[field] = [parse_nonneg_int(part.strip()) for part in text.split(",")]
                 elif kind == "number":
                     values[field] = parse_decimal_amount(text)
                 elif kind == "nonneg-number":

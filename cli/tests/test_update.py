@@ -70,7 +70,7 @@ def test_update_downloads_verifies_and_installs(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(update, "ensure_pip_available", lambda: None)
     commands_run = []
-    monkeypatch.setattr(update, "run_installer", lambda command: commands_run.append(command))
+    monkeypatch.setattr(update, "run_installer", lambda command, **kwargs: commands_run.append(command))
 
     code = update.cmd_update_self(_args())
 
@@ -158,7 +158,7 @@ def test_update_installs_missing_dependencies_before_wheel(monkeypatch, tmp_path
 
     monkeypatch.setattr(update.importlib.metadata, "version", fake_version)
     commands_run = []
-    monkeypatch.setattr(update, "run_installer", lambda command: commands_run.append(command))
+    monkeypatch.setattr(update, "run_installer", lambda command, **kwargs: commands_run.append(command))
 
     code = update.cmd_update_self(_args())
 
@@ -207,7 +207,7 @@ def test_update_with_satisfied_dependencies_runs_one_command(monkeypatch, tmp_pa
     monkeypatch.setattr(update, "download_verified", lambda url, sha256, transport=None: wheel_path)
     monkeypatch.setattr(update, "ensure_pip_available", lambda: None)
     commands_run = []
-    monkeypatch.setattr(update, "run_installer", lambda command: commands_run.append(command))
+    monkeypatch.setattr(update, "run_installer", lambda command, **kwargs: commands_run.append(command))
 
     code = update.cmd_update_self(_args())
 
@@ -281,7 +281,7 @@ def test_ensure_pip_available_refuses_when_bootstrap_fails(monkeypatch):
 def test_missing_checksum_refuses_hard(monkeypatch):
     info = {"version": "9.9.9", "wheelUrl": f"{ORIGIN}/cli/x.whl", "wheelSha256": None}
     monkeypatch.setattr(update, "fetch_install_info", lambda origin: info)
-    monkeypatch.setattr(update, "run_installer", lambda command: None)
+    monkeypatch.setattr(update, "run_installer", lambda command, **kwargs: None)
 
     with pytest.raises(LocalError) as excinfo:
         update.cmd_update_self(_args())
@@ -351,3 +351,11 @@ def _args(**overrides):
     for key, value in overrides.items():
         setattr(args, key, value)
     return args
+
+
+def test_update_keeps_installer_progress_out_of_json(capfd):
+    update.run_installer(
+        [update.sys.executable, "-c", "import sys; print('progress'); print('warning', file=sys.stderr)"],
+        quiet=True,
+    )
+    assert capfd.readouterr() == ("", "")

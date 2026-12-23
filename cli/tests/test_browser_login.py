@@ -112,12 +112,19 @@ class Harness:
 
         def open_browser(url: str, *args, **kwargs):
             self.opened_urls.append(url)
-            thread = threading.Thread(target=self._act_as_approval_page, daemon=True)
-            thread.start()
+            self.thread = threading.Thread(target=self._act_as_approval_page, daemon=True)
+            self.thread.start()
             return True
 
         monkeypatch.setattr(browser_login.webbrowser, "open", open_browser)
         monkeypatch.setenv("LIFEOS_SERVER", ORIGIN)
+
+    def wait_for_response(self) -> None:
+        # The receiver may return as soon as it writes the HTTP response.
+        # Wait for the simulated browser to read it before inspecting results.
+        self.thread.join(timeout=10)
+        assert not self.thread.is_alive()
+        assert self.browser_error is None
 
     def _act_as_approval_page(self) -> None:
         time.sleep(0.05)
@@ -149,6 +156,7 @@ def test_device_approval_saves_the_credential(monkeypatch, fake_keyring, isolate
     code = browser_login.run_browser_login(args)
 
     assert code == 0
+    harness.wait_for_response()
     assert len(harness.opened_urls) == 1
     assert harness.opened_urls[0].startswith(f"{ORIGIN}/admin/cli/link?")
     # The approval page could read both responses (CORS headers present).
@@ -167,6 +175,7 @@ def test_device_approval_surfaces_rejected_tokens(monkeypatch, fake_keyring, iso
 
     assert error.value.exit_code == 3
     assert "rejected this token" in str(error.value)
+    harness.wait_for_response()
     assert b"rejected this token" in harness.results[1].content
     # Nothing was saved on either layer.
     backend, store = fake_keyring

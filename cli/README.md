@@ -367,6 +367,27 @@ Named actions:
 - `list` filters: `read` (`true`/`false`), `priority` (`high`/`medium`/`low`), `type` (slug such as `article`, `paper`, `video`, `podcast`), `tag` (case-insensitive exact match), and `search` (case-insensitive substring across title, source domain, type, notes, and tags).
 - `source_domain` is derived from `url` when omitted, and setting `--read true` (or `is_read: true`) without `read_at` records `read_at` automatically.
 
+### Reminders
+
+Use `lifeos run reminders destinations` to check global delivery, the module route, inbox availability and permitted channel IDs. Enable delivery in **Settings → Notifications** first. New reminders default to private with alerts off.
+
+```bash
+lifeos describe reminders create
+lifeos create reminders --title "Call home" --due-at 2030-06-12T09:00+05:30 \
+  --notify true --alert-offset-minutes 10 0 --repeat-alert-minutes 5 --format json
+lifeos list reminders --filter completed false --filter notify true
+lifeos get reminders "$id" --format json
+lifeos run reminders snooze "$id" --minutes 10 --version "$version"
+lifeos run reminders complete "$id" --timezone Asia/Kolkata --version "$version"
+lifeos run reminders reopen "$id" --version "$version"
+```
+
+Use the ID and **latest** version returned by each write or get. In JSON these are `data.id` and `data.version`. Snooze accepts either `--minutes` (1–10080, measured from the later of now and the deadline, rounded up to a minute) or a later `--until` timestamp. Supply a UTC offset or Z on every timestamp. The example alerts ten minutes early, at the due time, then every five minutes until completion. Choose up to ten distinct offsets (0–10080 minutes). Follow-ups accept 1–10080 minutes. Use `--repeat daily` or `--repeat weekly` to advance the original local schedule on completion. The default is `none`. Recurrence uses the workspace notification timezone unless overridden. Reopen applies to completed one-time reminders.
+
+Create and update also accept `--notes`, `--flagged true|false` and repeatable `--channel-id`. A channel list restricts external delivery. Use `lifeos update reminders "$id" --version "$version" --input -` with JSON such as `{"repeat_alert_minutes":null}` to stop follow-ups. Setting `alert_offsets_minutes` to null restores due-only alerts. Setting `channel_ids` to null restores **all** permitted channels. A new due time cancels the current snooze.
+
+List filters accept `completed`, `flagged`, `notify`, `repeat`, `search` (title or notes), `from` and `to` (inclusive due bounds, UTC calendar date or timestamp). Use `--limit` and `--cursor` with unchanged filters. Delete with `lifeos delete reminders "$id" --version "$version" --yes`.
+
 ### Todo
 
 `todo` (`todo`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--title`, `--notes`, `--due-date`, `--completed`, `--completed-at`, `--order`) or `--input FILE|-`:

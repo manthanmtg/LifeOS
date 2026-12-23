@@ -1,5 +1,9 @@
 import type { Reminder } from "@/lib/schemas";
 import { distance, shift } from "@/lib/dashboard/period";
+import {
+  utcToZonedInput,
+  zonedTimeToUtc,
+} from "@/modules/expenses/lib/timezone";
 
 export type Item = { _id: string; payload: Reminder };
 
@@ -67,4 +71,38 @@ export function toggleComplete(payload: Reminder, now: Date): Reminder {
   next.setDate(original.getDate() + steps * interval);
   if (next <= now) next.setDate(next.getDate() + interval);
   return { ...payload, due_at: next.toISOString(), original_due_at: null };
+}
+
+// Use the same wall clock as the browser's reminder editor, including DST.
+export function completeReminderInZone(
+  payload: Reminder,
+  now: Date,
+  zone: string,
+) {
+  if (payload.repeat === "none") return toggleComplete(payload, now);
+  const original = utcToZonedInput(
+    payload.original_due_at ?? payload.due_at,
+    zone,
+  );
+  const day = original.slice(0, 10);
+  const step = payload.repeat === "daily" ? 1 : 7;
+  const elapsed = distance(
+    day,
+    utcToZonedInput(now.toISOString(), zone).slice(0, 10),
+  );
+  const subMinute =
+    Date.parse(payload.original_due_at ?? payload.due_at) % 60000;
+  const every = (n: number) =>
+    new Date(
+      Date.parse(
+        zonedTimeToUtc(shift(day, n * step) + original.slice(10), zone),
+      ) + subMinute,
+    ).toISOString();
+  const n = Math.max(1, Math.floor(elapsed / step));
+  const next = every(n);
+  return {
+    ...payload,
+    due_at: Date.parse(next) <= now.getTime() ? every(n + 1) : next,
+    original_due_at: null,
+  };
 }

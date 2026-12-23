@@ -1,12 +1,9 @@
-import type { ModuleDestinations } from "@/lib/notifications/contracts";
+import { moduleDestinations } from "@/lib/notifications/destinations";
 import {
-  eventEnabled,
   eventName,
   sourceCatalog,
   isSourceId,
-  sourceRoute,
 } from "@/lib/notifications/catalog";
-import { moduleEnabled } from "@/lib/notifications/routing";
 import { getDb } from "@/lib/mongodb";
 import { ApiError, ApiSuccess, ApiValidationError } from "@/lib/api-response";
 import type { SystemConfig } from "@/lib/types";
@@ -16,13 +13,9 @@ import {
   isNotificationEncryptionReady,
 } from "@/lib/notifications/crypto";
 import { runtimeConfig, testChannel } from "@/lib/notifications/channel-config";
-import {
-  ChannelCreateSchema,
-  NotificationSettingsSchema,
-} from "@/lib/notifications/schemas";
+import { ChannelCreateSchema } from "@/lib/notifications/schemas";
 import {
   createNotificationChannel,
-  listNotificationChannels,
   toNotificationChannelDto,
 } from "@/lib/notifications/repositories";
 
@@ -100,38 +93,13 @@ export async function GET(request: Request) {
       .collection<SystemConfig>("system")
       .findOne({ _id: "global" });
     if (!systemConfig) return ApiError("Workspace not initialized", 409);
-    const settings = NotificationSettingsSchema.parse(
-      systemConfig.notificationSettings ?? {},
-    );
-    const route = sourceRoute(settings, source);
     const family =
       query.get("event") ?? eventName(sourceCatalog[source].events[0]);
     if (!sourceCatalog[source].events.map(eventName).includes(family))
       return ApiError("Unsupported event", 400);
-    const rule = route.events?.[family];
-    const inbox = !!settings.inbox && route.inbox !== false;
-    const encrypted = isNotificationEncryptionReady(systemConfig);
-    const channels = await listNotificationChannels(db);
-    return ApiSuccess<ModuleDestinations>({
-      global_enabled: settings.enabled && (inbox || encrypted),
-      module_enabled:
-        moduleEnabled(systemConfig, source) &&
-        route.enabled &&
-        eventEnabled(source, route, family),
-      ...(inbox ? { inbox: true } : {}),
-      channels: channels
-        .filter(
-          (c) =>
-            (!route.channel_ids || route.channel_ids.includes(String(c._id))) &&
-            (!rule?.channel_ids || rule.channel_ids.includes(String(c._id))),
-        )
-        .map((c) => ({
-          id: String(c._id),
-          name: c.name,
-          adapter_type: c.adapter_type,
-          enabled: encrypted && c.enabled,
-        })),
-    });
+    return ApiSuccess(
+      await moduleDestinations(db, systemConfig, source, family),
+    );
   } catch {
     return ApiError("Cannot load module destinations", 500);
   }

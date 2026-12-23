@@ -282,6 +282,21 @@ and `tags`). `source_domain` is extracted from `url` when omitted, and
 `read_at` accepts `YYYY-MM-DD` or ISO datetimes (defaulting to the current UTC
 timestamp when `is_read` is set to `true` without it).
 
+### Reminders
+
+`reminders` supports private CRUD and named actions through the standard v1 dispatcher. List accepts `completed`, `flagged`, `notify` (booleans), `repeat` (none, daily, weekly), `search` (literal, case-insensitive title or notes), and inclusive due bounds `from` and `to` (UTC calendar day or offset timestamp). Cursors bind to the filters.
+
+Create requires `title` and `due_at`. Input timestamps require Z or an explicit offset and are stored in UTC with millisecond precision. The payload accepts notes, recurrence, flag, completion and original due timestamps, `notify` (default false), `alert_offsets_minutes` (1–10 distinct integers 0–10080, default [0]), `repeat_alert_minutes` (1–10080) and `channel_ids` (1–20 distinct IDs). Update preserves omitted fields. Explicit null removes any of the three optional alert preferences, restoring defaults. Removing channel restrictions allows all permitted external channels. Changing due_at resets original_due_at unless explicitly supplied.
+
+| Action           | Access | Input and result                                                                                                                                                |
+| ---------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET destinations | read   | Returns global_enabled, module_enabled, optional inbox and permitted channels (id, name, adapter_type, enabled).                                                |
+| POST snooze      | write  | Exactly one of minutes (1–10080) or until (future offset timestamp after the deadline). Keeps the original deadline and restarts alerts at the new time.        |
+| POST complete    | write  | Optional IANA timezone, defaulting to the notification timezone or UTC. Completes once or advances the original daily/weekly wall time past missed occurrences. |
+| POST reopen      | write  | No input fields. Clears completed_at on a completed record.                                                                                                     |
+
+All three POST actions require `id` and the observed `version` alongside `input`. They return the updated record and its next version. Stale versions and invalid state transitions return 409. Use the complete action to advance recurrence. A direct edit of completed_at writes the supplied state.
+
 ### Todo
 
 `todo` (`todo`) exposes guarded CRUD (`list`, `get`, `create`, `update`,

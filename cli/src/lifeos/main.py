@@ -322,7 +322,7 @@ def collect_typed_flags(extra: list[str]) -> dict[str, list[str]]:
         while index < len(extra) and not extra[index].startswith("--"):
             values.append(extra[index])
             index += 1
-        flags[flag] = values
+        flags.setdefault(flag, []).extend(values)
     return flags
 
 

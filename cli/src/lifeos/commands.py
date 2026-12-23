@@ -452,6 +452,18 @@ FITNESS_WEIGH_IN_FLAGS: dict[str, tuple[str, str]] = {
     "--notes": ("notes", "string"),
 }
 
+REMINDER_FLAGS: dict[str, tuple[str, str]] = {
+    "--title": ("title", "string"),
+    "--due-at": ("due_at", "string"),
+    "--notes": ("notes", "string"),
+    "--repeat": ("repeat", "string"),
+    "--flagged": ("flagged", "boolean"),
+    "--notify": ("notify", "boolean"),
+    "--alert-offset-minutes": ("alert_offsets_minutes", "repeat-nonneg-int"),
+    "--repeat-alert-minutes": ("repeat_alert_minutes", "pos-int"),
+    "--channel-id": ("channel_ids", "repeat-string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
     "binge": BINGE_FLAGS,
@@ -480,6 +492,7 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "people": PEOPLE_FLAGS,
     "blog": BLOG_FLAGS,
     "maintenance": MAINTENANCE_FLAGS,
+    "reminders": REMINDER_FLAGS,
     "crop-history": CROP_HISTORY_FLAGS,
     "portfolio": PORTFOLIO_FLAGS,
     "recurring-expenses": RECURRING_EXPENSE_FLAGS,
@@ -498,6 +511,8 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
+    ("reminders", "complete"): {"--timezone": ("timezone", "string")},
+    ("reminders", "snooze"): {"--minutes": ("minutes", "pos-int"), "--until": ("until", "string")},
     ("habits", "check-in"): HABIT_DATE_FLAGS,
     ("habits", "undo-check-in"): HABIT_DATE_FLAGS,
     ("habits", "metrics"): HABIT_DATE_FLAGS,
@@ -662,7 +677,11 @@ def build_input(
             if mapping is None:
                 continue
             field, kind = mapping
-            if kind == "repeat-string":
+            if kind == "repeat-nonneg-int":
+                if not values:
+                    raise LocalError(2, f"{flag} needs one or more integers.")
+                typed[field] = [parse_nonneg_int(value) for value in values]
+            elif kind == "repeat-string":
                 typed[field] = values
             elif kind == "markdown-file":
                 if len(values) != 1:
@@ -778,7 +797,9 @@ def missing_input_error(
 
     flag_map = flag_map_for(resource, verb) or {}
     field_to_flag = {field: flag for flag, (field, _kind) in flag_map.items()}
-    repeatable = {field for _flag, (field, kind) in flag_map.items() if kind == "repeat-string"}
+    repeatable = {
+        field for field, kind in flag_map.values() if kind in ("repeat-string", "repeat-nonneg-int")
+    }
 
     if flag_map:
         lines = [f"`{verb}` on `{resource}` needs input: provide typed flags or --input FILE|-."]

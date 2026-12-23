@@ -474,6 +474,30 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("export blog markdown", "blog body", "download post markdown"),
     ),
     FuzzyCommand(
+        "lifeos list reminders --filter completed false",
+        ("open reminders", "pending reminders", "my reminders"),
+    ),
+    FuzzyCommand(
+        'lifeos create reminders --title "<TEXT>" --due-at <TIMESTAMP> --notify true --alert-offset-minutes 10 0',
+        ("remind me", "new reminder", "add reminder"),
+    ),
+    FuzzyCommand(
+        "lifeos run reminders snooze <ID> --version <VERSION> --minutes 10",
+        ("snooze reminder", "delay reminder"),
+    ),
+    FuzzyCommand(
+        "lifeos run reminders complete <ID> --version <VERSION>",
+        ("complete reminder", "finish reminder"),
+    ),
+    FuzzyCommand(
+        "lifeos run reminders reopen <ID> --version <VERSION>",
+        ("reopen reminder", "undo completion"),
+    ),
+    FuzzyCommand(
+        "lifeos run reminders destinations",
+        ("reminder channels", "reminder delivery"),
+    ),
+    FuzzyCommand(
         "lifeos list maintenance",
         ("maintenance tasks", "repairs", "upkeep", "service schedule"),
     ),

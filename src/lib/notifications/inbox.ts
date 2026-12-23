@@ -1,15 +1,10 @@
 import { ObjectId, type Db } from "mongodb";
 import type { ContentDocument } from "@/lib/types";
 import { ReminderSchema, type Reminder } from "@/lib/schemas";
-import { distance, shift } from "@/lib/dashboard/period";
-import {
-  utcToZonedInput,
-  zonedTimeToUtc,
-} from "@/modules/expenses/lib/timezone";
 import {
   inMinutes,
   snoozeReminder,
-  toggleComplete,
+  completeReminderInZone,
 } from "@/modules/reminders/schedule";
 import type {
   InboxAction,
@@ -168,30 +163,6 @@ export async function inboxPage(
   };
 }
 
-// Use the same wall clock as the browser's reminder editor, including DST.
-function complete(payload: Reminder, now: Date, zone: string) {
-  if (payload.repeat === "none") return toggleComplete(payload, now);
-  const original = utcToZonedInput(
-    payload.original_due_at ?? payload.due_at,
-    zone,
-  );
-  const day = original.slice(0, 10);
-  const step = payload.repeat === "daily" ? 1 : 7;
-  const elapsed = distance(
-    day,
-    utcToZonedInput(now.toISOString(), zone).slice(0, 10),
-  );
-  const every = (n: number) =>
-    zonedTimeToUtc(shift(day, n * step) + original.slice(10), zone);
-  const n = Math.max(1, Math.floor(elapsed / step));
-  const next = every(n);
-  return {
-    ...payload,
-    due_at: Date.parse(next) <= now.getTime() ? every(n + 1) : next,
-    original_due_at: null,
-  };
-}
-
 export async function actOnNotice(
   db: Db,
   now: Date,
@@ -234,7 +205,7 @@ export async function actOnNotice(
     const payload = ReminderSchema.parse(item.payload);
     const next =
       action === "complete"
-        ? complete(payload, now, zone)
+        ? completeReminderInZone(payload, now, zone)
         : snoozeReminder(payload, inMinutes(new Date(Math.max(+now, due)), 10));
     const changed = await reminders.updateOne(
       { ...filter, updated_at: item.updated_at },
