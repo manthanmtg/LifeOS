@@ -134,6 +134,46 @@ describe("/api/content/[id] route", () => {
     );
     expect(mockUpdateOne.mock.calls[0][0]).toMatchObject(record);
   });
+  it("locks the existing ledger currency and prevents future insurance entries on replacement", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    const original = {
+      name: "Medical",
+      category: "Health",
+      insurer: "Example",
+      currency: "INR",
+      payments: [],
+      claims: [
+        {
+          title: "Claim",
+          date: "2024-01-02",
+          amount: 100,
+          status: "Submitted",
+        },
+      ],
+    };
+    const record = {
+      _id: id,
+      module_type: "insurance_policy",
+      payload: original,
+      is_public: false,
+      created_at: "a",
+      updated_at: "a",
+    };
+    mockFindOne.mockResolvedValue(record);
+    for (const changes of [
+      { currency: "USD", claims: [] },
+      { payments: [{ due: "2024-03-01", paid: "2999-03-01", amount: 30 }] },
+      { claims: [{ ...original.claims[0], date: "2999-03-01" }] },
+    ]) {
+      const req = createJsonRequest({ payload: { ...original, ...changes } });
+      req.headers.set("if-match", recordVersion(record));
+      expect((await PUT(req, { params: Promise.resolve({ id }) })).status).toBe(
+        400,
+      );
+    }
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+  });
+
   it("requires the current version for insurance edits and deletes", async () => {
     const id = "507f1f77bcf86cd799439011";
     const params = Promise.resolve({ id });

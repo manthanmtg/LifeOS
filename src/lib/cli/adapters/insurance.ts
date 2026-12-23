@@ -1,3 +1,4 @@
+import { policyWriteIssue } from "@/lib/insurance/write-validation";
 import {
   documentHandlers,
   removePolicyFiles,
@@ -71,16 +72,6 @@ async function records(ctx: Context) {
         .find({ module_type: contentType })
         .toArray();
 }
-function checkDates(p: Policy, day: string) {
-  if (
-    p.payments.some((v) => v.paid > day) ||
-    p.claims.some((c) => c.date > day)
-  )
-    throw CliErrors.invalidInput(
-      "Payment and claim submission dates cannot be in the future.",
-    );
-}
-
 // Validate the patch but merge only supplied keys. Zod defaults belong to new entries.
 function change<T extends Record<string, unknown>>(
   schema: z.ZodType<T>,
@@ -100,14 +91,8 @@ function change<T extends Record<string, unknown>>(
     const p = record.payload as Policy;
     const day = await today(ctx);
     const updated = validate(policy, edit(p, raw as T, day));
-    if (
-      updated.currency !== p.currency &&
-      (p.payments.length || p.claims.length)
-    )
-      throw CliErrors.invalidInput(
-        "Currency is locked while payments or claims exist.",
-      );
-    checkDates(updated, day);
+    const issue = policyWriteIssue(updated, day, p);
+    if (issue) throw CliErrors.invalidInput(issue);
     return {
       data: await casUpdateRecord(ctx.db, record, version, {
         payload: updated,
@@ -355,7 +340,10 @@ export function createInsuranceAdapter() {
       if ("documents" in input || "documentCategories" in input)
         throw CliErrors.invalidInput("Use the insurance document actions.");
       const p = validate(policy, input);
-      if (p.claims.length || p.payments.length) checkDates(p, await today(ctx));
+      if (p.claims.length || p.payments.length) {
+        const issue = policyWriteIssue(p, await today(ctx));
+        if (issue) throw CliErrors.invalidInput(issue);
+      }
       return crud.create({ ...ctx, body: { input: p } });
     },
     update: change(z.strictObject(insuranceWriteFields).partial(), (p, raw) => {

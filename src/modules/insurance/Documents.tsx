@@ -29,7 +29,7 @@ import {
 } from "@/lib/insurance/documents";
 import type { Item } from "@/lib/insurance/model";
 import { cn } from "@/lib/utils";
-import { field, primary, secondary, dateLabel } from "./shared";
+import { PolicySelect, field, primary, secondary, dateLabel } from "./shared";
 
 type FileDoc = Extract<PolicyDocument, { kind: "file" }>;
 const icon =
@@ -280,15 +280,14 @@ export function Documents({
             {!folder && (
               <label className="block space-y-1">
                 <span>Category</span>
-                <select
-                  className={field}
+                <PolicySelect
                   name="category"
                   defaultValue={current?.category ?? category}
                 >
                   {categories.map((c) => (
                     <option key={c}>{c}</option>
                   ))}
-                </select>
+                </PolicySelect>
               </label>
             )}
             {current?.kind === "link" && (
@@ -333,7 +332,7 @@ export function Documents({
         <>
           <fieldset disabled={busy} className="min-w-0 space-y-4">
             <div
-              className="flex gap-2 flex-wrap max-h-44 overflow-y-auto py-1"
+              className="flex gap-2 flex-wrap max-h-56 overflow-y-auto py-1"
               aria-label="Document categories"
             >
               {categories.map((c) => (
@@ -388,7 +387,7 @@ export function Documents({
             </div>
             {!query && (
               <div className="flex flex-wrap items-center gap-1">
-                <h3 className="flex-1 font-semibold min-w-24">{category}</h3>
+                <h3 className="flex-auto font-semibold min-w-24">{category}</h3>
                 {custom && (
                   <>
                     <button
@@ -423,7 +422,7 @@ export function Documents({
                   </>
                 )}
                 <button
-                  className={cn(secondary, "px-3")}
+                  className={cn(secondary, "ml-auto px-3")}
                   onClick={() => edit("add-link")}
                 >
                   <Link2 size={16} />

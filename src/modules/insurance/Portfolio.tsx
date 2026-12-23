@@ -33,6 +33,7 @@ import {
   relative,
   secondary,
   TypeIcon,
+  PolicySelect,
   type Open,
 } from "./shared";
 
@@ -62,18 +63,23 @@ export function Portfolio({
   const [filter, setFilter] = useState("");
   const [category, setCategory] = useState("");
   const [unit, setUnit] = useState("");
+  const [onlyOpen, setOnlyOpen] = useState(false);
   const [history, setHistory] = useState(false);
   const views = useRef<HTMLElement>(null);
   function showView(view: Tab) {
     setTab(view);
     if (view === "Schedule") setHistory(false);
+    setOnlyOpen(view === "Claims");
     views.current?.scrollIntoView?.({ block: "start" });
     views.current
       ?.querySelectorAll("button")
       [Object.keys(tabs).indexOf(view)]?.focus({ preventScroll: true });
   }
   const currencies = [...new Set(items.map((i) => i.payload.currency))];
-  const currency = currencies.find((c) => c === unit) ?? currencies[0];
+  const currency =
+    currencies.find((c) => c === unit) ??
+    items.find((i) => state(i.payload, today) === "Active")?.payload.currency ??
+    currencies[0];
   const active = items.filter(
     ({ payload: p }) => state(p, today) === "Active" && p.currency === currency,
   );
@@ -91,6 +97,10 @@ export function Portfolio({
         Number(openClaim(b.claim)) - Number(openClaim(a.claim)) ||
         b.claim.date.localeCompare(a.claim.date),
     );
+  const openClaims = claims.filter(
+    ({ claim, item }) => item.payload.currency === currency && openClaim(claim),
+  );
+  const visibleClaims = onlyOpen ? openClaims : claims;
   const nominees = items.flatMap((item) =>
     item.payload.nominees.map((n) => ({ ...n, item })),
   );
@@ -124,7 +134,7 @@ export function Portfolio({
       const p = item.payload;
       return (
         <button
-          className="flex w-full items-center gap-3 py-3 text-left hover:text-accent"
+          className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 py-3 text-left hover:text-accent @xs/dates:grid-cols-[auto_minmax(0,1fr)_auto_auto] @md/dates:gap-x-3"
           key={item._id + kind + index}
           onClick={() =>
             kind === "Premium"
@@ -134,14 +144,19 @@ export function Portfolio({
                 : details(item)
           }
         >
-          <span className="grid w-12 shrink-0 justify-items-center rounded-xl bg-zinc-800/65 py-1">
+          <span className="row-span-2 @xs/dates:row-span-1 grid w-12 shrink-0 justify-items-center rounded-xl bg-zinc-800/65 py-1">
             <span className="text-xs font-medium uppercase text-zinc-300">
               {d.toLocaleDateString("en", { month: "short", timeZone: "UTC" })}
             </span>
             <strong className="text-lg">{d.getUTCDate()}</strong>
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-semibold">{p.name}</span>
+            <span
+              className="line-clamp-2 font-semibold [overflow-wrap:break-word]"
+              title={p.name}
+            >
+              {p.name}
+            </span>
             <span className="text-xs text-zinc-400">
               {kind === "Follow-up"
                 ? "Claim follow-up"
@@ -150,8 +165,16 @@ export function Portfolio({
                   : kind}{" "}
               · {d.getUTCFullYear()}
             </span>
+            {kind === "Follow-up" && index !== undefined && (
+              <span
+                className="block truncate text-xs text-zinc-300"
+                title={p.claims[index].title}
+              >
+                {p.claims[index].title}
+              </span>
+            )}
           </span>
-          <span className="max-w-[40%] text-right font-medium">
+          <span className="col-start-2 row-start-2 flex flex-wrap items-center gap-x-2 text-xs font-medium @xs/dates:col-start-auto @xs/dates:row-start-auto @xs/dates:block @xs/dates:max-w-32 @xs/dates:text-right @xs/dates:text-sm">
             {kind === "Premium"
               ? money(p.premium, p.currency)
               : (kind === "Income" || kind === "Money-back") && p.payoutAmount
@@ -172,7 +195,10 @@ export function Portfolio({
               {relative(date, today)}
             </span>
           </span>
-          <ChevronRight size={15} className="shrink-0 text-zinc-400" />
+          <ChevronRight
+            size={15}
+            className="col-start-3 row-span-2 row-start-1 @xs/dates:col-start-auto @xs/dates:row-span-1 @xs/dates:row-start-auto text-zinc-400"
+          />
         </button>
       );
     });
@@ -238,7 +264,7 @@ export function Portfolio({
         </>
       ) : (
         <>
-          <div className="grid gap-4 @2xl:grid-cols-[1.1fr_1fr] @5xl:grid-cols-[1.35fr_1fr]">
+          <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] @5xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
             <div
               className={cn(
                 hero,
@@ -253,16 +279,16 @@ export function Portfolio({
                   <ShieldCheck size={18} className="text-(--ink-chart)" />
                   Active coverage
                   {currencies.length > 1 && (
-                    <select
+                    <PolicySelect
                       aria-label="Summary currency"
-                      className="min-h-11 rounded-lg bg-(--ink-panel) px-2"
+                      className="rounded-lg bg-(--ink-panel) pl-2 text-base pointer-fine:text-sm"
                       value={currency}
                       onChange={(e) => setUnit(e.target.value)}
                     >
                       {currencies.map((c) => (
                         <option key={c}>{c}</option>
                       ))}
-                    </select>
+                    </PolicySelect>
                   )}
                 </div>
                 <p className="mt-2 text-3xl font-semibold tracking-tight @md:text-4xl @4xl:text-[2.6rem]">
@@ -290,18 +316,19 @@ export function Portfolio({
                   </p>
                 </div>
                 <button
-                  className="text-left hover:text-(--ink-chart)"
+                  className="min-h-11 text-left hover:text-(--ink-chart)"
+                  aria-label={`Open claims ${openClaims.length} · ${currency}`}
                   onClick={() => showView("Claims")}
                 >
                   <span className="text-xs opacity-80">Open claims</span>
                   <span className="flex items-center gap-2 text-lg font-semibold">
-                    {claims.filter(({ claim }) => openClaim(claim)).length}
+                    {openClaims.length}
                     <ArrowUpRight size={15} />
                   </span>
                 </button>
               </div>
             </div>
-            <div className="surface px-4 py-2 @md:px-5">
+            <div className="surface @container/dates min-w-0 px-4 py-2 @md:px-5">
               <div className="flex min-h-11 items-center justify-between">
                 <h2 className="flex items-center gap-2 text-base font-semibold">
                   <CalendarDays className="text-accent" size={18} />
@@ -339,7 +366,10 @@ export function Portfolio({
                 <button
                   key={t}
                   aria-pressed={tab === t}
-                  onClick={() => setTab(t)}
+                  onClick={() => {
+                    setTab(t);
+                    setOnlyOpen(false);
+                  }}
                   className={cn(
                     "flex min-h-12 flex-1 flex-col items-center justify-center gap-1 border-b-2 pb-2 text-xs font-semibold @md:flex-none @md:flex-row @md:gap-2 @md:text-sm",
                     tab === t
@@ -370,22 +400,20 @@ export function Portfolio({
                     onChange={(e) => setSearch(e.target.value)}
                   />
                 </label>
-                <select
+                <PolicySelect
                   aria-label="Policy type"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className={field}
                 >
                   <option value="">All types</option>
                   {categories.map((c) => (
                     <option key={c}>{c}</option>
                   ))}
-                </select>
-                <select
+                </PolicySelect>
+                <PolicySelect
                   aria-label="Policy status"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
-                  className={field}
                 >
                   <option value="">All statuses</option>
                   {["Active", "Upcoming", "Expired", "Matured", "Archived"].map(
@@ -393,7 +421,7 @@ export function Portfolio({
                       <option key={c}>{c}</option>
                     ),
                   )}
-                </select>
+                </PolicySelect>
               </div>
               {!shown.length && (
                 <button
@@ -450,7 +478,7 @@ export function Portfolio({
                           {p.number && " · •••• " + p.number.slice(-4)}
                         </span>
                       </span>
-                      <span className="mt-auto grid w-full grid-cols-2 gap-2">
+                      <span className="mt-auto flex w-full flex-wrap gap-2 [&>span]:grow [&>span]:basis-auto [&>span]:max-w-full">
                         <span>
                           <span className="block text-xs text-zinc-400">
                             Sum insured
@@ -497,21 +525,23 @@ export function Portfolio({
           )}
           {tab === "Schedule" && (
             <>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 @md:flex">
                 {["Upcoming & overdue", "Payment history"].map((t, i) => (
                   <button
                     key={t}
                     className={cn(
                       secondary,
+                      "px-2 text-xs @md:px-4 @md:text-sm",
                       history === !!i && "border-accent text-accent",
                     )}
+                    aria-pressed={history === !!i}
                     onClick={() => setHistory(!!i)}
                   >
                     {t}
                   </button>
                 ))}
               </div>
-              <div className="surface divide-y divide-zinc-800 px-4 py-2">
+              <div className="surface @container/dates divide-y divide-zinc-800 px-4 py-2">
                 {history ? (
                   payments.length ? (
                     payments.map(({ item, index, payment }) => (
@@ -549,24 +579,46 @@ export function Portfolio({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold">
-                  Claims ({claims.length})
+                  Claims ({visibleClaims.length})
                 </h2>
                 <button
                   className={secondary}
-                  onClick={() => open({ view: "claim", item: items[0] })}
+                  onClick={() =>
+                    open({
+                      view: "claim",
+                      item:
+                        (onlyOpen
+                          ? items.find((i) => i.payload.currency === currency)
+                          : undefined) ?? items[0],
+                    })
+                  }
                 >
                   <Plus size={16} />
                   Add claim
                 </button>
               </div>
-              {!claims.length && (
+              {onlyOpen && (
+                <div className="flex items-center gap-2 justify-between flex-wrap">
+                  <span className="text-zinc-300">
+                    {openClaims.length ? "Open claims" : "No open claims"} ·{" "}
+                    {currency}
+                  </span>
+                  <button
+                    className={secondary}
+                    onClick={() => setOnlyOpen(false)}
+                  >
+                    Show all claims
+                  </button>
+                </div>
+              )}
+              {!onlyOpen && !claims.length && (
                 <p className="text-zinc-300">
                   Record a submitted claim to track follow-ups, status and
                   payouts.
                 </p>
               )}
               <div className={catalog}>
-                {claims.map(({ item, index, claim: c }) => (
+                {visibleClaims.map(({ item, index, claim: c }) => (
                   <button
                     className={cn(interactive, "space-y-3 p-5")}
                     key={item._id + index}

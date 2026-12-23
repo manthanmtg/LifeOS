@@ -1,3 +1,8 @@
+import {
+  insuranceRequestDay,
+  policyWriteIssue,
+} from "@/lib/insurance/write-validation";
+import type { Policy } from "@/lib/insurance/model";
 import { removePolicyFiles } from "@/lib/insurance/document-store";
 import { contentAction } from "@/lib/metrics/content-action";
 import { recordContentMutation } from "@/lib/metrics/server";
@@ -229,6 +234,14 @@ export async function PUT(
       return ApiValidationError(parsedPayload.error.format());
     }
 
+    if (insurance && parsedPayload?.success) {
+      const issue = policyWriteIssue(
+        parsedPayload.data as Policy,
+        insuranceRequestDay(request),
+        existing.payload as Policy,
+      );
+      if (issue) return ApiError(issue, 400);
+    }
     const updateData: Partial<ContentDocument> = {
       updated_at: new Date().toISOString(),
     };

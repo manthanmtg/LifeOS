@@ -1,3 +1,8 @@
+import {
+  insuranceRequestDay,
+  policyWriteIssue,
+} from "@/lib/insurance/write-validation";
+import type { Policy } from "@/lib/insurance/model";
 import { contentAction } from "@/lib/metrics/content-action";
 import { recordContentMutation } from "@/lib/metrics/server";
 import { compact, notes, present } from "@/modules/notes/store";
@@ -313,6 +318,13 @@ export async function POST(request: Request) {
       return ApiValidationError(parsed.error.format());
     }
 
+    if (module_type === "insurance_policy") {
+      const issue = policyWriteIssue(
+        parsed.data as Policy,
+        insuranceRequestDay(request),
+      );
+      if (issue) return ApiError(issue, 400);
+    }
     const doc: Omit<ContentDocument, "_id"> = {
       module_type,
       is_public: is_public ?? false,

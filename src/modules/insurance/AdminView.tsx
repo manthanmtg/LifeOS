@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import { PolicySchema, type Item } from "@/lib/insurance/model";
@@ -94,6 +95,8 @@ export default function InsuranceAdminView() {
           method: deleting ? "DELETE" : item ? "PUT" : "POST",
           headers: {
             "Content-Type": "application/json",
+            "X-LifeOS-Timezone":
+              Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
             ...(item && { "If-Match": item.version }),
           },
           body: deleting
@@ -106,12 +109,18 @@ export default function InsuranceAdminView() {
         },
       );
       if (!response.ok) {
+        const reason =
+          response.status === 400
+            ? (await response.json().catch(() => null))?.error
+            : undefined;
         setError(
           response.status === 409
             ? "This policy changed elsewhere. Reload the page before making further changes."
             : response.status === 401
               ? "Session expired. Sign in again."
-              : "Could not save. Check your entries and try again.",
+              : typeof reason === "string"
+                ? reason
+                : "Could not save. Check your entries and try again.",
         );
         return;
       }
@@ -186,11 +195,16 @@ export default function InsuranceAdminView() {
           e.preventDefault();
           cancel();
         }}
-        className="fixed inset-0 m-auto max-h-dvh w-full max-w-2xl overflow-y-auto overscroll-contain bg-(--surface) text-zinc-50 shadow-2xl [overflow-wrap:anywhere] backdrop:bg-(--glass-bg) backdrop:backdrop-blur-sm max-sm:h-dvh sm:max-h-[90dvh] sm:rounded-3xl sm:border sm:border-zinc-800"
+        className="fixed inset-0 m-auto max-h-dvh w-full max-w-2xl overflow-y-auto overscroll-contain scroll-pt-24 scroll-pb-24 bg-(--surface) text-zinc-50 shadow-2xl [overflow-wrap:anywhere] backdrop:bg-(--glass-bg) backdrop:backdrop-blur-sm max-sm:h-dvh sm:max-h-[90dvh] sm:rounded-3xl sm:border sm:border-zinc-800"
       >
         {panel && (
           <>
-            <div className="sticky top-0 z-10 border-b border-zinc-800 bg-(--surface) px-5 py-3">
+            <div
+              className={cn(
+                "top-0 z-10 border-b border-zinc-800 bg-(--surface) px-5 py-3",
+                title.length < 50 ? "sticky" : "relative",
+              )}
+            >
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="insurance-title"

@@ -1,5 +1,7 @@
+import type { ComponentProps } from "react";
 import {
   BriefcaseBusiness,
+  ChevronDown,
   Car,
   HeartPulse,
   Home,
@@ -19,7 +21,30 @@ export const primary =
 export const secondary =
   button + " bg-zinc-900 border border-zinc-800 hover:border-accent";
 export const field =
-  "min-h-11 min-w-0 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-base font-normal text-zinc-50 sm:text-sm";
+  "min-h-11 min-w-0 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-base font-normal text-zinc-50 sm:pointer-fine:text-sm";
+// Native WebKit menu controls can ignore min-height. Keep the system picker
+// and keyboard semantics while giving its trigger the same hit area as inputs.
+export function PolicySelect({
+  className = field,
+  ...props
+}: ComponentProps<"select">) {
+  return (
+    <span className="relative block min-w-0">
+      <select
+        {...props}
+        className={cn(
+          className,
+          "block h-11 appearance-none pr-8 disabled:opacity-70",
+        )}
+      />
+      <ChevronDown
+        size={16}
+        aria-hidden="true"
+        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"
+      />
+    </span>
+  );
+}
 export const kinds = {
   Life: [UsersRound, "bg-accent/12 text-accent", "Family & term plans"],
   Health: [HeartPulse, "bg-success/12 text-success", "Medical expenses"],

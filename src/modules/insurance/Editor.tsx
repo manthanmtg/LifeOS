@@ -12,7 +12,7 @@ import {
   type Policy,
 } from "@/lib/insurance/model";
 import { LifeTerms } from "./LifeTerms";
-import { field, primary, secondary, type Panel } from "./shared";
+import { PolicySelect, field, primary, secondary, type Panel } from "./shared";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -94,8 +94,7 @@ function Choice({
   return (
     <label className="min-w-0 space-y-1.5">
       <span>{label}</span>
-      <select
-        className={field}
+      <PolicySelect
         name={name}
         onChange={(e) => onValue?.(e.target.value)}
         defaultValue={value}
@@ -104,7 +103,7 @@ function Choice({
         {choices.map((v) => (
           <option key={v}>{v}</option>
         ))}
-      </select>
+      </PolicySelect>
     </label>
   );
 }
@@ -128,6 +127,10 @@ function PolicyFields({ panel, dirty }: Pick<Props, "panel" | "dirty">) {
   const p = panel.view === "new" ? undefined : panel.item.payload;
   const [nominees, setNominees] = useState(
     () => p?.nominees.map((n, i) => ({ ...n, id: String(i) })) ?? [],
+  );
+  const allocated = nominees.reduce(
+    (sum, n) => sum + Math.round(n.share * 100),
+    0,
   );
   const [notify, setNotify] = useState(p?.notify ?? false);
   const [category, setCategory] = useState(
@@ -298,6 +301,13 @@ function PolicyFields({ panel, dirty }: Pick<Props, "panel" | "dirty">) {
             name="share"
             label="Share %"
             value={n.share}
+            onValue={(value) =>
+              setNominees((list) =>
+                list.map((row) =>
+                  row.id === n.id ? { ...row, share: Number(value) } : row,
+                ),
+              )
+            }
             type="number"
             min={0.01}
             max={100}
@@ -317,8 +327,21 @@ function PolicyFields({ panel, dirty }: Pick<Props, "panel" | "dirty">) {
         </div>
       ))}
       {nominees.length > 0 && (
-        <p className="col-span-full text-xs text-zinc-400">
-          Allocate 100% across all nominees.
+        <p
+          role="status"
+          className={cn(
+            "col-span-full text-sm",
+            allocated === 10000 ? "text-success" : "text-warning",
+          )}
+        >
+          {allocated / 100}% allocated
+          {allocated === 10000
+            ? ""
+            : allocated < 10000
+              ? " · " + (10000 - allocated) / 100 + "% remaining"
+              : " · Reduce shares by " +
+                (allocated - 10000) / 100 +
+                " percentage points"}
         </p>
       )}
       <h3 className={section}>Contacts & documents</h3>
@@ -413,8 +436,7 @@ export function Editor({
             {!c ? (
               <label className="col-span-full space-y-1.5">
                 Policy
-                <select
-                  className={field}
+                <PolicySelect
                   value={selected?._id}
                   onChange={(e) =>
                     select(items.find((v) => v._id === e.target.value))
@@ -426,7 +448,7 @@ export function Editor({
                       {i.payload.currency}
                     </option>
                   ))}
-                </select>
+                </PolicySelect>
               </label>
             ) : (
               <p className="col-span-full">{p.name}</p>

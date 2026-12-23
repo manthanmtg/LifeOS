@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CalendarRange } from "lucide-react";
 import { timeline, type Policy } from "@/lib/insurance/model";
 import { termDates, licExamples } from "@/lib/insurance/terms";
-import { dateLabel, field, money } from "./shared";
+import { PolicySelect, dateLabel, field, money } from "./shared";
 
 type Type = Policy["termType"];
 type Frequency = Policy["frequency"];
@@ -89,16 +89,15 @@ export function LifeTerms({
       </div>
       <label className="block space-y-1.5">
         <span>Plan structure</span>
-        <select
+        <PolicySelect
           name="termType"
-          className={field}
           value={mode}
           onChange={(e) => setMode(e.target.value as Type)}
         >
           <option value="Manual">Enter dates manually</option>
           <option value="Maturity">Pay → wait → maturity</option>
           <option value="Income">Pay → wait → annual income</option>
-        </select>
+        </PolicySelect>
       </label>
       {mode === "Manual" ? (
         <p className="text-xs leading-relaxed text-zinc-400">
@@ -110,8 +109,7 @@ export function LifeTerms({
           {!single && (
             <label className="block space-y-1.5">
               <span>Use LIC example terms (optional)</span>
-              <select
-                className={field}
+              <PolicySelect
                 value={
                   licExamples.find(
                     (x) =>
@@ -141,7 +139,7 @@ export function LifeTerms({
                       {x.label} · {x.payingYears} pay / {x.waitingYears} wait
                     </option>
                   ))}
-              </select>
+              </PolicySelect>
             </label>
           )}
           <div className="grid grid-cols-2 gap-3">

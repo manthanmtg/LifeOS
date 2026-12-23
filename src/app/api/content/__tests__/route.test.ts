@@ -148,6 +148,47 @@ describe("/api/content route", () => {
     });
   });
 
+  it("checks paid and submitted dates against the server clock in the viewer's zone", async () => {
+    const make = (date: string, zone: string) => {
+      const req = createJsonRequest({
+        module_type: "insurance_policy",
+        payload: {
+          name: "Family",
+          insurer: "Example",
+          category: "Life",
+          payments: [{ due: "2026-05-01", paid: date, amount: 250 }],
+        },
+      });
+      req.headers.set("X-LifeOS-Timezone", zone);
+      return POST(req);
+    };
+    // The test clock is April 23 at noon UTC. An advance payment is valid
+    // from April 24 in Auckland, while UTC callers are still on April 23.
+    expect((await make("2026-04-24", "UTC")).status).toBe(400);
+    expect((await make("2026-04-24", "bad-zone")).status).toBe(400);
+    expect((await make("2026-04-24", "Pacific/Auckland")).status).toBe(201);
+    const futureClaim = await POST(
+      createJsonRequest({
+        module_type: "insurance_policy",
+        payload: {
+          name: "Medical",
+          insurer: "Example",
+          category: "Health",
+          claims: [
+            {
+              title: "Claim",
+              date: "2026-04-26",
+              amount: 100,
+              status: "Submitted",
+            },
+          ],
+        },
+      }),
+    );
+    expect(futureClaim.status).toBe(400);
+    expect(mockInsertOne).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps policies private and returns the initial edit version", async () => {
     const module_type = "insurance_policy";
     const payload = { name: "Plan", insurer: "Provider", category: "Life" };

@@ -65,3 +65,30 @@ it("shows an unpaid premium warning even after the paying term", () => {
     screen.getByText(/Unrecorded premium due 28 Feb 2019/),
   ).toBeInTheDocument();
 });
+
+it("keeps nominee totals current while editing and removing fractional shares", () => {
+  render(
+    <Editor
+      panel={{ view: "new", category: "Life" }}
+      today="2026-01-01"
+      items={[]}
+      busy={false}
+      save={vi.fn()}
+      cancel={vi.fn()}
+      dirty={vi.fn()}
+    />,
+  );
+  const add = screen.getByRole("button", { name: "Add nominee" });
+  fireEvent.click(add);
+  fireEvent.change(screen.getByLabelText(/Share %/), {
+    target: { value: "62.75" },
+  });
+  expect(screen.getByRole("status")).toHaveTextContent("37.25% remaining");
+  fireEvent.click(add);
+  fireEvent.change(screen.getAllByLabelText(/Share %/)[1], {
+    target: { value: "37.25" },
+  });
+  expect(screen.getByRole("status")).toHaveTextContent("100% allocated");
+  fireEvent.click(screen.getByRole("button", { name: "Remove nominee 1" }));
+  expect(screen.getByRole("status")).toHaveTextContent("37.25% allocated");
+});

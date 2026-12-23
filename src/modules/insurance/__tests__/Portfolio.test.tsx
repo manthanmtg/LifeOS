@@ -56,3 +56,53 @@ it("keeps active totals separate by currency and links dates and nominees to the
   fireEvent.click(screen.getByText("Ana"));
   expect(open).toHaveBeenLastCalledWith({ view: "details", item });
 });
+
+it("prefers an active currency, scopes the claim count and identifies follow-ups", () => {
+  const p = PolicySchema.parse({
+    ...item.payload,
+    claims: [
+      {
+        title: "Reimbursement",
+        status: "Submitted",
+        amount: 250,
+        date: today,
+        followUp: today,
+      },
+    ],
+  });
+  const other = {
+    _id: "other",
+    version: "v",
+    payload: PolicySchema.parse({
+      ...item.payload,
+      currency: "USD",
+      start: "",
+      firstDue: "",
+      archived: true,
+    }),
+  };
+  const open = vi.fn();
+  render(
+    <Portfolio
+      items={[other, { ...item, payload: p }]}
+      today={today}
+      open={open}
+    />,
+  );
+  expect(screen.getByLabelText("Summary currency")).toHaveValue("INR");
+  expect(
+    screen.getByRole("button", { name: /Open claims 1/ }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Reimbursement"));
+  expect(open).toHaveBeenCalledWith(
+    expect.objectContaining({ view: "claim", index: 0 }),
+  );
+  fireEvent.change(screen.getByLabelText("Summary currency"), {
+    target: { value: "USD" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Open claims 0/ }));
+  expect(screen.getByText("No open claims · USD")).toBeInTheDocument();
+  expect(screen.queryByText("Claims (1)")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Show all claims" }));
+  expect(screen.getByText("Claims (1)")).toBeInTheDocument();
+});
