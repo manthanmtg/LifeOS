@@ -97,7 +97,8 @@ export function AiUsageLogTab({ entries }: { entries: AiUsageEntry[] }) {
             </select>
           </div>
           <button
-            aria-label="Sort by date"
+            aria-label={`Sort by date${sortBy === "date" ? `, ${sortDir === "asc" ? "ascending" : "descending"}` : ""}`}
+            aria-pressed={sortBy === "date"}
             onClick={() => {
               if (sortBy === "date")
                 setSortDir((d) => (d === "desc" ? "asc" : "desc"));
@@ -117,7 +118,8 @@ export function AiUsageLogTab({ entries }: { entries: AiUsageEntry[] }) {
             <ArrowUpDown className="w-3 h-3" />
           </button>
           <button
-            aria-label="Sort by cost"
+            aria-label={`Sort by cost${sortBy === "cost" ? `, ${sortDir === "asc" ? "ascending" : "descending"}` : ""}`}
+            aria-pressed={sortBy === "cost"}
             onClick={() => {
               if (sortBy === "cost")
                 setSortDir((d) => (d === "desc" ? "asc" : "desc"));
@@ -137,7 +139,8 @@ export function AiUsageLogTab({ entries }: { entries: AiUsageEntry[] }) {
             <ArrowUpDown className="w-3 h-3" />
           </button>
           <button
-            aria-label="Sort by tokens"
+            aria-label={`Sort by tokens${sortBy === "tokens" ? `, ${sortDir === "asc" ? "ascending" : "descending"}` : ""}`}
+            aria-pressed={sortBy === "tokens"}
             onClick={() => {
               if (sortBy === "tokens")
                 setSortDir((d) => (d === "desc" ? "asc" : "desc"));
