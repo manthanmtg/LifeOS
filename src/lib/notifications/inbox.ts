@@ -29,8 +29,7 @@ interface Notice {
   dismissed?: boolean;
   resolved?: boolean;
 }
-export const inboxCollection = (db: Db) =>
-  db.collection<Notice>("notification_inbox");
+const inboxCollection = (db: Db) => db.collection<Notice>("notification_inbox");
 
 export async function recordInbox(
   db: Db,
