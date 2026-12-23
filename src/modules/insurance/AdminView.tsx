@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import { PolicySchema, type Item } from "@/lib/insurance/model";
+import { Documents } from "./Documents";
 import { Details } from "./Details";
 import { Editor } from "./Editor";
 import { Portfolio } from "./Portfolio";
@@ -33,10 +34,17 @@ export default function InsuranceAdminView() {
       if (!response.ok) throw new Error();
       const data: Item[] = (await response.json()).data;
       if (controller.signal.aborted) return;
-      const id = new URLSearchParams(location.search).get("id");
+      const params = new URLSearchParams(location.search);
+      const id = params.get("id"),
+        documentId = params.get("document");
       const item = data.find((i) => i._id === id);
       setItems(data);
-      if (item) setPanel({ view: "details", item });
+      if (item)
+        setPanel(
+          documentId
+            ? { view: "documents", item, documentId }
+            : { view: "details", item },
+        );
     }
     load().catch(() => {
       if (!controller.signal.aborted)
@@ -47,14 +55,15 @@ export default function InsuranceAdminView() {
       clearInterval(tick);
     };
   }, [retry]);
+  const view = panel?.view;
   useEffect(() => {
     const el = dialog.current;
-    if (panel && el) {
+    if (view && el) {
       if (!el.open) el.showModal();
       el.scrollTop = 0;
       el.querySelector<HTMLElement>("h2")?.focus();
     } else el?.close();
-  }, [panel]);
+  }, [view]);
   function open(next?: Panel) {
     if (busy) return;
     if (dirty.current && !confirm("Discard unsaved changes?")) return;
@@ -150,21 +159,23 @@ export default function InsuranceAdminView() {
       <AdminModuleSkeleton />
     );
   const title =
-    panel?.view === "details"
-      ? panel.item.payload.name
-      : panel?.view === "delete"
-        ? "Delete policy?"
-        : panel?.view === "payment"
-          ? panel.index === undefined
-            ? "Record payment"
-            : "Edit payment"
-          : panel?.view === "claim"
+    view === "documents"
+      ? "Documents"
+      : panel?.view === "details"
+        ? panel.item.payload.name
+        : panel?.view === "delete"
+          ? "Delete policy?"
+          : panel?.view === "payment"
             ? panel.index === undefined
-              ? "Add claim"
-              : "Edit claim"
-            : panel?.view === "new"
-              ? "Add policy"
-              : "Edit policy";
+              ? "Record payment"
+              : "Edit payment"
+            : panel?.view === "claim"
+              ? panel.index === undefined
+                ? "Add claim"
+                : "Edit claim"
+              : panel?.view === "new"
+                ? "Add policy"
+                : "Edit policy";
   return (
     <>
       <Portfolio items={items} open={open} today={today} />
@@ -203,7 +214,22 @@ export default function InsuranceAdminView() {
                 </p>
               )}
             </div>
-            {panel.view === "details" ? (
+            {panel.view === "documents" ? (
+              <Documents
+                item={panel.item}
+                initialDocument={panel.documentId}
+                busy={busy}
+                setBusy={setBusy}
+                onBack={cancel}
+                dirty={dirty}
+                onChange={(saved) => {
+                  setItems((list) =>
+                    list?.map((i) => (i._id === saved._id ? saved : i)),
+                  );
+                  setPanel({ view: "documents", item: saved });
+                }}
+              />
+            ) : panel.view === "details" ? (
               <Details
                 item={panel.item}
                 today={today}
@@ -215,7 +241,7 @@ export default function InsuranceAdminView() {
               <div className="space-y-5 p-6">
                 <p>
                   Permanently delete {panel.item.payload.name}, including its
-                  nominees, payments and claims?
+                  documents, nominees, payments and claims?
                 </p>
                 <div className="flex justify-end gap-2">
                   <button

@@ -305,3 +305,60 @@ def test_life_terms_and_examples():
     with pytest.raises(LocalError):
         parse_flags("update insurance ID --waiting-years -1")
     assert "insurance timeline" in fuzzy.rank_commands("paying years")[0][1].text
+
+
+def test_document_flags_and_local_paths(tmp_path):
+    from lifeos import insurance_files
+
+    source = tmp_path / "receipt.pdf"
+    source.write_bytes(b"test")
+    fields = parse_flags(
+        f'run insurance upload-document ID --file {source} --name April --category "Renewal receipts"'
+    )
+    insurance_files.prepare("upload-document", fields, typed=True)
+    assert fields == {
+        "name": "April",
+        "category": "Renewal receipts",
+        "filename": "receipt.pdf",
+        "data": "dGVzdA==",
+    }
+    assert parse_flags("run insurance rename-category ID --category Tax --name Proof") == {
+        "category": "Tax",
+        "name": "Proof",
+    }
+    fields = parse_flags(
+        f"run insurance download-document ID --document-id ABC --output {tmp_path / 'copy'}"
+    )
+    target = insurance_files.prepare("download-document", fields, typed=True)
+    assert fields == {"documentId": "ABC"}
+    envelope = {"data": {"size": 4, "data": "dGVzdA=="}}
+    insurance_files.save_download(envelope, target)
+    assert target.read_bytes() == b"test"
+    assert target.stat().st_mode & 0o077 == 0
+    assert envelope["data"] == {"size": 4, "savedTo": str(target)}
+    with pytest.raises(LocalError, match="exists"):
+        insurance_files.save_download({"data": {"size": 1, "data": "YQ=="}}, target)
+    assert target.read_bytes() == b"test"
+
+
+def test_invalid_insurance_files(tmp_path):
+    from lifeos import insurance_files
+
+    with pytest.raises(LocalError):
+        insurance_files.prepare("upload-document", {"file": str(tmp_path)}, typed=False)
+    with pytest.raises(LocalError):
+        insurance_files.prepare("download-document", {"output": str(tmp_path)}, typed=False)
+    with pytest.raises(LocalError):
+        insurance_files.prepare("download-document", {}, typed=True)
+    with pytest.raises(LocalError):
+        insurance_files.prepare("upload-document", {}, typed=True)
+    with pytest.raises(LocalError):
+        insurance_files.prepare("upload-document", {"file": str(tmp_path)}, typed=True)
+    for data in (b"", b"x" * (insurance_files.MAX_BYTES + 1)):
+        (tmp_path / "file").write_bytes(data)
+        with pytest.raises(LocalError):
+            insurance_files.prepare("upload-document", {"file": str(tmp_path / "file")}, typed=True)
+    for data in ("invalid!", "YQ=="):
+        with pytest.raises(LocalError):
+            insurance_files.save_download({"data": {"size": 2, "data": data}}, tmp_path / "bad")
+        assert not (tmp_path / "bad").exists()

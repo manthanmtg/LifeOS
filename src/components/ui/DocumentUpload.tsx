@@ -21,6 +21,7 @@ interface DocumentUploadProps {
   }) => Promise<void>;
   accept?: string;
   validateFile?: (file: File) => string | null;
+  prompt?: string;
   helpText?: string;
   inputLabel?: string;
   variant?: "default" | "compact";
@@ -41,6 +42,7 @@ export default function DocumentUpload({
   onUpload,
   accept,
   validateFile,
+  prompt,
   helpText = "Any file type — max 5 MB each — multiple files supported",
   inputLabel = "Upload document",
   variant = "default",
@@ -162,9 +164,10 @@ export default function DocumentUpload({
           >
             {uploading
               ? progress
-              : variant === "compact"
-                ? "Drag files here or click to upload"
-                : "Drop files or click to browse"}
+              : (prompt ??
+                (variant === "compact"
+                  ? "Drag files here or click to upload"
+                  : "Drop files or click to browse"))}
           </p>
           <p id={helpTextId} className="mt-0.5 text-xs text-zinc-500">
             {helpText}

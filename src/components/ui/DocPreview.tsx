@@ -16,9 +16,11 @@ import { useDialogAccessibility } from "./Dialog";
 import { SkeletonBlock } from "./Skeletons";
 
 interface DocPreviewProps {
+  portalTarget?: HTMLElement;
   src: string | null;
   contentType: string;
   filename: string;
+  displayName?: string;
   size?: number;
   loading?: boolean;
   error?: string;
@@ -34,9 +36,11 @@ interface DocPreviewProps {
 }
 
 export default function DocPreview({
+  portalTarget,
   src,
   contentType,
   filename,
+  displayName = filename,
   size,
   loading = false,
   error,
@@ -74,7 +78,7 @@ export default function DocPreview({
       tabIndex={-1}
     >
       {/* Header */}
-      <div className="absolute top-0 inset-x-0 z-10 flex items-center justify-between gap-3 bg-gradient-to-b from-zinc-950/80 to-transparent p-4 sm:p-6">
+      <div className="absolute top-0 inset-x-0 z-10 flex items-center justify-between max-sm:flex-wrap gap-3 bg-gradient-to-b from-zinc-950/80 to-transparent p-4 sm:p-6">
         <div className="min-w-0 flex-1 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center shrink-0 shadow-lg">
             {isImage ? (
@@ -90,14 +94,19 @@ export default function DocPreview({
               id="doc-preview-title"
               className="text-zinc-100 text-sm font-bold truncate"
             >
-              {filename}
+              {displayName}
             </h3>
             <p className="text-zinc-500 text-xs font-medium uppercase tracking-widest mt-0.5">
               {size ? formatBytes(size) : contentType}
             </p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-2",
+            navigation && "max-sm:w-full max-sm:justify-end",
+          )}
+        >
           {navigation && (
             <div className="flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/95 p-1 shadow-lg">
               <button
@@ -152,7 +161,10 @@ export default function DocPreview({
 
       {/* Content Container */}
       <div
-        className="relative w-full h-full flex items-center justify-center pt-20 pb-12"
+        className={cn(
+          "relative w-full h-full flex items-center justify-center pt-20 pb-12",
+          navigation && "max-sm:pt-32",
+        )}
         onClick={onClose}
       >
         <div
@@ -245,6 +257,6 @@ export default function DocPreview({
         Click outside to close
       </div>
     </div>,
-    document.body,
+    portalTarget ?? document.body,
   );
 }

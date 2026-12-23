@@ -1,3 +1,4 @@
+import { validateInsuranceBackup } from "@/lib/insurance/backup";
 import {
   NoteSchema,
   noteKey,
@@ -225,6 +226,7 @@ export async function POST(req: NextRequest) {
         moduleType === "journal_entry" ||
         moduleType === "place" ||
         moduleType === "insurance_policy" ||
+        moduleType === "insurance_file" ||
         moduleType === "trip" ||
         moduleType === "reminder" ||
         moduleType === "calendar_event"
@@ -234,6 +236,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (contentDocs && !validateInsuranceBackup(contentDocs))
+      return ApiError(
+        "Insurance documents are missing, duplicated or damaged.",
+        400,
+      );
     const db = await getDb();
     const results: Record<string, number> = {};
 

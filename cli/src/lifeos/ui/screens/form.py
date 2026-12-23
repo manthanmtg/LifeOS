@@ -124,7 +124,7 @@ class FormScreen(Screen):
             title += f"· {short_id(str(self.record['id']))}"
         yield Label(Text(title, style="bold"), id="form-title")
         yield Label("", id="form-error")
-        if self.flag_map:
+        if self.flag_map is not None:
             schema_props = (
                 self.action.get("inputSchema", {}).get("properties", {})
                 if isinstance(self.action.get("inputSchema"), dict)
@@ -200,7 +200,7 @@ class FormScreen(Screen):
 
     def on_mount(self) -> None:
         if self.flag_map and (
-            self.mode in ("update", "set-nominees") or self.action.get("requiresConfirmation")
+            self.mode in ("update", "set-nominees") or (self.action.get("requiresConfirmation") and self.mode != "delete-category")
         ):
             payload = self._payload()
             for _flag, (field, _kind) in self.flag_map.items():
@@ -345,7 +345,7 @@ class FormScreen(Screen):
         return body
 
     def _build_input(self) -> dict[str, Any] | None:
-        if self.flag_map:
+        if self.flag_map is not None:
             values: dict[str, Any] = {}
             for _flag, (field, kind) in self.flag_map.items():
                 if kind == "markdown-file":
@@ -433,6 +433,11 @@ class FormScreen(Screen):
             if self.mode in ("create", "update", "delete"):
                 envelope = mutate(self.app.ctx, self.resource, self.mode, body)
             else:
+                from ... import insurance_files
+
+                destination = None
+                if self.resource == "insurance":
+                    destination = insurance_files.prepare(self.mode, body.get("input", {}), typed=True)
                 envelope = run_action(
                     self.app.ctx,
                     self.resource,
@@ -440,6 +445,8 @@ class FormScreen(Screen):
                     str(self.action.get("method", "POST")),
                     body or None,
                 )
+                if destination is not None:
+                    insurance_files.save_download(envelope, destination)
         except (ServerError, TransportError, CompatibilityError) as error:
             self.app.call_from_thread(self._failed, error)
             return

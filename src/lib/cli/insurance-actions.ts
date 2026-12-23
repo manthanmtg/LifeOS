@@ -1,3 +1,4 @@
+import { documentReads, documentWrites } from "@/lib/insurance/documents";
 import { z } from "zod";
 import {
   categories,
@@ -87,6 +88,8 @@ const claim = PolicySchema.shape.claims.unwrap().element.strict();
 const indexed = z.strictObject({ index });
 const empty = z.strictObject({});
 export const insuranceInputs = {
+  ...documentReads,
+  ...documentWrites,
   timeline: z.strictObject({ asOf: scope.asOf }),
   summary: z.strictObject(scope),
   schedule: z.strictObject({
@@ -137,7 +140,12 @@ function action(
   tableColumns?: string[],
 ): CliActionDescriptor {
   const write = mode === "write";
-  const target = write ? " <ID> --version <VERSION>" : "";
+  const policyRead = Object.hasOwn(documentReads, name);
+  const target = write
+    ? " <ID> --version <VERSION>"
+    : policyRead
+      ? " <ID>"
+      : "";
   const destructive = name.startsWith("delete-");
   return {
     name,
@@ -147,7 +155,11 @@ function action(
     state: "available",
     outputKind: tableColumns ? "list" : write ? "record" : "value",
     tableColumns,
-    ...(write ? { requiresId: true, requiresVersion: true } : {}),
+    ...(write
+      ? { requiresId: true, requiresVersion: true }
+      : policyRead
+        ? { requiresId: true }
+        : {}),
     ...(destructive ? { requiresConfirmation: true } : {}),
     inputSchema: z.toJSONSchema(insuranceInputs[name], { io: "input" }),
     examples: [
@@ -159,6 +171,75 @@ function action(
   };
 }
 export const insuranceActions = [
+  action(
+    "document-categories",
+    "List categories and document counts",
+    "",
+    "read",
+    ["name", "count", "permanent"],
+  ),
+  action("documents", "List or search policy documents", "", "read", [
+    "id",
+    "name",
+    "category",
+    "kind",
+    "size",
+    "url",
+  ]),
+  action(
+    "view-document",
+    "Inspect document details and browser preview path",
+    "--document-id <DOCUMENT_ID>",
+    "read",
+  ),
+  action(
+    "download-document",
+    "Save an uploaded file without overwriting an existing file",
+    "--document-id <DOCUMENT_ID> --output ./policy.pdf",
+    "read",
+  ),
+  action(
+    "create-category",
+    "Create a document category",
+    '--name "Tax certificates"',
+    "write",
+  ),
+  action(
+    "rename-category",
+    "Rename a custom category",
+    '--category "Tax certificates" --name Tax',
+    "write",
+  ),
+  action(
+    "delete-category",
+    "Move documents to Other and remove the category",
+    "--category Tax --yes",
+    "write",
+  ),
+  action(
+    "upload-document",
+    "Upload a file up to 5 MB",
+    '--file ./receipt.pdf --name "April receipt" --category "Renewal receipts"',
+    "write",
+  ),
+  action(
+    "add-link",
+    "Save a named HTTPS link",
+    "--name Portal --url https://example.org/policy",
+    "write",
+  ),
+  action(
+    "update-document",
+    "Rename, move or edit a link",
+    '--document-id <DOCUMENT_ID> --category Other --name "Copy"',
+    "write",
+  ),
+  action(
+    "delete-document",
+    "Delete a document or link",
+    "--document-id <DOCUMENT_ID> --yes",
+    "write",
+  ),
   {
     ...action(
       "timeline",
@@ -257,7 +338,9 @@ export const insuranceActions = [
 ];
 
 export const insuranceWriteFields = {
-  ...PolicySchema.shape,
+  ...z
+    .object(PolicySchema.shape)
+    .omit({ documents: true, documentCategories: true }).shape,
   licPlan: z
     .enum(licExamples.map((example) => example.id))
     .optional()

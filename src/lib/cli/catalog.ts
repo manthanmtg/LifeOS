@@ -3640,7 +3640,7 @@ export const cliResources: CliResourceDescriptor[] = [
     name: "insurance",
     owner: "insurance",
     contentType: "insurance_policy",
-    summary: "Private insurance policies, payments and claims.",
+    summary: "Private insurance policies, documents, payments and claims.",
     actions: [
       ...crudActions({ resource: "insurance", state: "available" }).map(
         (action) => {

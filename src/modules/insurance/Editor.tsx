@@ -323,14 +323,9 @@ function PolicyFields({ panel, dirty }: Pick<Props, "panel" | "dirty">) {
       )}
       <h3 className={section}>Contacts & documents</h3>
       <Input name="contact" label="Agent or helpline" value={p?.contact} wide />
-      <Input
-        name="document"
-        label="Policy document link"
-        type="url"
-        placeholder="https://…"
-        value={p?.document}
-        wide
-      />
+      <p className="col-span-full text-sm text-zinc-400">
+        After saving, open Documents to upload files or add named links.
+      </p>
       <Notes value={p?.notes} />
     </>
   );

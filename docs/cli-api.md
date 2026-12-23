@@ -235,6 +235,25 @@ Alternatively, `licPlan` accepts `labh-16`, `labh-21`, `labh-25`, `money-back-20
 
 POST `timeline` requires a top-level policy `id` and accepts `input.asOf`. Returns the calendar phase, term dates, instalment counts, remaining cost at the current premium and upcoming payout. Counts reflect the stored ledger. GET `list` supports `phase` (Paying, Waiting, Income, Upcoming, Matured, Expired, Archived). Schedule adds Waiting, Income and Money-back for the waiting boundary and next projected payout. Destination event keys are `waiting`, `income` and `money_back`.
 
+#### Policy documents (1.23.0)
+
+Each POST action requires the top-level policy `id`. Document writes also require `version` and return the updated policy. Both delete actions require `confirmed: true`. The three permanent categories are Policy documents (default), Renewal receipts and Other. Up to 80 custom categories and 500 documents per policy are supported.
+
+| Action                               | Input and result                                                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `document-categories`                | Empty input. Returns names, counts, permanence and policy versions.                                                                             |
+| `documents`                          | Optional `category` and `search`. Returns document metadata with IDs and policy versions. Both lists return all matches and a null next cursor. |
+| `view-document`                      | `documentId`. Returns metadata and a relative browser path.                                                                                     |
+| `download-document`                  | `documentId` of an upload. Returns metadata plus base64 `data`. The CLI consumes this locally and returns `savedTo` in place of the bytes.      |
+| `create-category`, `rename-category` | New `name`, plus existing `category` for rename. Names are unique per policy ignoring case.                                                     |
+| `delete-category`                    | `category`. Moves its documents to Other.                                                                                                       |
+| `upload-document`                    | `filename`, canonical base64 `data`, optional `name`, `category`, `content_type`. Maximum 5 MiB decoded. Server determines preview type.        |
+| `add-link`                           | `name`, HTTPS `url`, optional `category`.                                                                                                       |
+| `update-document`                    | `documentId` and at least one of `name`, `category` or `url` (links only).                                                                      |
+| `delete-document`                    | `documentId`. Removes the entry and any associated upload.                                                                                      |
+
+Policy CRUD preserves the library. Use document actions to change it. A legacy `document` link appears with ID `legacy` until the first document write assigns a UUID. Re-read the list after that write. File bytes are stored in private `insurance_file` records excluded from generic content reads.
+
 ### Maintenance
 
 `maintenance` supports private schema-backed CRUD (`list` filters: `status`, `category`, `priority`, `service_type`, `recurring`, `tag`, `search`) and the `log-completion` and `due-schedule` run actions. `log-completion` requires an ID and observed version and accepts optional `completed_at` (`YYYY-MM-DD` or ISO datetime), `cost`, `vendor`, and `notes`; it appends history and updates the task schedule. `due-schedule` accepts optional `limit` and `cursor` in `input` and returns paginated records with a computed `effective_status` and `meta.nextCursor`. CRUD exposes the complete task payload, including history, tags and reminders.

@@ -506,6 +506,11 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos run insurance timeline <ID>",
         ("LIC policy term", "paying years", "waiting years", "income start"),
     ),
+    FuzzyCommand("lifeos run insurance documents <ID>", ("policy files", "renewal receipts")),
+    FuzzyCommand(
+        "lifeos run insurance upload-document <ID> --version <VERSION> --file <FILE>",
+        ("upload policy document", "save insurance receipt"),
+    ),
     FuzzyCommand("lifeos run insurance summary", ("coverage totals", "annual premiums")),
     FuzzyCommand(
         "lifeos run insurance schedule",

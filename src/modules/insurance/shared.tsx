@@ -79,8 +79,9 @@ export function relative(d: string, today: string) {
 export type Panel =
   | { view: "new"; category: Category }
   | {
-      view: "details" | "edit" | "payment" | "claim" | "delete";
+      view: "documents" | "details" | "edit" | "payment" | "claim" | "delete";
       item: Item;
+      documentId?: string;
       index?: number;
     };
 export type Open = (panel: Panel) => void;

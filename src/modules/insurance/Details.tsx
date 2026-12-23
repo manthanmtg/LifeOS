@@ -1,7 +1,8 @@
 "use client";
+import { documentsOf } from "@/lib/insurance/documents";
 import {
   Archive,
-  ArrowUpRight,
+  FolderOpen,
   FileCheck2,
   Pencil,
   ReceiptText,
@@ -86,6 +87,12 @@ export function Details({
           <FileCheck2 size={17} />
           Add claim
         </button>
+        <button
+          className={secondary}
+          onClick={() => open({ view: "documents", item })}
+        >
+          <FolderOpen size={17} /> Documents ({documentsOf(p).length})
+        </button>
       </div>
       <LifeTimeline policy={p} today={today} />
       <dl className="grid grid-cols-2 gap-4 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4">
@@ -108,17 +115,6 @@ export function Details({
             ),
         )}
       </dl>
-      {p.document && (
-        <a
-          className={secondary}
-          href={p.document}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Policy document
-          <ArrowUpRight size={16} />
-        </a>
-      )}
       {p.notes && (
         <p className="whitespace-pre-wrap text-zinc-300">{p.notes}</p>
       )}

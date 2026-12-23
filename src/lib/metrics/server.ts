@@ -20,6 +20,7 @@ const contentOwners = new Map([
   ["rain_entry", "rain-tracker"],
   ["bill_folder", "bills"],
   ["warranty_document", "warranty"],
+  ["insurance_file", "insurance"],
   ["wishlist_item", "wishlist"],
 ] as const);
 export function contentOwner(type: string) {

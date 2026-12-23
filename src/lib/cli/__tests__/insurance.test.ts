@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { validateInsuranceBackup } from "@/lib/insurance/backup";
 import type { Db } from "mongodb";
 import { describe, expect, it } from "vitest";
 import { createInsuranceAdapter } from "../adapters/insurance";
@@ -267,4 +268,147 @@ it("creates from LIC terms, filters the waiting phase and recalculates after edi
   await expect(
     api.create(ctx({ ...create, licPlan: "unknown" })),
   ).rejects.toThrow();
+});
+
+describe("private policy documents", () => {
+  const file = {
+    filename: "receipt.pdf",
+    data: Buffer.from("%PDF-sample").toString("base64"),
+  };
+  it("migrates an old link and manages several files and links in a category", async () => {
+    const ctx = setup();
+    const policyRecord = (
+      await api.create(
+        ctx({ ...policy, document: "https://example.com/original" }),
+      )
+    ).data;
+    expect((await api.documents(ctx({}, policyRecord))).data).toMatchObject([
+      { kind: "link", id: "legacy" },
+    ]);
+    const a = (
+      await api["create-category"](ctx({ name: "Income tax" }, policyRecord))
+    ).data;
+    await expect(
+      api["create-category"](ctx({ name: "income TAX" }, a)),
+    ).rejects.toThrow(/unique/);
+    const b = (
+      await api["upload-document"](
+        ctx({ ...file, name: "April", category: "Income tax" }, a),
+      )
+    ).data;
+    expect(JSON.stringify(b)).not.toContain(file.data);
+    await expect(api["upload-document"](ctx(file, a))).rejects.toThrow(
+      /changed/,
+    );
+    const c = (
+      await api["add-link"](
+        ctx(
+          { name: "May", url: "https://example.org/2", category: "Income tax" },
+          b,
+        ),
+      )
+    ).data;
+    const d = (
+      await api["rename-category"](
+        ctx({ category: "Income tax", name: "Tax" }, c),
+      )
+    ).data;
+    const list = (await api.documents(ctx({ category: "Tax" }, d))).data;
+    expect(list.map((d) => d.name)).toEqual(["April", "May"]);
+    expect((await api["document-categories"](ctx({}, d))).data).toMatchObject([
+      { permanent: true, count: 1 },
+      { count: 0 },
+      { count: 0 },
+      { name: "Tax", count: 2 },
+    ]);
+    const documentId = list[0].id;
+    expect(
+      (await api["view-document"](ctx({ documentId }, d))).data.path,
+    ).toContain(documentId);
+    expect(
+      (await api["download-document"](ctx({ documentId }, d))).data,
+    ).toMatchObject({ ...file, contentType: "application/pdf" });
+    const e = (
+      await api["update-document"](
+        ctx(
+          {
+            documentId: list[1].id,
+            name: "Portal",
+            category: "Renewal receipts",
+            url: "https://example.com/3",
+          },
+          d,
+        ),
+      )
+    ).data;
+    const f = (await api["delete-category"](ctx({ category: "Tax" }, e))).data;
+    expect(
+      (await api.documents(ctx({ search: "RECEIPT.PDF" }, f))).data,
+    ).toMatchObject([{ category: "Other", id: documentId }]);
+    const g = (await api.update(ctx({ name: "Updated" }, f))).data;
+    const h = (await api["delete-document"](ctx({ documentId }, g))).data;
+    expect((await api.documents(ctx({}, h))).data).toMatchObject([
+      { name: "Policy document" },
+      { name: "Portal" },
+    ]);
+    expect(
+      await ctx()
+        .db.collection("content")
+        .findOne({ module_type: "insurance_file" }),
+    ).toBeNull();
+  });
+  it("checks ownership, reserved names, bytes and file associations on restore and delete", async () => {
+    const ctx = setup();
+    const a = (await api.create(ctx(policy))).data;
+    const b = (await api.create(ctx({ ...policy, name: "Second" }))).data;
+    await expect(
+      api["delete-category"](ctx({ category: "Other" }, a)),
+    ).rejects.toThrow();
+    await expect(
+      api["create-category"](ctx({ name: " other " }, a)),
+    ).rejects.toThrow();
+    await expect(
+      api["upload-document"](ctx({ ...file, data: "!!!!" }, a)),
+    ).rejects.toThrow();
+    await expect(
+      api["add-link"](ctx({ name: "Bad", url: "http://example.com" }, a)),
+    ).rejects.toThrow();
+    await expect(
+      api["upload-document"](ctx({ ...file, category: "Unknown" }, a)),
+    ).rejects.toThrow();
+    await expect(
+      api["upload-document"](ctx({ ...file, filename: "../file" }, a)),
+    ).rejects.toThrow();
+    const c = (
+      await api["upload-document"](
+        ctx({ ...file, data: "dGVzdA==", content_type: "application/pdf" }, a),
+      )
+    ).data;
+    const [doc] = (await api.documents(ctx({}, c))).data;
+    expect(doc).toMatchObject({
+      kind: "file",
+      contentType: "application/octet-stream",
+    });
+    await expect(
+      api["download-document"](ctx({ documentId: doc.id }, b)),
+    ).rejects.toThrow();
+    await expect(api.update(ctx({ documents: [doc] }, b))).rejects.toThrow();
+    await expect(
+      api.create(ctx({ ...policy, documents: [doc] })),
+    ).rejects.toThrow();
+    const rows = await ctx().db.collection("content").find({}).toArray();
+    expect(validateInsuranceBackup(rows)).toBe(true);
+    expect(
+      validateInsuranceBackup(
+        rows.filter((d) => d.module_type !== "insurance_file"),
+      ),
+    ).toBe(false);
+    expect(validateInsuranceBackup([...rows, ...rows])).toBe(false);
+    await api.delete(ctx({}, c));
+    expect(
+      await ctx()
+        .db.collection("content")
+        .findOne({ module_type: "insurance_file" }),
+    ).toBeNull();
+  });
 });

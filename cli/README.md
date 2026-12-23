@@ -233,6 +233,27 @@ lifeos update insurance ID --version VERSION --term-type Maturity --paying-years
 
 Choose either `--lic-plan` or explicit terms. Examples are `labh-16`, `labh-21`, `labh-25`, `money-back-20` and `utsav-5` through `utsav-16` (the Utsav suffix is paying years). Examples supply dates and intervals only. Enter amounts from your own documents. `--prior-payments` counts consecutive initial instalments already paid outside LifeOS, excluding logged receipts. A yearly 10-pay plan has ten premiums starting at commencement. The waiting period starts on anniversary ten. For a single premium choose `--frequency One-time --paying-years 0`. For regular pay until maturity set `--waiting-years 0`.
 
+### Policy documents
+
+Each policy starts with **Policy documents**, **Renewal receipts** and **Other**. Use a custom category for a topic like tax certificates. Deleting a custom category moves its contents to Other. Use the latest policy version on every write.
+
+```sh
+lifeos run insurance document-categories ID
+lifeos run insurance create-category ID --version VERSION --name "Tax certificates"
+lifeos run insurance rename-category ID --version VERSION --category "Tax certificates" --name Tax
+lifeos run insurance upload-document ID --version VERSION --file ./receipt.pdf --category "Renewal receipts" --name "April receipt"
+lifeos run insurance add-link ID --version VERSION --name "Insurer portal" --url https://example.org --category Other
+lifeos run insurance documents ID --search April --format json
+lifeos run insurance documents ID --category "Renewal receipts"
+lifeos run insurance view-document ID --document-id DOC
+lifeos run insurance download-document ID --document-id DOC --output ./saved.pdf
+lifeos run insurance update-document ID --version VERSION --document-id DOC --name "April premium" --category Tax
+lifeos run insurance delete-category ID --version VERSION --category Tax --yes
+lifeos run insurance delete-document ID --version VERSION --document-id DOC --yes
+```
+
+Use the document ID from `documents` for DOC. Open the `path` returned by `view-document` on your signed-in LifeOS server to preview an upload. External links open at their HTTPS URL. Edit a link with `update-document --url`. Upload one non-empty file per command, up to 5 MB. The display name defaults to the original filename. Downloads create a new private file and return its location without printing file contents. Local file paths must come from explicit flags or TUI fields. JSON input can provide pre-encoded upload data.
+
 ## Interactive TUI
 
 ```sh

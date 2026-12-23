@@ -139,6 +139,7 @@ export default async function proxy(request: NextRequest) {
     path.startsWith("/api/crop-history/") ||
     path.startsWith("/api/binge") ||
     path.startsWith("/api/warranty") ||
+    path.startsWith("/api/insurance/") ||
     path.startsWith("/api/lending") ||
     path.startsWith("/api/expense-spaces") ||
     path.startsWith("/api/expenses") ||

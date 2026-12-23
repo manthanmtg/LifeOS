@@ -83,7 +83,7 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     adminOnly: true,
     contentType: "insurance_policy",
     description:
-      "Track policies, premiums, nominees, maturity dates and claims.",
+      "Track policies, documents, premiums, nominees, maturity dates and claims.",
     tags: [
       "insurance",
       "money",
@@ -93,6 +93,8 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
       "nominees",
       "claims",
       "maturity",
+      "policy documents",
+      "renewal receipts",
     ],
   },
   reading: {

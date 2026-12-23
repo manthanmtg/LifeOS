@@ -426,7 +426,7 @@ class RecordsScreen(Screen):
                 if filters is not None else None,
             )
             return
-        if _action_needs_form(action):
+        if _action_needs_form(action) or (self.resource == "insurance" and action.get("name") == "document-categories"):
             from .form import FormScreen
 
             self.app.push_screen(

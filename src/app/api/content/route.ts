@@ -42,6 +42,8 @@ export async function GET(request: Request) {
     const module_type = searchParams.get("module_type");
     const requested_is_public = searchParams.get("is_public");
 
+    if (module_type === "insurance_file")
+      return ApiError("Use the policy documents API.", 404);
     const compactHealth =
       module_type === "health_profile" &&
       searchParams.get("view") === "compact";
@@ -74,7 +76,8 @@ export async function GET(request: Request) {
     if (module_type === EXPENSE_SCHEDULE_TYPE)
       return ApiError("Use the Expenses schedules API", 400);
     if (module_type) query.module_type = module_type;
-    else query.module_type = { $ne: EXPENSE_SCHEDULE_TYPE };
+    else
+      query.module_type = { $nin: [EXPENSE_SCHEDULE_TYPE, "insurance_file"] };
 
     if (isAdmin) {
       // Admin can see everything, or filter by public status
@@ -95,6 +98,7 @@ export async function GET(request: Request) {
             "journal_entry",
             "place",
             "insurance_policy",
+            "insurance_file",
             "trip",
             "reminder",
             "note",
@@ -247,6 +251,12 @@ export async function POST(request: Request) {
 
     if (module_type === "place" && is_public === true)
       return ApiError("Places are private.", 400);
+    if (
+      module_type === "insurance_file" ||
+      (module_type === "insurance_policy" &&
+        (payload?.documents?.length || payload?.documentCategories?.length))
+    )
+      return ApiError("Use the policy documents API.", 400);
     if (module_type === "insurance_policy" && is_public === true)
       return ApiError("Insurance policies are private.", 400);
     if (module_type === "trip" && is_public === true)

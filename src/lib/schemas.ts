@@ -1,3 +1,4 @@
+import { InsuranceFileSchema } from "./insurance/documents";
 import { TripSchema } from "@/modules/trips/model";
 import { PolicySchema } from "./insurance/model";
 import { FOLDER_COLORS, FOLDER_ICONS } from "@/modules/wishlist/types";
@@ -2043,6 +2044,7 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   bill: BillSchema,
   bill_folder: BillFolderSchema,
   insurance_policy: PolicySchema,
+  insurance_file: InsuranceFileSchema,
   warranty_item: WarrantyItemSchema,
   warranty_document: WarrantyDocumentSchema,
   trip: TripSchema,

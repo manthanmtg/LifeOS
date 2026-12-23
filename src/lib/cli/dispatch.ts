@@ -80,8 +80,8 @@ import { createRainAdapter, createRainEntryAdapter } from "./adapters/rain";
 import { createMaintenanceAdapter } from "./adapters/maintenance";
 import { createExpensesAdapter } from "./adapters/expenses";
 
-/** Default body cap before buffering oversized payloads (256 KiB). */
-const DEFAULT_BODY_LIMIT_BYTES = 256 * 1024;
+import { DEFAULT_BODY_LIMIT_BYTES, readBoundedBody } from "./body";
+export { readBoundedBody };
 // Health profiles and contacts can contain base64 documents and photos.
 const HEALTH_BODY_LIMIT_BYTES = 15 * 1024 * 1024;
 
@@ -244,45 +244,6 @@ export function extractCliAuthorization(request: Request): string | null {
     throw CliErrors.invalidToken("Malformed Authorization header.");
   }
   return token;
-}
-
-interface CliBodyCap {
-  limitBytes: number;
-}
-
-/** Read a bounded request body; oversized payloads never fully buffer. */
-export async function readBoundedBody(
-  request: Request,
-  options: CliBodyCap = { limitBytes: DEFAULT_BODY_LIMIT_BYTES },
-): Promise<string | null> {
-  if (request.method === "GET" || request.method === "HEAD") return null;
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > options.limitBytes) {
-      try {
-        await reader.cancel();
-      } catch {
-        // Reader already closed.
-      }
-      throw CliErrors.inputTooLarge(
-        `Request body exceeds the ${Math.round(options.limitBytes / 1024)} KiB limit.`,
-      );
-    }
-    chunks.push(value);
-  }
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(merged);
 }
 
 export interface ParsedCliBody {

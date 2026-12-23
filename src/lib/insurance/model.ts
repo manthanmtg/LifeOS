@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { libraryFields, libraryIssue } from "./documents";
 import {
   anniversary,
   hasTerm,
@@ -58,6 +59,7 @@ export const PolicySchema = z
     insured: text,
     contact: text,
     notes,
+    ...libraryFields,
     document: z
       .url({ protocol: /^https$/ })
       .max(2048)
@@ -130,6 +132,8 @@ export const PolicySchema = z
     function issue(path: string, message: string) {
       ctx.addIssue({ code: "custom", path: [path], message });
     }
+    const problem = libraryIssue(p);
+    if (problem) issue("documents", problem);
     if (hasTerm(p)) {
       const dates = termDates(p);
       if (p.category !== "Life")

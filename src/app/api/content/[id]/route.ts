@@ -1,3 +1,4 @@
+import { removePolicyFiles } from "@/lib/insurance/document-store";
 import { contentAction } from "@/lib/metrics/content-action";
 import { recordContentMutation } from "@/lib/metrics/server";
 import {
@@ -59,7 +60,11 @@ export async function GET(
       { projection: { blobs: 0, revisions: 0, noteShare: 0 } },
     );
 
-    if (!result || result.module_type === EXPENSE_SCHEDULE_TYPE)
+    if (
+      !result ||
+      result.module_type === "insurance_file" ||
+      result.module_type === EXPENSE_SCHEDULE_TYPE
+    )
       return ApiNotFound();
 
     // Security check for private documents
@@ -126,7 +131,8 @@ export async function PUT(
     const contentColl = db.collection<ContentDocument>("content");
 
     const existing = await contentColl.findOne({ _id: contentObjectId });
-    if (!existing) return ApiNotFound();
+    if (!existing || existing.module_type === "insurance_file")
+      return ApiNotFound();
     if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
       return ApiError("Use the Expenses schedules API", 400);
     }
@@ -182,6 +188,14 @@ export async function PUT(
       return ApiError("Unknown module_type for existing content", 400);
     }
     let input = payload;
+    // Document metadata is owned by the versioned policy document actions.
+    if (insurance && isRecord(payload) && isRecord(existing.payload)) {
+      input = {
+        ...payload,
+        documents: existing.payload.documents ?? [],
+        documentCategories: existing.payload.documentCategories ?? [],
+      };
+    }
     // Compact Health profiles include a photo descriptor. Restore only the
     // current record's bytes, and keep ordinary PUT removal/replacement intact.
     if (
@@ -318,7 +332,8 @@ export async function PATCH(
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
     const existing = await contentColl.findOne({ _id: contentObjectId });
-    if (!existing) return ApiNotFound();
+    if (!existing || existing.module_type === "insurance_file")
+      return ApiNotFound();
     if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
       return ApiError("Use the Expenses schedules API", 400);
     }
@@ -504,7 +519,8 @@ export async function DELETE(
     const contentColl = db.collection<ContentDocument>("content");
 
     const existing = await contentColl.findOne({ _id: contentObjectId });
-    if (!existing) return ApiNotFound();
+    if (!existing || existing.module_type === "insurance_file")
+      return ApiNotFound();
     if (existing.module_type === EXPENSE_SCHEDULE_TYPE) {
       return ApiError("Use the Expenses schedules API", 400);
     }
@@ -567,6 +583,7 @@ export async function DELETE(
     }
     if (result.deletedCount === 0) return ApiNotFound();
 
+    if (insurance) await removePolicyFiles(db, existing.payload);
     recordContentMutation(existing.module_type, "delete");
     return ApiSuccess({ success: true });
   } catch (error) {

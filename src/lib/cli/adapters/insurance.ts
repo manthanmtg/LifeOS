@@ -1,3 +1,7 @@
+import {
+  documentHandlers,
+  removePolicyFiles,
+} from "@/lib/insurance/document-store";
 import { z } from "zod";
 import { calendar } from "@/lib/dashboard/period";
 import {
@@ -329,6 +333,15 @@ export function createInsuranceAdapter() {
   const crud = createContentAdapter({ resource: "insurance", contentType });
   return {
     ...crud,
+    ...documentHandlers(),
+    async delete(ctx: Context) {
+      const record = await loadTypedRecord(ctx.db, contentType, ctx.id);
+      if (recordVersion(record) !== ctx.body?.version)
+        throw CliErrors.conflict("Reload the policy before deleting.");
+      const result = await crud.delete(ctx);
+      await removePolicyFiles(ctx.db, record.payload);
+      return result;
+    },
     async create(ctx: Context) {
       const input = expandExample(ctx.body?.input ?? {});
       if (
@@ -339,6 +352,8 @@ export function createInsuranceAdapter() {
         throw CliErrors.invalidInput(
           "Use manual dates or a year-based schedule.",
         );
+      if ("documents" in input || "documentCategories" in input)
+        throw CliErrors.invalidInput("Use the insurance document actions.");
       const p = validate(policy, input);
       if (p.claims.length || p.payments.length) checkDates(p, await today(ctx));
       return crud.create({ ...ctx, body: { input: p } });

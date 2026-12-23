@@ -21,7 +21,7 @@ import os
 import sys
 from typing import Any
 
-from . import output
+from . import insurance_files, output
 from .auth import Credentials
 from .errors import LocalError, ServerError
 
@@ -570,6 +570,47 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
+    ("insurance", "document-categories"): {},
+    ("insurance", "documents"): {
+        "--category": ("category", "string"),
+        "--search": ("search", "string"),
+    },
+    ("insurance", "view-document"): {
+        "--document-id": ("documentId", "string"),
+    },
+    ("insurance", "download-document"): {
+        "--document-id": ("documentId", "string"),
+        "--output": ("output", "string"),
+    },
+    ("insurance", "upload-document"): {
+        "--file": ("file", "string"),
+        "--name": ("name", "string"),
+        "--category": ("category", "string"),
+    },
+    ("insurance", "add-link"): {
+        "--name": ("name", "string"),
+        "--url": ("url", "string"),
+        "--category": ("category", "string"),
+    },
+    ("insurance", "update-document"): {
+        "--document-id": ("documentId", "string"),
+        "--name": ("name", "string"),
+        "--category": ("category", "string"),
+        "--url": ("url", "string"),
+    },
+    ("insurance", "delete-document"): {
+        "--document-id": ("documentId", "string"),
+    },
+    ("insurance", "create-category"): {
+        "--name": ("name", "string"),
+    },
+    ("insurance", "rename-category"): {
+        "--category": ("category", "string"),
+        "--name": ("name", "string"),
+    },
+    ("insurance", "delete-category"): {
+        "--category": ("category", "string"),
+    },
     ("insurance", "set-nominees"): INSURANCE_NOMINEES,
     ("insurance", "timeline"): {"--as-of": ("asOf", "string")},
     ("insurance", "summary"): INSURANCE_SCOPE,
@@ -1368,6 +1409,9 @@ def cmd_run(args, client) -> int:
         if not getattr(args, "yes", False):
             _confirm(f"{action} {resource}")
 
+    destination = None
+    if resource == "insurance":
+        destination = insurance_files.prepare(action, input_obj or {}, typed=bool(extra_flags))
     body = _build_body(args, resource, action, record_id, version, input_obj)
     if action_entry and action_entry.get("requiresConfirmation"):
         body["confirmed"] = True
@@ -1377,6 +1421,8 @@ def cmd_run(args, client) -> int:
     envelope = client.request(
         method, path, json_body=body if method == "POST" else None, query=query
     )
+    if destination is not None:
+        insurance_files.save_download(envelope, destination)
     if action_entry and resource == "insurance" and action_entry.get("outputKind") == "list":
         output.print_list_result(
             envelope, action_entry["tableColumns"], getattr(args, "format", None), resource=resource
