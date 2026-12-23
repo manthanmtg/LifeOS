@@ -3,7 +3,7 @@ import Image from "next/image";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { covers } from "./model";
-import { unsplashImage } from "./unsplash";
+import { coverImageUrl } from "./cover-image";
 
 export function Action({
   className,
@@ -56,7 +56,7 @@ export function Cover({
   priority?: boolean;
 }) {
   const [failed, setFailed] = useState<string>();
-  const remote = failed === cover ? null : unsplashImage(cover);
+  const remote = failed === cover ? null : coverImageUrl(cover);
   const preset = Object.hasOwn(covers, cover) ? cover : "alpine";
   return (
     <Image

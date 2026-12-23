@@ -10,6 +10,6 @@ Start with **New trip** or choose a template for a suggested itinerary and packi
 
 Use **Download itinerary** for an offline text file. It includes booking references, reservation links, activity and booking notes, and packing items. Keep it private.
 
-Under **Cover photo**, choose **Unsplash URL** and paste a public Unsplash photo page or a direct link from `images.unsplash.com`. The photo loads from Unsplash when you view the trip. If it is unavailable, the lake cover appears. Choose **Built-in covers** to switch back.
+Under **Cover photo**, choose **Image URL** and paste a direct HTTP or HTTPS image link from any host. Unsplash photo pages also work. Linked photos load from their host when you view the trip. If it is unavailable, the lake cover appears. Choose **Built-in covers** to switch back.
 
 Open **Edit trip** to change dates, cover, companions or budget. To move an entire plan to new dates, expand its date range first, move the dated entries, then shorten the range. The trash button in an editor asks for confirmation before deleting.

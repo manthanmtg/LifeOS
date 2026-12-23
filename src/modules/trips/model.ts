@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { unsplashImage } from "./unsplash";
+import { coverImageUrl, MAX_COVER_URL_LENGTH } from "./cover-image";
 import { distance, shift } from "@/lib/dashboard/period";
 
 export const covers = {
@@ -81,10 +81,10 @@ export const TripSchema = z
         z
           .string()
           .trim()
-          .max(2048)
-          .refine((value) => !!unsplashImage(value)),
+          .max(MAX_COVER_URL_LENGTH)
+          .refine((value) => !!coverImageUrl(value)),
       ],
-      { error: "Choose a cover or paste an Unsplash photo URL." },
+      { error: "Choose a cover or paste a cover image URL." },
     ),
     start: z.iso.date(),
     end: z.iso.date(),

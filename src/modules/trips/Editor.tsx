@@ -2,7 +2,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Check, Images, Link2, Trash2, X } from "lucide-react";
 import Image from "next/image";
-import { unsplashImage } from "./unsplash";
+import { coverImageUrl, MAX_COVER_URL_LENGTH } from "./cover-image";
 import Dialog from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
 import { shift } from "@/lib/dashboard/period";
@@ -53,7 +53,7 @@ function CoverPicker({ initial }: { initial: string }) {
   const [custom, setCustom] = useState(!Object.hasOwn(covers, initial));
   const [url, setUrl] = useState(custom ? initial : "");
   const [failed, setFailed] = useState<string>();
-  const src = unsplashImage(url);
+  const src = coverImageUrl(url);
   const invalid = !!url && !src;
   const unavailable = !!src && failed === src;
   return (
@@ -76,7 +76,7 @@ function CoverPicker({ initial }: { initial: string }) {
           ) : (
             <>
               <Link2 size={16} />
-              Unsplash URL
+              Image URL
             </>
           )}
         </button>
@@ -88,19 +88,23 @@ function CoverPicker({ initial }: { initial: string }) {
             required
             autoComplete="off"
             spellCheck={false}
-            maxLength={2048}
+            maxLength={MAX_COVER_URL_LENGTH}
             className={input}
             name="cover"
             value={url}
-            aria-label="Unsplash photo URL"
+            aria-label="Cover image URL"
             aria-describedby="cover-help"
             aria-invalid={invalid}
-            placeholder="https://unsplash.com/photos/…"
+            placeholder="https://example.com/photo.jpg"
+            autoFocus
+            onFocus={(event) =>
+              event.currentTarget.scrollIntoView?.({ block: "center" })
+            }
             onChange={(e) => {
               const next = e.currentTarget.value;
               e.currentTarget.setCustomValidity(
-                next && !unsplashImage(next)
-                  ? "Paste an Unsplash photo page or direct image URL."
+                next && !coverImageUrl(next)
+                  ? "Enter an HTTP or HTTPS image URL without login details."
                   : "",
               );
               setFailed(undefined);
@@ -116,10 +120,10 @@ function CoverPicker({ initial }: { initial: string }) {
             )}
           >
             {invalid
-              ? "Use an HTTPS photo link from unsplash.com/photos or images.unsplash.com."
+              ? "Enter an HTTP or HTTPS image URL without login details."
               : unavailable
                 ? "Couldn’t load this photo. Try another link or the lake cover will be used."
-                : "Paste an Unsplash photo page or direct image link."}
+                : "Paste a direct image link from any site or an Unsplash photo page."}
           </p>
           {src && !unavailable && (
             <div className="relative h-32 overflow-hidden rounded-xl bg-zinc-900">
@@ -127,7 +131,7 @@ function CoverPicker({ initial }: { initial: string }) {
               <Image
                 key={src}
                 src={src}
-                alt="Unsplash cover preview"
+                alt="Trip cover preview"
                 fill
                 unoptimized
                 loading="eager"

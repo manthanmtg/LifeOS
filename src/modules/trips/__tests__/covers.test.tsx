@@ -3,10 +3,11 @@ import { describe, it, expect, vi } from "vitest";
 import { Editor } from "../Editor";
 import { Cover } from "../ui";
 import { TripSchema } from "../model";
-import { unsplashImage } from "../unsplash";
+import { coverImageUrl } from "../cover-image";
 
 const page =
   "https://unsplash.com/photos/mountain-lake-yZmHFF-g-W0?utm_source=share";
+const custom = "https://photos.example.com/media/42?signature=abc%2B1&size=800";
 const direct =
   "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1200&q=85";
 const trip = TripSchema.parse({
@@ -23,28 +24,38 @@ const trip = TripSchema.parse({
 });
 describe("Trip cover photos", () => {
   it("keeps presets and accepts direct links and shared photo pages", () => {
-    expect(unsplashImage(direct)).toBe(direct);
-    expect(unsplashImage(page)).toBe(
+    expect(coverImageUrl(direct)).toBe(direct);
+    expect(coverImageUrl(page)).toBe(
       "https://unsplash.com/photos/yZmHFF-g-W0/download?w=1600",
     );
-    expect(unsplashImage("https://unsplash.com/photos/yZmHFF-g-W0")).toBe(
-      unsplashImage(page),
+    expect(coverImageUrl("https://unsplash.com/photos/yZmHFF-g-W0")).toBe(
+      coverImageUrl(page),
     );
     for (const cover of ["alpine", direct, page])
       expect(TripSchema.parse({ ...trip, cover }).cover).toBe(cover);
   });
   it.each([
-    "http://images.unsplash.com/photo-123",
-    "https://images.unsplash.com.example.com/photo-123",
+    "data:image/svg+xml,test",
+    "file:///tmp/photo.jpg",
     "https://images.unsplash.com@other.com/photo-123",
     "https://user@images.unsplash.com/photo-123",
     "https://unsplash.com/s/photos/beach",
-    "https://images.unsplash.com:8443/photo-123",
+    "//example.com/photo.jpg",
     "javascript:alert(1)",
-    "https://example.com/photo-123",
+    "https://",
   ])("rejects unsupported covers (%s)", (cover) => {
-    expect(unsplashImage(cover)).toBeNull();
+    expect(coverImageUrl(cover)).toBeNull();
     expect(TripSchema.safeParse({ ...trip, cover }).success).toBe(false);
+  });
+  it.each([
+    custom,
+    "http://localhost:8080/image.jpg",
+    "https://images.example.org/pic.webp",
+    "https://images.unsplash.com:8443/photo-123",
+    "https://example.com/photo-123",
+  ])("preserves direct image links from any host (%s)", (cover) => {
+    expect(coverImageUrl(cover)).toBe(cover);
+    expect(TripSchema.parse({ ...trip, cover }).cover).toBe(cover);
   });
   function renderEditor(cover: string) {
     const submit = vi.fn();
@@ -61,30 +72,32 @@ describe("Trip cover photos", () => {
   }
   it("validates the URL and previews the image before saving", () => {
     const submit = renderEditor("coast");
-    fireEvent.click(screen.getByText("Unsplash URL"));
-    const field = screen.getByLabelText("Unsplash photo URL");
-    fireEvent.change(field, { target: { value: "https://example.com/other" } });
+    fireEvent.click(screen.getByText("Image URL"));
+    const field = screen.getByLabelText("Cover image URL");
+    fireEvent.change(field, { target: { value: "javascript:alert(1)" } });
     expect(field).toBeInvalid();
-    expect(screen.queryByAltText("Unsplash cover preview")).toBeNull();
-    fireEvent.change(field, { target: { value: direct } });
-    expect(screen.getByAltText("Unsplash cover preview")).toHaveAttribute(
+    expect(screen.queryByAltText("Trip cover preview")).toBeNull();
+    fireEvent.change(field, { target: { value: custom } });
+    expect(screen.getByAltText("Trip cover preview")).toHaveAttribute(
       "src",
-      direct,
+      custom,
     );
     fireEvent.click(screen.getByText("Save"));
-    expect(submit).toHaveBeenCalledWith({ ...trip, cover: direct });
+    expect(submit).toHaveBeenCalledWith({ ...trip, cover: custom });
   });
   it("restores the saved URL and replaces it on preset selection", () => {
-    const submit = renderEditor(direct);
-    expect(screen.getByLabelText("Unsplash photo URL")).toHaveValue(direct);
+    const submit = renderEditor(custom);
+    expect(screen.getByLabelText("Cover image URL")).toHaveValue(custom);
     fireEvent.click(screen.getByText("Built-in covers"));
     fireEvent.click(screen.getByLabelText("City"));
     fireEvent.click(screen.getByText("Save"));
     expect(submit).toHaveBeenLastCalledWith({ ...trip, cover: "tokyo" });
   });
   it("falls back to the lake image if the photo cannot be loaded", () => {
-    const { container } = render(<Cover cover={direct} />);
+    const { container } = render(<Cover cover={custom} />);
     const image = container.querySelector("img")!;
+    expect(image).toHaveAttribute("src", custom);
+    expect(image).not.toHaveAttribute("srcset");
     expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
     fireEvent.error(image);
     expect(decodeURIComponent(container.querySelector("img")!.src)).toContain(
