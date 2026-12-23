@@ -1591,7 +1591,7 @@ export const BillFolderSchema = z.object({
 });
 
 // --- 23. WARRANTY ---
-export const WarrantyCoverageSchema = z
+const WarrantyCoverageSchema = z
   .object({
     id: z.string().uuid(),
     archived: z.boolean().default(false),
@@ -1637,7 +1637,7 @@ export const WarrantyCoverageSchema = z
     }
   });
 
-export const WarrantyServiceSchema = z.object({
+const WarrantyServiceSchema = z.object({
   id: z.string().uuid(),
   archived: z.boolean().default(false),
   date: CalendarDateSchema,
@@ -1657,7 +1657,7 @@ export const WarrantyServiceSchema = z.object({
   notes: z.string().trim().max(3000).optional(),
 });
 
-export const WarrantyBillLinkSchema = z.object({
+const WarrantyBillLinkSchema = z.object({
   id: z.string().uuid(),
   bill_id: ObjectIdStringSchema.nullable(),
   name_snapshot: z.string().trim().min(1).max(200),
