@@ -3,12 +3,58 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
-import { PolicySchema, type Item } from "@/lib/insurance/model";
+import { PolicySchema, type Item, type Policy } from "@/lib/insurance/model";
 import { Documents } from "./Documents";
 import { Details } from "./Details";
 import { Editor } from "./Editor";
 import { Portfolio } from "./Portfolio";
 import { button, secondary, type Panel } from "./shared";
+
+class PolicySaveError extends Error {}
+function saveMessage(error: unknown) {
+  return error instanceof PolicySaveError
+    ? error.message
+    : "Could not confirm the change. Reload to check before retrying.";
+}
+async function persistPolicy(item: Item | undefined, payload: Policy | null) {
+  const deleting = payload === null;
+  const response = await fetch(
+    item ? "/api/content/" + item._id : "/api/content",
+    {
+      method: deleting ? "DELETE" : item ? "PUT" : "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-LifeOS-Timezone":
+          Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        ...(item && { "If-Match": item.version }),
+      },
+      body: deleting
+        ? undefined
+        : JSON.stringify({
+            module_type: "insurance_policy",
+            payload,
+            is_public: false,
+          }),
+    },
+  );
+  if (!response.ok) {
+    const reason =
+      response.status === 400
+        ? (await response.json().catch(() => null))?.error
+        : undefined;
+    throw new PolicySaveError(
+      response.status === 409
+        ? "This policy changed elsewhere. Reload the page before making further changes."
+        : response.status === 401
+          ? "Session expired. Sign in again."
+          : typeof reason === "string"
+            ? reason
+            : "Could not save. Check your entries and try again.",
+    );
+  }
+  const { data } = await response.json();
+  return data;
+}
 
 export default function InsuranceAdminView() {
   const [items, setItems] = useState<Item[]>();
@@ -89,42 +135,10 @@ export default function InsuranceAdminView() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(
-        item ? "/api/content/" + item._id : "/api/content",
-        {
-          method: deleting ? "DELETE" : item ? "PUT" : "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-LifeOS-Timezone":
-              Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-            ...(item && { "If-Match": item.version }),
-          },
-          body: deleting
-            ? undefined
-            : JSON.stringify({
-                module_type: "insurance_policy",
-                payload: parsed.data,
-                is_public: false,
-              }),
-        },
+      const data = await persistPolicy(
+        item,
+        parsed.success ? parsed.data : null,
       );
-      if (!response.ok) {
-        const reason =
-          response.status === 400
-            ? (await response.json().catch(() => null))?.error
-            : undefined;
-        setError(
-          response.status === 409
-            ? "This policy changed elsewhere. Reload the page before making further changes."
-            : response.status === 401
-              ? "Session expired. Sign in again."
-              : typeof reason === "string"
-                ? reason
-                : "Could not save. Check your entries and try again.",
-        );
-        return;
-      }
-      const { data } = await response.json();
       dirty.current = false;
       if (deleting) {
         setItems((list) => list?.filter((i) => i._id !== item?._id));
@@ -142,12 +156,26 @@ export default function InsuranceAdminView() {
         );
         setPanel({ view: "details", item: saved });
       }
-    } catch {
-      setError(
-        "Could not confirm the change. Reload to check before retrying.",
-      );
+    } catch (error) {
+      setError(saveMessage(error));
     } finally {
       setBusy(false);
+    }
+  }
+  async function renameNominee(item: Item, index: number, name: string) {
+    const nominees = item.payload.nominees.map((n, i) =>
+      i === index ? { ...n, name } : n,
+    );
+    const payload = { ...item.payload, nominees };
+    try {
+      const { version } = await persistPolicy(item, payload);
+      setItems((list) =>
+        list?.map((row) =>
+          row._id === item._id ? { ...item, payload, version } : row,
+        ),
+      );
+    } catch (error) {
+      throw new Error(saveMessage(error));
     }
   }
   if (!items)
@@ -187,7 +215,12 @@ export default function InsuranceAdminView() {
                 : "Edit policy";
   return (
     <>
-      <Portfolio items={items} open={open} today={today} />
+      <Portfolio
+        items={items}
+        open={open}
+        today={today}
+        renameNominee={renameNominee}
+      />
       <dialog
         ref={dialog}
         aria-labelledby="insurance-title"

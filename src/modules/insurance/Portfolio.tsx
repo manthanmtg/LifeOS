@@ -23,6 +23,7 @@ import {
   state,
   type Item,
 } from "@/lib/insurance/model";
+import { Nominees, type RenameNominee } from "./Nominees";
 import { Coast } from "./Coast";
 import {
   dateLabel,
@@ -53,10 +54,12 @@ export function Portfolio({
   items,
   today,
   open,
+  renameNominee,
 }: {
   items: Item[];
   today: string;
   open: Open;
+  renameNominee?: RenameNominee;
 }) {
   const [tab, setTab] = useState<Tab>("Policies");
   const [search, setSearch] = useState("");
@@ -101,9 +104,6 @@ export function Portfolio({
     ({ claim, item }) => item.payload.currency === currency && openClaim(claim),
   );
   const visibleClaims = onlyOpen ? openClaims : claims;
-  const nominees = items.flatMap((item) =>
-    item.payload.nominees.map((n) => ({ ...n, item })),
-  );
   const payments = items
     .flatMap((item) =>
       item.payload.payments.map((payment, index) => ({ item, payment, index })),
@@ -653,32 +653,7 @@ export function Portfolio({
             </>
           )}
           {tab === "Nominees" && (
-            <>
-              {!nominees.length && (
-                <p className="text-zinc-300">
-                  Open a policy and choose Edit to add nominees and their
-                  shares.
-                </p>
-              )}
-              <div className={catalog}>
-                {nominees.map(({ item, name, relation, share }, i) => (
-                  <button
-                    key={i}
-                    className={cn(interactive, "p-5")}
-                    onClick={() => details(item)}
-                  >
-                    <span className="flex justify-between gap-2 font-semibold">
-                      {name}
-                      <span className="text-accent">{share}%</span>
-                    </span>
-                    <span className="mt-2 block text-zinc-300">
-                      {relation && relation + " · "}
-                      {item.payload.name}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
+            <Nominees items={items} details={details} rename={renameNominee} />
           )}
         </>
       )}

@@ -28,6 +28,8 @@ Timing examples follow LIC’s [Jeevan Labh](https://licindia.in/en/web/guest/li
 
 ## Nominees and claims
 
+The **Nominees** view groups matching names and shows each policy’s share separately. For different spellings, choose **Match names**, select the same person on each policy, then enter the name to use. This updates only the selected LifeOS records.
+
 Use **Edit → Add nominee** to enter names, relationships and percentage shares totaling 100%. These details are your records. To change the official nomination, contact the insurer.
 
 After filing a claim with the insurer, select **Add claim**. Record the reference, amount, status and next follow-up. Update the amount received as payments arrive. Settled, rejected and withdrawn claims leave the follow-up schedule.
