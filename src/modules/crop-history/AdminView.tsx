@@ -366,7 +366,7 @@ export default function CropHistoryAdminView({
             )}
             <button
               type="button"
-              className="grid size-11 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+              className="grid size-11 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-accent"
               aria-label={expanded ? "Exit full screen" : "Full screen"}
               onClick={() => expand(!expanded)}
             >
