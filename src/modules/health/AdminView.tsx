@@ -969,8 +969,11 @@ export default function HealthAdminView() {
               saveVaccination,
               <>
                 <div>
-                  <label className={labelCls}>Vaccine Name *</label>
+                  <label htmlFor="vaccine-name" className={labelCls}>
+                    Vaccine Name *
+                  </label>
                   <input
+                    id="vaccine-name"
                     type="text"
                     list="vaccine-name-suggestions"
                     value={vaccinationForm.name || ""}
@@ -1012,8 +1015,14 @@ export default function HealthAdminView() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className={labelCls}>Date Administered *</label>
+                    <label
+                      htmlFor="vaccine-date-administered"
+                      className={labelCls}
+                    >
+                      Date Administered *
+                    </label>
                     <input
+                      id="vaccine-date-administered"
                       type="date"
                       value={vaccinationForm.date_administered || ""}
                       onChange={(e) =>
@@ -1026,8 +1035,11 @@ export default function HealthAdminView() {
                     />
                   </div>
                   <div>
-                    <label className={labelCls}>Next due</label>
+                    <label htmlFor="vaccine-next-due" className={labelCls}>
+                      Next due
+                    </label>
                     <input
+                      id="vaccine-next-due"
                       type="date"
                       value={vaccinationForm.next_due || ""}
                       onChange={(e) =>
