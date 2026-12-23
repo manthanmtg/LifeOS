@@ -1,6 +1,6 @@
 # Shopping lists
 
-On a phone with active lists, tap **+** to show the new list form. Enter a name and choose **Create list**, or open **Start from a template**. Rename the template and uncheck anything you already have before creating your list.
+Choose **+ New list** (the **+** button on phones). Enter a name and tap **Create list** to start with an empty list. To use a template, pick one in the same menu, rename it if you like, and uncheck anything you already have before creating the list.
 
 ## Plan a trip
 

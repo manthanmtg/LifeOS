@@ -1,18 +1,10 @@
 "use client";
 
-import {
-  Search,
-  ShoppingBasket,
-  CheckCheck,
-  SearchX,
-  X,
-  Plus,
-} from "lucide-react";
+import { Search, ShoppingBasket, CheckCheck, SearchX, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ListCard from "./ListCard";
 import ShoppingListSkeleton from "./ShoppingListSkeleton";
 import ShoppingListHeader from "./ShoppingListHeader";
-import ShoppingTemplates from "./ShoppingTemplates";
 import { filterLists, summarizeList } from "../helpers";
 import { ShoppingListDocument, ShoppingListTab } from "../types";
 
@@ -55,13 +47,6 @@ export default function ShoppingListGridView({
     : activeTab === "active"
       ? ShoppingBasket
       : CheckCheck;
-  const templates = (
-    <ShoppingTemplates
-      initiallyOpen={!lists.length}
-      onCreateList={onCreateList}
-      isSaving={isSaving}
-    />
-  );
   return (
     <>
       <ShoppingListHeader
@@ -74,7 +59,6 @@ export default function ShoppingListGridView({
         disabled={loading || loadFailed}
         onCreateList={onCreateList}
       />
-      {!lists.length && !loading && !loadFailed && templates}
       <section className="space-y-4">
         <div className="flex flex-col-reverse gap-3 border-b border-zinc-800 @lg:flex-row @lg:items-center @lg:justify-between">
           <div
@@ -195,35 +179,22 @@ export default function ShoppingListGridView({
                   {searching
                     ? "Try another name or item."
                     : activeTab === "active"
-                      ? "Create a list or choose a template to get started."
+                      ? "Choose New list to plan your next trip."
                       : "Finish a trip to keep your list here for next time."}
                 </p>
               </div>
-              {searching ? (
+              {searching && (
                 <button
                   className="min-h-11 px-3 text-sm font-semibold underline"
                   onClick={() => onSearchChange("")}
                 >
                   Reset search
                 </button>
-              ) : (
-                activeTab === "active" && (
-                  <button
-                    className="flex min-h-11 items-center gap-2 rounded-xl border border-zinc-700 px-4 text-sm font-semibold hover:bg-zinc-800 @xl:ml-4"
-                    onClick={() =>
-                      document.getElementById("shopping-list-name")?.focus()
-                    }
-                  >
-                    <Plus className="size-4" aria-hidden />
-                    New list
-                  </button>
-                )
               )}
             </div>
           )}
         </div>
       </section>
-      {lists.length > 0 && templates}
     </>
   );
 }

@@ -89,13 +89,7 @@ export default function ShoppingListAdminView() {
         }}
         onClose={() => setConfirmDeleteId(null)}
       />
-      <div
-        className={
-          selectedList
-            ? "contents max-lg:[&>div]:bottom-[calc(5rem+env(safe-area-inset-bottom))]"
-            : "contents"
-        }
-      >
+      <div className="contents max-lg:[&>div]:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]">
         <Toast {...toast} onClose={hideToast} />
       </div>
     </div>

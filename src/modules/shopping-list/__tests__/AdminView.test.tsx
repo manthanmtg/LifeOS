@@ -55,9 +55,7 @@ describe("ShoppingListAdminView", () => {
         .getByRole("tab", { name: /completed/i })
         .getAttribute("aria-selected"),
     ).toBe("false");
-    expect(
-      screen.getByRole("textbox", { name: /Create a new shopping list/i }),
-    ).toBeDefined();
+    expect(screen.getByRole("button", { name: "New list" })).toBeDefined();
     expect(
       screen.getByRole("textbox", { name: /Search shopping lists/i }),
     ).toBeDefined();
@@ -111,9 +109,39 @@ describe("ShoppingListAdminView", () => {
     ).toBe("true");
     expect(screen.getByRole("button", { name: /Delete Milk/i })).toBeDefined();
   });
+  it("keeps templates off the overview and creates a blank list without choosing one", async () => {
+    render(<ShoppingListAdminView />);
+    await screen.findByText("No active lists yet");
+    expect(screen.queryByText(/Start from a template/)).toBeNull();
+    const tap = (name: string | RegExp) =>
+      fireEvent.click(screen.getByRole("button", { name }));
+    tap("New list");
+    const input = () =>
+      screen.getByRole("textbox", { name: "List name" }) as HTMLInputElement;
+    fireEvent.change(input(), { target: { value: "Saturday" } });
+    tap(/Weekly groceries/);
+    expect(input().value).toBe("Saturday");
+    tap("Back to new list");
+    expect(input().value).toBe("Saturday");
+    vi.mocked(fetch).mockImplementationOnce(async (_, init) =>
+      Response.json({
+        data: { _id: "blank", ...JSON.parse(String(init?.body)) },
+      }),
+    );
+    tap("Create list");
+    await screen.findByRole("heading", { name: "Saturday" });
+    const body = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body));
+    expect(body.payload).toMatchObject({ title: "Saturday", items: [] });
+    tap("Back to shopping lists");
+    expect(screen.queryByText(/Start from a template/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Saturday" })).toBeDefined();
+  });
+
   it("only creates the selected template items and supports multi-line additions", async () => {
     const fetchMock = vi.mocked(fetch);
     render(<ShoppingListAdminView />);
+    await screen.findByText("No active lists yet");
+    fireEvent.click(screen.getByRole("button", { name: "New list" }));
     fireEvent.click(
       await screen.findByRole("button", { name: /Weekly groceries/ }),
     );

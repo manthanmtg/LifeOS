@@ -9,7 +9,7 @@ The module stores shopping lists in the shared `content` collection using the di
 ### Core behavior
 
 - Accessible tabs (`role="tablist"`) separate **active** and **completed** lists.
-- Create lists from the header or customize one of four built-in templates. Search by title or item name; `filterLists` sorts results newest-first by `created_at`.
+- Open **New list** to create a blank list or customize one of four optional templates. Search by title or item name; `filterLists` sorts results newest-first by `created_at`.
 - Add items with free-text parsing via `parseSmartEntry`, paste multiple lines, or choose suggestions. Edit list titles and individual item names, quantities and units in place.
 - On phones, sticky filters switch between remaining and purchased items, with search, one-step undo and an add-items sheet. On desktop, remaining and purchased items are split into separate sections; the **Purchased** section is collapsible (`aria-expanded` / `aria-controls`) and includes a **Clear** action.
 - Lists can be marked complete/restored, duplicated, and deleted (with confirmation dialog) from admin screens.
@@ -136,9 +136,9 @@ const completed = filterLists(lists, "completed", "");
 - `hooks/useShoppingLists.ts` — API CRUD hook with optimistic updates, error rollback, and toast state.
 - `helpers.ts` — `createItemId`, `parseSmartEntry`, `summarizeList`, `filterLists`, `partitionItems`, `buildSuggestionNames`, and `formatUpdatedDate`.
 - `types.ts` — TypeScript interfaces for items, payloads, documents, parsed entries, summaries, and tabs.
-- `components/ShoppingListHeader.tsx` — Illustrated module header, remaining count and create-list form.
+- `components/ShoppingListHeader.tsx` — Illustrated module header, remaining count and New list button.
 - `components/ShoppingListGridView.tsx` — Accessible tabs, search, responsive card grid, retry and empty states.
-- `components/ShoppingTemplates.tsx` — Starter lists with a selection dialog. Illustrations live in `public/shopping-list/`.
+- `components/NewListDialog.tsx` — List name form and optional templates with item selection. Illustrations live in `public/shopping-list/`.
 - `components/ShoppingEditor.tsx` — Rename a list or edit an item.
 - `components/ListActions.tsx` — Duplicate and delete menu.
 - `components/MobileChecklist.tsx` — Phone checklist, item search, undo and add-items sheet.
