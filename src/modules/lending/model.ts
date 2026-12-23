@@ -95,3 +95,7 @@ const rupee = new Intl.NumberFormat("en-IN", {
 export function formatAmount(paise: number) {
   return rupee.format(paise / 100);
 }
+
+export function repaymentPercent(paid: number, lent: number) {
+  return lent > 0 ? (paid / lent) * 100 : 0;
+}
