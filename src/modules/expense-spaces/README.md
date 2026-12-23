@@ -129,16 +129,32 @@ subcategory, paid to, payment method, sort, page, and page size. The default is
 
 ### Example usage
 
-Create a space and download its PDF report via the API:
+Create a space and download its PDF report from a local development server.
+The login stores an admin session in a temporary cookie jar; mutation requests
+also send the same-host `Origin` required by the CSRF check.
 
 ```bash
-# Create an expense space
-curl -X POST http://localhost:3091/api/expense-spaces \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Kitchen Renovation","currency":"USD","number_format":"western"}'
+read -rs -p "Admin password: " LIFEOS_PASSWORD; echo
+export LIFEOS_PASSWORD
+cookie_jar=$(mktemp)
+trap 'rm -f "$cookie_jar"; unset LIFEOS_PASSWORD' EXIT
 
-# Download the PDF report for a space
-curl -o report.pdf http://localhost:3091/api/expense-spaces/<spaceId>/report
+python3 -c 'import json, os; print(json.dumps({"password": os.environ["LIFEOS_PASSWORD"]}))' |
+  curl --fail-with-body -sS -c "$cookie_jar" \
+    -H 'Content-Type: application/json' -H 'Origin: http://localhost:3091' \
+    --data-binary @- http://localhost:3091/api/auth/login
+
+space_id=$(curl --fail-with-body -sS -b "$cookie_jar" \
+  -H 'Content-Type: application/json' -H 'Origin: http://localhost:3091' \
+  -d '{"name":"Kitchen Renovation","currency":"USD","number_format":"western"}' \
+  http://localhost:3091/api/expense-spaces |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["data"]["_id"])')
+
+curl --fail-with-body -sS -b "$cookie_jar" -o report.pdf \
+  "http://localhost:3091/api/expense-spaces/$space_id/report"
+rm -f "$cookie_jar"
+unset LIFEOS_PASSWORD
+trap - EXIT
 ```
 
 ## UI behavior
