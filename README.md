@@ -211,7 +211,9 @@ In **Settings → Notifications**, enable global delivery and test and enable a
 Telegram channel. In **Settings → Data → Data Integrity**, turn on **Scheduled
 Backups**, select that chat, choose a daily, weekly or monthly time and timezone,
 and save. Months without the selected date use their last day. **Send Backup
-Now** leaves the next scheduled time unchanged.
+Now** starts delivery in the background and leaves the next scheduled time
+unchanged. You can leave the page while it runs. Check **View history** for the
+result before sending another copy.
 
 **The file is unencrypted.** Everyone in the chat can read your records and
 attachments. Use a trusted private chat. Both manual JSON and Telegram gzip

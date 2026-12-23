@@ -65,9 +65,11 @@ async function channels(db: Db) {
 }
 
 export async function overview(db: Db): Promise<Overview> {
-  const [system, state, choices, history, last] = await Promise.all([
+  // Completion writes history before releasing the lease. Read the lease first
+  // so the final poll cannot see an idle worker with stale history.
+  const state = await schedules(db).findOne({ _id: "global" });
+  const [system, choices, history, last] = await Promise.all([
     workspace(db),
-    schedules(db).findOne({ _id: "global" }),
     channels(db),
     runs(db)
       .find({}, { projection: { _id: 0, expires: 0 } })
@@ -80,6 +82,7 @@ export async function overview(db: Db): Promise<Overview> {
     ),
   ]);
   const worker = process.env.LIFEOS_NOTIFICATION_WORKER;
+  const now = new Date();
   return {
     schedule: state?.schedule ?? {
       ...defaults,
@@ -91,7 +94,8 @@ export async function overview(db: Db): Promise<Overview> {
     nextAt: state?.nextAt?.toISOString(),
     history,
     lastSent: last ?? undefined,
-    busy: !!state?.leaseUntil && state.leaseUntil > new Date(),
+    busy: !!state?.leaseUntil && state.leaseUntil > now,
+    interrupted: !!state?.leaseUntil && state.leaseUntil <= now,
     workerEnabled:
       worker === "on" ||
       (process.env.NODE_ENV === "production" && worker !== "off"),
@@ -213,7 +217,7 @@ function failure(error: unknown, run: Run) {
 
 // Scheduled and manual requests share a lease. Advance the due slot atomically
 // before upload so a lost acknowledgement cannot trigger a duplicate send.
-export async function runBackup(db: Db, manualRevision?: string) {
+async function claimBackup(db: Db, manualRevision?: string) {
   const manual = manualRevision !== undefined;
   const now = new Date();
   const current = await schedules(db).findOne({ _id: "global" });
@@ -262,6 +266,27 @@ export async function runBackup(db: Db, manualRevision?: string) {
       );
     return;
   }
+  return { state, now, owner, manual, attempts: current.attempts };
+}
+
+type Claim = NonNullable<Awaited<ReturnType<typeof claimBackup>>>;
+
+export async function runBackup(db: Db) {
+  const claim = await claimBackup(db);
+  if (claim) return finishBackup(db, claim);
+}
+
+export async function reserveManualBackup(db: Db, revision: string) {
+  const claim = await claimBackup(db, revision);
+  if (!claim)
+    throw new BackupError("Unable to start the backup. Refresh and try again.");
+  return () => finishBackup(db, claim);
+}
+
+async function finishBackup(
+  db: Db,
+  { state, now, owner, manual, attempts }: Claim,
+) {
   const run: Run = {
     at: now.toISOString(),
     trigger: manual ? "manual" : "scheduled",
@@ -283,15 +308,11 @@ export async function runBackup(db: Db, manualRevision?: string) {
         run.status === "failed" &&
         error instanceof NotificationError &&
         error.retryable &&
-        current.attempts < 3
+        attempts < 3
       ) {
         retry = new Date(
           Date.now() +
-            1000 *
-              Math.max(
-                60 * 2 ** current.attempts,
-                error.retryAfterSeconds ?? 0,
-              ),
+            1000 * Math.max(60 * 2 ** attempts, error.retryAfterSeconds ?? 0),
         );
         run.status = "retrying";
       }
@@ -330,9 +351,7 @@ export async function runBackup(db: Db, manualRevision?: string) {
       { _id: "global", owner },
       {
         $unset: { owner: "", leaseUntil: "" },
-        ...(retry
-          ? { $set: { nextAt: retry, attempts: current.attempts + 1 } }
-          : {}),
+        ...(retry ? { $set: { nextAt: retry, attempts: attempts + 1 } } : {}),
       },
     );
   }

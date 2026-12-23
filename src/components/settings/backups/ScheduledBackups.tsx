@@ -24,6 +24,9 @@ const zones = Array.from(
   new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]),
 );
 
+const unconfirmed =
+  "Delivery unconfirmed. Check Telegram and refresh backup history before sending again.";
+
 async function request(method = "GET", body?: unknown): Promise<Overview> {
   const response = await fetch("/api/backups", {
     method,
@@ -31,7 +34,11 @@ async function request(method = "GET", body?: unknown): Promise<Overview> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const result = await response.json();
+  const result = await response.json().catch(() => null);
+  if (!result) {
+    if (method === "POST") throw new Error(unconfirmed);
+    throw new Error("Backup service unavailable. Please reload.");
+  }
   if (!response.ok || !result.success)
     throw new Error(result.error || "Could not load backups.");
   return result.data;
@@ -57,6 +64,29 @@ export function ScheduledBackups() {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (!data?.busy || pending) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await request();
+        if (active) {
+          setData(result);
+          setError("");
+        }
+      } catch {
+        if (active)
+          setError(
+            "Could not refresh delivery status. Check Telegram and reload backup history.",
+          );
+      }
+    }, 3000);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [data, pending]);
+
   const form = edit ?? data?.schedule;
   const selected = data?.channels.find((c) => c.id === form?.destination);
   async function submit(method: string) {
@@ -89,9 +119,11 @@ export function ScheduledBackups() {
         );
     } catch (e) {
       setError(
-        e instanceof Error
-          ? e.message
-          : "Request failed. Refresh to check backup history.",
+        method === "POST" && e instanceof TypeError
+          ? unconfirmed
+          : e instanceof Error
+            ? e.message
+            : "Request failed. Refresh to check backup history.",
       );
     } finally {
       setPending("");
@@ -335,20 +367,32 @@ export function ScheduledBackups() {
               </div>
             </div>
           )}
-          {latest && (
-            <p
-              role="status"
-              className={cn(
-                "text-sm",
-                latest.status === "sent" ? "text-success" : "text-warning",
-              )}
-            >
-              {date(latest.at)} · {latest.message}{" "}
-              {latest.status === "retrying" && "Retry scheduled."}{" "}
-              {latest.bytes &&
-                latest.status === "sent" &&
-                formatSize(latest.bytes)}
+          {data.busy ? (
+            <p role="status" className="text-sm text-zinc-300">
+              Sending the backup in the background. You can leave this page and
+              check history later.
             </p>
+          ) : data.interrupted ? (
+            <p role="status" className="text-sm text-warning">
+              Backup interrupted. Check Telegram and history before sending
+              again.
+            </p>
+          ) : (
+            latest && (
+              <p
+                role="status"
+                className={cn(
+                  "text-sm",
+                  latest.status === "sent" ? "text-success" : "text-warning",
+                )}
+              >
+                {date(latest.at)} · {latest.message}{" "}
+                {latest.status === "retrying" && "Retry scheduled."}{" "}
+                {latest.bytes &&
+                  latest.status === "sent" &&
+                  formatSize(latest.bytes)}
+              </p>
+            )
           )}
           {(saved?.enabled || latest) && (
             <div className="flex flex-wrap items-center gap-2">

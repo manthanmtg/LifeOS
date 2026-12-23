@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/mongodb";
 import { ApiError, ApiSuccess } from "@/lib/api-response";
@@ -8,6 +9,7 @@ import {
   overview,
   saveSchedule,
   runBackup,
+  reserveManualBackup,
 } from "@/lib/backups/service";
 
 const revision = z.union([z.uuid(), z.literal("")]);
@@ -33,7 +35,18 @@ async function handle(request?: Request) {
         if (!parsed.success) return ApiError("Invalid backup request.", 400);
         if (parsed.data.action === "due")
           return ApiSuccess({ run: await runBackup(db) });
-        await runBackup(db, parsed.data.revision);
+        // Claim before responding so concurrent clicks cannot queue duplicate uploads.
+        const send = await reserveManualBackup(db, parsed.data.revision);
+        after(async () => {
+          try {
+            await send();
+          } catch {
+            console.error(
+              "[Backups] Could not persist the manual backup result. Check Telegram and delivery history.",
+            );
+          }
+        });
+        return ApiSuccess(await overview(db), 202);
       }
     }
     return ApiSuccess(await overview(db));

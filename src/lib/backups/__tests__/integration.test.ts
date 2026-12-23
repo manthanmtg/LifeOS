@@ -12,6 +12,11 @@ import { encryptCredential } from "@/lib/notifications/crypto";
 import { runBackup } from "../service";
 import { defaults } from "../schedule";
 
+const queued = vi.hoisted(() => [] as Array<() => Promise<void>>);
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: (fn: () => Promise<void>) => queued.push(fn),
+}));
 vi.mock("@/lib/mongodb", () => ({ getDb: vi.fn() }));
 vi.mock("@/lib/notifications/api-auth", () => ({
   requireNotificationAdmin: vi.fn(),
@@ -149,7 +154,19 @@ it.skipIf(!port)(
         bingeSettings: system.bingeSettings,
       });
       const next = (await (await GET()).json()).data.nextAt;
-      expect((await (await manual()).json()).data).toMatchObject({
+      // The browser must receive the response before any archive or upload work.
+      const accepted = await manual();
+      expect(accepted.status).toBe(202);
+      expect((await accepted.json()).data).toMatchObject({
+        busy: true,
+        nextAt: next,
+      });
+      expect(provider).toHaveBeenCalledTimes(1);
+      expect((await manual()).status).toBe(409);
+      expect(queued).toHaveLength(1);
+      await queued.shift()!();
+      expect((await (await GET()).json()).data).toMatchObject({
+        busy: false,
         nextAt: next,
         history: [
           { status: "sent", trigger: "manual" },
@@ -175,7 +192,9 @@ it.skipIf(!port)(
       await db
         .collection("notification_channels")
         .updateMany({}, { $set: { "config.chat_id": "changed" } });
-      expect((await (await manual()).json()).data.history[0].status).toBe(
+      expect((await manual()).status).toBe(202);
+      await queued.shift()!();
+      expect((await (await GET()).json()).data.history[0].status).toBe(
         "failed",
       );
       expect(provider).toHaveBeenCalledTimes(4);
@@ -185,6 +204,13 @@ it.skipIf(!port)(
       expect(
         JSON.stringify(await db.collection("backup_runs").find().toArray()),
       ).not.toContain("hidden");
+      await db
+        .collection("backup_schedules")
+        .updateOne({}, { $set: { leaseUntil: new Date(0) } });
+      expect((await (await GET()).json()).data).toMatchObject({
+        busy: false,
+        interrupted: true,
+      });
       await db
         .collection("system")
         .updateOne({}, { $set: { "notificationSettings.enabled": false } });

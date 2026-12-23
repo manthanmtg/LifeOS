@@ -65,5 +65,6 @@ export type Overview = {
   lastSent?: Run;
   history: Run[];
   busy: boolean;
+  interrupted: boolean;
   workerEnabled: boolean;
 };
