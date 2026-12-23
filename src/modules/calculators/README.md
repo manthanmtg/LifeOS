@@ -24,7 +24,7 @@ The calculator catalog itself is defined in `src/modules/calculators/catalog.ts`
 `useModuleSettings` persists module settings in `SystemConfig` under key `calculatorsSettings`.
 
 - **Route (read/write)**: `/api/system` (admin-protected)
-- **Schema intent**: `CalculatorProfileSchema` in `src/lib/schemas.ts`
+- **Content schema**: `CalculatorProfileSchema` validates `calculator_profile` payloads. The settings UI instead saves an object under `calculatorsSettings`; `/api/system` does not apply that content schema to the settings object.
 
 | Field                | Type                      | Notes                                                                                                                      |
 | -------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -37,7 +37,7 @@ The calculator catalog itself is defined in `src/modules/calculators/catalog.ts`
 The calculator tool definitions are static in `src/modules/calculators/catalog.ts` and include:
 
 - `CALCULATOR_CATEGORIES`: six category groups.
-- `CALCULATOR_DEFINITIONS`: 34 calculator definitions.
+- `CALCULATOR_DEFINITIONS`: 28 calculator definitions.
 - `CalculatorDefinition` and `CalculatorInputDefinition` types in `src/modules/calculators/types.ts`.
 
 ## Features
@@ -53,7 +53,7 @@ The calculator tool definitions are static in `src/modules/calculators/catalog.t
   - Deep-link target is `/admin/calculators`.
 - **Public behavior**:
   - Search and category filtering over all enabled calculators.
-  - Expandable calculator card that computes and renders results client-side.
+  - A focused calculator dialog computes and renders results client-side.
   - Results expose primary value, optional secondary value, and a concise breakdown.
   - URL is `/calculators`, no extra query parameters required for baseline navigation.
 
@@ -77,25 +77,18 @@ PUT /api/system
 Content-Type: application/json
 ```
 
-Payload for `PUT` updates only module settings keys ending in `Settings`.
+`PUT` accepts base system fields and module settings keys ending in `Settings`. A settings object replaces the stored object for that key. Missing calculator and category flags default to enabled; explicitly setting a category to `false` hides all its calculators.
 
-Example body to force-enable all calculators and categories:
+Example body to disable the debt category and the SIP calculator while leaving other flags at their defaults:
 
 ```json
 {
   "calculatorsSettings": {
     "enabledCategories": {
-      "core": true,
-      "debt": true,
-      "tax": true,
-      "returns": true,
-      "conversion": true,
-      "utilities": true
+      "debt": false
     },
     "enabledCalculators": {
-      "sip": true,
-      "emi": true,
-      "cagr": true
+      "sip": false
     }
   }
 }
