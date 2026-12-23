@@ -10,7 +10,8 @@ import {
   Share2,
   Layers,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import type {
@@ -31,8 +32,10 @@ import SpaceSummary from "./SpaceSummary";
 
 interface Props {
   phone: boolean;
-  space: ExpenseSpaceDetail;
+  spaceId: string;
+  space: ExpenseSpaceDetail | null;
   summary?: ExpenseSpaceSummary;
+  summaryLoading: boolean;
   spaces: ExpenseSpaceSummary[];
   tab: ExpenseSpaceTab;
   onBack: () => void;
@@ -52,8 +55,10 @@ const TABS = [
 
 export default function ExpenseSpaceWorkspace({
   phone,
+  spaceId,
   space,
   summary,
+  summaryLoading,
   spaces,
   tab,
   onBack,
@@ -71,9 +76,9 @@ export default function ExpenseSpaceWorkspace({
   if (pendingTransition && pendingTransition.from !== tab)
     setPendingTransition(null);
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (phone) root.current?.closest("main")?.scrollTo?.(0, 0);
-  }, [phone, tab]);
+  useLayoutEffect(() => {
+    root.current?.closest("main")?.scrollTo?.(0, 0);
+  }, [tab]);
   const pendingTab =
     pendingTransition?.from === tab ? pendingTransition.to : null;
   const tabPendingForSkeleton =
@@ -91,8 +96,7 @@ export default function ExpenseSpaceWorkspace({
     onTabChange(next);
   }
   const showSummary = !phone || tab === "overview";
-  const totalSpend = summary?.summary.total_spend ?? 0;
-  const thisMonthSpend = summary?.summary.this_month_spend ?? 0;
+  const info = space ?? summary;
   const [sharing, setSharing] = useState(false);
 
   return (
@@ -110,71 +114,92 @@ export default function ExpenseSpaceWorkspace({
         >
           <ArrowLeft size={17} className="mr-2" /> All spaces
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setSharing(true)}
-          aria-haspopup="dialog"
-          className="h-11 px-3 text-sm normal-case tracking-normal text-accent"
-        >
-          <Share2 size={16} className="mr-2" />
-          <span>
-            Share<span className="max-[360px]:sr-only"> this space</span>
+        {!space ? (
+          <span
+            role="status"
+            aria-label="Loading expense space"
+            aria-busy="true"
+            className="text-sm font-medium text-zinc-300"
+          >
+            Opening space…
           </span>
-        </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setSharing(true)}
+            aria-haspopup="dialog"
+            className="h-11 px-3 text-sm normal-case tracking-normal text-accent"
+          >
+            <Share2 size={16} className="mr-2" />
+            <span>
+              Share<span className="max-[360px]:sr-only"> this space</span>
+            </span>
+          </Button>
+        )}
       </div>
       {sharing && (
         <ShareDialog
           spaces={spaces}
-          spaceId={space._id}
+          spaceId={spaceId}
           onClose={() => setSharing(false)}
         />
       )}
-      {phone && (
+      {phone && space && (
         <MobileSpaceTabs admin active={activeTab} onChange={selectTab} />
       )}
       <div
         id="space-tab-panel"
-        role={phone ? "tabpanel" : undefined}
-        aria-labelledby={phone ? `space-tab-${activeTab}` : undefined}
+        role={phone && space ? "tabpanel" : undefined}
+        aria-labelledby={phone && space ? `space-tab-${activeTab}` : undefined}
         className="space-y-4 md:space-y-5"
       >
-        {showSummary ? (
+        {!info ? (
+          <SkeletonBlock className="h-36 w-full rounded-3xl" />
+        ) : showSummary ? (
           <header className="grid items-center gap-4 @2xl/workspace:grid-cols-[0.9fr_1.1fr] @4xl/workspace:gap-8">
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <h1 className="text-3xl font-bold tracking-tight text-zinc-50 @4xl/workspace:text-4xl">
-                {space.payload.name}
+                {info.payload.name}
               </h1>
-              {space.payload.description && (
+              {info.payload.description && (
                 <p className="mt-2 text-sm leading-6 text-zinc-400">
-                  {space.payload.description}
+                  {info.payload.description}
                 </p>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-300">
                 <Layers size={15} className="text-accent" />
-                {space.payload.categories.length} categories
+                {space ? (
+                  `${space.payload.categories.length} categories`
+                ) : (
+                  <SkeletonBlock className="h-4 w-20" />
+                )}
                 <span aria-hidden="true">·</span>
-                {space.payload.currency}
-                {space.payload.status === "archived" && (
+                {info.payload.currency}
+                {info.payload.status === "archived" && (
                   <span className="rounded-full bg-warning/10 px-2 py-1 text-warning">
                     Archived
                   </span>
                 )}
               </div>
             </div>
-            <SpaceSummary
-              space={space.payload}
-              total={totalSpend}
-              month={thisMonthSpend}
-              count={space.entry_count}
-            />
+            {summary ? (
+              <SpaceSummary
+                space={info.payload}
+                total={summary.summary.total_spend}
+                month={summary.summary.this_month_spend}
+                count={space?.entry_count ?? summary.summary.entry_count}
+              />
+            ) : summaryLoading ? (
+              <SkeletonBlock className="h-32 w-full rounded-3xl" />
+            ) : null}
           </header>
         ) : (
           <h1 className="truncate text-xl font-bold tracking-tight text-zinc-100">
-            {space.payload.name}
+            {info.payload.name}
           </h1>
         )}
-        {space.payload.status === "archived" && (
+        {info?.payload.status === "archived" && (
           <div
             role="status"
             className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-muted/15 p-4 text-sm leading-6 text-warning"
@@ -185,7 +210,7 @@ export default function ExpenseSpaceWorkspace({
           </div>
         )}
 
-        {!phone && (
+        {!phone && space && (
           <div className="min-w-0">
             <div
               role="tablist"
@@ -223,6 +248,7 @@ export default function ExpenseSpaceWorkspace({
             </div>
           ) : tab === "expenses" || tab === "overview" ? (
             <ExpenseEntryList
+              spaceId={spaceId}
               onViewLedger={
                 tab === "overview" ? () => selectTab("expenses") : undefined
               }
@@ -230,6 +256,8 @@ export default function ExpenseSpaceWorkspace({
               onSpaceUpdated={onSpaceUpdated}
               onLedgerChanged={onReload}
             />
+          ) : !space ? (
+            <ExpenseSpaceTabLoadingSkeleton tab={tab} />
           ) : tab === "analytics" ? (
             <ExpenseSpaceAnalytics
               scope="space"

@@ -91,8 +91,9 @@ export default function Workspace({
   useEffect(() => {
     if (initial) return;
     const ac = new AbortController();
-    fetchBoard(board._id, ac.signal)
-      .then((doc) => {
+    // Start downloading the editor while the board data is in flight.
+    Promise.all([fetchBoard(board._id, ac.signal), import("./Canvas")])
+      .then(([doc]) => {
         if (readOnly && !doc.is_public) throw new Error();
         if (!ac.signal.aborted) load(doc.payload);
       })

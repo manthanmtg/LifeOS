@@ -86,12 +86,12 @@ export default function LoanDetails({
     [loan, extraMonthly, now, decimals],
   );
   const warning = model.schedule.warnings[0];
-  const unsettledPendingSection =
-    pendingSection !== activeSection ? pendingSection : null;
-  const pendingSectionLabel = unsettledPendingSection
-    ? SECTIONS.find((section) => section.id === unsettledPendingSection)?.label
-    : null;
-  const isSectionPending = unsettledPendingSection !== null;
+  // A settled section must not become pending again when switching loans.
+  if (pendingSection === activeSection) setPendingSection(null);
+  const pendingSectionLabel = SECTIONS.find(
+    (section) => section.id === pendingSection,
+  )?.label;
+  const isSectionPending = pendingSection !== null;
   const isWorkspaceBusy = isSubmitting || isSectionPending;
 
   const selectSection = (section: LoanSection) => {

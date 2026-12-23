@@ -90,6 +90,7 @@ export default function BillListRow({
         aria-label={`View details for ${name}`}
         aria-describedby={`bill-summary-${bill._id}`}
         aria-busy={loading}
+        disabled={loading}
         data-bill-trigger-id={bill._id}
         onClick={onClick}
         className={cn(
@@ -113,7 +114,7 @@ export default function BillListRow({
                 : file
                   ? "bg-accent/10 text-accent"
                   : "bg-zinc-800 text-zinc-400",
-              loading && "animate-pulse",
+              loading && "motion-safe:animate-pulse",
             )}
           >
             <Icon size={20} strokeWidth={1.7} />
@@ -128,9 +129,9 @@ export default function BillListRow({
             {loading ? (
               <span
                 role="status"
-                className="block h-4 w-20 animate-pulse rounded bg-zinc-800"
+                className="block text-xs font-medium text-zinc-300"
               >
-                <span className="sr-only">Opening bill</span>
+                Opening bill…
               </span>
             ) : (
               metadata

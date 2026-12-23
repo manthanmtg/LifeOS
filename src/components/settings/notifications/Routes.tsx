@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Timing } from "./Timing";
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import {
   ArrowUpRight,
   CalendarSync,

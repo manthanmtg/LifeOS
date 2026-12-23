@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import Dialog from "@/components/ui/Dialog";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { button, field, primary, request, sendNote } from "./client";

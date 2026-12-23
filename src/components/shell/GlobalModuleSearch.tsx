@@ -4,9 +4,9 @@ import { canNavigate } from "@/hooks/useUnsavedChanges";
 
 import { fetchSystem } from "@/lib/fetch-system";
 
-import Link from "next/link";
+import Link, { useAdminNavigate } from "@/components/shell/AdminNavigation";
 import { memo, useEffect, useId, useRef, useMemo, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Search,
   X,
@@ -137,7 +137,7 @@ export default function GlobalModuleSearch({
   variant?: "default" | "sidebar" | "header";
 }) {
   const pathname = usePathname();
-  const router = useRouter();
+  const navigate = useAdminNavigate();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -245,7 +245,7 @@ export default function GlobalModuleSearch({
 
                 if (event.key === "Enter" && showResults && selectedResult) {
                   event.preventDefault();
-                  if (canNavigate()) router.push(selectedResult.item.href);
+                  if (canNavigate()) navigate(selectedResult.item.href);
                   onSelect?.();
                 }
               }}

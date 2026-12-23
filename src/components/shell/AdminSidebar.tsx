@@ -3,7 +3,7 @@ import { InboxButton } from "@/components/notifications/Inbox";
 
 import { fetchSystem } from "@/lib/fetch-system";
 
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Fragment, useState, useEffect, useMemo } from "react";

@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
-import { expenseSpacesApi } from "./api";
+import { expenseSpacesApi, ExpenseSpacesApiError } from "./api";
 import { useExpenseSpaces } from "./hooks/useExpenseSpaces";
 import type {
   ExpenseSpaceDetail,
@@ -26,8 +26,13 @@ const VALID_TABS = new Set<ExpenseSpaceTab>([
   "settings",
 ]);
 
+// These query parameters only affect client state. Next syncs useSearchParams
+// with native history without fetching the server-rendered module again.
+function navigate(url: string) {
+  window.history.pushState(null, "", url);
+}
+
 export default function AdminView() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const selectedId = searchParams.get("space");
   const view = searchParams.get("view");
@@ -48,34 +53,53 @@ export default function AdminView() {
   );
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<ExpenseSpaceDetail | null>(null);
-  const [selectedLoading, setSelectedLoading] = useState(false);
-  const [selectedError, setSelectedError] = useState<string | null>(null);
+  const detailRequest = useRef<AbortController | null>(null);
+  const [failure, setFailure] = useState<{
+    id: string;
+    message: string;
+    missing: boolean;
+  } | null>(null);
+  const selectedError = failure?.message;
+  if (failure && failure.id !== selectedId && !(failure.missing && !selectedId))
+    setFailure(null);
+  if (selected && selected._id !== selectedId) setSelected(null);
   const { spaces, loading, error, reload, create, update, remove } =
     useExpenseSpaces("all");
 
-  const loadSelected = useCallback(async () => {
-    if (!selectedId) {
-      setSelected(null);
-      setSelectedError(null);
-      return;
-    }
-    setSelectedLoading(true);
-    setSelectedError(null);
-    try {
-      setSelected(await expenseSpacesApi.get(selectedId));
-    } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : "Expense space not found";
-      setSelectedError(message);
-      setSelected(null);
-      router.replace("/admin/expense-spaces");
-    } finally {
-      setSelectedLoading(false);
-    }
-  }, [router, selectedId]);
+  const loadSelected = useCallback(() => {
+    if (!selectedId) return;
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+    return expenseSpacesApi
+      .get(selectedId, controller.signal)
+      .then((detail) => {
+        if (controller.signal.aborted) return;
+        setFailure(null);
+        setSelected(detail);
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        const missing =
+          cause instanceof ExpenseSpacesApiError &&
+          [400, 404].includes(cause.status);
+        setFailure({
+          id: selectedId,
+          missing,
+          message:
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load expense space",
+        });
+        if (missing) {
+          window.history.replaceState(null, "", "/admin/expense-spaces");
+        }
+      });
+  }, [selectedId]);
 
   useEffect(() => {
     void loadSelected();
+    return () => detailRequest.current?.abort();
   }, [loadSelected]);
 
   const selectedSummary = useMemo(
@@ -87,11 +111,11 @@ export default function AdminView() {
     spaceId: string,
     nextTab: ExpenseSpaceTab = defaultTab,
   ) => {
-    router.push(`/admin/expense-spaces?space=${spaceId}&tab=${nextTab}`);
+    navigate(`/admin/expense-spaces?space=${spaceId}&tab=${nextTab}`);
   };
 
   // Keep the ledger and its filters mounted while totals refresh.
-  if (!selected && (loading || (selectedId && selectedLoading))) {
+  if (!selectedId && loading) {
     return (
       <div role="status" aria-label="Loading expense spaces" aria-busy="true">
         <AdminModuleSkeleton />
@@ -107,11 +131,18 @@ export default function AdminView() {
           className="mb-5 flex flex-col gap-3 rounded-xl border border-danger/30 bg-danger-muted/20 p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between"
         >
           <span>{selectedError ?? error}</span>
-          {error && (
+          {(error || (selectedError && selectedId)) && (
             <Button
               type="button"
               variant="outline"
-              onClick={() => void reload()}
+              onClick={() => {
+                if (selectedError && selectedId) {
+                  setFailure(null);
+                  void loadSelected();
+                } else {
+                  void reload();
+                }
+              }}
               className="h-11"
             >
               Try again
@@ -120,16 +151,18 @@ export default function AdminView() {
         </div>
       )}
 
-      {selected ? (
+      {selectedId && (!selectedError || selected) ? (
         <ExpenseSpaceWorkspace
-          key={selected._id}
+          key={selectedId}
+          spaceId={selectedId}
           phone={phone}
           space={selected}
           summary={selectedSummary}
+          summaryLoading={loading}
           spaces={spaces}
           tab={tab}
-          onBack={() => router.push("/admin/expense-spaces")}
-          onTabChange={(nextTab) => navigateToSpace(selected._id, nextTab)}
+          onBack={() => navigate("/admin/expense-spaces")}
+          onTabChange={(nextTab) => navigateToSpace(selectedId, nextTab)}
           onSpaceUpdated={(updated) => {
             setSelected((current) =>
               current
@@ -144,7 +177,7 @@ export default function AdminView() {
             );
           }}
           onUpdate={async (input: ExpenseSpaceUpdateInput) => {
-            const updated = await update(selected._id, input);
+            const updated = await update(selectedId, input);
             setSelected((current) =>
               current
                 ? {
@@ -157,20 +190,28 @@ export default function AdminView() {
             return updated;
           }}
           onDelete={async (confirmation) => {
-            await remove(selected._id, confirmation);
+            await remove(selectedId, confirmation);
             setSelected(null);
-            router.push("/admin/expense-spaces");
+            navigate("/admin/expense-spaces");
           }}
           onReload={async () => {
             await Promise.all([loadSelected(), reload()]);
           }}
         />
+      ) : selectedId ? (
+        <Button
+          variant="ghost"
+          onClick={() => navigate("/admin/expense-spaces")}
+          className="h-11"
+        >
+          <ArrowLeft aria-hidden="true" className="mr-2 h-4 w-4" /> All spaces
+        </Button>
       ) : view === "analytics" ? (
         <div className="space-y-6">
           <Button
             type="button"
             variant="ghost"
-            onClick={() => router.push("/admin/expense-spaces")}
+            onClick={() => navigate("/admin/expense-spaces")}
             className="h-11 px-2"
           >
             <ArrowLeft aria-hidden="true" className="mr-2 h-4 w-4" /> Back to
@@ -206,7 +247,7 @@ export default function AdminView() {
                 const value = searchParams.get(key);
                 if (value) params.set(key, value);
               }
-              router.push(`/admin/expense-spaces?${params}`);
+              navigate(`/admin/expense-spaces?${params}`);
             }}
           />
         </div>
@@ -218,7 +259,9 @@ export default function AdminView() {
             setStatus(nextStatus);
             const params = new URLSearchParams();
             if (nextStatus !== "active") params.set("status", nextStatus);
-            router.replace(
+            window.history.replaceState(
+              null,
+              "",
               params.size > 0
                 ? `/admin/expense-spaces?${params}`
                 : "/admin/expense-spaces",
@@ -227,7 +270,7 @@ export default function AdminView() {
           onOpen={navigateToSpace}
           onCreate={() => setCreateOpen(true)}
           onOpenAnalytics={() =>
-            router.push("/admin/expense-spaces?view=analytics")
+            navigate("/admin/expense-spaces?view=analytics")
           }
         />
       )}

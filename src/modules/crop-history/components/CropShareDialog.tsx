@@ -2,7 +2,7 @@
 import { confirmDiscard, useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import { createPortal } from "react-dom";
 import { BookOpen, Copy, ExternalLink, Share2, Table2, X } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";

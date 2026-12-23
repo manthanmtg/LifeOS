@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import ExpenseEditor, { DefaultReminderDays } from "./components/ExpenseEditor";

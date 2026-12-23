@@ -26,26 +26,33 @@ export function useExpenseEntries(
   const [error, setError] = useState<string | null>(null);
   const filterKey = useMemo(() => JSON.stringify(filters), [filters]);
 
-  const request = useRef(0);
+  const request = useRef<AbortController | null>(null);
   const reload = useCallback(async () => {
-    const id = ++request.current;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const result = await expenseSpacesApi.listEntries(spaceId, filters);
-      if (id === request.current) setData(result);
+      const result = await expenseSpacesApi.listEntries(
+        spaceId,
+        filters,
+        controller.signal,
+      );
+      if (!controller.signal.aborted) setData(result);
     } catch (cause) {
-      if (id !== request.current) return;
+      if (controller.signal.aborted) return;
       setError(
         cause instanceof Error ? cause.message : "Unable to load expenses",
       );
     } finally {
-      if (id === request.current) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [spaceId, filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void reload();
+    return () => request.current?.abort();
   }, [reload]);
 
   const create = useCallback(

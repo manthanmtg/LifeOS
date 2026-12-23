@@ -3,7 +3,7 @@
 import { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { memo, ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 

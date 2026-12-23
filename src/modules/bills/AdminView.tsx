@@ -41,7 +41,8 @@ export default function BillsAdminView() {
   const [creating, setCreating] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
-  const request = useRef(0);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   const [toast, setToast] = useState<{
     message: string;
     error: boolean;
@@ -79,22 +80,27 @@ export default function BillsAdminView() {
   }, [load]);
 
   const showEditor = useCallback((next: Editor | null) => {
-    request.current++;
+    request.current?.abort();
+    request.current = null;
     setOpening(null);
     setEditor(next);
   }, []);
   const openBill = useCallback(
     async (bill: Bill, mode: "detail" | "edit" = "detail") => {
-      const sequence = ++request.current;
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
       setOpening(bill._id);
       try {
-        const res = await fetch(`/api/bills/${bill._id}`);
+        const res = await fetch(`/api/bills/${bill._id}`, {
+          signal: controller.signal,
+        });
         if (!res.ok) throw new Error();
         const { data } = await res.json();
         if (!data) throw new Error();
-        if (sequence === request.current) showEditor({ mode, bill: data });
+        if (!controller.signal.aborted) showEditor({ mode, bill: data });
       } catch {
-        if (sequence === request.current) {
+        if (!controller.signal.aborted) {
           setOpening(null);
           notify("Couldn’t open this bill. Try again.", true);
         }
@@ -117,6 +123,7 @@ export default function BillsAdminView() {
     setMonth("");
   };
   function navigate(id: string | null) {
+    if (opening) showEditor(null);
     setCurrent(id);
     setNavOpen(false);
     setAdding(false);

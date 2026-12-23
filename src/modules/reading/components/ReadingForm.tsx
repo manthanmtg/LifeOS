@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type RefObject, type ClipboardEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ReadingItem, ReadingPayload, Priority } from "../types";

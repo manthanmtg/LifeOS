@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { ChevronDown, Plus, RotateCcw } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import type { EmiLoan, EmiTrackerSettings } from "./types";
@@ -45,7 +52,7 @@ function isLoanSection(value: string | null): value is LoanSection {
 }
 
 export default function EmiTrackerAdminView() {
-  const router = useRouter();
+  const root = useRef<HTMLDivElement>(null);
   const searchParams = useSearchParams();
   const { settings: rawSettings } = useModuleSettings<EmiTrackerSettings>(
     "emi-tracker",
@@ -94,10 +101,12 @@ export default function EmiTrackerAdminView() {
       }
       const query = params.toString();
       const href = query ? `/admin/emi-tracker?${query}` : "/admin/emi-tracker";
-      if (mode === "replace") router.replace(href);
-      else router.push(href);
+      // Loans and sections are already local. Keep Back/Forward without
+      // waiting for a server navigation to re-render the same module.
+      if (mode === "replace") window.history.replaceState(null, "", href);
+      else window.history.pushState(null, "", href);
     },
-    [router, searchParams],
+    [searchParams],
   );
 
   const fetchLoans = useCallback(
@@ -139,6 +148,10 @@ export default function EmiTrackerAdminView() {
   useEffect(() => {
     setPendingNavigationLabel(null);
   }, [selectedId, activeSection]);
+
+  useLayoutEffect(() => {
+    root.current?.closest("main")?.scrollTo?.(0, 0);
+  }, [selectedId]);
 
   const portfolioModel = useMemo(
     () => buildPortfolioViewModel(loans, now, settings.roundingDecimals),
@@ -275,6 +288,7 @@ export default function EmiTrackerAdminView() {
 
   const hasSelectedView = !!selectedLoan;
   const selectLoan = (id: string) => {
+    if (id === selectedId && activeSection === "overview") return;
     const loanTitle =
       allLoanCards.find(({ loan }) => loan._id === id)?.loan.payload.title ??
       "loan";
@@ -355,7 +369,7 @@ export default function EmiTrackerAdminView() {
   ) : null;
 
   return (
-    <div className="min-h-dvh space-y-6">
+    <div ref={root} className="min-h-dvh space-y-6">
       {!hasSelectedView && (
         <header className="flex items-start justify-between gap-4">
           <div className="min-w-0">

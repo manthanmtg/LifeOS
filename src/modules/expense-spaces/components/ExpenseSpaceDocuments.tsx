@@ -42,10 +42,9 @@ export default function ExpenseSpaceDocuments({
   const [deleting, setDeleting] = useState<ExpenseSpaceStoredDocument | null>(
     null,
   );
-  const [preview, setPreview] = useState<{
-    document: ExpenseSpaceStoredDocument;
-    src: string;
-  } | null>(null);
+  const [preview, setPreview] = useState<ExpenseSpaceStoredDocument | null>(
+    null,
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
   const [renameError, setRenameError] = useState("");
@@ -75,23 +74,6 @@ export default function ExpenseSpaceDocuments({
   useEffect(() => {
     void load();
   }, [load]);
-  const previewDocument = async (document: ExpenseSpaceStoredDocument) => {
-    try {
-      const response = await fetch(
-        `/api/expense-spaces/${space._id}/docs/${document._id}`,
-      );
-      if (!response.ok) throw new Error("Failed to open document");
-      setPreview({ document, src: URL.createObjectURL(await response.blob()) });
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Failed to open document",
-      );
-    }
-  };
-  const closePreview = () => {
-    if (preview) URL.revokeObjectURL(preview.src);
-    setPreview(null);
-  };
   const beginRename = (document: ExpenseSpaceStoredDocument) => {
     setEditingId(document._id);
     setDraftName(splitDocumentFilename(document.payload.filename).basename);
@@ -119,9 +101,9 @@ export default function ExpenseSpaceDocuments({
       setDocuments((current) =>
         current.map((item) => (item._id === renamed._id ? renamed : item)),
       );
-      if (preview?.document._id === renamed._id) {
-        setPreview({ ...preview, document: renamed });
-      }
+      setPreview((current) =>
+        current?._id === renamed._id ? renamed : current,
+      );
       cancelRename();
     } catch (cause) {
       setRenameError(
@@ -303,7 +285,7 @@ export default function ExpenseSpaceDocuments({
                 <div className="col-span-2 flex justify-end gap-1 sm:col-auto">
                   <button
                     type="button"
-                    onClick={() => void previewDocument(document)}
+                    onClick={() => setPreview(document)}
                     className="flex h-11 w-11 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-50"
                     disabled={Boolean(editingId)}
                     aria-label={`Preview ${document.payload.filename}`}
@@ -396,14 +378,66 @@ export default function ExpenseSpaceDocuments({
         }}
       />
       {preview && (
-        <DocPreview
-          src={preview.src}
-          contentType={preview.document.payload.content_type}
-          filename={preview.document.payload.filename}
-          size={preview.document.payload.size}
-          onClose={closePreview}
+        <DocumentPreview
+          key={preview._id}
+          document={preview}
+          spaceId={space._id}
+          onClose={() => setPreview(null)}
         />
       )}
     </section>
+  );
+}
+
+function DocumentPreview({
+  document,
+  spaceId,
+  onClose,
+}: {
+  document: ExpenseSpaceStoredDocument;
+  spaceId: string;
+  onClose: () => void;
+}) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, retry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let url: string | undefined;
+    async function load() {
+      const response = await fetch(
+        `/api/expense-spaces/${spaceId}/docs/${document._id}`,
+        { signal: controller.signal },
+      );
+      if (!response.ok) throw new Error("Failed to open document");
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(blob);
+      setSrc(url);
+    }
+    load().catch(() => {
+      if (!controller.signal.aborted) setError("Failed to open document");
+    });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [spaceId, document._id, attempt]);
+
+  return (
+    <DocPreview
+      src={src}
+      loading={!src && !error}
+      error={error}
+      onRetry={() => {
+        setError("");
+        retry((n) => n + 1);
+      }}
+      contentType={document.payload.content_type}
+      filename={document.payload.filename}
+      size={document.payload.size}
+      onClose={onClose}
+    />
   );
 }

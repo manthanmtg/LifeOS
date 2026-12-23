@@ -6,7 +6,7 @@ import QuickCapture from "@/modules/notes/QuickCapture";
 import { fetchSystem } from "@/lib/fetch-system";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useAdminNavigate } from "@/components/shell/AdminNavigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -109,7 +109,7 @@ export default function CommandPalette() {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [config, setConfig] = useState<SystemConfig | null>(null);
-  const router = useRouter();
+  const navigate = useAdminNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const hasRequestedConfigRef = useRef(false);
   const dialogRef = useDialogAccessibility({
@@ -135,7 +135,7 @@ export default function CommandPalette() {
         id: "nav-dashboard",
         label: "Go to Dashboard",
         icon: LayoutDashboard,
-        action: () => canNavigate() && router.push("/admin"),
+        action: () => canNavigate() && navigate("/admin"),
       },
       ...(modules.some((mod) => mod.key === "notes")
         ? [
@@ -153,23 +153,23 @@ export default function CommandPalette() {
         label: `Go to ${module.name}`,
         description: module.description,
         icon: IconMap[module.icon] || User,
-        action: () => canNavigate() && router.push(module.href),
+        action: () => canNavigate() && navigate(module.href),
       })),
       {
         id: "nav-settings",
         label: "Go to Settings",
         icon: Settings,
-        action: () => canNavigate() && router.push("/admin/settings"),
+        action: () => canNavigate() && navigate("/admin/settings"),
       },
       {
         id: "action-theme",
         label: "Change Theme",
         description: "Open theme gallery",
         icon: Palette,
-        action: () => canNavigate() && router.push("/admin/settings"),
+        action: () => canNavigate() && navigate("/admin/settings"),
       },
     ];
-  }, [config, router]);
+  }, [config, navigate]);
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.toLowerCase();

@@ -232,9 +232,15 @@ describe("BillsAdminView", () => {
 
     const billName = await screen.findByText("Internet Bill February");
     fireEvent.click(billName);
+    expect(screen.getByText("Opening bill…")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /view details for internet bill/i }),
+    ).toBeDisabled();
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith("/api/bills/bill-2");
+      expect(global.fetch).toHaveBeenCalledWith("/api/bills/bill-2", {
+        signal: expect.any(AbortSignal),
+      });
     });
   });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import { HandCoins, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";

@@ -81,8 +81,10 @@ export const expenseSpacesApi = {
       jsonRequest("POST", input),
     );
   },
-  get(spaceId: string) {
-    return apiRequest<ExpenseSpaceDetail>(`/api/expense-spaces/${spaceId}`);
+  get(spaceId: string, signal?: AbortSignal) {
+    return apiRequest<ExpenseSpaceDetail>(`/api/expense-spaces/${spaceId}`, {
+      signal,
+    });
   },
   update(spaceId: string, input: ExpenseSpaceUpdateInput) {
     return apiRequest<ExpenseSpaceDetail>(
@@ -100,7 +102,11 @@ export const expenseSpacesApi = {
       jsonRequest("DELETE", { confirmation }),
     );
   },
-  listEntries(spaceId: string, filters: ExpenseEntryFilters) {
+  listEntries(
+    spaceId: string,
+    filters: ExpenseEntryFilters,
+    signal?: AbortSignal,
+  ) {
     const params = new URLSearchParams({
       page: String(filters.page),
       page_size: String(filters.pageSize),
@@ -119,6 +125,7 @@ export const expenseSpacesApi = {
     }
     return apiRequest<ExpenseEntryPage>(
       `/api/expense-spaces/${spaceId}/entries?${params}`,
+      { signal },
     );
   },
   bulkEntries(spaceId: string, signal: AbortSignal) {
@@ -179,13 +186,16 @@ export const expenseSpacesApi = {
       jsonRequest("PATCH", { filename }),
     );
   },
-  analytics(params: {
-    scope: "space" | "all";
-    spaceId?: string;
-    currency?: string;
-    dateFrom?: string;
-    dateTo?: string;
-  }) {
+  analytics(
+    params: {
+      scope: "space" | "all";
+      spaceId?: string;
+      currency?: string;
+      dateFrom?: string;
+      dateTo?: string;
+    },
+    signal?: AbortSignal,
+  ) {
     const query = new URLSearchParams({ scope: params.scope });
     if (params.spaceId) query.set("space_id", params.spaceId);
     if (params.currency) query.set("currency", params.currency);
@@ -193,6 +203,7 @@ export const expenseSpacesApi = {
     if (params.dateTo) query.set("date_to", params.dateTo);
     return apiRequest<ExpenseSpaceAnalyticsResponse>(
       `/api/expense-spaces/analytics?${query}`,
+      { signal },
     );
   },
 };

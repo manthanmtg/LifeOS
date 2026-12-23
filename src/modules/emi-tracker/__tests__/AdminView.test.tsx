@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import EmiTrackerAdminView from "../AdminView";
 import React from "react";
-import { navigationState, routerMocks } from "@/test/mocks/navigation";
+import { navigationState } from "@/test/mocks/navigation";
 import type { EmiLoan } from "../types";
 
 // Mock the hook and components that might cause issues
@@ -100,6 +100,8 @@ describe("EmiTrackerAdminView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
+
+  afterEach(() => window.history.replaceState(null, "", "/"));
 
   it("does not show the empty loan prompt during the initial load", () => {
     vi.spyOn(global, "fetch").mockImplementation(
@@ -324,7 +326,9 @@ describe("EmiTrackerAdminView", () => {
     expect(screen.queryByText(/Total outstanding/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /back to loans/i }));
-    expect(routerMocks.push).toHaveBeenCalledWith("/admin/emi-tracker");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/admin/emi-tracker",
+    );
   }, 15000);
 
   it("shows pending feedback when opening a loan workspace", async () => {
@@ -378,6 +382,7 @@ describe("EmiTrackerAdminView", () => {
     fireEvent.click(await screen.findByRole("button", { name: /home loan/i }));
 
     expect(screen.getByRole("status")).toHaveTextContent(/opening home loan/i);
+    expect(window.location.search).toBe("?loan=loan-1&section=overview");
   }, 15000);
 });
 

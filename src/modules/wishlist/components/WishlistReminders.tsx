@@ -1,6 +1,6 @@
 "use client";
 import { ModuleChannels } from "@/components/notifications/ModuleChannels";
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import { useState } from "react";
 import { BellPlus, BellRing, X } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";

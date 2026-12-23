@@ -176,7 +176,7 @@ export default function ExpenseSpacesOverview({
                 type="button"
                 aria-label={`Open ${space.payload.name}`}
                 onClick={() => onOpen(space._id)}
-                className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/60 text-left transition duration-200 hover:border-accent/60 focus-visible:outline-accent motion-safe:hover:-translate-y-0.5 [overflow-wrap:anywhere]"
+                className="group flex min-w-0 touch-manipulation flex-col overflow-hidden active:border-accent active:bg-accent/10 rounded-3xl border border-zinc-800 bg-zinc-900/60 text-left transition duration-200 hover:border-accent/60 focus-visible:outline-accent motion-safe:hover:-translate-y-0.5 [overflow-wrap:anywhere]"
               >
                 <div
                   className={cn(

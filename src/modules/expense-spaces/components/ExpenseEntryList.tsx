@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import Toast from "@/components/ui/Toast";
 import DocPreview from "@/components/ui/DocPreview";
-import { ContentListSkeleton } from "@/components/ui/Skeletons";
+import { ContentListSkeleton, SkeletonBlock } from "@/components/ui/Skeletons";
 import { useExpenseEntries } from "../hooks/useExpenseEntries";
 import type {
   ExpenseEntryFilters,
@@ -35,7 +35,8 @@ import LedgerFilters, { field } from "./LedgerFilters";
 
 interface Props {
   onViewLedger?: () => void;
-  space: ExpenseSpaceDocument;
+  spaceId: string;
+  space: ExpenseSpaceDocument | null;
   onSpaceUpdated: (space: ExpenseSpaceDocument) => void;
   onLedgerChanged: () => Promise<void>;
 }
@@ -64,6 +65,7 @@ function getEntryReceipts(entry: ExpenseSpaceEntryDocument) {
 
 export default function ExpenseEntryList({
   onViewLedger,
+  spaceId,
   space,
   onSpaceUpdated,
   onLedgerChanged,
@@ -85,7 +87,18 @@ export default function ExpenseEntryList({
     index: number;
   } | null>(null);
   const { data, loading, error, reload, create, update, remove } =
-    useExpenseEntries(space._id, onViewLedger ? RECENT_FILTERS : filters);
+    useExpenseEntries(spaceId, onViewLedger ? RECENT_FILTERS : filters);
+
+  // Fetch the first page alongside the space, but wait for its categories
+  // and archive status before showing any ledger controls.
+  if (!space) {
+    return (
+      <div className="space-y-4">
+        <SkeletonBlock className="h-11 w-full rounded-xl" />
+        <ContentListSkeleton length={onViewLedger ? 3 : 4} />
+      </div>
+    );
+  }
 
   const activeFilterCount = [
     filters.search,
@@ -139,8 +152,9 @@ export default function ExpenseEntryList({
                 Expense ledger
               </h3>
               <p className="mt-1 text-sm text-zinc-400">
-                {data.total} {data.total === 1 ? "expense" : "expenses"} in this
-                view
+                {loading
+                  ? "Loading expenses…"
+                  : `${data.total} ${data.total === 1 ? "expense" : "expenses"} in this view`}
               </p>
             </div>
           )}

@@ -20,7 +20,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import Dialog from "@/components/ui/Dialog";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";

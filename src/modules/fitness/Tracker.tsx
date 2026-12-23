@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import { useState } from "react";
 import { Scale, ScanLine } from "lucide-react";
 import { bcaSections, regionKeys, regions, type BcaSummary } from "./model";

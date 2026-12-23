@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -67,7 +67,6 @@ export default function ExpenseSpaceAnalytics({
   spaces,
   onOpenSpace,
 }: Props) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const currencies = useMemo(
     () => [...new Set(spaces.map((item) => item.payload.currency))].sort(),
@@ -110,13 +109,16 @@ export default function ExpenseSpaceAnalytics({
       setLoading(true);
       setError(null);
       try {
-        const result = await expenseSpacesApi.analytics({
-          scope,
-          spaceId: space?._id,
-          currency: scope === "all" ? currency : undefined,
-          dateFrom: resolvedRange.from,
-          dateTo: resolvedRange.to,
-        });
+        const result = await expenseSpacesApi.analytics(
+          {
+            scope,
+            spaceId: space?._id,
+            currency: scope === "all" ? currency : undefined,
+            dateFrom: resolvedRange.from,
+            dateTo: resolvedRange.to,
+          },
+          controller.signal,
+        );
         if (!controller.signal.aborted) setAnalytics(result);
       } catch (cause) {
         if (!controller.signal.aborted) {
@@ -139,7 +141,7 @@ export default function ExpenseSpaceAnalytics({
       if (value) params.set(key, value);
       else params.delete(key);
     }
-    router.replace(`/admin/expense-spaces?${params}`);
+    window.history.replaceState(null, "", `/admin/expense-spaces?${params}`);
   };
 
   if (scope === "all" && currencies.length === 0) {

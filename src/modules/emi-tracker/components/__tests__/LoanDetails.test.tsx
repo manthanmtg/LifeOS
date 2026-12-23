@@ -80,6 +80,32 @@ describe("LoanDetails", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/loading schedule/i);
   });
 
+  it("does not revive a finished transition when another loan opens on Overview", () => {
+    const props = {
+      loan,
+      settings,
+      onSectionChange: vi.fn(),
+      onBack: vi.fn(),
+      onUpdate: vi.fn(),
+      onEdit: vi.fn(),
+      isSubmitting: false,
+    };
+    const { rerender } = render(
+      <LoanDetails {...props} activeSection="overview" />,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /schedule/i }));
+    rerender(<LoanDetails {...props} activeSection="schedule" />);
+    rerender(
+      <LoanDetails
+        {...props}
+        loan={{ ...loan, _id: "loan-2" }}
+        activeSection="overview"
+      />,
+    );
+    expect(screen.queryByText(/loading schedule/i)).toBeNull();
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-busy", "false");
+  });
+
   it("offers a mobile section selector wired to the same section callback", () => {
     const onSectionChange = vi.fn();
     renderDetails({ onSectionChange });

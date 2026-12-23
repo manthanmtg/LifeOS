@@ -4,7 +4,7 @@ import { InboxButton } from "@/components/notifications/Inbox";
 import { fetchSystem } from "@/lib/fetch-system";
 
 import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/shell/AdminNavigation";
 import { usePathname } from "next/navigation";
 import { moduleRegistry } from "@/registry";
 import { cn } from "@/lib/utils";
