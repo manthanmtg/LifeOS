@@ -22,7 +22,8 @@ const filename = z
     "Invalid filename",
   );
 const documentId = z.union([z.uuid(), z.literal("legacy")]);
-export const maxBytes = 5 * 1024 * 1024;
+export const maxFileMiB = 10;
+export const maxBytes = maxFileMiB * 1024 * 1024;
 // Multiple of three so separately encoded parts concatenate without padding.
 export const uploadPartBytes = 384 * 1024;
 export const uploadPartChars = (uploadPartBytes / 3) * 4;

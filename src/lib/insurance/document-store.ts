@@ -10,13 +10,14 @@ import {
   loadTypedRecord,
   type ContentActionContext as Context,
 } from "@/lib/cli/adapters/content";
-import { parseWarrantyUpload } from "@/lib/warranty/uploads";
+import { decodeInsuranceFile } from "./file-data";
 import { PolicySchema, type Policy } from "./model";
 import {
   categoryNames,
   documentsOf,
   documentReads,
   documentWrites,
+  maxFileMiB,
   permanentCategories,
   type PolicyDocument,
   type DocumentWrite,
@@ -94,11 +95,8 @@ export async function downloadDocument(ctx: Context) {
       "insurance",
       "The uploaded file is unavailable.",
     );
-  const bytes = Buffer.from(blob.payload.data, "base64");
-  if (
-    bytes.length !== doc.size ||
-    bytes.toString("base64") !== blob.payload.data
-  )
+  const bytes = decodeInsuranceFile(blob.payload.data);
+  if (!bytes || bytes.length !== doc.size)
     throw CliErrors.conflict("The saved file is incomplete.");
   return {
     data: {
@@ -161,25 +159,22 @@ export async function writeDocument(ctx: Context, action: DocumentWrite) {
           };
         value.data = part.data;
       }
-      let file;
-      try {
-        file = parseWarrantyUpload(value);
-      } catch {
+      const bytes = decodeInsuranceFile(value.data);
+      if (!bytes)
         throw CliErrors.invalidInput(
-          "Choose a non-empty file up to 5 MiB with a valid filename and base64 data.",
+          `Choose a non-empty file up to ${maxFileMiB} MiB with valid base64 data.`,
         );
-      }
       const id = randomUUID();
-      upload = { key: id, data: file.data };
+      upload = { key: id, data: value.data };
       docs.push({
         id,
-        name: value.name ?? file.filename,
+        name: value.name ?? value.filename,
         addedAt: now,
         category: value.category ?? permanentCategories[0],
         kind: "file",
-        filename: file.filename,
-        contentType: contentType(Buffer.from(file.data, "base64")),
-        size: file.size,
+        filename: value.filename,
+        contentType: contentType(bytes),
+        size: bytes.length,
       });
       break;
     }

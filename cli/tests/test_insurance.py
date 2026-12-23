@@ -411,3 +411,42 @@ def test_upload_stops_on_bad_acknowledgement_or_invalid_input():
     for fields in [{"chunk": {}}, {"data": "!" * (PART_CHARS + 4)}, {"data": "A" * (MAX_BYTES * 2)}]:
         with pytest.raises(LocalError):
             send_upload(action, {"input": fields}, lambda _: pytest.fail("unexpected request"))
+
+
+def test_ten_mib_upload_and_download(tmp_path):
+    import base64
+
+    from lifeos import insurance_files as files
+
+    size = 10 * 1024 * 1024
+    source = tmp_path / "policy.pdf"
+    source.write_bytes(b"%PDF-" + b"a" * (size - 5))
+    fields = {"category": "Policy documents", "file": str(source)}
+    files.prepare("upload-document", fields, typed=True)
+    body = {"id": "p", "version": "v", "input": fields}
+    limit = {"maximum": size // 2}
+    action = {"inputSchema": {"properties": {"chunk": {"properties": {"total": limit}}}}}
+    with pytest.raises(LocalError, match="lower file limit"):
+        files.send_upload(action, body, lambda _: pytest.fail("unexpected request"))
+    limit["maximum"] = size
+    received = bytearray()
+
+    def send(request):
+        part = request["input"]
+        assert part["chunk"]["total"] == size
+        assert part["chunk"]["offset"] == len(received)
+        assert len(part["data"]) <= files.PART_CHARS
+        received.extend(base64.b64decode(part["data"], validate=True))
+        if len(received) < size:
+            return {"data": {"uploadId": "transfer", "nextOffset": len(received)}}
+        return {"data": {"id": "p", "payload": {}}}
+
+    files.send_upload(action, body, send)
+    copy = tmp_path / "download.pdf"
+    encoded = base64.b64encode(received).decode()
+    files.save_download({"data": {"size": size, "data": encoded}}, copy)
+    assert copy.read_bytes() == source.read_bytes()
+    # These two lengths have the same base64 length. Enforce the decoded limit.
+    fields["data"] = base64.b64encode(received + b"x").decode()
+    with pytest.raises(LocalError, match="10 MiB"):
+        files.send_upload(action, body, lambda _: pytest.fail("unexpected request"))

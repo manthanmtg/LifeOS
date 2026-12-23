@@ -53,6 +53,9 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
+    // Keep encoded 10 MiB files intact for restore and single-request uploads.
+    // Individual routes still enforce their own request and decoded file limits.
+    proxyClientMaxBodySize: 15 * 1024 * 1024,
     serverActions: {
       bodySizeLimit: "2mb",
     },

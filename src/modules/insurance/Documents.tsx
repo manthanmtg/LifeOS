@@ -19,10 +19,10 @@ import {
   Trash2,
 } from "lucide-react";
 import DocPreview from "@/components/ui/DocPreview";
-import DocumentUpload from "@/components/ui/DocumentUpload";
+import DocumentUpload, { readAsBase64 } from "@/components/ui/DocumentUpload";
 import {
   uploadPartBytes,
-  uploadPartChars,
+  maxFileMiB,
   documentsOf,
   categoryNames,
   permanentCategories,
@@ -193,39 +193,43 @@ export function Documents({
       payload: result.data.payload,
     });
   }
-  async function upload(file: {
-    filename: string;
-    content_type: string;
-    data: string;
-  }) {
-    const { data, ...metadata } = file;
-    if (data.length <= uploadPartChars)
-      return write("upload-document", { ...file, category });
-    const total =
-      (data.length / 4) * 3 -
-      (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0);
+  async function upload(
+    file: File,
+    reportProgress: (sentBytes: number) => void,
+  ) {
+    const total = file.size;
+    if (!total) throw new Error("Choose a non-empty file.");
+    const metadata = {
+      filename: file.name,
+      content_type: file.type || "application/octet-stream",
+      category,
+    };
+    if (total <= uploadPartBytes)
+      return write("upload-document", {
+        ...metadata,
+        data: await readAsBase64(file),
+      });
     let uploadId: string | undefined;
-    for (let start = 0; start < data.length; start += uploadPartChars) {
-      const offset = (start / 4) * 3;
+    for (let offset = 0; offset < total; offset += uploadPartBytes) {
+      const end = Math.min(offset + uploadPartBytes, total);
       const part = {
         ...metadata,
-        category,
-        data: data.slice(start, start + uploadPartChars),
+        data: await readAsBase64(file.slice(offset, end)),
         chunk: { offset, total, uploadId },
       };
-      if (start + uploadPartChars >= data.length)
-        return write("upload-document", part);
+      if (end === total) return write("upload-document", part);
       const result = await post("upload-document", part);
       if (
         result.status !== 202 ||
         !result.data?.uploadId ||
         (uploadId && result.data.uploadId !== uploadId) ||
-        result.data.nextOffset !== offset + uploadPartBytes
+        result.data.nextOffset !== end
       )
         throw new Error(
           "Could not confirm the uploaded part. Reload and try again.",
         );
       uploadId = result.data.uploadId;
+      reportProgress(end);
     }
   }
   async function save(action: DocumentWrite, input: object, next: string) {
@@ -485,9 +489,10 @@ export function Documents({
               variant="compact"
               inputLabel="Upload documents"
               prompt="Choose files or drop them here"
-              helpText="5 MiB per file · Use the pencil to rename or move"
+              maxFileMiB={maxFileMiB}
+              helpText={`${maxFileMiB} MiB per file · Use the pencil to rename or move`}
               onUploadingChange={setBusy}
-              onUpload={upload}
+              onUploadFile={upload}
             />
           )}
           <ul className="divide-y divide-zinc-800">
@@ -499,8 +504,9 @@ export function Documents({
                     {query && d.category + " · "}
                     {d.kind === "file"
                       ? (d.filename !== d.name ? d.filename + " · " : "") +
-                        Math.ceil(d.size / 1024) +
-                        " KB"
+                        (d.size >= 1024 * 1024
+                          ? `${Number((d.size / (1024 * 1024)).toFixed(2))} MiB`
+                          : `${Math.ceil(d.size / 1024)} KiB`)
                       : new URL(d.url).hostname}
                     {d.addedAt && " · " + dateLabel(d.addedAt.slice(0, 10))}
                   </span>

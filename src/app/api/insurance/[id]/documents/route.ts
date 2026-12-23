@@ -55,7 +55,9 @@ export async function POST(request: Request, { params }: Params) {
   try {
     if (!(await admin())) return ApiError("Unauthorized", 401);
     const { id } = await params;
-    const raw = await readBoundedBody(request, { limitBytes: 7 * 1024 * 1024 });
+    const raw = await readBoundedBody(request, {
+      limitBytes: 15 * 1024 * 1024,
+    });
     let body;
     try {
       body = JSON.parse(raw ?? "");

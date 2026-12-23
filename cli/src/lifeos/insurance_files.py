@@ -8,7 +8,7 @@ from typing import Any
 
 from .errors import CompatibilityError, LocalError
 
-MAX_BYTES = 5 * 1024 * 1024
+MAX_BYTES = 10 * 1024 * 1024
 
 
 def prepare(action: str, fields: dict[str, Any], *, typed: bool) -> Path | None:
@@ -36,7 +36,7 @@ def prepare(action: str, fields: dict[str, Any], *, typed: bool) -> Path | None:
     except OSError as exc:
         raise LocalError(2, "Could not read --file. Check its permissions.") from exc
     if not 0 < len(data) <= MAX_BYTES:
-        raise LocalError(2, "Choose a non-empty file up to 5 MiB.")
+        raise LocalError(2, "Choose a non-empty file up to 10 MiB.")
     fields.update(filename=path.name, data=base64.b64encode(data).decode("ascii"))
     return None
 
@@ -80,13 +80,21 @@ def send_upload(action: dict[str, Any], body: dict[str, Any], send: Callable) ->
         # Older servers only understand a single upload.
         return send(body)
     if len(data) > ((MAX_BYTES + 2) // 3) * 4:
-        raise LocalError(2, "Choose a non-empty file up to 5 MiB.")
+        raise LocalError(2, "Choose a non-empty file up to 10 MiB.")
     try:
         total = len(base64.b64decode(data, validate=True))
     except ValueError as exc:
         raise LocalError(2, "Supply valid base64 document data.") from exc
     if total > MAX_BYTES:
-        raise LocalError(2, "Choose a non-empty file up to 5 MiB.")
+        raise LocalError(2, "Choose a non-empty file up to 10 MiB.")
+
+    chunk_schema = schema["properties"]["chunk"]
+    if isinstance(chunk_schema, dict):
+        limit = chunk_schema.get("properties", {}).get("total", {}).get("maximum")
+        if isinstance(limit, int) and total > limit:
+            raise LocalError(
+                2, "This server has a lower file limit. Update the server for 10 MiB uploads."
+            )
 
     upload_id = None
     for index, start in enumerate(range(0, len(data), PART_CHARS)):

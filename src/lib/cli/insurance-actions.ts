@@ -1,4 +1,8 @@
-import { documentReads, documentWrites } from "@/lib/insurance/documents";
+import {
+  documentReads,
+  documentWrites,
+  maxFileMiB,
+} from "@/lib/insurance/documents";
 import { z } from "zod";
 import {
   categories,
@@ -218,7 +222,7 @@ export const insuranceActions = [
   ),
   action(
     "upload-document",
-    "Upload a file up to 5 MiB",
+    `Upload a file up to ${maxFileMiB} MiB`,
     '--file ./receipt.pdf --name "April receipt" --category "Renewal receipts"',
     "write",
   ),

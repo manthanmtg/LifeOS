@@ -123,3 +123,39 @@ it("uploads large files in order and only publishes the completed policy", async
     },
   ]);
 });
+
+it("accepts 10 MiB, reads one slice at a time and rejects larger files locally", async () => {
+  const change = setup(),
+    size = 10 * 1024 * 1024;
+  const input = screen.getByLabelText("Upload documents", {
+    selector: "input",
+  });
+  const send = vi.fn(async (_: string, init: RequestInit) => {
+    const { input: part } = JSON.parse(String(init.body));
+    const nextOffset = part.chunk.offset + uploadPartBytes;
+    if (nextOffset < size)
+      return Response.json(
+        { success: true, data: { uploadId: "transfer", nextOffset } },
+        { status: 202 },
+      );
+    return Response.json({
+      success: true,
+      data: { ...item, version: "final" },
+    });
+  });
+  vi.stubGlobal("fetch", send);
+  const file = new File([new Uint8Array(size)], "scan.pdf");
+  const slice = vi.spyOn(file, "slice");
+  fireEvent.change(input, {
+    target: { files: [new File([file, "x"], "large.pdf")] },
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent("10 MiB");
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { files: [file] } });
+  await waitFor(() => expect(change).toHaveBeenCalledTimes(1), {
+    timeout: 5000,
+  });
+  expect(slice).toHaveBeenCalledTimes(27);
+  expect(slice).toHaveBeenLastCalledWith(26 * uploadPartBytes, size);
+  expect(send).toHaveBeenCalledTimes(27);
+});

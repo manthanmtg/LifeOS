@@ -506,3 +506,28 @@ describe("sequential insurance uploads", () => {
     expect((await api.documents(ctx({}, edited))).data).toHaveLength(0);
   });
 });
+
+it("accepts a 10 MiB insurance file through download and restore and rejects one extra byte", async () => {
+  const ctx = setup();
+  const a = (await api.create(ctx(policy))).data;
+  const size = 10 * 1024 * 1024;
+  const upload = (data: string) =>
+    api["upload-document"](ctx({ filename: "scan.pdf", data }, a));
+  const oversized = Buffer.alloc(size + 1, 42).toString("base64");
+  const data = Buffer.alloc(size, 42).toString("base64");
+  expect(oversized.length).toBe(data.length);
+  await expect(upload(oversized)).rejects.toThrow(/10 MiB/);
+  const saved = (await upload(data)).data;
+  const [doc] = (await api.documents(ctx({}, saved))).data;
+  expect(doc).toMatchObject({ kind: "file", size });
+  const download = await api["download-document"](
+    ctx({ documentId: doc.id }, saved),
+  );
+  expect(download.data.data === data).toBe(true);
+  const rows = await ctx().db.collection("content").find({}).toArray();
+  expect(validateInsuranceBackup(rows)).toBe(true);
+  const blob = rows.find((row) => row.module_type === "insurance_file");
+  if (!blob) throw new Error("Missing document");
+  blob.payload.data = oversized;
+  expect(validateInsuranceBackup(rows)).toBe(false);
+});

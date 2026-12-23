@@ -11,14 +11,24 @@ import {
 import { AlertCircle, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const DOCUMENT_MAX_FILE_SIZE = 5 * 1024 * 1024;
-
-interface DocumentUploadProps {
-  onUpload: (file: {
-    filename: string;
-    content_type: string;
-    data: string;
-  }) => Promise<void>;
+type DocumentUploadProps = (
+  | {
+      onUpload: (file: {
+        filename: string;
+        content_type: string;
+        data: string;
+      }) => Promise<void>;
+      onUploadFile?: never;
+    }
+  | {
+      onUploadFile: (
+        file: File,
+        reportProgress: (sentBytes: number) => void,
+      ) => Promise<void>;
+      onUpload?: never;
+    }
+) & {
+  maxFileMiB?: number;
   accept?: string;
   validateFile?: (file: File) => string | null;
   prompt?: string;
@@ -27,9 +37,9 @@ interface DocumentUploadProps {
   variant?: "default" | "compact";
   fileInputRef?: RefObject<HTMLInputElement | null>;
   onUploadingChange?: (uploading: boolean) => void;
-}
+};
 
-function readAsBase64(file: File) {
+export function readAsBase64(file: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
@@ -40,10 +50,12 @@ function readAsBase64(file: File) {
 
 export default function DocumentUpload({
   onUpload,
+  onUploadFile,
+  maxFileMiB = 5,
   accept,
   validateFile,
   prompt,
-  helpText = "Any file type — max 5 MB each — multiple files supported",
+  helpText = `Any file type — max ${maxFileMiB} MiB each — multiple files supported`,
   inputLabel = "Upload document",
   variant = "default",
   fileInputRef,
@@ -64,8 +76,8 @@ export default function DocumentUpload({
         .map(
           (file) =>
             validateFile?.(file) ??
-            (file.size > DOCUMENT_MAX_FILE_SIZE
-              ? "File exceeds 5 MB limit"
+            (file.size > maxFileMiB * 1024 * 1024
+              ? `File exceeds ${maxFileMiB} MiB limit`
               : null),
         )
         .find(Boolean);
@@ -80,8 +92,16 @@ export default function DocumentUpload({
       const failures: string[] = [];
       try {
         for (const [index, file] of files.entries()) {
-          setProgress(`Uploading ${index + 1}/${files.length}: ${file.name}`);
+          const label = `Uploading ${index + 1}/${files.length}`;
+          setProgress(`${label}: ${file.name}`);
           try {
+            if (onUploadFile) {
+              await onUploadFile(file, (sent) => {
+                const percent = Math.floor((sent / file.size) * 100);
+                setProgress(`${label} · ${percent}% · ${file.name}`);
+              });
+              continue;
+            }
             await onUpload({
               filename: file.name,
               content_type: file.type || "application/octet-stream",
@@ -103,7 +123,7 @@ export default function DocumentUpload({
       }
       if (failures.length) setError(failures[0]);
     },
-    [onUpload, onUploadingChange, validateFile],
+    [maxFileMiB, onUpload, onUploadFile, onUploadingChange, validateFile],
   );
   const onDrop = useCallback(
     (event: DragEvent<HTMLDivElement>) => {
@@ -156,7 +176,7 @@ export default function DocumentUpload({
         >
           <Upload aria-hidden="true" className="h-5 w-5 text-zinc-400" />
         </div>
-        <div className="text-center">
+        <div className="min-w-0 max-w-full text-center [overflow-wrap:anywhere]">
           <p
             role="status"
             aria-live="polite"

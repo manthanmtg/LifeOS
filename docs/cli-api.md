@@ -247,20 +247,24 @@ Each POST action requires the top-level policy `id`. Document writes also requir
 | `download-document`                  | `documentId` of an upload. Returns metadata plus base64 `data`. The CLI consumes this locally and returns `savedTo` in place of the bytes.      |
 | `create-category`, `rename-category` | New `name`, plus existing `category` for rename. Names are unique per policy ignoring case.                                                     |
 | `delete-category`                    | `category`. Moves its documents to Other.                                                                                                       |
-| `upload-document`                    | `filename`, canonical base64 `data`, optional `name`, `category`, `content_type`. Maximum 5 MiB decoded. Server determines preview type.        |
+| `upload-document`                    | `filename`, canonical base64 `data`, optional `name`, `category`, `content_type`. Maximum 10 MiB decoded. Server determines preview type.       |
 | `add-link`                           | `name`, HTTPS `url`, optional `category`.                                                                                                       |
 | `update-document`                    | `documentId` and at least one of `name`, `category` or `url` (links only).                                                                      |
 | `delete-document`                    | `documentId`. Removes the entry and any associated upload.                                                                                      |
 
 Policy CRUD preserves the library. Use document actions to change it. A legacy `document` link appears with ID `legacy` until the first document write assigns a UUID. Re-read the list after that write. File bytes are stored in private `insurance_file` records excluded from generic content reads.
 
-#### Insurance upload parts (CLI 1.24.0)
+#### Insurance upload parts
 
-When `upload-document.inputSchema.properties.chunk` is advertised, the CLI and TUI split files above 384 KiB into sequential POSTs to the same action. Older clients and servers can still use a single POST. Each part carries the same policy ID, version and file metadata. Supply canonical base64 `input.data` for that part and `input.chunk` with decoded byte counts `offset` (starting at 0) and `total` (393,217 through 5,242,880). Use exactly 393,216 bytes per part except for the final remainder. Omit `uploadId` on the first request.
+CLI 1.25.0 and the matching server support 10 MiB per Insurance file. Version 1.24.0 introduced sequential uploads with a 5 MiB limit. Clients can read the server limit from `inputSchema.properties.chunk.properties.total.maximum` on `upload-document`.
+
+When `upload-document.inputSchema.properties.chunk` is advertised, the CLI and TUI split files above 384 KiB into sequential POSTs to the same action. Older clients and servers can still use a single POST. Each part carries the same policy ID, version and file metadata. Supply canonical base64 `input.data` for that part and `input.chunk` with decoded byte counts `offset` (starting at 0) and `total` (393,217 through 10,485,760). Use exactly 393,216 bytes per part except for the final remainder. Omit `uploadId` on the first request.
 
 HTTP 202 returns `data.{id,version,uploadId,nextOffset}`. Repeat the returned upload ID and use the acknowledged offset for the next part. Pending data expires 15 minutes after the first part and is excluded from policies and exports. Out-of-order parts, changes to metadata or stale versions cannot complete the transfer. Only the final HTTP 200 returns the updated policy and counts as a mutation. Clients must check the policy before restarting an interrupted transfer.
 
 Allow at least 1 MiB per request on the upload route to accommodate 512 KiB of base64 plus JSON metadata. A proxy HTTP 413 without a CLI error envelope maps to `INPUT_TOO_LARGE` (exit 2). No POST is automatically retried.
+
+Backup restore sends a single JSON body. The Next.js proxy buffers up to 15 MiB for the whole request. A 10 MiB file takes about 13.3 MiB of that budget after base64 encoding. A deployment proxy can impose a smaller limit.
 
 ### Maintenance
 

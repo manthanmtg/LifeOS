@@ -1,5 +1,5 @@
 import type { Policy } from "./model";
-import { maxBytes } from "./documents";
+import { decodeInsuranceFile } from "./file-data";
 
 // Restore regenerates Mongo ids. Each private upload belongs to exactly one
 // policy via its stable document UUID, even after that remapping.
@@ -8,14 +8,8 @@ export function validateInsuranceBackup(rows: Record<string, unknown>[]) {
   for (const row of rows) {
     if (row.module_type !== "insurance_file") continue;
     const { key, data } = row.payload as { key: string; data: string };
-    const bytes = Buffer.from(data, "base64");
-    if (
-      files.has(key) ||
-      !bytes.length ||
-      bytes.length > maxBytes ||
-      bytes.toString("base64") !== data
-    )
-      return false;
+    const bytes = decodeInsuranceFile(data);
+    if (files.has(key) || !bytes) return false;
     files.set(key, bytes.length);
   }
   for (const row of rows) {
