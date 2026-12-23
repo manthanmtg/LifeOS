@@ -896,6 +896,25 @@ export const CropHistorySchema = z.object({
   notes: z.string().trim().max(2000).optional(),
 });
 
+export const CalendarEventSchema = z
+  .strictObject({
+    title: z.string().trim().min(1).max(180),
+    date: CalendarDateSchema.refine((date) => date >= "0001-01-01"),
+    end_date: CalendarDateSchema,
+    start: z.iso.time({ precision: -1 }).nullable(),
+    end: z.iso.time({ precision: -1 }).nullable(),
+    location: z.string().trim().max(250).default(""),
+    notes: z.string().trim().max(2000).default(""),
+  })
+  .refine(
+    ({ date, end_date, start, end }) =>
+      end_date >= date &&
+      ((start === null && end === null) ||
+        (start !== null && end !== null && (date !== end_date || end > start))),
+    "Choose a valid date range and an end time after the start.",
+  );
+export type CalendarEvent = z.infer<typeof CalendarEventSchema>;
+
 export const ReminderSchema = z.strictObject({
   title: z.string().trim().min(1).max(180),
   notes: z.string().trim().max(2000).default(""),
@@ -1998,6 +2017,7 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   crop_history: CropHistorySchema,
   rain_area: RainAreaSchema,
   rain_entry: RainEntrySchema,
+  calendar_event: CalendarEventSchema,
   reminder: ReminderSchema,
   todo: TodoSchema,
   shopping_list: ShoppingListSchema,

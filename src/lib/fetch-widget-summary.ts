@@ -63,7 +63,7 @@ export function fetchWidgetSummary(
   init?: RequestInit,
 ): Promise<Response> {
   if (
-    /module_type=(health_profile|maintenance_task|warranty_item|vehicle|person|emi_loan|habit|recurring_expense)(&|$)/.test(
+    /module_type=(calendar_event|health_profile|maintenance_task|warranty_item|vehicle|person|emi_loan|habit|recurring_expense)(&|$)/.test(
       url,
     ) &&
     !url.includes("&zone=")

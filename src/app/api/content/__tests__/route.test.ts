@@ -62,6 +62,37 @@ describe("/api/content route", () => {
     vi.restoreAllMocks();
   });
 
+  it("restricts calendar reads and writes to private events", async () => {
+    const module_type = "calendar_event";
+    const payload = {
+      title: "Trip",
+      date: "2026-07-03",
+      end_date: "2026-07-04",
+      start: null,
+      end: null,
+    };
+    expect(
+      (
+        await GET(
+          new Request(
+            "http://localhost/api/content?module_type=calendar_event",
+          ),
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (await POST(createJsonRequest({ module_type, payload, is_public: true })))
+        .status,
+    ).toBe(400);
+    expect(mockInsertOne).not.toHaveBeenCalled();
+    expect(
+      (await POST(createJsonRequest({ module_type, payload }))).status,
+    ).toBe(201);
+    expect(mockInsertOne).toHaveBeenCalledWith(
+      expect.objectContaining({ is_public: false, module_type }),
+    );
+  });
+
   it("protects reminder reads and rejects public reminders", async () => {
     const response = await GET(
       new Request("http://localhost/api/content?module_type=reminder"),
@@ -212,6 +243,7 @@ describe("/api/content route", () => {
         ],
         module_type: {
           $nin: expect.arrayContaining([
+            "calendar_event",
             "reminder",
             "crop_history",
             "note",

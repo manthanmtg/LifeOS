@@ -44,26 +44,29 @@ describe("/api/content/[id] route", () => {
     } as any);
   });
 
-  it("rejects publishing reminders through either update method", async () => {
-    const id = "507f1f77bcf86cd799439011";
-    mockFindOne.mockResolvedValue({
-      _id: id,
-      module_type: "reminder",
-      is_public: false,
-      payload: {},
-    });
-    for (const method of [PUT, PATCH]) {
-      const response = await method(
-        createJsonRequest(
-          { is_public: true },
-          method === PATCH ? "PATCH" : "PUT",
-        ),
-        { params: Promise.resolve({ id }) },
-      );
-      expect(response.status).toBe(400);
-    }
-    expect(mockUpdateOne).not.toHaveBeenCalled();
-  });
+  it.each(["reminder", "calendar_event"])(
+    "rejects publishing %s through either update method",
+    async (module_type) => {
+      const id = "507f1f77bcf86cd799439011";
+      mockFindOne.mockResolvedValue({
+        _id: id,
+        module_type,
+        is_public: false,
+        payload: {},
+      });
+      for (const method of [PUT, PATCH]) {
+        const response = await method(
+          createJsonRequest(
+            { is_public: true },
+            method === PATCH ? "PATCH" : "PUT",
+          ),
+          { params: Promise.resolve({ id }) },
+        );
+        expect(response.status).toBe(400);
+      }
+      expect(mockUpdateOne).not.toHaveBeenCalled();
+    },
+  );
 
   it("blocks bypassing version history and trash for notes", async () => {
     mockFindOne.mockResolvedValue({

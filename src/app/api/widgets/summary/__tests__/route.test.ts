@@ -76,6 +76,29 @@ describe("GET /api/widgets/summary", () => {
     vi.useRealTimers();
   });
 
+  it("counts overlapping calendar events in the viewer’s time zone", async () => {
+    const first = {
+      title: "Trip",
+      date: "2026-04-23",
+      end_date: "2026-04-25",
+      start: null,
+    };
+    const findOne = vi.fn().mockResolvedValue({ payload: first });
+    mockCollection().findOne = findOne;
+    mockCountDocuments.mockResolvedValue(1);
+    const response = await GET(
+      createRequest(
+        "http://localhost/api/widgets/summary?module_type=calendar_event&zone=Pacific/Auckland",
+      ),
+    );
+    expect(mockCountDocuments).toHaveBeenCalledWith({
+      module_type: "calendar_event",
+      "payload.date": { $lte: "2026-04-24" },
+      "payload.end_date": { $gte: "2026-04-24" },
+    });
+    expect((await response.json()).data).toEqual({ count: 1, first });
+  });
+
   it("separates vehicle currencies and limits fuel spending to the current month through today", async () => {
     mockCollection().toArray.mockResolvedValue([
       {

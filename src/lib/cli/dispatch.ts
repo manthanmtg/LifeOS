@@ -24,6 +24,7 @@ import { createReadingAdapter } from "./adapters/reading";
 import { createRecurringExpensesAdapter } from "./adapters/recurring-expenses";
 import { createShoppingListAdapter } from "./adapters/shopping-list";
 import { createSlidesAdapter } from "./adapters/slides";
+import { createContentAdapter } from "./adapters/content";
 import { createRemindersAdapter } from "./adapters/reminders";
 import { createTodoAdapter } from "./adapters/todo";
 import { createVehicleAdapter } from "./adapters/vehicle";
@@ -133,6 +134,13 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["blog", createBlogAdapter()],
     ["bookshelf", createBookshelfAdapter()],
     ["calculators", createCalculatorsAdapter()],
+    [
+      "calendar",
+      createContentAdapter({
+        resource: "calendar",
+        contentType: "calendar_event",
+      }),
+    ],
     ["compass", createCompassAdapter()],
     ["crop-history", createCropHistoryAdapter()],
     ["emi-tracker", createEmiTrackerAdapter()],

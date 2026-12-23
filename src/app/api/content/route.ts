@@ -55,6 +55,7 @@ export async function GET(request: Request) {
       !isAdmin &&
       module_type &&
       (compactHealth ||
+        module_type === "calendar_event" ||
         module_type === "reminder" ||
         module_type === "note" ||
         module_type === "crop_history" ||
@@ -86,6 +87,7 @@ export async function GET(request: Request) {
       if (!module_type)
         query.module_type = {
           $nin: [
+            "calendar_event",
             "reminder",
             "note",
             "crop_history",
@@ -98,6 +100,27 @@ export async function GET(request: Request) {
 
     const db = await getDb();
     const contentColl = db.collection<ContentDocument>("content");
+    if (
+      isAdmin &&
+      searchParams.get("view") === "calendar" &&
+      (module_type === "todo" || module_type === "reminder")
+    ) {
+      const task = module_type === "todo";
+      const due = task ? "payload.due_date" : "payload.due_at";
+      const rows = await contentColl
+        .find(
+          {
+            ...query,
+            [due]: { $type: "string" },
+            ...(task
+              ? { "payload.completed": { $ne: true } }
+              : { "payload.completed_at": null }),
+          },
+          { projection: { "payload.title": 1, [due]: 1 } },
+        )
+        .toArray();
+      return ApiSuccess(rows);
+    }
     if (module_type === "note") {
       const rows = await notes(db)
         .find(query, {
@@ -182,6 +205,9 @@ export async function POST(request: Request) {
     if (!module_type || typeof module_type !== "string" || module_type === "") {
       return ApiError("module_type is required", 400);
     }
+
+    if (module_type === "calendar_event" && is_public === true)
+      return ApiError("Calendar events are private.", 400);
 
     if (module_type === "reminder" && is_public === true)
       return ApiError("Reminders are private.", 400);

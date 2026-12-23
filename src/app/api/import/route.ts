@@ -221,7 +221,7 @@ export async function POST(req: NextRequest) {
           400,
         );
       }
-      if (moduleType === "reminder") {
+      if (moduleType === "reminder" || moduleType === "calendar_event") {
         document.payload = parsed.data;
         document.is_public = false;
       }

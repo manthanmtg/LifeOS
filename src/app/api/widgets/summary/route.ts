@@ -144,6 +144,30 @@ async function handleSummaryQuery(
     };
     const contentColl = db.collection<ContentDocument>("content");
 
+    if (module_type === "calendar_event") {
+      const today = localDay();
+      const [count, first] = await Promise.all([
+        contentColl.countDocuments({
+          module_type,
+          "payload.date": { $lte: today },
+          "payload.end_date": { $gte: today },
+        }),
+        contentColl.findOne(
+          { module_type, "payload.end_date": { $gte: today } },
+          {
+            sort: { "payload.date": 1, "payload.start": 1 },
+            projection: {
+              "payload.title": 1,
+              "payload.date": 1,
+              "payload.start": 1,
+              "payload.end_date": 1,
+            },
+          },
+        ),
+      ]);
+      return ApiSuccess({ count, first: first?.payload ?? null });
+    }
+
     if (module_type === "reminder") {
       const active = { module_type, "payload.completed_at": null };
       const [count, first] = await Promise.all([

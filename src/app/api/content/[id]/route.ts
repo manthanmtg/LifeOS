@@ -65,6 +65,7 @@ export async function GET(
     // Security check for private documents
     if (
       !result.is_public ||
+      result.module_type === "calendar_event" ||
       result.module_type === "reminder" ||
       result.module_type === "note" ||
       result.module_type === "crop_history" ||
@@ -143,6 +144,8 @@ export async function PUT(
     ) {
       return ApiError("This record changed. Reload it and try again.", 409);
     }
+    if (existing.module_type === "calendar_event" && is_public === true)
+      return ApiError("Calendar events are private.", 400);
     if (existing.module_type === "reminder" && is_public === true)
       return ApiError("Reminders are private.", 400);
     if (fitness && is_public === true) {
@@ -324,6 +327,8 @@ export async function PATCH(
     const updateFields: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
+    if (existing.module_type === "calendar_event" && body.is_public === true)
+      return ApiError("Calendar events are private.", 400);
     if (existing.module_type === "reminder" && body.is_public === true)
       return ApiError("Reminders are private.", 400);
     if (hasIsPublic) updateFields.is_public = body.is_public;

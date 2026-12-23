@@ -302,6 +302,37 @@ it("includes the next scheduled installment of each active loan, including today
   expect(out.agenda.map((s) => s.title)).toEqual(["B"]);
 });
 
+it("shows ongoing and future events once each, without marking past events overdue", async () => {
+  const result = await brief(
+    [
+      row("calendar_event", { title: "Past", date: past, end_date: past }),
+      row(
+        "calendar_event",
+        { title: "Trip", date: past, end_date: today },
+        "trip",
+      ),
+      row(
+        "calendar_event",
+        { title: "Meet", date: next, end_date: next, start: "13:30" },
+        "meet",
+      ),
+    ],
+    ["calendar"],
+  );
+  expect(result.overdue).toBe(0);
+  expect(result.queue).toMatchObject([
+    {
+      title: "Trip",
+      date: today,
+      module: "calendar",
+      href: "/admin/calendar?date=" + today,
+    },
+  ]);
+  expect(result.agenda).toMatchObject([
+    { title: "Meet", date: next, detail: "Calendar · 13:30" },
+  ]);
+});
+
 it("covers every registered module exactly once with the correct discriminator", async () => {
   const { moduleRegistry } = await import("@/registry");
   const { sources, recentSources, summaryModules } =

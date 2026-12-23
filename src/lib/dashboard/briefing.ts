@@ -47,6 +47,8 @@ type Fields = HealthDates &
     ownership_status?: string;
     coverages?: WarrantyCoverageLike[];
     date?: string;
+    end_date?: string;
+    start?: string | null;
     duration_minutes?: number;
     completions?: { date: string; count: number }[];
     due_on?: string;
@@ -131,6 +133,8 @@ const projection = Object.fromEntries(
     "coverages.end_date",
     "coverages.archived",
     "date",
+    "end_date",
+    "start",
     "duration_minutes",
     "completions.date",
     "completions.count",
@@ -191,6 +195,17 @@ export function summarize(
       else agenda.push(item);
     }
     switch (type) {
+      case "calendar_event": {
+        const first = dueDay(p.date),
+          last = dueDay(p.end_date);
+        if (!first || !last || first > last || last < today) break;
+        const date = first < today ? today : first;
+        const detail = first < today ? "Ongoing" : p.start || "All day";
+        schedule(date, name || "Event", "Calendar · " + detail, "event", {
+          href: "/admin/calendar?date=" + date,
+        });
+        break;
+      }
       case "reminder": {
         if (
           !p.completed_at &&
@@ -466,6 +481,7 @@ export async function getBriefing(
                 {
                   module_type: {
                     $nin: [
+                      "calendar_event",
                       "reminder",
                       "todo",
                       "fitness_workout",
@@ -477,6 +493,10 @@ export async function getBriefing(
                   module_type: "reading_item",
                   "payload.priority": "high",
                   "payload.is_read": { $ne: true },
+                },
+                {
+                  module_type: "calendar_event",
+                  "payload.end_date": { $gte: today },
                 },
                 { module_type: "reminder", "payload.completed_at": null },
                 { module_type: "todo", "payload.completed": { $ne: true } },

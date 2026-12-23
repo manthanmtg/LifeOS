@@ -126,6 +126,7 @@ import type {
   CliResourceDescriptor,
 } from "./types";
 import {
+  CalendarEventSchema,
   ExpenseSchema,
   ExpenseScheduleInputSchema,
   SchemaRegistry,
@@ -2278,6 +2279,41 @@ export const cliResources: CliResourceDescriptor[] = [
   ideasResource,
   readingResource,
   todoResource,
+  {
+    name: "calendar",
+    owner: "calendar",
+    contentType: "calendar_event",
+    summary:
+      "Private events with inclusive dates. Set both local HH:mm times to null for all-day events.",
+    actions: crudActions({ resource: "calendar", state: "available" }).map(
+      (action) => {
+        if (action.verb === "list")
+          return {
+            ...action,
+            tableColumns: [
+              "id",
+              "payload.title",
+              "payload.date",
+              "payload.start",
+              "payload.end_date",
+              "payload.end",
+            ],
+            filters: [],
+          };
+        if (action.verb === "create" || action.verb === "update")
+          return {
+            ...action,
+            inputSchema: z.toJSONSchema(
+              action.verb === "create"
+                ? CalendarEventSchema
+                : z.strictObject(CalendarEventSchema.shape).partial(),
+              { io: "input" },
+            ),
+          };
+        return action;
+      },
+    ),
+  },
   {
     name: "reminders",
     owner: "reminders",
