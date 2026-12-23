@@ -36,7 +36,7 @@ import {
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const views = { Month: CalendarDays, Agenda: List };
 const control =
-  "grid size-11 place-items-center rounded-xl text-zinc-300 hover:bg-zinc-800 transition-colors";
+  "grid size-11 place-items-center rounded-xl text-zinc-300 hover:bg-zinc-800 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
 async function read<T>(type: string, signal: AbortSignal): Promise<T[]> {
   const response = await fetch(
