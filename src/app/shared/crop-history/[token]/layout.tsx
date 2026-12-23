@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { absolute: "Crop history" },
   description: "Read-only crop history",
+  // Only a successfully authorized report renders the reader manifest.
   manifest: null,
   robots: { index: false, follow: false },
   referrer: "no-referrer",
@@ -15,7 +16,10 @@ export const metadata: Metadata = {
     description: "Read-only crop history",
     type: "website",
   },
-  icons: { icon: "/favicon.ico" },
+  icons: {
+    icon: "/crop-history/reader-192.png",
+    apple: "/crop-history/reader-192.png",
+  },
 };
 export default async function Layout({
   children,

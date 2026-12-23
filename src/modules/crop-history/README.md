@@ -224,6 +224,12 @@ Sharing is enabled by default. The owner creates one pair of links from the Crop
 - Spreadsheet shows four periods at a time in saved order. Readers can switch views or bookmark a season. Both URLs share access to every configured crop and future crops, including newly saved periods, area names, prices, calculated income and any notes explicitly enabled.
 - Anyone receiving a URL can forward it. Pause and resume affect both URLs. Removing the pair revokes both. Renaming or deleting a crop updates the available crops without revoking the pair. Disabling the flag or module suspends access until re-enabled. Previously downloaded or viewed information cannot be recalled.
 
+### Installing the shared reader
+
+Open an active share in Chrome over HTTPS and choose **Install Crop History**. Spreadsheet, Easy Read and Analytics use one app, separate from Life OS. The app opens the most recently remembered view. Crop and season filters are not pinned.
+
+The manifest contains no share URL. A path-scoped HTTP-only cookie remembers the link for the browser session. Installation or an authorized app launch saves a return credential for up to a year. Clearing browser data removes it. Reopen the original link to reconnect. Launch checks current access, so paused, revoked and replaced links stay blocked. Reports require a connection and are never cached for offline use.
+
 ### Deployment and restore
 
 Exclude `/shared/crop-history/*` paths, queries and referrers from hosting, tracing, proxy and error logs. Never log response bodies from the shares API. The bundled Caddy configuration leaves these paths out of its general referrer rule. Verify private no-store caching, no-referrer, noindex and nosniff on both HTML and RSC responses at the public edge. Test both links in a signed-out phone browser before rollout. Check the server diagnostic code `SHARE_READ_FAILED` for corrupt or duplicate periods and temporary read failures. The existing seed routine creates the compound crop and period index on the content collection.

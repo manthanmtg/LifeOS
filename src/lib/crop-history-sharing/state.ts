@@ -1,5 +1,11 @@
 import "server-only";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
+import { isReaderView, launchKey } from "./launch";
 import type { Db } from "mongodb";
 import type { ModuleSettings } from "@/modules/crop-history/AdminView";
 
@@ -134,6 +140,34 @@ export async function authorize(db: Db, token: string) {
     epoch: doc.cropHistoryShareEpoch,
   };
 }
+// A browser that installed an earlier link cannot follow a replacement pair.
+export async function resumeReader(db: Db, cookie: string) {
+  const [view, key, ...rest] = cookie.split(".");
+  if (
+    !isReaderView(view) ||
+    !/^[\w-]{43}$/.test(key ?? "") ||
+    rest.length ||
+    !sharingEnabled() ||
+    !process.env.JWT_SECRET
+  )
+    return null;
+  const doc = await system(db).findOne(
+    { _id: "global" },
+    { projection: { "cropHistoryShare.nonce": 1 } },
+  );
+  const nonce = doc?.cropHistoryShare?.nonce;
+  if (!nonce) return null;
+  const token = derive(nonce);
+  if (
+    !timingSafeEqual(Buffer.from(launchKey(token)), Buffer.from(key)) ||
+    !(await authorize(db, token))
+  )
+    return null;
+  return (
+    "/shared/crop-history/" + token + (view === "spreadsheet" ? "" : "/" + view)
+  );
+}
+
 type Change = {
   revision?: string;
   paused?: boolean;

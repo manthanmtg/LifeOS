@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createHash, createHmac } from "node:crypto";
-import { authorize, manage, withRestoreGuard } from "../state";
+import { launchKey } from "../launch";
+import { authorize, manage, resumeReader, withRestoreGuard } from "../state";
 import { readReport } from "../read";
 import { getDb } from "@/lib/mongodb";
 import type { Db } from "mongodb";
@@ -202,4 +203,33 @@ it("bounds the report, omits notes at query time and checks again after reading"
     .mockResolvedValueOnce(null)
     .mockResolvedValueOnce({ _id: "restore" });
   expect(await read(rows.slice(-2))).toBeNull();
+});
+
+it("reopens only the original active share in an allowlisted view", async () => {
+  const { db, doc, registry, create, control } = setup();
+  const { pair, token, share } = await create();
+  const key = launchKey(token);
+  expect(key).not.toEqual(token);
+  expect(await resumeReader(db, "spreadsheet." + key)).toBe(
+    share.spreadsheetPath,
+  );
+  expect(await resumeReader(db, "analytics." + key)).toBe(
+    share.spreadsheetPath + "/analytics",
+  );
+  const cookie = "easy." + key;
+  expect(await resumeReader(db, cookie)).toBe(share.easyReadPath);
+  expect(await resumeReader(db, "../admin." + key)).toBeNull();
+  expect(await resumeReader(db, "easy." + token)).toBeNull();
+  pair.paused = true;
+  expect(await resumeReader(db, cookie)).toBeNull();
+  pair.paused = false;
+  registry.enabled = false;
+  expect(await resumeReader(db, cookie)).toBeNull();
+  registry.enabled = true;
+  control.findOne.mockResolvedValueOnce({ _id: "restore" });
+  expect(await resumeReader(db, cookie)).toBeNull();
+  doc.cropHistoryShare = undefined;
+  expect(await resumeReader(db, cookie)).toBeNull();
+  await create();
+  expect(await resumeReader(db, cookie)).toBeNull();
 });

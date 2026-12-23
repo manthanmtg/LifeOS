@@ -17,6 +17,7 @@ const props = {
   }),
 };
 it("keeps metadata and unavailable links generic", () => {
+  expect(metadata.manifest).toBeNull();
   expect(JSON.stringify(metadata)).not.toContain("test-token");
   expect(metadata.robots).toEqual({ index: false, follow: false });
   expect(renderToStaticMarkup(<Unavailable />)).toContain(
@@ -37,8 +38,10 @@ it("shows an empty state and retries transient errors on all routes", async () =
       chronological: false,
       missing: false,
     });
-    expect(renderToStaticMarkup(await page(props))).toContain(
-      "No saved seasons yet.",
+    const html = renderToStaticMarkup(await page(props));
+    expect(html).toContain("No saved seasons yet.");
+    expect(html).toContain(
+      'rel="manifest" href="/crop-history/reader.webmanifest"',
     );
     expect(readReport).toHaveBeenLastCalledWith("test-token", mode, {
       season: "2024",
@@ -49,6 +52,6 @@ it("shows an empty state and retries transient errors on all routes", async () =
     vi.mocked(readReport).mockResolvedValueOnce("error");
     const error = renderToStaticMarkup(await page(props));
     expect(error).toContain("Try again");
-    expect(error).not.toMatch(/admin|test-token|Coffee/);
+    expect(error).not.toMatch(/admin|test-token|Coffee|webmanifest/);
   }
 });

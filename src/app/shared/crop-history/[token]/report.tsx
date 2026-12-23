@@ -1,3 +1,4 @@
+import ReaderApp from "./ReaderApp";
 import {
   SharedCropHeader,
   SharedCropNavigation,
@@ -55,19 +56,17 @@ export default async function ReportPage(
   const base = "/shared/crop-history/" + token;
   const activeView =
     mode === "analytics" ? "analytics" : mode ? "easy" : "spreadsheet";
-  if (!report.periods.length)
-    return (
-      <article>
-        <SharedCropHeader name={report.name} active={activeView} />
-        <SharedCropNavigation report={report} />
-        <section data-state-card="">
-          <p data-muted="">No saved seasons yet.</p>
-        </section>
-      </article>
-    );
-  if (mode === "analytics")
-    return <SharedCropHistoryAnalytics report={report} base={base} />;
-  return mode ? (
+  const content = !report.periods.length ? (
+    <article>
+      <SharedCropHeader name={report.name} active={activeView} />
+      <SharedCropNavigation report={report} />
+      <section data-state-card="">
+        <p data-muted="">No saved seasons yet.</p>
+      </section>
+    </article>
+  ) : mode === "analytics" ? (
+    <SharedCropHistoryAnalytics report={report} base={base} />
+  ) : mode ? (
     <SharedCropHistoryEasyRead report={report} base={base} />
   ) : (
     <SharedCropHistorySpreadsheet
@@ -75,5 +74,11 @@ export default async function ReportPage(
       base={base}
       selectedSeason={first("through")}
     />
+  );
+  return (
+    <>
+      <ReaderApp base={base} view={activeView} />
+      {content}
+    </>
   );
 }
