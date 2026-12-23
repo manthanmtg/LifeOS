@@ -2,6 +2,7 @@ import { z } from "zod";
 import { calendar } from "@/lib/dashboard/period";
 import {
   annualCost,
+  timeline,
   milestones,
   nextDue,
   openClaim,
@@ -9,12 +10,14 @@ import {
   state,
   type Policy,
 } from "@/lib/insurance/model";
+import { licExamples } from "@/lib/insurance/terms";
 import { moduleDestinations } from "@/lib/notifications/destinations";
 import type { SystemConfig } from "@/lib/types";
 import { CliErrors, zodDetails } from "../errors";
 import {
   insuranceInputs as inputs,
   insuranceFilters,
+  insuranceWriteFields,
   listInput,
 } from "../insurance-actions";
 import {
@@ -232,7 +235,9 @@ function report(name: Report) {
                   ? p.premium
                   : e.kind === "Maturity"
                     ? p.benefit
-                    : claim?.amount,
+                    : e.kind === "Income" || e.kind === "Money-back"
+                      ? p.payoutAmount
+                      : claim?.amount,
               title: claim?.title,
             },
           });
@@ -299,18 +304,68 @@ function report(name: Report) {
   };
 }
 
+function expandExample(
+  input: Record<string, unknown>,
+): Record<string, unknown> {
+  const { licPlan, ...fields } = input;
+  if (licPlan === undefined) return fields;
+  const example = licExamples.find((x) => x.id === licPlan);
+  if (!example)
+    throw CliErrors.invalidInput(
+      "Unknown LIC example. Run lifeos describe insurance create.",
+    );
+  if (
+    ["termType", "payingYears", "waitingYears", "payoutEvery"].some(
+      (key) => key in fields,
+    )
+  )
+    throw CliErrors.invalidInput(
+      "Choose an LIC example or enter custom terms.",
+    );
+  const { termType, payingYears, waitingYears, payoutEvery } = example;
+  return { ...fields, termType, payingYears, waitingYears, payoutEvery };
+}
 export function createInsuranceAdapter() {
   const crud = createContentAdapter({ resource: "insurance", contentType });
   return {
     ...crud,
     async create(ctx: Context) {
-      const p = validate(policy, ctx.body?.input);
+      const input = expandExample(ctx.body?.input ?? {});
+      if (
+        input.termType &&
+        input.termType !== "Manual" &&
+        ["maturity", "payUntil", "firstDue"].some((key) => input[key])
+      )
+        throw CliErrors.invalidInput(
+          "Use manual dates or a year-based schedule.",
+        );
+      const p = validate(policy, input);
       if (p.claims.length || p.payments.length) checkDates(p, await today(ctx));
-      return crud.create(ctx);
+      return crud.create({ ...ctx, body: { input: p } });
     },
-    update: change(z.strictObject(PolicySchema.shape).partial(), (p, patch) => {
+    update: change(z.strictObject(insuranceWriteFields).partial(), (p, raw) => {
+      const patch = expandExample(raw);
       if (!Object.keys(patch).length)
         throw CliErrors.invalidInput("Provide at least one field to update.");
+      if (patch.termType === "Manual")
+        return {
+          ...p,
+          payingYears: 0,
+          waitingYears: 0,
+          priorPayments: 0,
+          payoutAmount: 0,
+          payoutEvery: 0,
+          ...patch,
+        };
+      const mode = patch.termType ?? p.termType;
+      if (
+        mode &&
+        mode !== "Manual" &&
+        ["maturity", "payUntil", "firstDue"].some((key) => key in patch)
+      )
+        throw CliErrors.invalidInput(
+          "Change paying years, waiting years or prior instalments to adjust calculated dates.",
+        );
       return { ...p, ...patch };
     }),
     async list(ctx: Context) {
@@ -329,6 +384,7 @@ export function createInsuranceAdapter() {
       const items = (await records(ctx)).filter((record) => {
         const p = record.payload as Policy;
         return (
+          (!f.phase || timeline(p, day)?.phase === f.phase) &&
           (!f.category || f.category === p.category) &&
           (!f.currency || f.currency === p.currency) &&
           (!f.status || f.status === state(p, day)) &&
@@ -356,11 +412,36 @@ export function createInsuranceAdapter() {
           return {
             ...projectRecord(record),
             status: state(p, day),
+            phase: timeline(p, day)?.phase ?? null,
             nextDue: nextDue(p),
             annualPremium: annualCost(p, day),
           };
         },
       });
+    },
+    async timeline(ctx: Context) {
+      const { asOf } = validate(inputs.timeline, ctx.body?.input ?? {});
+      const record = await loadTypedRecord(ctx.db, contentType, ctx.id);
+      const p = record.payload as Policy;
+      const day = asOf ?? (await today(ctx));
+      const plan = timeline(p, day);
+      if (!plan)
+        throw CliErrors.invalidInput(
+          "Choose a year-based life policy with termType Maturity or Income.",
+        );
+      return {
+        data: {
+          id: String(record._id),
+          version: recordVersion(record),
+          policy: p.name,
+          asOf: day,
+          start: p.start,
+          frequency: p.frequency,
+          premium: p.premium,
+          payoutEvery: p.payoutEvery,
+          ...plan,
+        },
+      };
     },
     summary,
     schedule: report("schedule"),

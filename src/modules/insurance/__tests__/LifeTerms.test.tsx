@@ -1,0 +1,67 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { PolicySchema } from "@/lib/insurance/model";
+import { Editor } from "../Editor";
+import { LifeTimeline } from "../LifeTerms";
+
+it("previews the chosen LIC schedule and saves its terms without stale manual dates", () => {
+  const save = vi.fn();
+  render(
+    <Editor
+      panel={{ view: "new", category: "Life" }}
+      today="2026-01-01"
+      items={[]}
+      busy={false}
+      save={save}
+      cancel={vi.fn()}
+      dirty={vi.fn()}
+    />,
+  );
+  function set(label: RegExp, value: string) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  set(/Policy name/, "Test");
+  set(/Insurer/, "LIC");
+  set(/Premium per payment/, "25000");
+  set(/Start date/, "2020-04-12");
+  set(/Maturity date/, "2022-02-02");
+  set(/Plan structure/, "Maturity");
+  set(/Use LIC example/, "money-back-20");
+  expect(screen.getByText("12 Apr 2040")).toBeInTheDocument();
+  expect(screen.getByText("12 Apr 2034")).toBeInTheDocument();
+  set(/Plan structure/, "Income");
+  set(/Use LIC example/, "utsav-5");
+  set(/Expected annual income/, "50000");
+  expect(screen.getByText("12 Apr 2031")).toBeInTheDocument();
+  expect(screen.queryByLabelText(/Maturity date/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
+  expect(PolicySchema.parse(save.mock.calls[0][1])).toMatchObject({
+    payingYears: 5,
+    waitingYears: 6,
+    termType: "Income",
+    payoutAmount: 50000,
+    payoutEvery: 0,
+    maturity: "",
+    firstDue: "2020-04-12",
+  });
+});
+
+it("shows an unpaid premium warning even after the paying term", () => {
+  const policy = PolicySchema.parse({
+    name: "Labh",
+    insurer: "LIC",
+    category: "Life",
+    start: "2010-02-28",
+    premium: 500,
+    termType: "Maturity",
+    payingYears: 10,
+    waitingYears: 6,
+    priorPayments: 9,
+  });
+  render(<LifeTimeline policy={policy} today="2025-03-20" />);
+  expect(screen.getByText("Waiting")).toBeInTheDocument();
+  expect(screen.getByText("9 of 10")).toBeInTheDocument();
+  expect(
+    screen.getByText(/Unrecorded premium due 28 Feb 2019/),
+  ).toBeInTheDocument();
+});

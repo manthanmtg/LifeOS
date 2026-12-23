@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   annualCost,
+  timeline,
   categories,
   milestones,
   nextDue,
@@ -142,16 +143,22 @@ export function Portfolio({
           <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold">{p.name}</span>
             <span className="text-xs text-zinc-400">
-              {kind === "Follow-up" ? "Claim follow-up" : kind} ·{" "}
-              {d.getUTCFullYear()}
+              {kind === "Follow-up"
+                ? "Claim follow-up"
+                : kind === "Waiting"
+                  ? "Waiting begins"
+                  : kind}{" "}
+              · {d.getUTCFullYear()}
             </span>
           </span>
           <span className="max-w-[40%] text-right font-medium">
             {kind === "Premium"
               ? money(p.premium, p.currency)
-              : kind === "Maturity" && p.benefit
-                ? money(p.benefit, p.currency)
-                : null}
+              : (kind === "Income" || kind === "Money-back") && p.payoutAmount
+                ? money(p.payoutAmount, p.currency)
+                : kind === "Maturity" && p.benefit
+                  ? money(p.benefit, p.currency)
+                  : null}
             <span
               className={cn(
                 "block text-xs",
@@ -404,7 +411,8 @@ export function Portfolio({
                 {shown.map((item) => {
                   const p = item.payload,
                     s = state(p, today),
-                    due = nextDue(p);
+                    due = nextDue(p),
+                    plan = timeline(p, today);
                   return (
                     <button
                       key={item._id}
@@ -418,6 +426,7 @@ export function Portfolio({
                         <TypeIcon category={p.category} />
                         <span className="flex-1 text-sm font-medium text-zinc-300">
                           {p.category}
+                          {plan && s === "Active" && " · " + plan.phase}
                         </span>
                         <span
                           className={cn(
@@ -467,11 +476,17 @@ export function Portfolio({
                       >
                         {due
                           ? "Premium due " + dateLabel(due)
-                          : p.maturity
-                            ? "Maturity · " + dateLabel(p.maturity)
-                            : p.expiry
-                              ? "Expiry · " + dateLabel(p.expiry)
-                              : "Policy details"}
+                          : plan?.nextPayout
+                            ? (plan.termType === "Income"
+                                ? "Income"
+                                : "Money back") +
+                              " · " +
+                              dateLabel(plan.nextPayout)
+                            : p.maturity
+                              ? "Maturity · " + dateLabel(p.maturity)
+                              : p.expiry
+                                ? "Expiry · " + dateLabel(p.expiry)
+                                : "Policy details"}
                         <ChevronRight size={16} />
                       </span>
                     </button>

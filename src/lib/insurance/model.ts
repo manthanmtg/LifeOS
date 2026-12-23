@@ -1,4 +1,13 @@
 import { z } from "zod";
+import {
+  anniversary,
+  hasTerm,
+  intervals,
+  nextPayout,
+  termDates,
+  termFields,
+} from "./terms";
+export { intervals } from "./terms";
 
 export const categories = [
   "Life",
@@ -10,13 +19,6 @@ export const categories = [
   "Business",
   "Other",
 ] as const;
-export const intervals = {
-  Monthly: 1,
-  Quarterly: 3,
-  "Half-yearly": 6,
-  Yearly: 12,
-  "One-time": 0,
-} as const;
 export const stages = [
   "Submitted",
   "In review",
@@ -67,6 +69,8 @@ export const PolicySchema = z
     frequency: z
       .enum(Object.keys(intervals) as (keyof typeof intervals)[])
       .default("Yearly"),
+    ...termFields,
+    payoutAmount: amount.default(0),
     start: date,
     expiry: date,
     maturity: date,
@@ -112,10 +116,76 @@ export const PolicySchema = z
       .max(500)
       .default([]),
   })
+  .overwrite((p) => {
+    const dates = termDates(p);
+    if (!dates) return p;
+    return {
+      ...p,
+      firstDue: dates.firstDue,
+      payUntil: dates.lastPremium,
+      maturity: p.termType === "Maturity" ? dates.target : "",
+    };
+  })
   .superRefine((p, ctx) => {
     function issue(path: string, message: string) {
       ctx.addIssue({ code: "custom", path: [path], message });
     }
+    if (hasTerm(p)) {
+      const dates = termDates(p);
+      if (p.category !== "Life")
+        issue(
+          "category",
+          "Year-based terms are only available for life policies.",
+        );
+      if (!p.start) issue("start", "Enter the policy commencement date.");
+      if (!p.premium) issue("premium", "Enter the premium per payment.");
+      if (!dates)
+        issue(
+          "payingYears",
+          "Use 0 paying years for a single payment, at least 1 for recurring payments and 1–120 total years.",
+        );
+      else {
+        if (p.priorPayments > dates.totalPayments)
+          issue(
+            "priorPayments",
+            "Past payments exceed the scheduled instalments.",
+          );
+        if (p.expiry && p.expiry < dates.target)
+          issue("expiry", "Coverage cannot end before the target date.");
+        if (
+          p.payoutEvery &&
+          (p.termType === "Income" || p.payoutEvery >= dates.years)
+        )
+          issue(
+            "payoutEvery",
+            "Money-back intervals must fall before maturity.",
+          );
+        if (p.termType === "Maturity" && !p.payoutEvery && p.payoutAmount)
+          issue(
+            "payoutAmount",
+            "Set a money-back interval for periodic payouts.",
+          );
+        if (p.termType === "Income" && p.benefit)
+          issue("benefit", "Use the annual payout amount for an income plan.");
+        if (p.payments.length) {
+          const dueDates = new Set<string>();
+          for (let i = p.priorPayments; i < dates.totalPayments; i++)
+            dueDates.add(anniversary(p.start, i * intervals[p.frequency]));
+          if (p.payments.some((v) => !dueDates.has(v.due)))
+            issue(
+              "payments",
+              "Use a scheduled due date. Exclude logged instalments from the count paid before tracking.",
+            );
+        }
+      }
+    } else if (
+      p.payingYears ||
+      p.waitingYears ||
+      p.priorPayments ||
+      p.payoutEvery ||
+      p.payoutAmount
+    )
+      issue("termType", "Choose Maturity or Income to track a plan in years.");
     if (
       p.nominees.length &&
       p.nominees.reduce((sum, n) => sum + Math.round(n.share * 100), 0) !==
@@ -149,6 +219,7 @@ export type Claim = Policy["claims"][number];
 export type Category = Policy["category"];
 // Dashboard and alert queries only need dates and lifecycle fields.
 export const scheduleFields = [
+  ...Object.keys(termFields),
   "archived",
   "start",
   "expiry",
@@ -164,6 +235,7 @@ export const scheduleProjection = Object.fromEntries(
   scheduleFields.map((key) => ["payload." + key, 1]),
 );
 export const ScheduleSchema = z.object({
+  ...termFields,
   archived: PolicySchema.shape.archived,
   start: date,
   expiry: date,
@@ -189,30 +261,18 @@ export function state(
   if (p.expiry && p.expiry < today) return "Expired";
   return p.start > today ? "Upcoming" : "Active";
 }
-export function nextDue(
-  p: Pick<
-    Schedule,
-    | "firstDue"
-    | "frequency"
-    | "payments"
-    | "payUntil"
-    | "expiry"
-    | "maturity"
-    | "archived"
-  >,
-) {
+export function nextDue(p: Omit<Schedule, "claims">) {
   if (!p.firstDue || p.archived) return "";
   const paid = new Set(p.payments.map((v) => v.due));
   const step = intervals[p.frequency];
-  const [year, month, day] = p.firstDue.split("-").map(Number);
-  // Always anchor to the original day so February doesn't shift a 31st schedule.
+  const terms = hasTerm(p);
   for (let i = 0; i <= paid.size; i++) {
-    const end = new Date(0);
-    end.setUTCFullYear(year, month + i * step, 0);
-    if (end.getUTCFullYear() > 9999) return "";
-    end.setUTCDate(Math.min(day, end.getUTCDate()));
-    const due = end.toISOString().slice(0, 10);
+    const due = anniversary(
+      terms ? p.start : p.firstDue,
+      (i + (terms ? p.priorPayments : 0)) * step,
+    );
     if (
+      !due ||
       [p.expiry, p.maturity, p.payUntil].some((limit) => limit && due > limit)
     )
       return "";
@@ -222,15 +282,63 @@ export function nextDue(
   return "";
 }
 
+export function timeline(p: Policy, today: string) {
+  const dates = termDates(p);
+  if (!dates) return null;
+  const status = state(p, today);
+  const phase =
+    status !== "Active"
+      ? status
+      : today < dates.waitingStarts
+        ? "Paying"
+        : today < dates.target
+          ? "Waiting"
+          : "Income";
+  const remainingPayments =
+    dates.totalPayments - p.priorPayments - p.payments.length;
+  return {
+    phase,
+    termType: p.termType,
+    payingYears: p.payingYears,
+    waitingYears: p.waitingYears,
+    ...dates,
+    priorPayments: p.priorPayments,
+    recordedPayments: p.payments.length,
+    remainingPayments,
+    nextDue: nextDue(p),
+    nextPayout: p.archived ? "" : nextPayout(p, today),
+    currency: p.currency,
+    estimatedRemaining: (Math.round(p.premium * 100) * remainingPayments) / 100,
+    payoutAmount: p.payoutAmount,
+    benefit: p.benefit,
+  };
+}
+
 export function milestones(p: Schedule, today: string) {
   const events: {
     date: string;
-    kind: "Premium" | "Expiry" | "Maturity" | "Follow-up";
+    kind:
+      | "Premium"
+      | "Expiry"
+      | "Maturity"
+      | "Follow-up"
+      | "Waiting"
+      | "Income"
+      | "Money-back";
     index?: number;
   }[] = [];
   if (p.archived) return events;
   const due = nextDue(p);
   if (due) events.push({ date: due, kind: "Premium" });
+  const dates = termDates(p);
+  if (dates && p.payingYears && p.waitingYears && dates.waitingStarts >= today)
+    events.push({ date: dates.waitingStarts, kind: "Waiting" });
+  const payout = nextPayout(p, today);
+  if (payout)
+    events.push({
+      date: payout,
+      kind: p.termType === "Income" ? "Income" : "Money-back",
+    });
   if (p.expiry >= today && (!p.maturity || p.expiry < p.maturity))
     events.push({ date: p.expiry, kind: "Expiry" });
   if (p.maturity >= today) events.push({ date: p.maturity, kind: "Maturity" });
@@ -247,7 +355,7 @@ export function annualCost(p: Policy, today: string) {
     !step ||
     state(p, today) !== "Active" ||
     (p.payUntil && p.payUntil < today) ||
-    (p.firstDue && !nextDue(p))
+    ((p.firstDue || hasTerm(p)) && !nextDue(p))
   )
     return 0;
   return p.premium * (12 / step);

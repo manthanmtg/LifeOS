@@ -53,8 +53,16 @@ export const sourceCatalog = {
   insurance_policy: {
     slug: "insurance",
     label: "Insurance",
-    detail: "Premiums, expiry, maturity and claim follow-ups",
-    events: ["premium", "expiry", "maturity", "claim_follow_up"],
+    detail: "Premiums, waiting periods, payouts, maturity, expiry and claims",
+    events: [
+      "premium",
+      "expiry",
+      "maturity",
+      "claim_follow_up",
+      "waiting",
+      "income",
+      "money_back",
+    ],
     defaultEnabled: true,
   },
   vehicle: {

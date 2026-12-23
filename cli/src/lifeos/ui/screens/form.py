@@ -104,6 +104,7 @@ class FormScreen(Screen):
         self.action = action
         self.mode = str(action.get("name", "run"))
         self.report = resource == "insurance" and action.get("mode") == "read"
+        self.selected_policy = record.get("id") if record and action.get("requiresId") else None
         if self.report:
             record = None  # Reports default to the portfolio, irrespective of the highlighted row.
         self.record = record
@@ -131,8 +132,9 @@ class FormScreen(Screen):
             )
             with VerticalScroll(id="form-fields"):
                 if self.report and self.mode != "destinations":
-                    yield Label("Policy ID (leave blank for all policies)")
-                    yield Input(id="report-policy")
+                    label = "Policy ID" if self.action.get("requiresId") else "Policy ID (leave blank for all policies)"
+                    yield Label(label)
+                    yield Input(value=self.selected_policy or "", id="report-policy")
                 for _spec_flag, (field, kind) in self.flag_map.items():
                     if kind == "markdown-file":
                         continue

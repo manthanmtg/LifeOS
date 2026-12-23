@@ -502,6 +502,10 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         'lifeos create insurance --name "<TEXT>" --insurer "<TEXT>" --category Health',
         ("new insurance policy", "add health insurance"),
     ),
+    FuzzyCommand(
+        "lifeos run insurance timeline <ID>",
+        ("LIC policy term", "paying years", "waiting years", "income start"),
+    ),
     FuzzyCommand("lifeos run insurance summary", ("coverage totals", "annual premiums")),
     FuzzyCommand(
         "lifeos run insurance schedule",

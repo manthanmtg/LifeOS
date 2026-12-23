@@ -361,12 +361,21 @@ export const agendaSources: NotificationSource[] = [
       return milestones(policy, today)
         .filter((item) => item.date >= today)
         .map(({ date, kind }) => ({
-          event: kind === "Follow-up" ? "claim_follow_up" : kind.toLowerCase(),
+          event:
+            kind === "Follow-up"
+              ? "claim_follow_up"
+              : kind === "Money-back"
+                ? "money_back"
+                : kind.toLowerCase(),
           date,
           message: {
             title:
               "Insurance · " +
-              (kind === "Follow-up" ? "Claim follow-up" : kind),
+              (kind === "Follow-up"
+                ? "Claim follow-up"
+                : kind === "Waiting"
+                  ? "Waiting period begins"
+                  : kind),
             body: "Scheduled for " + date,
             url: "/admin/insurance?id=" + record._id,
           },

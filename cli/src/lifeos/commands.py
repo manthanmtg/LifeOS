@@ -466,6 +466,13 @@ REMINDER_FLAGS: dict[str, tuple[str, str]] = {
 
 INSURANCE_NOMINEES = {"--nominee": ("nominees", "repeat-nominee")}
 INSURANCE_FLAGS = {
+    "--lic-plan": ("licPlan", "string"),
+    "--term-type": ("termType", "string"),
+    "--paying-years": ("payingYears", "nonneg-int"),
+    "--waiting-years": ("waitingYears", "nonneg-int"),
+    "--prior-payments": ("priorPayments", "nonneg-int"),
+    "--payout-every": ("payoutEvery", "nonneg-int"),
+    "--payout-amount": ("payoutAmount", "nonneg-number"),
     **INSURANCE_NOMINEES,
     "--name": ("name", "string"),
     "--insurer": ("insurer", "string"),
@@ -564,6 +571,7 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
 
 RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
     ("insurance", "set-nominees"): INSURANCE_NOMINEES,
+    ("insurance", "timeline"): {"--as-of": ("asOf", "string")},
     ("insurance", "summary"): INSURANCE_SCOPE,
     ("insurance", "schedule"): {
         **INSURANCE_RANGE,

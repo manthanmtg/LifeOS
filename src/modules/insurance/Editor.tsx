@@ -11,6 +11,7 @@ import {
   type Item,
   type Policy,
 } from "@/lib/insurance/model";
+import { LifeTerms } from "./LifeTerms";
 import { field, primary, secondary, type Panel } from "./shared";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ interface Props {
 }
 function Input({
   label,
+  onValue,
   name,
   value,
   type = "text",
@@ -35,6 +37,7 @@ function Input({
   wide = false,
 }: {
   label: string;
+  onValue?: (value: string) => void;
   name: string;
   value?: string | number;
   type?: string;
@@ -53,6 +56,7 @@ function Input({
       <input
         className={field}
         name={name}
+        onChange={(e) => onValue?.(e.target.value)}
         type={type}
         required={required}
         placeholder={type === "number" ? "0" : placeholder}
@@ -74,12 +78,14 @@ function Input({
 }
 function Choice({
   label,
+  onValue,
   name,
   value,
   choices,
   disabled,
 }: {
   label: string;
+  onValue?: (value: string) => void;
   name: string;
   value?: string;
   choices: readonly string[];
@@ -91,6 +97,7 @@ function Choice({
       <select
         className={field}
         name={name}
+        onChange={(e) => onValue?.(e.target.value)}
         defaultValue={value}
         disabled={disabled}
       >
@@ -123,6 +130,13 @@ function PolicyFields({ panel, dirty }: Pick<Props, "panel" | "dirty">) {
     () => p?.nominees.map((n, i) => ({ ...n, id: String(i) })) ?? [],
   );
   const [notify, setNotify] = useState(p?.notify ?? false);
+  const [category, setCategory] = useState(
+    panel.view === "new" ? panel.category : panel.item.payload.category,
+  );
+  const [frequency, setFrequency] = useState(p?.frequency ?? "Yearly");
+  const [start, setStart] = useState(p?.start ?? "");
+  const [mode, setMode] = useState(p?.termType ?? "Manual");
+  const manual = category !== "Life" || mode === "Manual";
   const locked = !!(p?.claims.length || p?.payments.length);
   return (
     <>
@@ -138,6 +152,7 @@ function PolicyFields({ panel, dirty }: Pick<Props, "panel" | "dirty">) {
         name="category"
         label="Type"
         value={panel.view === "new" ? panel.category : p?.category}
+        onValue={(v) => setCategory(v as Policy["category"])}
         choices={categories}
       />
       <Input name="number" label="Policy number" value={p?.number} />
@@ -163,6 +178,8 @@ function PolicyFields({ panel, dirty }: Pick<Props, "panel" | "dirty">) {
       )}
       <Input
         name="premium"
+        required={!manual}
+        min={manual ? 0 : 0.01}
         label="Premium per payment"
         value={p?.premium}
         type="number"
@@ -171,44 +188,67 @@ function PolicyFields({ panel, dirty }: Pick<Props, "panel" | "dirty">) {
         name="frequency"
         label="Payment frequency"
         value={p?.frequency ?? "Yearly"}
+        onValue={(v) => setFrequency(v as Policy["frequency"])}
         choices={Object.keys(intervals)}
       />
-      <Input name="start" label="Start date" value={p?.start} type="date" />
+      <Input
+        name="start"
+        label="Start date"
+        value={p?.start}
+        type="date"
+        required={!manual}
+        onValue={setStart}
+      />
       <Input
         name="expiry"
         label="Coverage expiry"
         value={p?.expiry}
         type="date"
       />
-      <Input
-        name="firstDue"
-        label="First tracked due date"
-        value={p?.firstDue}
-        type="date"
-      />
-      <Input
-        name="payUntil"
-        label="Last premium date"
-        value={p?.payUntil}
-        type="date"
-      />
-      <p className="col-span-full text-xs leading-relaxed text-zinc-400">
-        For an existing plan, start with the next unpaid premium. Recording each
-        payment advances the schedule. Leave the first date blank to track
-        payments manually.
-      </p>
-      <Input
-        name="maturity"
-        label="Maturity date"
-        value={p?.maturity}
-        type="date"
-      />
-      <Input
-        name="benefit"
-        label="Expected maturity value"
-        value={p?.benefit}
-        type="number"
-      />
+      {category === "Life" && (
+        <LifeTerms
+          policy={p}
+          start={start}
+          mode={mode}
+          setMode={setMode}
+          frequency={frequency}
+        />
+      )}
+      {manual && (
+        <>
+          <Input
+            name="firstDue"
+            label="First tracked due date"
+            value={p?.firstDue}
+            type="date"
+          />
+          <Input
+            name="payUntil"
+            label="Last premium date"
+            value={p?.payUntil}
+            type="date"
+          />
+          <p className="col-span-full text-xs leading-relaxed text-zinc-400">
+            For an existing plan, start with the next unpaid premium. Recording
+            each payment advances the schedule. Leave the first date blank to
+            track payments manually.
+          </p>
+          <Input
+            name="maturity"
+            label="Maturity date"
+            value={p?.maturity}
+            type="date"
+          />
+        </>
+      )}
+      {(manual || mode === "Maturity") && (
+        <Input
+          name="benefit"
+          label="Expected maturity value"
+          value={p?.benefit}
+          type="number"
+        />
+      )}
       <label className="col-span-full flex min-h-11 items-center gap-3">
         <input
           type="checkbox"
@@ -340,7 +380,13 @@ export function Editor({
         ...fields,
         cover: Number(fields.cover),
         premium: Number(fields.premium),
-        benefit: Number(fields.benefit),
+        termType: fields.termType ?? "Manual",
+        payingYears: Number(fields.payingYears ?? 0),
+        waitingYears: Number(fields.waitingYears ?? 0),
+        priorPayments: Number(fields.priorPayments ?? 0),
+        payoutEvery: Number(fields.payoutEvery ?? 0),
+        payoutAmount: Number(fields.payoutAmount ?? 0),
+        benefit: Number(fields.benefit ?? 0),
         notify: data.has("notify"),
         nominees: data.getAll("nominee").map((name, i) => ({
           name,

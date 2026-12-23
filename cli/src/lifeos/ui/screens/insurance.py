@@ -17,6 +17,12 @@ class InsuranceReport(Screen[str | None]):
         super().__init__()
         self.action = action
         self.data = envelope["data"]
+        if action["name"] == "timeline":
+            self.data = [
+                {"field": human_label(key), "value": human_value(key, value)}
+                for key, value in self.data.items()
+                if value != ""
+            ]
         self.cursor = (envelope.get("meta") or {}).get("nextCursor")
 
     def compose(self) -> ComposeResult:

@@ -218,6 +218,21 @@ lifeos run insurance restore ID --version VERSION
 - To remove a single entry, run `delete-payment` or `delete-claim` with the policy ID, version and index. Headless deletions require `--yes`. Use `lifeos delete insurance ID --version VERSION --yes` only to delete the whole policy, including all history.
 - Use `lifeos update insurance ID --version VERSION --notify true` for reminders. Archiving pauses reminders while retaining the opt-in. Manage workspace channels in notification settings.
 
+### LIC and other life plans
+
+Use `--category Life`, a start date and the premium per instalment. Enter the paying years and the gap from the end of that term to maturity or the first annual income. This gap is separate from claim eligibility. Check the schedule against your policy bond.
+
+```bash
+lifeos create insurance --name "Jeevan Labh" --insurer LIC --category Life --start 2015-01-31 --premium 30000 --lic-plan labh-16 --prior-payments 10
+lifeos create insurance --name "Income plan" --insurer LIC --category Life --start 2026-03-01 --premium 25000 --term-type Income --paying-years 5 --waiting-years 6 --payout-amount 50000
+lifeos run insurance timeline ID --as-of 2026-12-01
+lifeos list insurance --filter phase Waiting
+lifeos run insurance schedule --kind Income
+lifeos update insurance ID --version VERSION --term-type Maturity --paying-years 15 --waiting-years 5 --payout-every 5 --payout-amount 100000 --benefit 200000
+```
+
+Choose either `--lic-plan` or explicit terms. Examples are `labh-16`, `labh-21`, `labh-25`, `money-back-20` and `utsav-5` through `utsav-16` (the Utsav suffix is paying years). Examples supply dates and intervals only. Enter amounts from your own documents. `--prior-payments` counts consecutive initial instalments already paid outside LifeOS, excluding logged receipts. A yearly 10-pay plan has ten premiums starting at commencement. The waiting period starts on anniversary ten. For a single premium choose `--frequency One-time --paying-years 0`. For regular pay until maturity set `--waiting-years 0`.
+
 ## Interactive TUI
 
 ```sh

@@ -218,3 +218,53 @@ describe("insurance CLI", () => {
     ).toMatchObject({ event: "maturity", channels: [] });
   });
 });
+
+it("creates from LIC terms, filters the waiting phase and recalculates after edits", async () => {
+  const ctx = setup();
+  const create = {
+    name: "Labh",
+    category: "Life",
+    insurer: "LIC",
+    start: "2015-01-31",
+    premium: 12000,
+    licPlan: "labh-16",
+    priorPayments: 10,
+  };
+  const { data: a } = await api.create(ctx(create));
+  expect(a.payload).toMatchObject({
+    termType: "Maturity",
+    payingYears: 10,
+    waitingYears: 6,
+    maturity: "2031-01-31",
+    payUntil: "2024-01-31",
+  });
+  expect(a.payload).not.toHaveProperty("licPlan");
+  const asOf = "2026-01-01";
+  expect(
+    (await api.list(ctx({}, undefined, "phase=Waiting&asOf=" + asOf))).data,
+  ).toHaveLength(1);
+  expect((await api.timeline(ctx({ asOf }, a))).data).toMatchObject({
+    phase: "Waiting",
+    remainingPayments: 0,
+  });
+  await expect(api["record-payment"](ctx({}, a))).rejects.toThrow();
+  await expect(
+    api.update(ctx({ maturity: "2050-01-01" }, a)),
+  ).rejects.toThrow();
+  const { data: b } = await api.update(ctx({ waitingYears: 7 }, a));
+  expect(b.payload).toMatchObject({ maturity: "2032-01-31", premium: 12000 });
+  const { data: c } = await api.update(
+    ctx({ licPlan: "utsav-10", payoutAmount: 20000 }, b),
+  );
+  expect(
+    (await api.schedule(ctx({ kind: "Income", asOf }, c))).data,
+  ).toMatchObject([{ date: "2028-01-31", amount: 20000 }]);
+  const { data: d } = await api.update(ctx({ termType: "Manual" }, c));
+  await expect(api.timeline(ctx({}, d))).rejects.toThrow(/year-based/);
+  await expect(
+    api.create(ctx({ ...create, payingYears: 4 })),
+  ).rejects.toThrow();
+  await expect(
+    api.create(ctx({ ...create, licPlan: "unknown" })),
+  ).rejects.toThrow();
+});

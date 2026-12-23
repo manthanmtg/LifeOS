@@ -1,7 +1,10 @@
 import { PlaceSchema } from "@/modules/places/model";
 import { TripSchema } from "@/modules/trips/model";
-import { insuranceActions, insuranceFilters } from "./insurance-actions";
-import { PolicySchema } from "@/lib/insurance/model";
+import {
+  insuranceActions,
+  insuranceFilters,
+  insuranceWriteFields,
+} from "./insurance-actions";
 import {
   ReminderComplete,
   ReminderSnooze,
@@ -3651,6 +3654,7 @@ export const cliResources: CliResourceDescriptor[] = [
                 "payload.insurer",
                 "payload.category",
                 "status",
+                "phase",
                 "nextDue",
                 "payload.expiry",
                 "payload.maturity",
@@ -3659,10 +3663,26 @@ export const cliResources: CliResourceDescriptor[] = [
           if (action.verb === "create" || action.verb === "update")
             return {
               ...action,
+              examples:
+                action.verb === "create"
+                  ? [
+                      {
+                        title: "Start a life policy with LIC example terms",
+                        command:
+                          'lifeos create insurance --name "Jeevan Labh" --insurer LIC --category Life --start 2026-01-01 --premium 25000 --lic-plan labh-16',
+                      },
+                    ]
+                  : [
+                      {
+                        title: "Set a custom paying and waiting period",
+                        command:
+                          "lifeos update insurance <ID> --version <VERSION> --term-type Maturity --paying-years 10 --waiting-years 6",
+                      },
+                    ],
               inputSchema: z.toJSONSchema(
                 action.verb === "create"
-                  ? PolicySchema
-                  : z.strictObject(PolicySchema.shape).partial(),
+                  ? z.strictObject(insuranceWriteFields)
+                  : z.strictObject(insuranceWriteFields).partial(),
                 { io: "input" },
               ),
             };

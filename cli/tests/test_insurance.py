@@ -285,3 +285,23 @@ async def test_terminal_policy_deletion_and_payment_actions(monkeypatch) -> None
         assert submitted == [
             {"id": record["id"], "version": "V", "input": {"index": 0}, "confirmed": True}
         ]
+
+
+def test_life_terms_and_examples():
+    assert parse_flags(
+        "create insurance --category Life --lic-plan labh-16 --prior-payments 10"
+    ) == {"category": "Life", "licPlan": "labh-16", "priorPayments": 10}
+    assert parse_flags(
+        "update insurance ID --term-type Maturity --paying-years 15 "
+        "--waiting-years 5 --payout-every 5 --payout-amount 1234.56"
+    ) == {
+        "termType": "Maturity",
+        "payingYears": 15,
+        "waitingYears": 5,
+        "payoutEvery": 5,
+        "payoutAmount": 1234.56,
+    }
+    assert parse_flags("run insurance timeline ID --as-of 2025-01-01") == {"asOf": "2025-01-01"}
+    with pytest.raises(LocalError):
+        parse_flags("update insurance ID --waiting-years -1")
+    assert "insurance timeline" in fuzzy.rank_commands("paying years")[0][1].text

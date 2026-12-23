@@ -288,3 +288,33 @@ it("schedules insurance deadlines without leaking policy details", async () => {
   ]);
   expect(JSON.stringify(candidates)).not.toMatch(/Sensitive|123456/);
 });
+
+it("routes year-based life plan events without exposing projected payouts", async () => {
+  const terms = {
+    termType: "Income",
+    start: "2015-07-30",
+    payingYears: 5,
+    waitingYears: 6,
+    payoutAmount: 54321,
+    notify: true,
+  };
+  const { collect } = fixture("insurance_policy", [
+    terms,
+    { ...terms, start: "2021-07-30" },
+    {
+      ...terms,
+      termType: "Maturity",
+      start: "2021-07-30",
+      payingYears: 15,
+      payoutEvery: 5,
+    },
+  ]);
+  const { candidates } = await collect();
+  expect(
+    candidates
+      .filter((c) => c.source.event_date === day)
+      .map((c) => c.source.event)
+      .sort(),
+  ).toEqual(["income", "money_back", "waiting"]);
+  expect(JSON.stringify(candidates)).not.toContain("54321");
+});

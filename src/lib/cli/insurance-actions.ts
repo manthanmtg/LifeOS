@@ -5,6 +5,7 @@ import {
   PolicySchema,
   stages,
 } from "@/lib/insurance/model";
+import { licExamples } from "@/lib/insurance/terms";
 import { sourceCatalog } from "@/lib/notifications/catalog";
 import type { CliActionDescriptor, CliFilterDescriptor } from "./types";
 
@@ -15,7 +16,14 @@ const statuses = [
   "Matured",
   "Archived",
 ] as const;
+const phases = ["Paying", "Waiting", "Income", ...statuses.slice(1)] as const;
 export const insuranceFilters: CliFilterDescriptor[] = [
+  {
+    name: "phase",
+    type: "enum",
+    values: [...phases],
+    description: "Life policy phase on the selected day",
+  },
   {
     name: "search",
     type: "string",
@@ -57,6 +65,7 @@ const scope = {
 };
 export const listInput = z.strictObject({
   ...scope,
+  phase: z.enum(phases).optional(),
   search: z.string().optional(),
   category: z.enum(categories).optional(),
   status: z.enum(statuses).optional(),
@@ -78,12 +87,23 @@ const claim = PolicySchema.shape.claims.unwrap().element.strict();
 const indexed = z.strictObject({ index });
 const empty = z.strictObject({});
 export const insuranceInputs = {
+  timeline: z.strictObject({ asOf: scope.asOf }),
   summary: z.strictObject(scope),
   schedule: z.strictObject({
     ...scope,
     ...page,
     ...range,
-    kind: z.enum(["Premium", "Maturity", "Expiry", "Follow-up"]).optional(),
+    kind: z
+      .enum([
+        "Premium",
+        "Maturity",
+        "Expiry",
+        "Follow-up",
+        "Waiting",
+        "Income",
+        "Money-back",
+      ])
+      .optional(),
   }),
   payments: z.strictObject({ ...page, ...range, currency: scope.currency }),
   claims: z.strictObject({
@@ -139,6 +159,15 @@ function action(
   };
 }
 export const insuranceActions = [
+  {
+    ...action(
+      "timeline",
+      "Review the paying term, waiting years and projected benefits",
+      "<ID>",
+      "read",
+    ),
+    requiresId: true,
+  },
   action(
     "summary",
     "Coverage, recurring premiums and claim totals by currency",
@@ -226,3 +255,13 @@ export const insuranceActions = [
   ),
   action("restore", "Restore an archived policy", "", "write"),
 ];
+
+export const insuranceWriteFields = {
+  ...PolicySchema.shape,
+  licPlan: z
+    .enum(licExamples.map((example) => example.id))
+    .optional()
+    .describe(
+      "Optional LIC timing example. Do not combine with explicit term fields.",
+    ),
+};

@@ -8,6 +8,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { nextDue, state, type Item, type Policy } from "@/lib/insurance/model";
+import { LifeTimeline } from "./LifeTerms";
+import { hasTerm } from "@/lib/insurance/terms";
 import { cn } from "@/lib/utils";
 import {
   dateLabel,
@@ -34,7 +36,7 @@ export function Details({
   const p = item.payload;
   const due = nextDue(p);
   const price = (v: number) => money(v, p.currency);
-  const details = [
+  const details: [string, string | false][] = [
     ["Policy number", p.number],
     ["Policyholder", p.holder],
     ["Covered", p.insured],
@@ -42,10 +44,10 @@ export function Details({
     ["Sum insured", p.cover ? price(p.cover) : "—"],
     [p.frequency + " premium", p.premium ? price(p.premium) : "—"],
     ["Next unpaid premium", due && dateLabel(due)],
-    ["Last premium date", p.payUntil && dateLabel(p.payUntil)],
+    ["Last premium date", !hasTerm(p) && p.payUntil && dateLabel(p.payUntil)],
     ["Coverage starts", p.start && dateLabel(p.start)],
     ["Coverage expires", p.expiry && dateLabel(p.expiry)],
-    ["Maturity", p.maturity && dateLabel(p.maturity)],
+    ["Maturity", !hasTerm(p) && p.maturity && dateLabel(p.maturity)],
     ["Expected maturity value", p.benefit ? price(p.benefit) : ""],
     ["Reminders", p.archived ? "Paused" : p.notify ? "Enabled" : "Off"],
   ];
@@ -68,13 +70,15 @@ export function Details({
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button
-          className={primary}
-          onClick={() => open({ view: "payment", item })}
-        >
-          <ReceiptText size={17} />
-          Record payment
-        </button>
+        {(!hasTerm(p) || due) && (
+          <button
+            className={primary}
+            onClick={() => open({ view: "payment", item })}
+          >
+            <ReceiptText size={17} />
+            Record payment
+          </button>
+        )}
         <button
           className={secondary}
           onClick={() => open({ view: "claim", item })}
@@ -83,6 +87,7 @@ export function Details({
           Add claim
         </button>
       </div>
+      <LifeTimeline policy={p} today={today} />
       <dl className="grid grid-cols-2 gap-4 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4">
         {details.map(
           ([label, value]) =>
@@ -151,7 +156,8 @@ export function Details({
       </section>
       <section>
         <h3 className="text-base font-semibold">
-          Payments · {price(p.payments.reduce((s, t) => s + t.amount, 0))}
+          Logged payments ·{" "}
+          {price(p.payments.reduce((s, t) => s + t.amount, 0))}
         </h3>
         {p.payments
           .map((v, index) => ({ v, index }))
