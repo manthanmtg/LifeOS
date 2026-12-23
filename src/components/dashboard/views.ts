@@ -42,6 +42,7 @@ export function defaults(modules: string[]): DashboardSettings {
       view("Wellness", [
         "review",
         "agenda",
+        "journal",
         "health",
         "fitness",
         "habits",

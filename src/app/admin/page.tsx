@@ -101,6 +101,10 @@ const widgetImports: Record<string, ComponentType> = {
     ssr: false,
     loading: () => <WidgetSkeleton />,
   }),
+  journal: dynamic(() => import("@/modules/journal/Widget"), {
+    ssr: false,
+    loading: () => <WidgetSkeleton />,
+  }),
   notes: dynamic(() => import("@/modules/notes/Widget"), {
     ssr: false,
     loading: () => <WidgetSkeleton />,

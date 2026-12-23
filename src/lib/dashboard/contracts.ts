@@ -37,6 +37,7 @@ export const continueStatus: Partial<
 
 // A recorded payment, tracking metric or wish is not by itself an obligation.
 export const summaryModules = [
+  "journal",
   "notes",
   "portfolio",
   "expenses",

@@ -8,6 +8,7 @@ import {
   ReminderUpdate,
   reminderFilters,
 } from "./adapters/reminders";
+import { JournalSchema } from "@/modules/journal/model";
 import { NoteInput, NoteUpdate, NoteAppend } from "@/modules/notes/model";
 import { CropPeriodSchema } from "@/lib/crop-history-locks";
 import {
@@ -2278,6 +2279,38 @@ export const cliResources: CliResourceDescriptor[] = [
         ],
       },
     ],
+  },
+  {
+    name: "journal",
+    owner: "journal",
+    contentType: "journal_entry",
+    summary: "Private journal entries with a local date, text, mood, and tags.",
+    actions: crudActions({ resource: "journal", state: "available" }).map(
+      (action) => {
+        if (action.verb === "list")
+          return {
+            ...action,
+            tableColumns: [
+              "id",
+              "payload.date",
+              "payload.kind",
+              "payload.title",
+            ],
+            filters: [],
+          };
+        if (action.verb === "create" || action.verb === "update")
+          return {
+            ...action,
+            inputSchema: z.toJSONSchema(
+              action.verb === "create"
+                ? JournalSchema
+                : JournalSchema.partial(),
+              { io: "input" },
+            ),
+          };
+        return action;
+      },
+    ),
   },
   ideasResource,
   readingResource,

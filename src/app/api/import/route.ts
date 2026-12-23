@@ -222,6 +222,7 @@ export async function POST(req: NextRequest) {
         );
       }
       if (
+        moduleType === "journal_entry" ||
         moduleType === "place" ||
         moduleType === "insurance_policy" ||
         moduleType === "trip" ||

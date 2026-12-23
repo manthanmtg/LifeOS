@@ -552,6 +552,14 @@ async function handleSummaryQuery(
       return ApiSuccess({ ...spending(rows, range, zone, preferred), isMonth });
     }
 
+    if (module_type === "journal_entry") {
+      const [total, today] = await Promise.all([
+        contentColl.countDocuments({ module_type }),
+        contentColl.countDocuments({ module_type, "payload.date": localDay() }),
+      ]);
+      return ApiSuccess({ total, today });
+    }
+
     if (module_type === "note") {
       const active = { module_type, "payload.trashed": false };
       const [total, selected] = await Promise.all([

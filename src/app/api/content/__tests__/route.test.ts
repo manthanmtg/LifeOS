@@ -174,6 +174,38 @@ describe("/api/content route", () => {
     });
   });
 
+  it("keeps the journal private and only sends photo presence in the timeline", async () => {
+    const module_type = "journal_entry";
+    const payload = { date: "2026-12-23", body: "Quiet afternoon" };
+    const req = new Request(
+      "http://localhost/api/content?module_type=journal_entry&view=timeline",
+    );
+    expect((await GET(req)).status).toBe(401);
+    expect(
+      (await POST(createJsonRequest({ module_type, payload, is_public: true })))
+        .status,
+    ).toBe(400);
+    expect(mockInsertOne).not.toHaveBeenCalled();
+    expect(
+      (await POST(createJsonRequest({ module_type, payload }))).status,
+    ).toBe(201);
+    expect(mockInsertOne).toHaveBeenCalledWith(
+      expect.objectContaining({ module_type, is_public: false }),
+    );
+    vi.mocked(cookies).mockResolvedValue({
+      get: () => ({ value: "session" }),
+    } as any);
+    vi.mocked(verifyToken).mockResolvedValue({ sub: "admin" });
+    expect((await GET(req)).status).toBe(200);
+    const projection = mockCollection.find.mock.calls[0][1].projection;
+    expect(projection.hasPhoto).toBeTruthy();
+    expect(projection["payload.photo"]).toBeUndefined();
+    expect(mockFindChain.sort).toHaveBeenCalledWith({
+      "payload.date": -1,
+      created_at: -1,
+    });
+  });
+
   it("protects reminder reads and rejects public reminders", async () => {
     const response = await GET(
       new Request("http://localhost/api/content?module_type=reminder"),
@@ -325,6 +357,7 @@ describe("/api/content route", () => {
         module_type: {
           $nin: expect.arrayContaining([
             "calendar_event",
+            "journal_entry",
             "place",
             "trip",
             "reminder",

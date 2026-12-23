@@ -56,6 +56,7 @@ export async function GET(request: Request) {
       module_type &&
       (compactHealth ||
         module_type === "calendar_event" ||
+        module_type === "journal_entry" ||
         module_type === "place" ||
         module_type === "insurance_policy" ||
         module_type === "trip" ||
@@ -91,6 +92,7 @@ export async function GET(request: Request) {
         query.module_type = {
           $nin: [
             "calendar_event",
+            "journal_entry",
             "place",
             "insurance_policy",
             "trip",
@@ -124,6 +126,31 @@ export async function GET(request: Request) {
           },
           { projection: { "payload.title": 1, [due]: 1 } },
         )
+        .toArray();
+      return ApiSuccess(rows);
+    }
+    // Keep photo bytes out of the timeline. Opening an entry fetches its
+    // current photo and version together through the single-record route.
+    if (
+      module_type === "journal_entry" &&
+      searchParams.get("view") === "timeline"
+    ) {
+      const rows = await contentColl
+        .find(query, {
+          projection: {
+            created_at: 1,
+            "payload.title": 1,
+            "payload.date": 1,
+            "payload.body": 1,
+            "payload.kind": 1,
+            "payload.mood": 1,
+            "payload.place": 1,
+            "payload.tags": 1,
+            "payload.starred": 1,
+            hasPhoto: { $eq: [{ $type: "$payload.photo" }, "string"] },
+          },
+        })
+        .sort({ "payload.date": -1, created_at: -1 })
         .toArray();
       return ApiSuccess(rows);
     }
@@ -224,6 +251,9 @@ export async function POST(request: Request) {
       return ApiError("Insurance policies are private.", 400);
     if (module_type === "trip" && is_public === true)
       return ApiError("Trips are private.", 400);
+    if (module_type === "journal_entry" && is_public === true)
+      return ApiError("Journal entries are private.", 400);
+
     if (module_type === "reminder" && is_public === true)
       return ApiError("Reminders are private.", 400);
 

@@ -67,6 +67,7 @@ export async function GET(
       !result.is_public ||
       result.module_type === "calendar_event" ||
       result.module_type === "reminder" ||
+      result.module_type === "journal_entry" ||
       result.module_type === "place" ||
       result.module_type === "insurance_policy" ||
       result.module_type === "trip" ||
@@ -87,7 +88,8 @@ export async function GET(
     }
 
     return ApiSuccess(
-      result.module_type === "place" ||
+      result.module_type === "journal_entry" ||
+        result.module_type === "place" ||
         result.module_type === "insurance_policy" ||
         result.module_type === "trip" ||
         result.module_type === "note" ||
@@ -158,15 +160,18 @@ export async function PUT(
     if (existing.module_type === "reminder" && is_public === true)
       return ApiError("Reminders are private.", 400);
     const insurance = existing.module_type === "insurance_policy";
+    const journal = existing.module_type === "journal_entry";
     const trip = existing.module_type === "trip";
     if (insurance && is_public === true)
       return ApiError("Insurance policies are private.", 400);
+    if (journal && is_public === true)
+      return ApiError("Journal entries are private.", 400);
     if (trip && is_public === true) return ApiError("Trips are private.", 400);
     if (fitness && is_public === true) {
       return ApiError("Fitness records are private.", 400);
     }
     if (
-      (fitness || insurance || trip) &&
+      (fitness || insurance || journal || trip) &&
       request.headers.get("if-match") !== recordVersion(existing)
     ) {
       return ApiError("This record changed. Reload it and try again.", 409);
@@ -226,11 +231,12 @@ export async function PUT(
           ? stripUndefinedDeep(parsedPayload.data)
           : parsedPayload.data;
     }
-    if (fitness || insurance || trip) updateData.is_public = false;
+    if (fitness || insurance || journal || trip) updateData.is_public = false;
 
     const versioned =
       fitness ||
       insurance ||
+      journal ||
       trip ||
       versionedContent ||
       existing.module_type === "crop_history";
@@ -260,7 +266,7 @@ export async function PUT(
       );
     return ApiSuccess({
       success: true,
-      ...(versionedContent || insurance || trip
+      ...(versionedContent || insurance || journal || trip
         ? { version: recordVersion({ ...existing, ...updateData }) }
         : {}),
     });
@@ -330,6 +336,8 @@ export async function PATCH(
 
     if (existing.module_type === "insurance_policy")
       return ApiError("Use a versioned PUT to update insurance policies.", 405);
+    if (existing.module_type === "journal_entry")
+      return ApiError("Use a versioned PUT to update Journal entries.", 400);
     if (existing.module_type === "trip")
       return ApiError("Use a versioned PUT to update trips.", 405);
     if (isFitnessContent(existing.module_type)) {
@@ -517,11 +525,12 @@ export async function DELETE(
     const blog = existing.module_type === "blog_post";
     const versionedContent = blog || existing.module_type === "place";
     const insurance = existing.module_type === "insurance_policy";
+    const journal = existing.module_type === "journal_entry";
     const trip = existing.module_type === "trip";
-    if (versionedContent || insurance || trip) {
+    if (versionedContent || insurance || journal || trip) {
       const suppliedVersion = request.headers.get("if-match");
       if (
-        (insurance || trip || suppliedVersion) &&
+        (insurance || journal || trip || suppliedVersion) &&
         suppliedVersion !== recordVersion(existing)
       ) {
         return ApiError("This record changed. Reload it and try again.", 409);
@@ -546,7 +555,12 @@ export async function DELETE(
       () => contentColl.deleteOne(filter),
     );
     if (
-      (fitness || insurance || trip || cropHistory || versionedContent) &&
+      (fitness ||
+        insurance ||
+        journal ||
+        trip ||
+        cropHistory ||
+        versionedContent) &&
       !result.deletedCount
     ) {
       return ApiError("This record changed. Reload it and try again.", 409);

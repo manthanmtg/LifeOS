@@ -158,6 +158,13 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["fitness.weigh-ins", createFitnessWeighInAdapter()],
     ["habits", createHabitsAdapter()],
     ["health", createHealthAdapter()],
+    [
+      "journal",
+      createContentAdapter({
+        resource: "journal",
+        contentType: "journal_entry",
+      }),
+    ],
     ["notes", createNotesAdapter()],
     ["ideas", createIdeasAdapter()],
     ["lending", createLendingAdapter()],

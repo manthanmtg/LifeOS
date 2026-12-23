@@ -111,6 +111,16 @@ export const moduleRegistry: Record<string, ModuleConfig> = {
     description: "Books read, reading progress, and future reading list.",
     tags: ["books", "library", "reading", "tracking"],
   },
+  journal: {
+    name: "Journal",
+    icon: "BookHeart",
+    defaultPublic: false,
+    adminOnly: true,
+    contentType: "journal_entry",
+    description:
+      "Keep daily experiences, memories, and reflections in a private journal.",
+    tags: ["diary", "writing", "memories", "reflection", "gratitude", "mood"],
+  },
   notes: {
     name: "Notes",
     icon: "NotebookPen",

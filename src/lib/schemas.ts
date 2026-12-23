@@ -4,6 +4,7 @@ import { FOLDER_COLORS, FOLDER_ICONS } from "@/modules/wishlist/types";
 import { MAX_ALERT_MINUTES, MAX_ALERT_TIMES } from "@/modules/reminders/alerts";
 import { FORMATS as deckFormats } from "@/modules/slides/types";
 import { readMarkdown } from "@/modules/slides/marp-source";
+import { JournalSchema } from "@/modules/journal/model";
 import { PlaceSchema } from "@/modules/places/model";
 import { NoteSchema } from "@/modules/notes/model";
 import { DashboardSettingsSchema } from "./dashboard/settings";
@@ -2034,6 +2035,7 @@ export const SchemaRegistry: Record<string, z.ZodTypeAny> = {
   [FITNESS_BCA]: FitnessBcaSchema,
   [FITNESS_WEIGH_IN]: FitnessWeighInSchema,
   [FITNESS_WORKOUT]: FitnessWorkoutSchema,
+  journal_entry: JournalSchema,
   note: NoteSchema,
   whiteboard_note: WhiteboardNoteSchema,
   binge_item: BingeItemSchema,

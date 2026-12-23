@@ -72,7 +72,7 @@ describe("/api/content/[id] route", () => {
     expect(mockDeleteOne).not.toHaveBeenCalled();
   });
 
-  it.each(["reminder", "calendar_event", "place"])(
+  it.each(["reminder", "calendar_event", "place", "journal_entry"])(
     "rejects publishing %s through either update method",
     async (module_type) => {
       const id = "507f1f77bcf86cd799439011";
@@ -167,6 +167,43 @@ describe("/api/content/[id] route", () => {
     const res = await PUT(request, { params });
     expect(res.status).toBe(200);
     expect((await res.json()).data.version).not.toBe(recordVersion(record));
+  });
+
+  it("protects journal reads even with a public flag and rejects stale changes", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    const params = Promise.resolve({ id });
+    const record = {
+      _id: id,
+      module_type: "journal_entry",
+      is_public: true,
+      payload: { date: "2026-12-23", body: "A good day" },
+      created_at: "2026-12-23",
+      updated_at: "2026-12-23",
+    };
+    mockFindOne.mockResolvedValue(record);
+    vi.mocked(cookies).mockResolvedValue({ get: () => undefined } as any);
+    expect(
+      (await GET(new Request("http://localhost"), { params })).status,
+    ).toBe(401);
+    for (const method of [PUT, DELETE]) {
+      expect(
+        (
+          await method(createJsonRequest({ payload: record.payload }), {
+            params,
+          })
+        ).status,
+      ).toBe(409);
+    }
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+    expect(mockDeleteOne).not.toHaveBeenCalled();
+    const req = createJsonRequest({ payload: record.payload });
+    req.headers.set("if-match", recordVersion(record));
+    mockUpdateOne.mockResolvedValue({ matchedCount: 1 });
+    expect((await PUT(req, { params })).status).toBe(200);
+    expect(mockUpdateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: record.payload }),
+      { $set: expect.objectContaining({ is_public: false }) },
+    );
   });
 
   it("blocks bypassing version history and trash for notes", async () => {
