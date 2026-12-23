@@ -1,3 +1,5 @@
+import { workerHealth } from "@/lib/notifications/worker";
+import { appOrigin } from "@/lib/notifications/messages";
 import { moduleEnabled } from "@/lib/notifications/routing";
 import { sourceCatalog, isSourceId } from "@/lib/notifications/catalog";
 import { getDb } from "@/lib/mongodb";
@@ -68,9 +70,15 @@ export async function GET() {
           }),
         ),
       ]);
+    const health = workerHealth(systemConfig.notificationWorker);
     return ApiSuccess({
       settings,
       last_dispatch_at: systemConfig.notificationLastDispatchAt,
+      last_worker_at: health.at,
+      worker_errors: health.issues,
+      link_origin: !!appOrigin(
+        systemConfig.notificationSettings?.appOrigin ?? undefined,
+      ),
       encryption_ready: encryptionStatus.ready,
       encryption_key_source: encryptionStatus.source,
       channels: channels.map(toNotificationChannelDto),

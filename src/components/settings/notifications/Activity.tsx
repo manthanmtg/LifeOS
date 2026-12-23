@@ -47,8 +47,8 @@ export function Preview({
     <div className="border-t border-zinc-800 p-5">
       <h3 className={heading}>Due reminders · {preview.total}</h3>
       <p className={cn(muted, "mt-1")}>
-        {!enabled && "Delivery is paused. "}Preview shows the last 36 hours with
-        current module and channel rules. No messages sent.
+        {!enabled && "Delivery is paused. "}Preview uses your catch-up window
+        and current module and channel rules. No messages sent.
       </p>
       {preview.failed_sources.length > 0 && (
         <p className="text-warning">

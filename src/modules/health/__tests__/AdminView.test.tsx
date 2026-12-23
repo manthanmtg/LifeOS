@@ -440,6 +440,48 @@ describe("HealthAdminView", () => {
     expect(global.fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("saves custom reminder days when the due date enables reminders implicitly", async () => {
+    const profile = { _id: "1", payload: { ...emptyPayload(), name: "Milo" } };
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(Response.json({ data: [profile] }))
+      .mockResolvedValueOnce(Response.json({ success: true }))
+      .mockResolvedValueOnce(Response.json({ data: [profile] }));
+    render(<HealthAdminView />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Quick actions for Milo" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add vaccination" }));
+    fireEvent.change(
+      await screen.findByPlaceholderText("e.g., COVID-19 Booster"),
+      {
+        target: { value: "Rabies" },
+      },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "12m" }));
+    expect(
+      screen.getByRole("checkbox", { name: "Vaccine reminders" }),
+    ).toBeChecked();
+    const getDays = () => screen.getByLabelText(/days before due/i);
+    fireEvent.change(getDays(), { target: { value: "14, " } });
+    expect(getDays()).toHaveValue("14, ");
+    fireEvent.change(getDays(), { target: { value: "14, 3651" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(getDays()).toBeInvalid();
+    fireEvent.change(getDays(), { target: { value: "14, 3, 0, " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const write = vi
+      .mocked(fetch)
+      .mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(
+      JSON.parse(String(write?.[1]?.body)).payload.vaccinations[0],
+    ).toMatchObject({
+      reminder_enabled: true,
+      reminder_offsets_days: [14, 3, 0],
+    });
+  });
+
   it("saves a vaccination repeat without resending the profile picture", async () => {
     const profile = {
       _id: "profile-1",

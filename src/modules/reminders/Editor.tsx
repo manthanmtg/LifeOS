@@ -1,8 +1,8 @@
 "use client";
-import { ModuleChannels } from "@/components/notifications/ModuleChannels";
+import AlertFields, { type AlertOptions } from "./AlertFields";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Flag, Send, X } from "lucide-react";
+import { Flag, X } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import type { Reminder } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,12 @@ export default function Editor({
   const [day, setDay] = useState(localDay(date));
   const [time, setTime] = useState(localTime(date));
   const [flagged, setFlagged] = useState(initial?.flagged ?? false);
+  const [alerts, setAlerts] = useState<AlertOptions>({
+    notify: initial?.notify ?? false,
+    alert_offsets_minutes: initial?.alert_offsets_minutes,
+    repeat_alert_minutes: initial?.repeat_alert_minutes,
+    channel_ids: initial?.channel_ids,
+  });
   const [invalid, setInvalid] = useState("");
   function preset(next: Date) {
     setDay(localDay(next));
@@ -52,6 +58,15 @@ export default function Editor({
       setInvalid("Choose a valid local date and time.");
       return;
     }
+    const offsets = alerts.alert_offsets_minutes ?? [0];
+    // Include an unfinished custom entry on save, even without pressing Add.
+    const pending = Number(fields.get("customOffset"));
+    const selected =
+      pending && !offsets.includes(pending) ? [...offsets, pending] : offsets;
+    if (alerts.notify && !selected.length) {
+      setInvalid("Choose at least one alert time.");
+      return;
+    }
     const unchanged =
       initial && day === localDay(date) && time === localTime(date);
     setInvalid("");
@@ -61,7 +76,11 @@ export default function Editor({
       due_at: unchanged ? initial.due_at : due.toISOString(),
       original_due_at: unchanged ? initial.original_due_at : null,
       flagged,
-      notify: fields.has("notify"),
+      ...alerts,
+      repeat_alert_minutes: alerts.notify
+        ? alerts.repeat_alert_minutes
+        : initial?.repeat_alert_minutes,
+      alert_offsets_minutes: selected.length ? selected : undefined,
       repeat: fields.get("repeat") as Reminder["repeat"],
       completed_at: initial?.completed_at ?? null,
     });
@@ -177,7 +196,7 @@ export default function Editor({
             ))}
           </div>
           <label className="block">
-            Repeat
+            Repeat reminder
             <select
               className={input}
               name="repeat"
@@ -188,29 +207,15 @@ export default function Editor({
               <option value="weekly">Weekly after completion</option>
             </select>
           </label>
-          <label className="flex gap-3 items-start py-1">
-            <Send
-              aria-hidden
-              size={17}
-              className="mt-0.5 text-accent shrink-0"
-            />
-            <span className="flex-1">
-              Send a reminder alert
-              <span className="block text-xs font-normal text-zinc-400 mt-1 leading-relaxed">
-                Shares the title and due time with routed channels on the first
-                dispatch after it’s due. Requires Settings → Notifications and
-                scheduled dispatch.
-              </span>
-            </span>
-            <input
-              aria-label="Send a reminder alert"
-              type="checkbox"
-              name="notify"
-              defaultChecked={initial?.notify}
-              className="size-5 accent-accent"
-            />
-          </label>
-          <ModuleChannels source="reminder" />
+          <AlertFields
+            value={alerts}
+            onChange={setAlerts}
+            snoozed={
+              !!initial?.original_due_at &&
+              day === localDay(date) &&
+              time === localTime(date)
+            }
+          />
           {(invalid || error) && (
             <p role="alert" className="text-danger">
               {invalid || error}

@@ -1,3 +1,5 @@
+import { recordInbox } from "./inbox";
+import { externalMessage } from "./messages";
 import { collectPlan } from "./routing";
 import { channelConfig } from "./channel-config";
 import { keyForChannel } from "./delivery-key";
@@ -70,119 +72,94 @@ async function processWithConcurrency<T>(
   await Promise.all(workers);
 }
 
-async function processDelivery(
+// Each member retains its own claim, retry and acknowledgement. A digest
+// cannot gather records from a different destination or bypass its rules.
+async function sendGroup(
   db: Awaited<ReturnType<typeof getDb>>,
-  delivery: NotificationDeliveryDocument,
+  rows: NotificationDeliveryDocument[],
   now: Date,
   summary: NotificationDispatchSummary,
   systemConfig: SystemConfig,
 ) {
-  const channel = await getNotificationChannelById(db, delivery.channel_id);
-  if (!channel) {
-    await markNotificationDeliveryDeadLetter(
-      db,
-      delivery,
-      now,
-      "channel_not_found",
-      "Notification channel no longer exists",
-    );
-    summary.deliveries_dead_lettered += 1;
-    return;
-  }
-
-  if (!channel.enabled) {
-    await markNotificationDeliveryDeadLetter(
-      db,
-      delivery,
-      now,
-      "channel_disabled",
-      "Notification channel is disabled",
-    );
-    summary.deliveries_dead_lettered += 1;
-    return;
-  }
-
-  let result;
-  try {
-    if (delivery.source.module_type === "reminder") {
-      const title =
-        systemConfig.moduleRegistry?.reminders?.enabled === false
-          ? undefined
-          : await currentReminderTitle(db, delivery.source);
-      if (!title) {
-        await markNotificationDeliveryDeadLetter(
-          db,
-          delivery,
-          now,
+  const channel = await getNotificationChannelById(db, rows[0].channel_id);
+  const active: NotificationDeliveryDocument[] = [];
+  for (const delivery of rows) {
+    let inactive: [string, string] | undefined;
+    if (!channel)
+      inactive = ["channel_not_found", "Notification channel no longer exists"];
+    else if (!channel.enabled)
+      inactive = ["channel_disabled", "Notification channel is disabled"];
+    else if (delivery.source.module_type === "reminder") {
+      const title = await currentReminderTitle(
+        db,
+        delivery.source,
+        now,
+        String(delivery.channel_id),
+      );
+      if (title) delivery.message_snapshot.title = title;
+      else
+        inactive = [
           "reminder_inactive",
           "Reminder was removed, rescheduled or disabled",
-        );
-        summary.deliveries_dead_lettered += 1;
-        return;
-      }
-      delivery.message_snapshot.title = title;
+        ];
+    } else if (delivery.source.module_type === "wishlist_item") {
+      const title = await currentWishTitle(db, delivery.source);
+      if (title) delivery.message_snapshot.body = title;
+      else inactive = ["wish_inactive", "Wish reminder is no longer active"];
     }
-    // A queued delivery can outlive a wish or its original reminder date.
-    if (delivery.source.module_type === "wishlist_item") {
-      const title =
-        systemConfig.moduleRegistry?.wishlist?.enabled === false
-          ? undefined
-          : await currentWishTitle(db, delivery.source);
-      if (!title) {
-        await markNotificationDeliveryDeadLetter(
-          db,
-          delivery,
-          now,
-          "wish_inactive",
-          "Wish reminder is no longer active",
-        );
-        summary.deliveries_dead_lettered += 1;
-        return;
-      }
-      delivery.message_snapshot.body = title;
-    }
+    if (inactive) {
+      await markNotificationDeliveryDeadLetter(db, delivery, now, ...inactive);
+      summary.deliveries_dead_lettered++;
+    } else active.push(delivery);
+  }
+  if (!channel || !active.length) return;
+  let result;
+  try {
     const adapter = getNotificationAdapter(channel.adapter_type);
     result = await adapter.send(
       channelConfig(
         channel,
         decryptCredential(channel.credentials, systemConfig),
       ),
-      delivery.message_snapshot,
+      externalMessage(
+        active,
+        systemConfig.notificationSettings?.appOrigin ?? undefined,
+      ),
     );
   } catch (error) {
-    const status = await markNotificationDeliveryFailed(
-      db,
-      delivery,
-      toNotificationError(error),
-      now,
-    );
-    if (status === "dead_letter") {
-      summary.deliveries_dead_lettered += 1;
-    } else {
-      summary.deliveries_failed += 1;
+    for (const delivery of active) {
+      const status = await markNotificationDeliveryFailed(
+        db,
+        delivery,
+        toNotificationError(error),
+        now,
+      );
+      if (status === "dead_letter") summary.deliveries_dead_lettered++;
+      else summary.deliveries_failed++;
     }
     return;
   }
-  // An acknowledgement write failure is not a provider rejection.
-  await markNotificationDeliverySent(
-    db,
-    delivery,
-    now,
-    result.external_message_id,
-  );
-  summary.deliveries_sent++;
+  // Acknowledgement failure is not a rejection by the provider.
+  for (const delivery of active) {
+    await markNotificationDeliverySent(
+      db,
+      delivery,
+      now,
+      result.external_message_id,
+    );
+    summary.deliveries_sent++;
+  }
 }
 
 export async function runNotificationDispatch(options?: {
   now?: Date;
   batchSize?: number;
+  lane?: "reminders" | "modules";
 }): Promise<NotificationDispatchSummary> {
   const now = options?.now ?? new Date();
   const batchSize = clampBatchSize(options?.batchSize);
   const summary = createSummary();
   const db = await getDb();
-
-  await ensureNotificationIndexes(db);
 
   const systemConfig = await db
     .collection<SystemConfig>("system")
@@ -191,15 +168,22 @@ export async function runNotificationDispatch(options?: {
 
   const settings = readNotificationSettings(systemConfig);
   if (!settings.enabled) return summary;
-  if (!isNotificationEncryptionReady(systemConfig))
+  const encrypted = isNotificationEncryptionReady(systemConfig);
+  if (!encrypted && !settings.inbox)
     throw new Error("Notification encryption unavailable");
+  await ensureNotificationIndexes(db);
 
-  const channels = await listEnabledNotificationChannels(db);
-  if (channels.length === 0) return summary;
+  const channels = encrypted ? await listEnabledNotificationChannels(db) : [];
+  if (channels.length === 0 && !settings.inbox) return summary;
 
   const plan = await collectPlan(
     { db, now, settings, systemConfig },
-    notificationSources,
+    options?.lane
+      ? notificationSources.filter(
+          (s) =>
+            (s.moduleType === "reminder") === (options.lane === "reminders"),
+        )
+      : notificationSources,
     channels,
   );
   summary.sources_scanned = plan.scanned;
@@ -210,9 +194,23 @@ export async function runNotificationDispatch(options?: {
   // A queued retry may refer to a muted/deleted item or a previous route.
   // Only lease keys still authorized by this run's live module data.
   const messages = new Map<string, NotificationMessage>();
-  for (const { candidate, channels: targets } of plan.entries) {
+  const digestKeys = new Set<string>();
+  const priorityKeys = new Set<string>();
+  if (settings.inbox)
+    summary.inbox_created = await recordInbox(
+      db,
+      plan.entries.filter((e) => e.inbox).map((e) => e.candidate),
+      now,
+    );
+  for (const {
+    candidate,
+    channels: targets,
+    inbox,
+    digest,
+    urgent,
+  } of plan.entries) {
     if (!targets.length) {
-      summary.unrouted++;
+      if (!inbox) summary.unrouted++;
       continue;
     }
     const result = await materializeCandidateDeliveries(
@@ -223,40 +221,71 @@ export async function runNotificationDispatch(options?: {
     );
     summary.deliveries_created += result.created;
     summary.deliveries_deduplicated += result.deduplicated;
-    for (const target of targets)
-      messages.set(
-        keyForChannel(candidate, String(target._id)),
-        candidate.message,
+    for (const target of targets) {
+      const key = keyForChannel(candidate, String(target._id));
+      messages.set(key, candidate.message);
+      if (digest) digestKeys.add(key);
+      if (urgent || candidate.scheduled_at) priorityKeys.add(key);
+    }
+  }
+  const normal = [...messages.keys()].filter((k) => !priorityKeys.has(k));
+  let left = batchSize;
+  for (const eligible of [[...priorityKeys], normal]) {
+    let remaining = Math.min(left, eligible.length);
+    // Do not lease an entire backlog in advance of slow providers.
+    while (remaining > 0) {
+      const groups: NotificationDeliveryDocument[][] = [];
+      const digests = new Map<string, NotificationDeliveryDocument[]>();
+      const size = Math.min(remaining, NOTIFICATION_BATCH_SIZE);
+      for (let i = 0; i < size; i++) {
+        const delivery = await claimNextNotificationDelivery(
+          db,
+          options?.now ?? new Date(),
+          eligible,
+        );
+        if (!delivery) {
+          remaining = 0;
+          break;
+        }
+        const message = messages.get(delivery.dedupe_key);
+        if (!message) throw new Error("Claimed an ineligible delivery");
+        const row = { ...delivery, message_snapshot: message };
+        const target = String(row.channel_id);
+        if (digestKeys.has(row.dedupe_key)) {
+          const group = digests.get(target) ?? [];
+          if (!group.length) groups.push(group);
+          group.push(row);
+          digests.set(target, group);
+        } else groups.push([row]);
+        remaining--;
+        left--;
+      }
+      await processWithConcurrency(
+        groups,
+        NOTIFICATION_SEND_CONCURRENCY,
+        (group) =>
+          sendGroup(
+            db,
+            group,
+            options?.now ?? new Date(),
+            summary,
+            systemConfig,
+          ),
       );
+    }
   }
-  const eligibleKeys = [...messages.keys()];
-  const claimed: NotificationDeliveryDocument[] = [];
-  for (let i = 0; i < Math.min(batchSize, eligibleKeys.length); i += 1) {
-    const delivery = await claimNextNotificationDelivery(
-      db,
-      options?.now ?? new Date(),
-      eligibleKeys,
-    );
-    if (!delivery) break;
-    const current = messages.get(delivery.dedupe_key);
-    if (!current) throw new Error("Claimed an ineligible delivery");
-    claimed.push({ ...delivery, message_snapshot: current });
-  }
-
-  await processWithConcurrency(
-    claimed,
-    NOTIFICATION_SEND_CONCURRENCY,
-    async (delivery) => {
-      await processDelivery(db, delivery, now, summary, systemConfig);
-    },
-  );
-
   await db
     .collection<SystemConfig>("system")
     .updateOne(
       { _id: "global" },
       { $max: { notificationLastDispatchAt: now.toISOString() } },
     );
-  console.info("[Notifications] Dispatch summary", summary);
+  if (
+    summary.deliveries_sent ||
+    summary.deliveries_failed ||
+    summary.deliveries_dead_lettered ||
+    plan.failed.length
+  )
+    console.info("[Notifications] Dispatch summary", summary);
   return summary;
 }

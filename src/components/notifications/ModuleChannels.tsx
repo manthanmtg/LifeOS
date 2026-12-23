@@ -10,11 +10,11 @@ import {
 import type { ModuleDestinations } from "@/lib/notifications/contracts";
 import { cn } from "@/lib/utils";
 
-type Props = { source: SourceId } & (
+type Props = { source: SourceId; event?: string } & (
   | { ids: string[]; onChange: (ids: string[]) => void }
   | { ids?: never; onChange?: never }
 );
-export function ModuleChannels({ source, ids = [], onChange }: Props) {
+export function ModuleChannels({ source, event, ids = [], onChange }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [data, setData] = useState<ModuleDestinations>();
   const [failed, setFailed] = useState(false);
@@ -24,7 +24,9 @@ export function ModuleChannels({ source, ids = [], onChange }: Props) {
     setData(undefined);
     try {
       const response = await fetch(
-        "/api/notifications/channels?source=" + source,
+        "/api/notifications/channels?source=" +
+          source +
+          (event ? "&event=" + event : ""),
         { cache: "no-store" },
       );
       if (!response.ok) throw new Error();
@@ -40,9 +42,9 @@ export function ModuleChannels({ source, ids = [], onChange }: Props) {
     ? `${sourceCatalog[source].label} delivery is paused.`
     : !data.global_enabled
       ? "Global delivery is unavailable or paused."
-      : !selected?.length
+      : !selected?.length && !data.inbox
         ? "No active destination matches."
-        : `Will send to ${selected.map((c) => c.name).join(", ")}.`;
+        : `Will send to ${[...(data.inbox ? ["Inbox"] : []), ...(selected ?? []).map((c) => c.name)].join(", ")}.`;
   return (
     <div className="col-span-full text-sm text-zinc-300">
       <button

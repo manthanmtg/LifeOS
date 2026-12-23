@@ -8,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ModuleChannels } from "@/components/notifications/ModuleChannels";
 import { CATEGORY_ICONS, PRIORITY_DOT } from "../constants";
 import { capitalize, dueProgressPercent } from "../helpers";
 import {
@@ -204,6 +205,7 @@ export function Details({ task }: { task: MaintenanceTask }) {
   );
   const progress = dueProgressPercent(p.last_completed, p.next_due, new Date());
   const closed = p.status === "completed" || p.status === "skipped";
+  const reminderEnabled = !closed && p.reminder_enabled !== false;
   return (
     <>
       <Identity task={task} />
@@ -220,7 +222,7 @@ export function Details({ task }: { task: MaintenanceTask }) {
           closed
             ? ["Status", capitalize(p.status)]
             : ["Next due", dateLabel(p.next_due)],
-          ["Reminders", closed || p.reminder_enabled === false ? "Off" : "On"],
+          ["Task reminder", reminderEnabled ? "Enabled for this task" : "Off"],
           [
             "Estimate",
             p.estimated_cost != null
@@ -247,6 +249,16 @@ export function Details({ task }: { task: MaintenanceTask }) {
           </div>
         )}
       </dl>
+      {reminderEnabled && (
+        <div>
+          <p className="text-xs text-zinc-400">
+            {p.next_due
+              ? "Delivery depends on your notification settings. Check delivery channels below."
+              : "Set a due date to schedule this reminder."}
+          </p>
+          <ModuleChannels source="maintenance_task" />
+        </div>
+      )}
       {p.notes && (
         <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
           {p.notes}

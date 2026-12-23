@@ -4,7 +4,19 @@ import type { SystemConfig } from "@/lib/types";
 
 import type { providers, SourceId } from "./catalog";
 export type NotificationAdapterType = keyof typeof providers;
+export interface EventRoute {
+  enabled: boolean;
+  channel_ids?: string[];
+  urgent?: boolean;
+}
 export interface SourceRoute {
+  events?: Record<string, EventRoute>;
+  offsets_days?: number[];
+  deliveryTime?: string;
+  weekdays?: number[];
+  digest?: boolean;
+  inbox?: boolean;
+  threshold?: number;
   enabled: boolean;
   // Missing means all enabled channels. Empty means no destinations.
   channel_ids?: string[];
@@ -28,6 +40,10 @@ export interface NotificationSettings {
   timezone: string;
   deliveryHour: number;
   catchUpHours: number;
+  deliveryMinute?: number;
+  appOrigin?: string | null;
+  inbox?: boolean;
+  quietHours?: { start: string; end: string } | null;
   routes?: Partial<Record<SourceId, SourceRoute>>;
 }
 
@@ -45,7 +61,7 @@ export const NOTIFICATION_OFFSET_PRESETS = [0, 1, 2, 3, 7, 14, 30] as const;
 export const NOTIFICATION_DELIVERY_TTL_DAYS = 90;
 export const NOTIFICATION_LEASE_MINUTES = 5;
 export const NOTIFICATION_BATCH_SIZE = 10;
-export const NOTIFICATION_MAX_BATCH_SIZE = 10;
+export const NOTIFICATION_MAX_BATCH_SIZE = 100;
 export const NOTIFICATION_SEND_CONCURRENCY = 5;
 
 export interface NotificationMessage {
@@ -55,6 +71,7 @@ export interface NotificationMessage {
 }
 
 export interface NotificationCandidate {
+  scheduled_at?: string;
   source: {
     module_type: string;
     document_id: string;
@@ -69,6 +86,8 @@ export interface NotificationCandidate {
 
 export interface NotificationSourceContext {
   db: Db;
+  // The shared planner decides timing after inspecting neighboring offsets.
+  includeSchedule?: boolean;
   now: Date;
   systemConfig: SystemConfig;
   settings: NotificationSettings;
@@ -238,6 +257,7 @@ export interface NotificationDeliveryDto {
 
 export interface NotificationDispatchSummary {
   sources_failed?: string[];
+  inbox_created?: number;
   unrouted?: number;
   sources_scanned: number;
   candidates_discovered: number;
@@ -262,6 +282,9 @@ export const ZERO_NOTIFICATION_DISPATCH_SUMMARY: NotificationDispatchSummary = {
 
 export interface NotificationOverview {
   last_dispatch_at?: string;
+  last_worker_at?: string;
+  worker_errors?: number;
+  link_origin?: boolean;
   settings: NotificationSettings;
   encryption_ready: boolean;
   encryption_key_source?: "environment" | "database" | null;
@@ -292,8 +315,32 @@ export interface NotificationPreview {
 
 export interface ModuleDestinations {
   global_enabled: boolean;
+  inbox?: boolean;
   module_enabled: boolean;
   channels: Array<
     Pick<NotificationChannelDto, "id" | "name" | "adapter_type" | "enabled">
   >;
 }
+
+export interface InboxItem {
+  id: string;
+  title: string;
+  body: string;
+  href: string;
+  module_type: string;
+  created_at: string;
+  read: boolean;
+  resolved?: boolean;
+}
+export interface InboxPage {
+  items: InboxItem[];
+  unread: number;
+  next?: string;
+}
+export type InboxAction =
+  | "read"
+  | "unread"
+  | "dismiss"
+  | "snooze"
+  | "complete"
+  | "read_all";

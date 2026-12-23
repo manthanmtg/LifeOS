@@ -12,6 +12,18 @@ describe("notification source registry", () => {
       "reminder",
       "wishlist_item",
       "maintenance_task",
+      "vehicle",
+      "emi_loan",
+      "lending_loan",
+      "todo",
+      "compass_task",
+      "expense",
+      "ai_usage",
+      "habit",
+      "fitness_workout",
+      "shopping_list",
+      "book",
+      "reading_item",
     ]);
   });
 });

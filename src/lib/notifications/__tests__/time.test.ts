@@ -90,3 +90,30 @@ describe("notification time helpers", () => {
     ).toBe(false);
   });
 });
+
+it("honors non-hour offsets, and resolves skipped and ambiguous wall minutes deterministically", () => {
+  expect(
+    resolveLocalDateTimeToUtc(
+      "2026-07-30",
+      9,
+      "Asia/Kolkata",
+      45,
+    ).toISOString(),
+  ).toBe("2026-07-30T04:15:00.000Z");
+  expect(
+    resolveLocalDateTimeToUtc(
+      "2026-03-08",
+      2,
+      "America/New_York",
+      25,
+    ).toISOString(),
+  ).toBe("2026-03-08T07:00:00.000Z");
+  expect(
+    resolveLocalDateTimeToUtc(
+      "2026-11-01",
+      1,
+      "America/New_York",
+      45,
+    ).toISOString(),
+  ).toBe("2026-11-01T05:45:00.000Z");
+});

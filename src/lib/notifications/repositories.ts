@@ -18,11 +18,41 @@ import type { NotificationError } from "./errors";
 const NOTIFICATION_CHANNELS_COLLECTION = "notification_channels";
 const NOTIFICATION_DELIVERIES_COLLECTION = "notification_deliveries";
 
-export async function ensureNotificationIndexes(db: Db): Promise<void> {
+// MongoClient.db() returns a fresh handle on every worker tick.
+const indexSetup = new WeakMap<object, Map<string, Promise<void>>>();
+export function ensureNotificationIndexes(db: Db): Promise<void> {
+  const client = db.client ?? db;
+  const databases = indexSetup.get(client) ?? new Map<string, Promise<void>>();
+  const cached = databases.get(db.databaseName);
+  if (cached) return cached;
+  const pending = createIndexes(db).catch((error) => {
+    databases.delete(db.databaseName);
+    throw error;
+  });
+  databases.set(db.databaseName, pending);
+  indexSetup.set(client, databases);
+  return pending;
+}
+async function createIndexes(db: Db) {
   const channels = db.collection(NOTIFICATION_CHANNELS_COLLECTION);
   const deliveries = db.collection(NOTIFICATION_DELIVERIES_COLLECTION);
 
   await Promise.all([
+    db
+      .collection("notification_inbox")
+      .createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
+    db
+      .collection("notification_inbox")
+      .createIndex({ visible_at: -1, _id: -1 }),
+    db.collection("content").createIndex(
+      { module_type: 1, "payload.due_at": 1 },
+      {
+        partialFilterExpression: {
+          module_type: "reminder",
+          "payload.notify": true,
+        },
+      },
+    ),
     channels.createIndex({ adapter_type: 1, created_at: -1 }),
     channels.createIndex({ enabled: 1, adapter_type: 1 }),
 
@@ -420,19 +450,28 @@ export async function previewDeliveries(
   plan: Awaited<ReturnType<typeof import("./routing").collectPlan>>,
   now: Date,
 ): Promise<import("./contracts").NotificationPreview> {
-  const rows = plan.entries.flatMap(({ candidate, channels }) => {
+  const rows = plan.entries.flatMap(({ candidate, channels, inbox }) => {
     const base = {
       title: candidate.message.title,
       module_type: candidate.source.module_type,
       scheduled_date: candidate.scheduled_date,
     };
-    return channels.length
-      ? channels.map((c) => ({
-          ...base,
-          key: keyForChannel(candidate, String(c._id)),
-          channel: c.name,
-        }))
-      : [{ ...base, key: "", channel: "" }];
+    const targets = channels.map((c) => ({
+      ...base,
+      key: keyForChannel(candidate, String(c._id)),
+      channel: c.name,
+      inbox: false,
+    }));
+    if (inbox)
+      targets.push({
+        ...base,
+        key: keyForChannel(candidate, "inbox"),
+        channel: "Inbox",
+        inbox: true,
+      });
+    if (!targets.length)
+      targets.push({ ...base, key: "", channel: "", inbox: false });
+    return targets;
   });
   const sample = rows.slice(0, 100);
   const existing = await deliveryCollection(db)
@@ -449,12 +488,22 @@ export async function previewDeliveries(
     )
     .toArray();
   const ledger = new Map(existing.map((d) => [d.dedupe_key, d]));
+  const inboxKeys = sample.filter((r) => r.inbox).map((r) => r.key);
+  const notices = inboxKeys.length
+    ? await db
+        .collection<{ _id: string }>("notification_inbox")
+        .find({ _id: { $in: inboxKeys } }, { projection: { _id: 1 } })
+        .toArray()
+    : [];
+  const delivered = new Set(notices.map((r) => r._id));
   const iso = now.toISOString();
   return {
     total: rows.length,
     skipped: plan.skipped,
     failed_sources: plan.failed,
-    items: sample.map(({ key, ...row }) => {
+    items: sample.map(({ key, inbox, ...row }) => {
+      if (inbox)
+        return { ...row, status: delivered.has(key) ? "sent" : "ready" };
       const d = ledger.get(key);
       const ready =
         !d ||

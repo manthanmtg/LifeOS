@@ -172,3 +172,81 @@ describe("notification routing", () => {
     expect(preview.items[0]).not.toHaveProperty("body");
   });
 });
+
+describe("timing and event contracts", () => {
+  it("validates minute precision, event families, trusted base addresses and quiet ranges", () => {
+    for (const body of [
+      { quietHours: { start: "08:00", end: "08:00" } },
+      { deliveryMinute: 60 },
+      { appOrigin: "https://name:secret@example.test" },
+      {
+        routes: {
+          person: { enabled: true, events: { refill: { enabled: true } } },
+        },
+      },
+      { routes: { reminder: { enabled: true, digest: true } } },
+      { routes: { todo: { enabled: true, deliveryTime: "09:77" } } },
+    ])
+      expect(NotificationSettingsUpdateSchema.safeParse(body).success).toBe(
+        false,
+      );
+  });
+  it("reserves the current offset before today's delivery time, respects urgent delivery and an event allowlist", async () => {
+    const ctx = context();
+    const prior = { ...item, offset_days: 1, scheduled_date: "2026-12-20" };
+    const source = {
+      ...maintenanceNotificationSource,
+      collectCandidates: async () => ({
+        candidates: [item, prior],
+        items_skipped: 0,
+      }),
+    };
+    const rule = { enabled: true, channel_ids: [ids[1]], urgent: false };
+    ctx.settings.routes = {
+      maintenance_task: {
+        enabled: true,
+        deliveryTime: "09:10",
+        events: { task_due: rule },
+      },
+    };
+    ctx.settings.inbox = true;
+    const scan = async () =>
+      (await collectPlan(ctx, [source], channels)).entries;
+    expect(await scan()).toEqual([]);
+    ctx.now = new Date("2026-12-21T09:10:00Z");
+    expect(await scan()).toMatchObject([
+      { candidate: item, channels: [channels[1]], inbox: true },
+    ]);
+    ctx.settings.quietHours = { start: "22:00", end: "10:00" };
+    expect(await scan()).toHaveLength(0);
+    rule.urgent = true;
+    expect(await scan()).toHaveLength(1);
+    rule.enabled = false;
+    expect(await scan()).toHaveLength(0);
+  });
+  it("permits exact change alerts before the daily hour without grouping them", async () => {
+    const ctx = context();
+    ctx.settings.routes = { compass_task: { enabled: true, digest: true } };
+    const candidate = {
+      ...item,
+      scheduled_at: "2026-12-21T01:23:00Z",
+      source: { ...item.source, module_type: "compass_task", event: "review" },
+    };
+    const source = {
+      ...maintenanceNotificationSource,
+      moduleType: "compass_task" as const,
+      collectCandidates: async () => ({
+        candidates: [candidate],
+        items_skipped: 0,
+      }),
+    };
+    ctx.now = new Date("2026-12-21T01:22:59Z");
+    expect((await collectPlan(ctx, [source], channels)).entries).toHaveLength(
+      0,
+    );
+    ctx.now = new Date(candidate.scheduled_at);
+    expect((await collectPlan(ctx, [source], channels)).entries).toMatchObject([
+      { digest: false },
+    ]);
+  });
+});

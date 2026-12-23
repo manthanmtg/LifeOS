@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Bell,
   CalendarDays,
@@ -37,6 +38,7 @@ const iconButton =
   "grid size-11 place-items-center rounded-xl hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100";
 
 export default function AdminView() {
+  const linkedId = useSearchParams().get("reminder");
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -76,7 +78,16 @@ export default function AdminView() {
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15000);
-    return () => clearInterval(timer);
+    function refresh() {
+      setNow(new Date());
+      setLoading(true);
+      retry((n) => n + 1);
+    }
+    window.addEventListener("lifeos-reminders-changed", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("lifeos-reminders-changed", refresh);
+    };
   }, []);
 
   if (loading) return <AdminModuleSkeleton />;
@@ -107,8 +118,9 @@ export default function AdminView() {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const query = search.trim().toLowerCase();
-  const filtered =
-    tab === "Completed"
+  const filtered = linkedId
+    ? items.filter((item) => item._id === linkedId)
+    : tab === "Completed"
       ? items
           .filter((i) => i.payload.completed_at)
           .sort((a, b) =>
@@ -121,12 +133,12 @@ export default function AdminView() {
     const due = new Date(p.due_at);
     const key = localDay(due);
     if (
-      (day && day !== key) ||
-      (tab === "Today" && key !== today) ||
-      (tab === "Flagged" && !p.flagged)
+      !linkedId &&
+      ((day && day !== key) ||
+        (tab === "Today" && key !== today) ||
+        (tab === "Flagged" && !p.flagged) ||
+        (query && !(p.title + " " + p.notes).toLowerCase().includes(query)))
     )
-      continue;
-    if (query && !(p.title + " " + p.notes).toLowerCase().includes(query))
       continue;
     const group = p.completed_at
       ? "Completed"
@@ -137,6 +149,13 @@ export default function AdminView() {
     groups.get(group)!.push(item);
   }
   function changeTab(value: Tab) {
+    if (linkedId) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("reminder");
+      window.history.replaceState(null, "", url);
+      setSearch("");
+      setSearchOpen(false);
+    }
     setTab(value);
     setDay("");
     setCalendarOpen(false);
@@ -185,7 +204,7 @@ export default function AdminView() {
             ? rows.filter((r) => r._id !== item._id)
             : rows.map((r) => (r._id === item._id ? { ...r, payload } : r)),
       );
-      if (draft && !item) {
+      if ((draft && !item) || (linkedId && !payload)) {
         changeTab("All");
         setSearch("");
         setSearchOpen(false);
@@ -237,7 +256,7 @@ export default function AdminView() {
             >
               {(Object.keys(tabs) as Tab[]).map((key) => {
                 const Icon = tabs[key];
-                const selected = tab === key && !day;
+                const selected = !linkedId && tab === key && !day;
                 return (
                   <button
                     key={key}
@@ -262,6 +281,7 @@ export default function AdminView() {
                 aria-expanded={searchOpen}
                 className={cn(iconButton, "w-9 sm:w-11")}
                 onClick={() => {
+                  if (linkedId) changeTab("All");
                   setSearchOpen(!searchOpen);
                   setSearch("");
                 }}
@@ -278,7 +298,16 @@ export default function AdminView() {
               </button>
             </div>
           </div>
-          {searchOpen && (
+          {linkedId && (
+            <button
+              onClick={() => changeTab("All")}
+              className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-accent/10 px-4 text-sm text-accent"
+            >
+              Show all reminders
+              <X size={15} />
+            </button>
+          )}
+          {!linkedId && searchOpen && (
             <div className="flex items-center border border-zinc-700 rounded-xl pl-3 mb-5 focus-within:border-accent">
               <input
                 autoFocus
@@ -313,7 +342,7 @@ export default function AdminView() {
               />
             </div>
           )}
-          {day && (
+          {day && !linkedId && (
             <button
               onClick={() => changeTab("All")}
               className="mb-4 inline-flex items-center gap-2 text-sm rounded-full bg-accent/10 text-accent px-4 py-2"
@@ -354,7 +383,12 @@ export default function AdminView() {
               </section>
             ))}
           </fieldset>
-          {!groups.size && (
+          {linkedId && !groups.size && (
+            <p role="status" className="py-8 text-center text-zinc-400">
+              This reminder is no longer available.
+            </p>
+          )}
+          {!linkedId && !groups.size && (
             <div className="text-center py-16 sm:py-20">
               <div className="relative mx-auto mb-7 grid size-20 place-items-center rounded-full text-accent bg-accent/10 ring-1 ring-accent/20 outline outline-offset-8 outline-accent/10">
                 <Bell

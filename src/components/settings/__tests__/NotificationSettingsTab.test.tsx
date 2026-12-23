@@ -38,6 +38,31 @@ describe("NotificationSettingsTab", () => {
     global.fetch = vi.fn().mockResolvedValue(response({ data: overview }));
   });
 
+  it("saves minute precision, the catch-up limit and overnight quiet hours together", async () => {
+    render(<NotificationSettingsTab />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Edit schedule/ }),
+    );
+    fireEvent.change(screen.getByLabelText("Daily time"), {
+      target: { value: "17:25" },
+    });
+    fireEvent.change(screen.getByLabelText(/Catch-up/), {
+      target: { value: "4" },
+    });
+    fireEvent.click(screen.getByLabelText("Quiet hours"));
+    fireEvent.click(screen.getByRole("button", { name: "Save schedule" }));
+    await screen.findByText("Schedule saved.");
+    const put = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => url === "/api/notifications/settings");
+    expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({
+      deliveryHour: 17,
+      deliveryMinute: 25,
+      catchUpHours: 4,
+      quietHours: { start: "22:00", end: "07:00" },
+    });
+  });
+
   it("shows encryption guidance and recurring activation preview", async () => {
     render(<NotificationSettingsTab />);
 

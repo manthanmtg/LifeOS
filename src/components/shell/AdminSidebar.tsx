@@ -1,4 +1,5 @@
 "use client";
+import { InboxButton } from "@/components/notifications/Inbox";
 
 import { fetchSystem } from "@/lib/fetch-system";
 
@@ -575,6 +576,7 @@ export default function AdminSidebar() {
             collapsed && "[&>a]:justify-center [&>button]:justify-center",
           )}
         >
+          <InboxButton collapsed={collapsed} />
           <Link
             href="/admin/settings"
             prefetch={false}

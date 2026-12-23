@@ -1,4 +1,5 @@
 import { FOLDER_COLORS, FOLDER_ICONS } from "@/modules/wishlist/types";
+import { MAX_ALERT_MINUTES, MAX_ALERT_TIMES } from "@/modules/reminders/alerts";
 import { FORMATS as deckFormats } from "@/modules/slides/types";
 import { readMarkdown } from "@/modules/slides/marp-source";
 import { NoteSchema } from "@/modules/notes/model";
@@ -903,6 +904,28 @@ export const ReminderSchema = z.strictObject({
   repeat: z.enum(["none", "daily", "weekly"]).default("none"),
   flagged: z.boolean().default(false),
   notify: z.boolean().default(false),
+  // Zero means at the due time. Missing offsets keep legacy due-only alerts.
+  alert_offsets_minutes: z
+    .array(z.number().int().min(0).max(MAX_ALERT_MINUTES))
+    .min(1)
+    .max(MAX_ALERT_TIMES)
+    .refine(
+      (values) => new Set(values).size === values.length,
+      "Duplicate alert times",
+    )
+    .optional(),
+  repeat_alert_minutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_ALERT_MINUTES)
+    .optional(),
+  channel_ids: z
+    .array(ObjectIdStringSchema.toLowerCase())
+    .min(1)
+    .max(20)
+    .refine((ids) => new Set(ids).size === ids.length, "Duplicate channels")
+    .optional(),
   completed_at: z.iso.datetime({ precision: 3 }).nullable().default(null),
 });
 export type Reminder = z.infer<typeof ReminderSchema>;

@@ -1,5 +1,11 @@
 import type { ModuleDestinations } from "@/lib/notifications/contracts";
-import { isSourceId, sourceRoute } from "@/lib/notifications/catalog";
+import {
+  eventEnabled,
+  eventName,
+  sourceCatalog,
+  isSourceId,
+  sourceRoute,
+} from "@/lib/notifications/catalog";
 import { moduleEnabled } from "@/lib/notifications/routing";
 import { getDb } from "@/lib/mongodb";
 import { ApiError, ApiSuccess, ApiValidationError } from "@/lib/api-response";
@@ -84,7 +90,8 @@ export async function POST(request: Request) {
 // Item editors need only their module's destinations, never credential metadata or activity.
 export async function GET(request: Request) {
   if (!(await requireNotificationAdmin())) return ApiError("Unauthorized", 401);
-  const source = new URL(request.url).searchParams.get("source");
+  const query = new URL(request.url).searchParams;
+  const source = query.get("source");
   if (!source || !isSourceId(source))
     return ApiError("Unknown notification source", 400);
   try {
@@ -97,21 +104,32 @@ export async function GET(request: Request) {
       systemConfig.notificationSettings ?? {},
     );
     const route = sourceRoute(settings, source);
+    const family =
+      query.get("event") ?? eventName(sourceCatalog[source].events[0]);
+    if (!sourceCatalog[source].events.map(eventName).includes(family))
+      return ApiError("Unsupported event", 400);
+    const rule = route.events?.[family];
+    const inbox = !!settings.inbox && route.inbox !== false;
+    const encrypted = isNotificationEncryptionReady(systemConfig);
     const channels = await listNotificationChannels(db);
     return ApiSuccess<ModuleDestinations>({
-      global_enabled:
-        settings.enabled && isNotificationEncryptionReady(systemConfig),
-      module_enabled: moduleEnabled(systemConfig, source) && route.enabled,
+      global_enabled: settings.enabled && (inbox || encrypted),
+      module_enabled:
+        moduleEnabled(systemConfig, source) &&
+        route.enabled &&
+        eventEnabled(source, route, family),
+      ...(inbox ? { inbox: true } : {}),
       channels: channels
         .filter(
           (c) =>
-            !route.channel_ids || route.channel_ids.includes(String(c._id)),
+            (!route.channel_ids || route.channel_ids.includes(String(c._id))) &&
+            (!rule?.channel_ids || rule.channel_ids.includes(String(c._id))),
         )
         .map((c) => ({
           id: String(c._id),
           name: c.name,
           adapter_type: c.adapter_type,
-          enabled: c.enabled,
+          enabled: encrypted && c.enabled,
         })),
     });
   } catch {

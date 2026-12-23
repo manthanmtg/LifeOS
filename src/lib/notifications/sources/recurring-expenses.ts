@@ -178,7 +178,10 @@ export const recurringExpensesNotificationSource: NotificationSource = {
           itemsSkipped += 1;
           continue;
         }
-        if (isCandidateDue(candidate, context.settings, context.now)) {
+        if (
+          context.includeSchedule ||
+          isCandidateDue(candidate, context.settings, context.now)
+        ) {
           if (renewal.channel_ids) candidate.channel_ids = renewal.channel_ids;
           candidates.push(candidate);
         }

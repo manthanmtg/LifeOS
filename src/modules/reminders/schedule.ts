@@ -36,9 +36,16 @@ export function dayLabel(day: string, today: string) {
 }
 
 export function inMinutes(now: Date, minutes: number) {
-  const date = new Date(now.getTime() + minutes * 60000);
-  date.setSeconds(0, 0);
-  return date;
+  // Round up in UTC, including during the repeated hour at the end of DST.
+  return new Date((Math.ceil(now.getTime() / 60000) + minutes) * 60000);
+}
+
+export function snoozeReminder(payload: Reminder, date: Date): Reminder {
+  return {
+    ...payload,
+    original_due_at: payload.original_due_at ?? payload.due_at,
+    due_at: date.toISOString(),
+  };
 }
 
 export function tomorrowMorning(now: Date) {

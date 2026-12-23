@@ -328,7 +328,7 @@ describe("peopleNotificationSource", () => {
           offset_days: 0,
           message: expect.objectContaining({
             title: "Contact Ally today",
-            body: "Last contacted 30 days ago · Friend · every 30 days",
+            body: "Last contacted 30 days ago · Friend · 30-day check-in",
           }),
         }),
         expect.objectContaining({

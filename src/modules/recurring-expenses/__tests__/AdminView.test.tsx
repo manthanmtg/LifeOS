@@ -533,6 +533,33 @@ describe("RecurringExpensesAdminView", () => {
     expect(screen.queryByRole("button", { name: "Custom" })).toBeNull();
   });
 
+  it("keeps default reminder days editable independently of the switch for new items", async () => {
+    render(<RecurringExpensesAdminView />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Recurring expense settings" }),
+    );
+    expect(
+      screen.queryByRole("checkbox", { name: "Notify of renewal" }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Enable reminders for new items by default",
+      }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Renewal day" }));
+    const writes = vi
+      .mocked(fetch)
+      .mock.calls.filter(
+        ([url, init]) => url === "/api/system" && init?.method === "PUT",
+      );
+    expect(
+      JSON.parse(String(writes.at(-1)?.[1]?.body)).recurringExpenseSettings,
+    ).toMatchObject({
+      enableReminders: false,
+      defaultNotificationOffsetsDays: [0, 1],
+    });
+  });
+
   it("guards duplicate categories, exposes remove labels, and clamps renewal warning days", async () => {
     render(<RecurringExpensesAdminView />);
 

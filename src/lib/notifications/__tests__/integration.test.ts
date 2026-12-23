@@ -144,3 +144,337 @@ it.skipIf(!port)(
   },
   20000,
 );
+
+it.skipIf(!port)(
+  "isolates timed alerts from the daily queue, drains bursts and keeps inbox actions atomic",
+  async () => {
+    if (!port || !/^\d{1,5}$/.test(port))
+      throw Error("Local test server required");
+    const client = new MongoClient("mongodb://127.0.0.1:" + port, {
+      serverSelectionTimeoutMS: 3000,
+    });
+    const db = client.db("notification_test_" + randomUUID());
+    vi.mocked(getDb).mockResolvedValue(db);
+    vi.stubEnv(
+      "NOTIFICATION_ENCRYPTION_KEY",
+      randomBytes(32).toString("base64"),
+    );
+    const provider = vi.fn().mockImplementation(async () => new Response("ok"));
+    vi.stubGlobal("fetch", provider);
+    try {
+      const { actOnNotice, inboxPage } = await import("../inbox");
+      const { tick } = await import("../worker");
+      const initial = new Date("2026-12-22T08:50:00Z");
+      await db.collection<SystemConfig>("system").insertOne({
+        _id: "global",
+        site_title: "T",
+        active_theme: "one-dark",
+        bio: "",
+        moduleRegistry: {},
+        notificationSettings: {
+          timezone: "UTC",
+          deliveryHour: 9,
+          deliveryMinute: 0,
+          enabled: true,
+          inbox: true,
+          appOrigin: "https://life.example",
+          catchUpHours: 36,
+          routes: { maintenance_task: { enabled: true, digest: true } },
+        },
+      });
+      await create(
+        request({
+          adapter_type: "slack",
+          name: "Test",
+          enabled: true,
+          webhook_url: "https://hooks.slack.com/services/T/B/secret",
+        }),
+      );
+      provider.mockClear();
+      const content = db.collection("content");
+      const reminder = await content.insertOne({
+        module_type: "reminder",
+        updated_at: "2026-12-22T07:00:00Z",
+        payload: {
+          notify: true,
+          title: "Morning",
+          notes: "not shared",
+          due_at: "2026-12-22T09:00:00.000Z",
+          alert_offsets_minutes: [10, 0],
+          repeat_alert_minutes: 5,
+        },
+      });
+      await content.insertMany(
+        Array.from({ length: 24 }, (_, i) => ({
+          module_type: "maintenance_task",
+          payload: { name: "Filter " + i, next_due: "2026-12-22" },
+        })),
+      );
+      const dispatch = (minutes: number) =>
+        runNotificationDispatch({
+          now: new Date(+initial + minutes * 60000),
+          batchSize: 100,
+        });
+      expect((await dispatch(-1)).deliveries_sent).toBe(0);
+      const first = await dispatch(0);
+      expect(first).toMatchObject({ deliveries_sent: 1, inbox_created: 1 });
+      expect(provider.mock.calls[0][1].body).toContain(
+        "https://life.example/admin/reminders?reminder=" + reminder.insertedId,
+      );
+      expect(provider.mock.calls[0][1].body).not.toContain("not shared");
+      expect((await dispatch(0)).deliveries_sent).toBe(0);
+      const burst = await dispatch(10);
+      expect(burst).toMatchObject({ deliveries_sent: 25, inbox_created: 25 });
+      expect(provider).toHaveBeenCalledTimes(5);
+      expect(provider.mock.calls[2][1].body).toContain("10 reminders");
+      expect((await dispatch(37)).deliveries_sent).toBe(1);
+      const now = new Date(+initial + 37 * 60000);
+      const firstPage = await inboxPage(db, now, "unread");
+      expect(firstPage.unread).toBe(27);
+      expect(firstPage.items.length).toBe(20);
+      expect(
+        (await inboxPage(db, now, "unread", firstPage.next)).items,
+      ).toHaveLength(7);
+      const id = firstPage.items[0].id;
+      expect(firstPage.items[0].resolved).toBe(false);
+      await content.updateOne(
+        { _id: reminder.insertedId },
+        { $set: { "payload.completed_at": now.toISOString() } },
+      );
+      expect((await inboxPage(db, now, "unread")).items[0].resolved).toBe(true);
+      expect(await actOnNotice(db, now, "snooze", id, "UTC")).toBe(false);
+      await content.updateOne(
+        { _id: reminder.insertedId },
+        { $unset: { "payload.completed_at": "" } },
+      );
+      expect(await actOnNotice(db, now, "snooze", id, "UTC")).toBe(true);
+      expect(await actOnNotice(db, now, "complete", id, "UTC")).toBe(false);
+      expect((await dispatch(45)).deliveries_sent).toBe(0);
+      expect((await dispatch(47)).deliveries_sent).toBe(1);
+      const next = new Date(+initial + 47 * 60000);
+      const page = await inboxPage(db, next, "unread");
+      expect(
+        await actOnNotice(db, next, "complete", page.items[0].id, "UTC"),
+      ).toBe(true);
+      expect((await dispatch(52)).deliveries_sent).toBe(0);
+      await actOnNotice(db, next, "read_all", "", "UTC");
+      expect((await inboxPage(db, next, "count")).unread).toBe(0);
+      await configure(
+        request({ routes: { maintenance_task: { enabled: false } } }),
+      );
+      const winners = await Promise.all([tick("reminders"), tick("reminders")]);
+      expect(winners.filter(Boolean)).toHaveLength(1);
+      expect(await tick("modules")).toBeDefined();
+      expect(
+        (await (await overview()).json()).data.last_worker_at,
+      ).toBeTruthy();
+      await configure(request({ enabled: false }));
+      expect(
+        await tick("reminders", new Date(Date.now() + 60000)),
+      ).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      try {
+        await db.dropDatabase();
+      } finally {
+        await client.close();
+      }
+    }
+  },
+  20000,
+);
+
+it.skipIf(!port)(
+  "delivers each registered module to all three adapters exactly once per destination",
+  async () => {
+    if (!port || !/^\d{1,5}$/.test(port))
+      throw Error("Local test server required");
+    const client = new MongoClient("mongodb://127.0.0.1:" + port, {
+      serverSelectionTimeoutMS: 3000,
+    });
+    const db = client.db("notification_test_" + randomUUID());
+    vi.mocked(getDb).mockResolvedValue(db);
+    vi.stubEnv(
+      "NOTIFICATION_ENCRYPTION_KEY",
+      randomBytes(32).toString("base64"),
+    );
+    const provider = vi
+      .fn()
+      .mockImplementation(async () =>
+        Response.json({ ok: true, result: { message_id: 42 } }),
+      );
+    vi.stubGlobal("fetch", provider);
+    try {
+      const { sourceIds } = await import("../catalog");
+      const { encryptCredential } = await import("../crypto");
+      const day = "2026-07-30";
+      const iso = day + "T00:00:00.000Z";
+      const now = new Date(day + "T10:00:00.000Z");
+      const routes = Object.fromEntries(
+        sourceIds.map((id) => [
+          id,
+          {
+            enabled: true,
+            weekdays: [4],
+            offsets_days: id === "emi_loan" ? [2] : [0],
+          },
+        ]),
+      );
+      await db.collection<SystemConfig>("system").insertOne({
+        _id: "global",
+        moduleRegistry: {},
+        site_title: "Test",
+        active_theme: "one-dark",
+        bio: "",
+        expenseSettings: {
+          monthlyBudget: 100,
+          defaultCurrency: "INR",
+          timezone: "UTC",
+        },
+        bookshelfSettings: { yearlyGoal: 8 },
+        notificationSettings: {
+          enabled: true,
+          deliveryHour: 9,
+          timezone: "UTC",
+          catchUpHours: 36,
+          routes,
+        },
+      });
+      const payloads = {
+        person: {
+          name: "Test",
+          birthday: "1990-07-30",
+          relationship: "friend",
+          notifications: {
+            enabled: true,
+            rules: [{ event: "birthday", offsets_days: [1, 0] }],
+          },
+        },
+        recurring_expense: {
+          name: "Movie",
+          cost: 10,
+          currency: "INR",
+          billing_cycle: "monthly",
+          next_renewal_date: "2026-07-31T00:00:00.000Z",
+          category: "Streaming",
+          is_active: true,
+          enable_reminders: true,
+        },
+        health_profile: {
+          name: "Test",
+          type: "pet",
+          vaccinations: [
+            {
+              id: "a",
+              name: "Shot",
+              date_administered: "2025-12-23T00:00:00.000Z",
+              next_due: "2026-07-31T00:00:00.000Z",
+              reminder_enabled: true,
+            },
+          ],
+        },
+        warranty_item: {
+          warranty_key: randomUUID(),
+          name: "Mixer",
+          ownership_status: "owned",
+          coverages: [
+            {
+              id: "a",
+              label: "Cover",
+              start_date: "2025-12-29",
+              end_date: "2026-08-06",
+              reminder_enabled: true,
+            },
+          ],
+        },
+        reminder: {
+          title: "Call",
+          due_at: now.toISOString(),
+          notify: true,
+          completed_at: null,
+        },
+        wishlist_item: { title: "Book", status: "wanted", reminder_date: day },
+        maintenance_task: {
+          name: "Filter",
+          next_due: day,
+          reminder_enabled: true,
+        },
+        vehicle: { name: "Car", insurance_expiry: iso },
+        emi_loan: {
+          title: "Laptop",
+          annual_interest_rate: 0,
+          principal: 2000,
+          monthly_emi: 1000,
+          tenure_months: 2,
+          start_date: "2026-07-29T00:00:00.000Z",
+          due_day_of_month: 1,
+        },
+        lending_loan: {
+          borrower_name: "Lee",
+          borrower_id: "a".repeat(24),
+          lent_on: "2026-05-01",
+          principal: 10000,
+          repayments: [],
+          due_on: day,
+        },
+        todo: { title: "Pay bill", due_date: iso },
+        compass_task: { title: "Check release", status: "review" },
+        expense: { currency: "INR", amount: 85, date: iso },
+        habit: { name: "Walk" },
+        shopping_list: { title: "Food", items: [{ id: "1", name: "Bread" }] },
+        reading_item: { title: "Paper", url: "https://example.test" },
+      };
+      await db.collection("content").insertMany(
+        Object.entries(payloads).map(([module_type, payload]) => ({
+          module_type,
+          payload,
+          updated_at: iso,
+        })),
+      );
+      await db
+        .collection("ai_providers")
+        .insertOne({ name: "Test", is_active: true, last_sync_failed_at: iso });
+      await db.collection("notification_channels").insertMany(
+        Object.entries({
+          slack: "https://hooks.slack.com/services/A/B/test",
+          discord: "https://discord.com/api/webhooks/123/test",
+          telegram: "dummy",
+        }).map(([adapter_type, token]) => ({
+          name: adapter_type,
+          adapter_type,
+          enabled: true,
+          credentials: encryptCredential(token),
+          config: adapter_type === "telegram" ? { chat_id: "123" } : {},
+        })),
+      );
+      const run = () => runNotificationDispatch({ now, batchSize: 100 });
+      const result = await run();
+      expect(result.sources_failed).toEqual([]);
+      const ledger = await db
+        .collection("notification_deliveries")
+        .find({ status: "sent" })
+        .toArray();
+      for (const type of ["telegram", "slack", "discord"]) {
+        const delivered = ledger.filter(
+          (d) => d.channel_snapshot.adapter_type === type,
+        );
+        expect(delivered.map((d) => d.source.module_type).sort()).toEqual(
+          [...sourceIds].sort(),
+        );
+      }
+      expect(result.deliveries_sent).toBe(sourceIds.length * 3);
+      expect((await run()).deliveries_sent).toBe(0);
+      expect(provider).toHaveBeenCalledTimes(sourceIds.length * 3);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      try {
+        await db.dropDatabase();
+      } finally {
+        await client.close();
+      }
+    }
+  },
+  20000,
+);

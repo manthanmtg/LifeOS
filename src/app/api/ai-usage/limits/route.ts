@@ -34,6 +34,27 @@ function getFreshCachedLimits(now = Date.now()): ProviderLimitResult[] | null {
   return limitsCache.results;
 }
 
+function addWindow(
+  windows: LimitWindow[],
+  label: string,
+  rawLimit: string | null,
+  rawRemaining: string | null,
+  reset: string | null,
+) {
+  // Missing remaining headers are unknown, never evidence of exhaustion.
+  if (
+    !rawLimit ||
+    !rawRemaining ||
+    !/^\d+$/.test(rawLimit) ||
+    !/^\d+$/.test(rawRemaining)
+  )
+    return;
+  const limit = Number(rawLimit);
+  const remaining = Number(rawRemaining);
+  if (!Number.isSafeInteger(limit) || !limit || remaining > limit) return;
+  windows.push({ label, limit, remaining, reset_at: reset || undefined });
+}
+
 function parseAnthropicLimits(headers: Headers): LimitWindow[] {
   const windows: LimitWindow[] = [];
 
@@ -70,14 +91,13 @@ function parseAnthropicLimits(headers: Headers): LimitWindow[] {
   ];
 
   for (const p of pairs) {
-    const limitStr = headers.get(p.limitH);
-    if (!limitStr) continue;
-    const limit = parseInt(limitStr, 10);
-    const remaining = parseInt(headers.get(p.remainingH) || "0", 10);
-    const reset_at = headers.get(p.resetH) || undefined;
-    if (!isNaN(limit) && limit > 0) {
-      windows.push({ label: p.label, limit, remaining, reset_at });
-    }
+    addWindow(
+      windows,
+      p.label,
+      headers.get(p.limitH),
+      headers.get(p.remainingH),
+      headers.get(p.resetH),
+    );
   }
 
   return windows;
@@ -86,34 +106,14 @@ function parseAnthropicLimits(headers: Headers): LimitWindow[] {
 function parseOpenAILimits(headers: Headers): LimitWindow[] {
   const windows: LimitWindow[] = [];
 
-  const reqLimit = headers.get("x-ratelimit-limit-requests");
-  const reqRemaining = headers.get("x-ratelimit-remaining-requests");
-  const reqReset = headers.get("x-ratelimit-reset-requests");
-  if (reqLimit) {
-    const limit = parseInt(reqLimit, 10);
-    if (!isNaN(limit) && limit > 0) {
-      windows.push({
-        label: "Requests / min",
-        limit,
-        remaining: parseInt(reqRemaining || "0", 10),
-        reset_at: reqReset || undefined,
-      });
-    }
-  }
-
-  const tokLimit = headers.get("x-ratelimit-limit-tokens");
-  const tokRemaining = headers.get("x-ratelimit-remaining-tokens");
-  const tokReset = headers.get("x-ratelimit-reset-tokens");
-  if (tokLimit) {
-    const limit = parseInt(tokLimit, 10);
-    if (!isNaN(limit) && limit > 0) {
-      windows.push({
-        label: "Tokens / min",
-        limit,
-        remaining: parseInt(tokRemaining || "0", 10),
-        reset_at: tokReset || undefined,
-      });
-    }
+  for (const kind of ["requests", "tokens"]) {
+    addWindow(
+      windows,
+      kind === "requests" ? "Requests / min" : "Tokens / min",
+      headers.get("x-ratelimit-limit-" + kind),
+      headers.get("x-ratelimit-remaining-" + kind),
+      headers.get("x-ratelimit-reset-" + kind),
+    );
   }
 
   return windows;
@@ -136,8 +136,8 @@ export async function GET() {
       const fetchedAt = new Date().toISOString();
       inFlightLimitsFetch = (async () => {
         const db = await getDb();
-        const providers = await db
-          .collection("ai_providers")
+        const collection = db.collection("ai_providers");
+        const providers = await collection
           .find({ is_active: true })
           .project({ name: 1, provider: 1, admin_api_key: 1 })
           .toArray();
@@ -163,8 +163,6 @@ export async function GET() {
                 });
                 base.windows = parseAnthropicLimits(res.headers);
                 if (!res.ok && base.windows.length === 0) {
-                  const txt = await res.text().catch(() => "");
-                  console.error(`Anthropic API error ${res.status}: ${txt}`);
                   base.error = "Failed to fetch limits";
                 }
               } else if (config.provider === "openai") {
@@ -174,16 +172,37 @@ export async function GET() {
                 });
                 base.windows = parseOpenAILimits(res.headers);
                 if (!res.ok && base.windows.length === 0) {
-                  const txt = await res.text().catch(() => "");
-                  console.error(`OpenAI API error ${res.status}: ${txt}`);
                   base.error = "Failed to fetch limits";
                 }
               }
-            } catch (e) {
-              console.error(`Failed to fetch limits for ${config.name}:`, e);
+            } catch {
               base.error = "Failed to fetch limits";
             }
 
+            if (base.windows.length) {
+              const used_percent = Math.max(
+                ...base.windows.map(({ limit, remaining }) =>
+                  Math.floor(((limit - remaining) * 100) / limit),
+                ),
+              );
+              try {
+                await collection.updateOne(
+                  { _id: config._id },
+                  {
+                    $set: {
+                      last_limit_observation: {
+                        observed_at: fetchedAt,
+                        used_percent,
+                      },
+                    },
+                  },
+                );
+              } catch {
+                console.error(
+                  "Could not record AI provider rate limit observation",
+                );
+              }
+            }
             return base;
           }),
         );

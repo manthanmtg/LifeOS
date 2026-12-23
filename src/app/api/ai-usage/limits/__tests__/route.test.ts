@@ -78,4 +78,59 @@ describe("/api/ai-usage/limits", () => {
     expect(response.status).toBe(500);
     expect(body.error).toBe("Failed to fetch limits");
   });
+
+  it("records only the highest observed percentage and timestamp on a cache miss", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 62_000);
+    const updateOne = vi.fn().mockResolvedValue({});
+    vi.mocked(getDb).mockResolvedValue({
+      collection: () => ({
+        updateOne,
+        find: () => ({
+          project: () => ({
+            toArray: async () =>
+              ["openai", "anthropic"].map((provider) => ({
+                _id: provider,
+                name: provider,
+                provider,
+                admin_api_key: "secret",
+              })),
+          }),
+        }),
+      }),
+    } as any);
+    global.fetch = vi.fn().mockImplementation(
+      async () =>
+        new Response(null, {
+          headers: {
+            "x-ratelimit-limit-requests": "100",
+            "x-ratelimit-remaining-requests": "10",
+            "x-ratelimit-reset-requests": "untrusted",
+            "x-ratelimit-limit-tokens": "200",
+            "anthropic-ratelimit-requests-limit": "200",
+            "anthropic-ratelimit-requests-remaining": "0",
+            "anthropic-ratelimit-tokens-limit": "100",
+            "anthropic-ratelimit-tokens-remaining": "99",
+          },
+        }),
+    );
+    const body = await (await GET()).json();
+    await GET();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(updateOne).toHaveBeenCalledTimes(2);
+    expect(body.data.results[0].windows).toHaveLength(1);
+    for (const [index, used_percent] of [90, 100].entries()) {
+      const result = body.data.results[index];
+      expect(updateOne).toHaveBeenCalledWith(
+        { _id: result.provider_id },
+        {
+          $set: {
+            last_limit_observation: {
+              observed_at: result.fetched_at,
+              used_percent,
+            },
+          },
+        },
+      );
+    }
+  });
 });

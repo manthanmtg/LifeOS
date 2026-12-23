@@ -57,6 +57,31 @@ describe("MaintenanceAdminView", () => {
     expect(screen.getByText(/Maintenance Log/i)).toBeDefined();
   });
 
+  it("distinguishes a task reminder from paused maintenance delivery", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).includes("/api/content")
+        ? Response.json({ data: [sampleTask] })
+        : Response.json({
+            data: { module_enabled: false, global_enabled: true, channels: [] },
+          }),
+    );
+    render(<MaintenanceAdminView />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Details for Replace AC filter",
+      }),
+    );
+    expect(screen.getByText("Task reminder")).toBeInTheDocument();
+    expect(screen.getByText("Enabled for this task")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delivery channels" }));
+    expect(
+      await screen.findByText(/Maintenance delivery is paused/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Manage delivery settings" }),
+    ).toHaveAttribute("href", "/admin/settings?tab=notifications");
+  });
+
   it("clears filters from an empty filtered result", async () => {
     vi.mocked(global.fetch).mockImplementation((url) => {
       if (String(url).includes("/api/content")) {

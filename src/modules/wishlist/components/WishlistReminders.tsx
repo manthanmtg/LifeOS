@@ -6,6 +6,7 @@ import { BellPlus, BellRing, X } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
+import { withDeliveryTime } from "@/lib/notifications/time";
 import { DEFAULT_NOTIFICATION_SETTINGS } from "@/lib/notifications/contracts";
 import {
   addDaysToCalendarDate,
@@ -30,9 +31,14 @@ export default function WishlistReminders({
   busy,
   onClose,
 }: Props) {
-  const { settings, loaded, error } = useModuleSettings(
-    "notificationSettings",
-    DEFAULT_NOTIFICATION_SETTINGS,
+  const {
+    settings: globalSettings,
+    loaded,
+    error,
+  } = useModuleSettings("notificationSettings", DEFAULT_NOTIFICATION_SETTINGS);
+  const settings = withDeliveryTime(
+    globalSettings,
+    globalSettings.routes?.wishlist_item?.deliveryTime,
   );
   const [date, setDate] = useState(selected?.payload.reminder_date ?? "");
   const today =
@@ -75,7 +81,8 @@ export default function WishlistReminders({
         <>
           <p className="text-sm text-zinc-400">
             Reminders use your Life OS channels at{" "}
-            {String(settings.deliveryHour).padStart(2, "0")}:00 (
+            {String(settings.deliveryHour).padStart(2, "0")}:
+            {String(settings.deliveryMinute ?? 0).padStart(2, "0")} (
             {settings.timezone}).
           </p>
           {!settings.enabled && (

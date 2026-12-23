@@ -1,3 +1,4 @@
+import { isNotificationEncryptionReady } from "@/lib/notifications/crypto";
 import { getDb } from "@/lib/mongodb";
 import type { SystemConfig } from "@/lib/types";
 import { ApiError, ApiSuccess } from "@/lib/api-response";
@@ -25,7 +26,9 @@ export async function GET() {
     const plan = await collectPlan(
       { db, systemConfig, settings, now },
       notificationSources,
-      await listEnabledNotificationChannels(db),
+      isNotificationEncryptionReady(systemConfig)
+        ? await listEnabledNotificationChannels(db)
+        : [],
     );
     return ApiSuccess(await previewDeliveries(db, plan, now));
   } catch {

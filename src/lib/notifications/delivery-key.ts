@@ -14,7 +14,19 @@ export function buildDeliveryDedupeKey(parts: DeliveryDedupeKeyParts): string {
     parts.module_type,
     parts.document_id,
     parts.event,
-    parts.event_date,
+    // Conditions without a stable occurrence date use a period or threshold
+    // in the document/event identity. Rechecking the condition is idempotent.
+    (parts.module_type === "vehicle" &&
+      parts.event.startsWith("service_odometer:")) ||
+    (["expense", "ai_usage"].includes(parts.module_type) &&
+      [
+        "budget_threshold",
+        "overspending",
+        "usage_limit",
+        "quota_exhausted",
+      ].includes(parts.event))
+      ? ""
+      : parts.event_date,
     String(parts.offset_days),
     parts.channel_id,
   ].join("\n");

@@ -84,11 +84,13 @@ function ReminderDays({
   setCustom,
   offsets,
   onChange,
+  requireOne = false,
 }: {
   custom: string | null;
   setCustom: (day: string | null) => void;
   offsets: number[];
   onChange: (offsets: number[]) => void;
+  requireOne?: boolean;
 }) {
   const customInput = useRef<HTMLInputElement>(null);
   const choices = Array.from(
@@ -125,7 +127,10 @@ function ReminderDays({
                 className="sr-only"
                 aria-label={day ? text + " before" : text}
                 checked={selected}
-                disabled={full && !selected}
+                disabled={
+                  (full && !selected) ||
+                  (requireOne && selected && offsets.length === 1)
+                }
                 onChange={() =>
                   onChange(
                     selected
@@ -213,6 +218,37 @@ function ReminderDays({
   );
 }
 
+export function DefaultReminderDays({
+  offsets,
+  onChange,
+}: {
+  offsets: number[];
+  onChange: (days: number[]) => void;
+}) {
+  const [custom, setCustom] = useState<string | null>(null);
+  return (
+    <div className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/40 p-4 md:col-span-2">
+      <h3 className="text-sm font-medium text-zinc-200">
+        Default days before renewal
+      </h3>
+      <p className="text-xs text-zinc-400">
+        Changes apply to all expenses using the default schedule. Keep at least
+        one day selected.
+      </p>
+      <ReminderDays
+        requireOne
+        custom={custom}
+        setCustom={setCustom}
+        offsets={normalizeNotificationOffsetsDays(offsets)}
+        onChange={(days) => {
+          if (days.length >= maxReminders) setCustom(null);
+          onChange(days);
+        }}
+      />
+    </div>
+  );
+}
+
 interface EditorProps {
   original?: RecurringExpensePayload;
   settings: RecurringExpenseSettings;
@@ -237,27 +273,31 @@ export default function ExpenseEditor({
       new Date().toLocaleDateString("sv-SE"),
   );
   const [active, setActive] = useState(original?.is_active ?? true);
+  const defaults = normalizeNotificationOffsetsDays(
+    settings.defaultNotificationOffsetsDays,
+  );
   const [initial] = useState(() => {
-    const defaults = normalizeNotificationOffsetsDays(
-      settings.defaultNotificationOffsetsDays,
-    );
     const prefs = resolveRecurringExpenseNotificationPreferences(
       original,
       defaults,
     );
+    const rule = prefs.rules.find((rule) => rule.event === "renewal");
     return {
-      enabled: original
-        ? prefs.enabled && prefs.rules.some((rule) => rule.event === "renewal")
-        : settings.enableReminders,
-      ids:
-        prefs.rules.find((rule) => rule.event === "renewal")?.channel_ids ?? [],
-      offsets: getRecurringRenewalOffsets(prefs, defaults),
+      enabled: original ? prefs.enabled && !!rule : settings.enableReminders,
+      override:
+        original?.notifications && rule
+          ? {
+              ids: rule.channel_ids ?? [],
+              offsets: getRecurringRenewalOffsets(prefs, defaults),
+            }
+          : null,
     };
   });
   const [custom, setCustom] = useState<string | null>(null);
-  const [ids, setIds] = useState(initial.ids);
   const [enabled, setEnabled] = useState(initial.enabled);
-  const [offsets, setOffsets] = useState(initial.offsets);
+  const [override, setOverride] = useState(initial.override);
+  const ids = override?.ids ?? [];
+  const offsets = override?.offsets ?? defaults;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const currency = original?.currency ?? settings.defaultCurrency;
@@ -281,12 +321,11 @@ export default function ExpenseEditor({
     if (saving || missingTiming || pendingCustom) return;
     const data = new FormData(event.currentTarget);
     const notifications =
-      original?.notifications &&
-      enabled === initial.enabled &&
-      ids === initial.ids &&
-      offsets === initial.offsets
+      original && enabled === initial.enabled && override === initial.override
         ? original.notifications
-        : buildRecurringRenewalNotificationPreferences(enabled, offsets, ids);
+        : enabled && !override
+          ? undefined
+          : buildRecurringRenewalNotificationPreferences(enabled, offsets, ids);
     setSaving(true);
     setError("");
     try {
@@ -513,7 +552,7 @@ export default function ExpenseEditor({
                 setCustom={setCustom}
                 offsets={offsets}
                 onChange={(days) => {
-                  setOffsets(days);
+                  setOverride({ ids, offsets: days });
                   if (days.length >= maxReminders) setCustom(null);
                 }}
               />
@@ -522,9 +561,27 @@ export default function ExpenseEditor({
               <ModuleChannels
                 source="recurring_expense"
                 ids={ids}
-                onChange={setIds}
+                onChange={(nextIds) => setOverride({ ids: nextIds, offsets })}
               />
             )}
+            {enabled &&
+              (override ? (
+                <button
+                  className="min-h-11 text-left text-xs font-medium text-accent hover:underline"
+                  type="button"
+                  onClick={() => {
+                    setOverride(null);
+                    setCustom(null);
+                  }}
+                >
+                  Use default days and all module channels
+                </button>
+              ) : (
+                <p className="text-xs text-zinc-400">
+                  Uses the default days and all module channels. Changes to the
+                  defaults apply automatically.
+                </p>
+              ))}
             {pendingCustom ? (
               <p className="text-sm text-zinc-300">
                 Add or cancel the custom reminder before saving.

@@ -1,4 +1,5 @@
 "use client";
+import { InboxButton } from "@/components/notifications/Inbox";
 
 import { fetchSystem } from "@/lib/fetch-system";
 
@@ -189,6 +190,7 @@ export default function AdminHeader() {
               );
             })}
           </nav>
+          <InboxButton mobile />
           {notesEnabled && (
             <button
               type="button"

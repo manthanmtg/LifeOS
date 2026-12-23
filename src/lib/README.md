@@ -190,48 +190,100 @@ message content. A source emits a candidate per event occurrence and offset.
 Use a stable document ID and include the subrecord ID in events for repeated
 entries. Never generate a new ID during collection.
 
-| Module             | Events                         | Default routing                                            |
-| ------------------ | ------------------------------ | ---------------------------------------------------------- |
-| Recurring expenses | `renewal`                      | All active channels                                        |
-| People             | `birthday`, `contact_reminder` | All active channels for opted-in reminders                 |
-| Health             | `vaccination:<id>`             | All active channels                                        |
-| Warranty           | `warranty_expiry:<id>`         | All active channels                                        |
-| Reminders          | `due_<timestamp>`              | All active channels for opted-in reminders                 |
-| Wishlist           | `wish_reminder`                | All active channels for wanted wishes with a reminder date |
-| Maintenance        | `task_due`                     | Paused until enabled                                       |
+| Source            | Event families                                                                     | Route default                            |
+| ----------------- | ---------------------------------------------------------------------------------- | ---------------------------------------- |
+| recurring_expense | renewal                                                                            | On                                       |
+| person            | birthday, contact_reminder                                                         | On for opted-in people                   |
+| health_profile    | vaccination, refill, appointment                                                   | Only vaccination                         |
+| warranty_item     | warranty_expiry                                                                    | On                                       |
+| reminder          | due                                                                                | On for opted-in reminders                |
+| wishlist_item     | wish_reminder                                                                      | On for wanted items with a reminder date |
+| maintenance_task  | task_due                                                                           | Off                                      |
+| vehicle           | insurance_expiry, emissions_expiry, service_due, service_odometer, document_expiry | Off                                      |
+| emi_loan          | installment_due, loan_completion                                                   | Off                                      |
+| lending_loan      | repayment_due, repayment_overdue                                                   | Off                                      |
+| todo              | task_due, task_overdue                                                             | Off                                      |
+| compass_task      | critical_deadline, review, task_due                                                | Off                                      |
+| expense           | budget_threshold, overspending, monthly_summary                                    | Off                                      |
+| ai_usage          | usage_limit, quota_exhausted, sync_failure                                         | Off                                      |
+| habit             | check_in, streak_at_risk, milestone                                                | Off                                      |
+| fitness_workout   | workout, weekly_progress                                                           | Off                                      |
+| shopping_list     | shopping_reminder                                                                  | Off                                      |
+| book              | reading_goal                                                                       | Off                                      |
+| reading_item      | unread_digest                                                                      | Off                                      |
 
-**Routing.** Global delivery defaults to off. `PUT /api/notifications/settings`
-patches only supplied fields and replaces only the named module routes. For
-example, this payload pauses Health and limits People to one channel.
+**Routing.** Global delivery and inbox recording default to off.
+`PUT /api/notifications/settings` patches supplied fields and replaces each
+named route. The following example records alerts in the private inbox,
+keeps Reminders inbox-only and lets their alerts through quiet hours.
 
 ```json
 {
+  "enabled": true,
+  "inbox": true,
+  "timezone": "Asia/Kolkata",
+  "deliveryHour": 9,
+  "deliveryMinute": 15,
+  "catchUpHours": 6,
+  "quietHours": { "start": "22:00", "end": "07:00" },
   "routes": {
-    "health_profile": { "enabled": false },
-    "person": { "enabled": true, "channel_ids": ["64f0f0f0f0f0f0f0f0f0f0f0"] }
+    "reminder": {
+      "enabled": true,
+      "channel_ids": [],
+      "events": { "due": { "enabled": true, "urgent": true } }
+    }
   }
 }
 ```
 
-Omitting `channel_ids` on a module route permits all active channels, including
-future ones. An empty module list permits none. Explicit item or relationship
-lists can only narrow the module list. Deleted or paused channels never trigger
-a fallback. Disabled modules are skipped. Item editors use
-`GET /api/notifications/channels?source=person` (substitute a catalog ID) for
-the permitted channel names, IDs, providers and states.
+Omitting `channel_ids` permits all active channels, including future ones.
+An empty list permits no external channels. Event, relationship and item lists
+can only narrow the module list. Deleted or paused channels never trigger a
+fallback. Disabled modules are skipped. Set `inbox: false` on a route to exclude
+it from the inbox. Editors query `GET /api/notifications/channels?source=person&event=birthday`
+for permitted destinations. Use the family name for rules and the full event
+identifier for occurrences, such as `vaccination:<id>`.
 
-**Preview and scheduling.** `GET /api/notifications/preview` applies the same
-`routing.ts` plan as dispatch, even while globally paused. It reads ledger
-status for up to 100 destinations without creating rows or contacting providers.
-The configured local hour applies to the event date minus the offset. The Reminders source uses its exact due or snooze time instead. Reminders
-stay eligible for 36 hours. Past offsets retain their original scheduled date.
-Changing an item, route or time can change the next run after a preview.
+**Timing.** Calendar sources supply local dates and integer lead days.
+The scheduled date is the occurrence date minus the lead. A route can override
+the global clock with `deliveryTime` in HH:mm format. The earlier instant wins
+for repeated local times and the first valid time follows a DST gap. The planner
+keeps the latest applicable offset per occurrence. Quiet hours defer nonurgent
+alerts while they remain eligible. The catch-up window defaults to 36 hours
+and accepts 1–168 hours. Calendar alerts with `digest: true` can be grouped by
+destination within batches of ten. Urgent and timed alerts stay separate.
 
-Run `python3 scripts/dispatch-notifications.py` hourly on the host. It calls
-the same admin-only `POST /api/notifications/dispatch` as manual delivery.
-Each call sends up to 10 messages. The latest completed enabled scan appears
-in Settings. A per-source error leaves other sources available. Check
-`sources_failed`, `items_skipped` and `unrouted` in the summary.
+Timed sources set `scheduled_at` to an ISO UTC instant and `scheduled_date` to
+its date in the configured timezone. Their delivery bypasses the daily clock.
+These include reminder slots, service mileage, Compass reviews, spending
+thresholds, AI usage and habit milestones. AI alerts use saved costs, sync
+results and limit observations. The worker makes no extra AI provider calls.
+
+Reminder payloads accept `alert_offsets_minutes` (up to ten unique offsets,
+default `[0]`) and optional `repeat_alert_minutes` (1–10080). The original
+`due_<epochMs>` identity remains valid. Advance and repeat slots append their
+timestamp. A missed interval produces only the latest applicable alert.
+Snooze resets the alert clock for the occurrence. Completion advances a
+recurring reminder or stops a one-time reminder.
+
+**Preview and scheduling.** `GET /api/notifications/preview` runs the same
+planner even while paused. It reads up to 100 destinations without writing or
+sending. `src/instrumentation.ts` starts independent 15-second reminder and
+one-minute module scans on persistent production Node servers. Replicas claim
+each time slot in MongoDB. Each scan handles up to 100 external deliveries.
+`GET /api/notifications/dispatch` returns the older of the two latest completed
+checks and a combined issue count. Manual `POST` handles ten deliveries.
+See the [deployment guide](../../README.md) for the optional minute scheduler.
+Configure `LIFEOS_APP_ORIGIN` or save an HTTP(S) origin under Edit schedule to
+include internal links in external messages. Incoming host headers are ignored.
+
+**Private inbox.** The admin-only `GET /api/notifications/inbox` supports
+`view=count`, `view=unread` and cursor pagination. PATCH accepts read, unread,
+read_all, dismiss, snooze and reminder completion. Reminder actions check the
+current due time and document version before modifying the source. Other
+snoozes only hide the notice for ten minutes. Inbox snapshots can contain
+private titles and details. They expire after 90 days. Channel credential
+encryption does not encrypt message history.
 
 **Delivery ledger.** MongoDB deduplicates each document, event, occurrence
 date, offset and channel. Claims use a five-minute lease. Transient failures

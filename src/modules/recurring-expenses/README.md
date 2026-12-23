@@ -53,9 +53,12 @@ stored in the shared MongoDB `content` collection with
 }
 ```
 
-Existing records without nested preferences still work. When
-`enable_reminders !== false`, the notification source treats them as enabled and
-uses `recurringExpenseSettings.defaultNotificationOffsetsDays` or `[1]`.
+Expenses without nested preferences inherit
+`recurringExpenseSettings.defaultNotificationOffsetsDays` or `[1]` and use all
+allowed module channels when `enable_reminders !== false`. Choosing custom days
+or channels saves an explicit schedule. **Use default days and all module channels**
+restores inheritance. The reminder switch in module settings controls only the
+initial choice for new expenses.
 
 ## Admin Features
 
@@ -190,9 +193,8 @@ the cached default currency consistently while server settings revalidate.
 - The admin list highlights overdue and warning-window items and keeps inactive
   records visible for review without counting them in active totals.
 - The module can duplicate records and reorder active subscriptions with drag-and-drop.
-- Reminder flags now feed the shared Notifications platform. The old
-  `enable_reminders` field remains synchronized for compatibility, while new
-  saves write nested `notifications` preferences.
+- The shared Notifications platform reads renewal reminders. The editor keeps
+  `enable_reminders` synchronized with the reminder switch for compatibility.
 
 ## Component Usage
 

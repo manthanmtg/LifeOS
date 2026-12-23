@@ -11,6 +11,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "dispatch-notifications.py"
 
 class Handler(http.server.BaseHTTPRequestHandler):
     requests = []
+    responses = []
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
@@ -19,7 +20,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/api/auth/login":
             self.send_header("Set-Cookie", "lifeos_token=example-token; HttpOnly; Secure; Path=/")
         self.end_headers()
-        self.wfile.write(b'{"success":true}')
+        if self.path == "/api/notifications/dispatch" and self.responses:
+            self.wfile.write(self.responses.pop(0))
+        else:
+            self.wfile.write(b'{"success":true}')
 
     def log_message(self, *args):
         pass
@@ -44,6 +48,27 @@ class DispatchTest(unittest.TestCase):
             server.shutdown()
             thread.join()
             server.server_close()
+
+    def test_drains_full_batch_and_reports_partial_failures(self):
+        Handler.requests = []
+        Handler.responses = [
+            b'{"success":true,"data":{"deliveries_sent":10}}',
+            b'{"success":true,"data":{"sources_failed":["person"],"deliveries_failed":1}}',
+        ]
+        with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                origin = f"http://127.0.0.1:{server.server_port}"
+                result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True,
+                                        env={**os.environ, "ADMIN_PASSWORD": "example-password", "LIFEOS_DISPATCH_ORIGIN": origin})
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("source errors", result.stderr)
+                self.assertEqual(len(Handler.requests), 3)
+            finally:
+                server.shutdown()
+                thread.join()
+                Handler.responses = []
 
     def test_rejects_nonlocal_destination(self):
         result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True,

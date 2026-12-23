@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one notification batch against a locally hosted Life OS instance."""
+"""Drain due notification batches against a locally hosted Life OS instance."""
 import json
 import os
 import sys
@@ -44,10 +44,23 @@ def main() -> int:
         dispatch = Request(origin + "/api/notifications/dispatch", data=b"{}",
                            headers={"Content-Type": "application/json", "Origin": origin,
                                     "Cookie": "lifeos_token=" + token.value}, method="POST")
-        with opener.open(dispatch, timeout=60) as response:
-            result = json.load(response)
-        if not result.get("success"):
-            raise ValueError("Dispatch did not succeed")
+        issues = 0
+        for _ in range(10):
+            with opener.open(dispatch, timeout=60) as response:
+                result = json.load(response)
+            if not result.get("success"):
+                raise ValueError("Dispatch did not succeed")
+            summary = result.get("data", {})
+            failed = summary.get("deliveries_failed", 0) + summary.get("deliveries_dead_lettered", 0)
+            issues += failed + len(summary.get("sources_failed", [])) + summary.get("items_skipped", 0)
+            if summary.get("deliveries_sent", 0) + failed < 10:
+                break
+        else:
+            print("Batch limit reached. Run again to check remaining work.", file=sys.stderr)
+            return 1
+        if issues:
+            print("Delivery or source errors occurred. Check notification activity.", file=sys.stderr)
+            return 1
         print("Notification dispatch completed.")
         return 0
     except (HTTPError, URLError, TimeoutError, ValueError, OSError):

@@ -28,6 +28,7 @@ import {
   muted,
   timestamp,
   card,
+  Toggle,
   type Mutate,
 } from "./notifications/controls";
 
@@ -53,8 +54,8 @@ async function request<T>(
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Could not reach the server.";
 }
-function hour(value: number) {
-  return String(value).padStart(2, "0") + ":00";
+function hour(value: number, minute = 0) {
+  return String(value).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
 }
 function Schedule({
   data,
@@ -66,16 +67,32 @@ function Schedule({
   close: () => void;
 }) {
   const [zone, setZone] = useState(data.settings.timezone);
+  const [quiet, setQuiet] = useState(!!data.settings.quietHours);
+  const [start, setStart] = useState(
+    data.settings.quietHours?.start ?? "22:00",
+  );
+  const [end, setEnd] = useState(data.settings.quietHours?.end ?? "07:00");
+  const [origin, setOrigin] = useState(data.settings.appOrigin ?? "");
   const valid = validateIanaTimezone(zone.trim());
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
+    const [deliveryHour, deliveryMinute] = String(values.get("time"))
+      .split(":")
+      .map(Number);
     if (
       valid &&
       (await mutate(
         "settings",
         "PUT",
-        { timezone: zone.trim(), deliveryHour: Number(values.get("hour")) },
+        {
+          timezone: zone.trim(),
+          deliveryHour,
+          deliveryMinute,
+          catchUpHours: Number(values.get("catchUpHours")),
+          quietHours: quiet ? { start, end } : null,
+          appOrigin: origin.trim() || null,
+        },
         "Schedule saved.",
       ))
     )
@@ -104,20 +121,98 @@ function Schedule({
           ))}
         </datalist>
         <label>
-          Delivery hour
-          <select
+          Daily time
+          <input
             className={field}
-            name="hour"
-            defaultValue={data.settings.deliveryHour}
-          >
-            {Array.from({ length: 24 }, (_, i) => (
-              <option key={i} value={i}>
-                {hour(i)}
-              </option>
-            ))}
-          </select>
+            name="time"
+            type="time"
+            required
+            defaultValue={hour(
+              data.settings.deliveryHour,
+              data.settings.deliveryMinute,
+            )}
+          />
         </label>
-        <button disabled={!valid} className={primary}>
+        <label className="w-36">
+          Catch-up (hours)
+          <input
+            className={field}
+            name="catchUpHours"
+            type="number"
+            required
+            min={1}
+            max={168}
+            defaultValue={data.settings.catchUpHours}
+            aria-describedby="catch-up-help"
+          />
+        </label>
+      </div>
+      <p className="mt-2 text-xs text-zinc-400" id="catch-up-help">
+        After downtime or quiet hours, send only the latest applicable alert
+        within this window (1–168 hours).
+      </p>
+      <div className="my-4 flex flex-wrap items-end gap-4">
+        <label className="flex min-h-11 items-center gap-2">
+          <input
+            className="size-4 accent-accent"
+            type="checkbox"
+            checked={quiet}
+            onChange={(e) => setQuiet(e.target.checked)}
+          />
+          Quiet hours
+        </label>
+        {quiet && (
+          <>
+            <label>
+              From
+              <input
+                className={field}
+                type="time"
+                required
+                value={start}
+                onChange={(e) => setStart(e.target.value)}
+              />
+            </label>
+            <label>
+              Until
+              <input
+                className={field}
+                type="time"
+                required
+                value={end}
+                onChange={(e) => setEnd(e.target.value)}
+              />
+            </label>
+            <p className="basis-full text-xs text-zinc-400">
+              {start === end
+                ? "Choose different start and end times."
+                : "Only urgent events bypass this window. Other alerts wait until quiet hours end, if still relevant."}
+            </p>
+          </>
+        )}
+      </div>
+      <label>
+        LifeOS address for message links
+        <input
+          type="url"
+          className={field}
+          value={origin}
+          onChange={(e) => setOrigin(e.target.value)}
+          placeholder="https://lifeos.example.com"
+        />
+      </label>
+      <button
+        type="button"
+        className={linkBtn}
+        onClick={() => setOrigin(window.location.origin)}
+      >
+        Use this site’s address
+      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          disabled={!valid || (quiet && start === end)}
+          className={primary}
+        >
           Save schedule
         </button>
         <button type="button" className={linkBtn} onClick={close}>
@@ -130,10 +225,48 @@ function Schedule({
         </p>
       )}
       <p className="mt-3 text-xs text-zinc-400">
-        The server checks for due reminders when the dispatch script runs.
-        Schedule it hourly. Missed reminders remain eligible for 36 hours.
+        The server checks timed reminders every 15 seconds and scans all sources
+        every minute.
       </p>
     </form>
+  );
+}
+function WorkerStatus({ data }: { data: NotificationOverview }) {
+  const [status, setStatus] = useState<{
+    at?: string;
+    issues?: number;
+    now: number;
+  }>(() => ({
+    at: data.last_worker_at,
+    issues: data.worker_errors,
+    now: Date.now(),
+  }));
+  useEffect(() => {
+    let active = true;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const health = await request<{ at?: string; issues: number }>(
+          "dispatch",
+        );
+        if (active) setStatus({ ...health, now: Date.now() });
+      } catch {
+        if (active) setStatus((prev) => ({ ...prev, now: Date.now() }));
+      }
+    }, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+  const stale = !status.at || status.now - Date.parse(status.at) > 120000;
+  return (
+    <p className={stale || status.issues ? "text-warning" : "text-success"}>
+      {stale
+        ? "No recent background check. Refresh to check the server worker or verify your external schedule."
+        : "Background checks active · " + timestamp(status.at)}
+      {!!status.issues && " · " + status.issues + " delivery or source issues"}
+    </p>
   );
 }
 export function NotificationSettingsTab() {
@@ -183,7 +316,7 @@ export function NotificationSettingsTab() {
       ok = true;
       setNotice(
         path === "dispatch"
-          ? `${result.deliveries_sent} sent · ${result.deliveries_created} queued this run · ${result.deliveries_deduplicated} already recorded · ${result.deliveries_failed} retries · ${result.deliveries_dead_lettered} stopped · ${result.unrouted ?? 0} unrouted · ${result.items_skipped} invalid · ${result.sources_failed?.length ?? 0} source errors`
+          ? `${result.deliveries_sent} sent · ${result.inbox_created ?? 0} added to inbox · ${result.deliveries_created} queued this run · ${result.deliveries_deduplicated} already recorded · ${result.deliveries_failed} retries · ${result.deliveries_dead_lettered} stopped · ${result.unrouted ?? 0} unrouted · ${result.items_skipped} invalid · ${result.sources_failed?.length ?? 0} source errors`
           : message,
       );
     } catch (err) {
@@ -236,7 +369,7 @@ export function NotificationSettingsTab() {
     );
   const { settings, channels, encryption_ready } = data;
   const active = channels.filter((c) => c.enabled).length;
-  const ready = encryption_ready && active > 0;
+  const ready = (encryption_ready && active > 0) || !!settings.inbox;
   const enabled = settings.enabled;
   const Icon = enabled && ready ? BellRing : BellOff;
   return (
@@ -269,16 +402,16 @@ export function NotificationSettingsTab() {
               </h2>
               <p className={cn(muted, "mt-1")}>
                 {!ready
-                  ? "Connect and enable a channel to deliver reminders."
+                  ? "Turn on the inbox or connect an external channel."
                   : enabled
-                    ? `${active} active ${active === 1 ? "channel" : "channels"} · Module and item rules apply.`
+                    ? `${settings.inbox ? "Private inbox · " : ""}${active} active ${active === 1 ? "channel" : "channels"} · Module and item rules apply.`
                     : "Global delivery is off. No reminders will be sent."}
               </p>
               {enabled && ready && (
                 <p className="mt-1 text-xs text-zinc-400">
                   {data.last_dispatch_at
                     ? `Last dispatch check · ${timestamp(data.last_dispatch_at)}`
-                    : "No dispatch recorded yet. Check the hourly scheduler or preview due reminders."}
+                    : "No dispatch recorded yet. Preview due reminders below."}
                 </p>
               )}
             </div>
@@ -301,6 +434,27 @@ export function NotificationSettingsTab() {
             {enabled ? "Pause delivery" : "Enable delivery"}
           </button>
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 px-5 py-3 sm:px-6">
+          <div className="min-w-0 flex-1 basis-52">
+            <h3 className="text-sm font-semibold">Private inbox</h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              Keep alerts in LifeOS for 90 days. Works without an external
+              channel.
+            </p>
+          </div>
+          <Toggle
+            label="Private inbox"
+            on={!!settings.inbox}
+            change={() =>
+              mutate(
+                "settings",
+                "PUT",
+                { inbox: !settings.inbox },
+                settings.inbox ? "Inbox delivery paused." : "Inbox enabled.",
+              )
+            }
+          />
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-zinc-800 px-5 py-2 sm:px-6">
           <button
             className={cn(linkBtn, "min-w-0 flex-wrap justify-start text-left")}
@@ -308,7 +462,15 @@ export function NotificationSettingsTab() {
             aria-expanded={editing}
           >
             <Clock3 size={16} className="text-zinc-400" />
-            Daily at {hour(settings.deliveryHour)} · {settings.timezone}
+            Daily at {hour(
+              settings.deliveryHour,
+              settings.deliveryMinute,
+            )} · {settings.timezone}
+            {settings.quietHours && (
+              <span className="text-xs text-zinc-400">
+                Quiet {settings.quietHours.start}–{settings.quietHours.end}
+              </span>
+            )}
             <span className="ml-1 text-accent">
               {editing ? "Close" : "Edit schedule"}
             </span>
@@ -336,6 +498,19 @@ export function NotificationSettingsTab() {
               </button>
             )}
           </div>
+        </div>
+        <div className="space-y-1 px-5 pb-4 text-xs leading-relaxed text-zinc-400 sm:px-6">
+          <p>
+            Timed reminders follow their own alerts. Changes such as budget
+            warnings are checked throughout the day.
+          </p>
+          {enabled && <WorkerStatus key={data.last_worker_at} data={data} />}
+          {!data.link_origin && active > 0 && (
+            <p>
+              Set your LifeOS address in Edit schedule to include links in
+              messages.
+            </p>
+          )}
         </div>
         {editing && (
           <Schedule

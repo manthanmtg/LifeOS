@@ -102,6 +102,17 @@ describe("NotificationSettingsSchema", () => {
     });
   });
 
+  it("keeps the selected catch-up window within one week", () => {
+    expect(
+      NotificationSettingsSchema.parse({ catchUpHours: 2 }).catchUpHours,
+    ).toBe(2);
+    for (const catchUpHours of [0, 1.1, 169]) {
+      expect(
+        NotificationSettingsSchema.safeParse({ catchUpHours }).success,
+      ).toBe(false);
+    }
+  });
+
   it("rejects invalid timezones and delivery hours", () => {
     expect(
       NotificationSettingsSchema.safeParse({

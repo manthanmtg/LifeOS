@@ -464,12 +464,20 @@ export async function POST(request: Request) {
               last_synced_at: now.toISOString(),
               updated_at: now.toISOString(),
             },
+            $unset: { last_sync_failed_at: "" },
           },
         );
-      } catch (error) {
+      } catch {
         result.status = "error";
         result.error = "Sync failed";
-        console.error(`Sync failed for ${config.name}:`, error);
+        try {
+          await providersColl.updateOne(
+            { _id: config._id },
+            { $set: { last_sync_failed_at: new Date().toISOString() } },
+          );
+        } catch {
+          console.error("Could not record AI provider sync failure");
+        }
       }
 
       results.push(result);

@@ -112,6 +112,7 @@ export function resolveLocalDateTimeToUtc(
   calendarDate: string,
   hour: number,
   timezone: string,
+  minute = 0,
 ): Date {
   if (!validateIanaTimezone(timezone)) {
     throw new Error(`Invalid timezone: ${timezone}`);
@@ -123,11 +124,11 @@ export function resolveLocalDateTimeToUtc(
     month,
     day,
     hour,
-    minute: 0,
+    minute,
     second: 0,
   };
   const desiredComparable = toComparable(desired);
-  const anchor = Date.UTC(year, month - 1, day, hour, 0, 0, 0);
+  const anchor = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
   const start = anchor - 48 * 60 * 60 * 1000;
   const end = anchor + 48 * 60 * 60 * 1000;
 
@@ -161,9 +162,19 @@ export function isCandidateDue(
 ): boolean {
   const nowMs = now.getTime();
   const start = nowMs - settings.catchUpHours * 3600000;
+  if (candidate.scheduled_at) {
+    const instant = Date.parse(candidate.scheduled_at);
+    return (
+      instant <= nowMs &&
+      instant >= start &&
+      getCalendarDateInTimezone(new Date(instant), settings.timezone) ===
+        candidate.scheduled_date
+    );
+  }
   const anchor =
     Date.parse(candidate.scheduled_date + "T00:00:00Z") +
-    settings.deliveryHour * 3600000;
+    settings.deliveryHour * 3600000 +
+    (settings.deliveryMinute ?? 0) * 60000;
   if (anchor > nowMs + 86400000 || anchor < start - 86400000) return false;
   const key = settings.timezone + "/" + anchor;
   let scheduledAt = instants.get(key);
@@ -172,9 +183,30 @@ export function isCandidateDue(
       candidate.scheduled_date,
       settings.deliveryHour,
       settings.timezone,
+      settings.deliveryMinute,
     ).getTime();
     if (instants.size >= 256) instants.clear();
     instants.set(key, scheduledAt);
   }
   return scheduledAt <= nowMs && scheduledAt >= start;
+}
+
+export function inQuietHours(settings: NotificationSettings, now: Date) {
+  const quiet = settings.quietHours;
+  if (!quiet) return false;
+  const { hour, minute } = getZonedParts(now, settings.timezone);
+  const time =
+    String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
+  return quiet.start < quiet.end
+    ? time >= quiet.start && time < quiet.end
+    : time >= quiet.start || time < quiet.end;
+}
+
+export function withDeliveryTime(
+  settings: NotificationSettings,
+  time?: string,
+) {
+  if (!time) return settings;
+  const [deliveryHour, deliveryMinute] = time.split(":").map(Number);
+  return { ...settings, deliveryHour, deliveryMinute };
 }

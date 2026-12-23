@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Timing } from "./Timing";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -12,6 +13,18 @@ import {
   AlarmClock,
   Heart,
   Waypoints,
+  Car,
+  CreditCard,
+  HandCoins,
+  CheckSquare,
+  Map,
+  Wallet,
+  Bot,
+  Target,
+  Dumbbell,
+  ShoppingBag,
+  Library,
+  BookOpen,
 } from "lucide-react";
 import {
   sourceCatalog,
@@ -43,6 +56,18 @@ const icons = {
   maintenance_task: Wrench,
   reminder: AlarmClock,
   wishlist_item: Heart,
+  vehicle: Car,
+  emi_loan: CreditCard,
+  lending_loan: HandCoins,
+  todo: CheckSquare,
+  compass_task: Map,
+  expense: Wallet,
+  ai_usage: Bot,
+  habit: Target,
+  fitness_workout: Dumbbell,
+  shopping_list: ShoppingBag,
+  book: Library,
+  reading_item: BookOpen,
 };
 
 function RouteRow({
@@ -60,7 +85,13 @@ function RouteRow({
     Icon = icons[id];
   const [open, setOpen] = useState(false);
   const route = sourceRoute(data.settings, id);
-  const [ids, setIds] = useState<string[] | undefined>(route.channel_ids);
+  const [draft, setDraft] = useState(route);
+  const [bad, invalid] = useState(false);
+  const ids = draft.channel_ids;
+  function setIds(channel_ids?: string[]) {
+    setDraft({ ...draft, channel_ids });
+  }
+  const inbox = data.settings.inbox && route.inbox !== false;
   const active = data.channels.filter(
     (c) =>
       c.enabled && (!route.channel_ids || route.channel_ids.includes(c.id)),
@@ -71,7 +102,9 @@ function RouteRow({
     : !route.enabled
       ? "Paused"
       : !active.length
-        ? "No active channel"
+        ? inbox
+          ? "Inbox only"
+          : "No active channel"
         : route.channel_ids
           ? active.map((c) => c.name).join(", ")
           : "All active channels";
@@ -92,7 +125,8 @@ function RouteRow({
         <button
           aria-expanded={open}
           onClick={() => {
-            setIds(route.channel_ids);
+            setDraft(route);
+            invalid(false);
             setOpen(!open);
           }}
           className="group flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left"
@@ -113,7 +147,7 @@ function RouteRow({
           <span
             className={cn(
               "flex min-w-0 items-center gap-1 pl-[50px] text-xs font-medium sm:max-w-[45%] sm:pl-0",
-              route.enabled && !unavailable && !active.length
+              route.enabled && !unavailable && !active.length && !inbox
                 ? "text-warning"
                 : "text-zinc-300",
             )}
@@ -152,6 +186,19 @@ function RouteRow({
             {source.explicit_count} explicit · {source.inherited_count}{" "}
             inherited. Item preferences can further limit delivery.
           </p>
+          {data.settings.inbox && (
+            <label className="mt-2 flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-accent"
+                checked={draft.inbox !== false}
+                onChange={(e) =>
+                  setDraft({ ...draft, inbox: e.target.checked })
+                }
+              />
+              Include in private inbox
+            </label>
+          )}
           <label className="mt-2 flex min-h-11 items-center gap-2">
             <input
               type="checkbox"
@@ -200,15 +247,33 @@ function RouteRow({
               )}
               {!ids.length && (
                 <p className="text-xs text-warning">
-                  No channels selected. Nothing will be delivered.
+                  No external channels selected.
                 </p>
               )}
             </>
           )}
+          <Timing
+            id={id}
+            route={draft}
+            change={setDraft}
+            data={data}
+            invalid={invalid}
+          />
+          {bad && (
+            <p role="alert" className="mt-2 text-xs text-danger">
+              Enter up to 10 unique days from 0 to 365, separated by commas.
+            </p>
+          )}
+          {!route.enabled && (
+            <p className="mt-2 text-xs text-warning">
+              This module is paused. Enable it above after saving.
+            </p>
+          )}
           <div className="mt-3 flex gap-4">
             <button
               className={primary}
-              onClick={() => save({ enabled: route.enabled, channel_ids: ids })}
+              disabled={bad}
+              onClick={() => save({ ...draft, enabled: route.enabled })}
             >
               Save routing
             </button>
@@ -228,6 +293,15 @@ export function Routes({
   data: NotificationOverview;
   mutate: Mutate;
 }) {
+  const [query, setQuery] = useState("");
+  const matches = data.sources.filter(
+    (s) =>
+      isSourceId(s.module_type) &&
+      [s.label, sourceCatalog[s.module_type].detail]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
   return (
     <section className={card}>
       <div className="p-5">
@@ -236,11 +310,22 @@ export function Routes({
           Module routing
         </h3>
         <p className={cn(muted, "mt-1")}>
-          Choose where each module sends reminders. Set dates and timing on
-          individual items.
+          Choose the events, timing and destinations for each module. Only
+          enable sensitive details on trusted channels.
         </p>
+        <input
+          type="search"
+          placeholder="Find a module or event"
+          aria-label="Find a module or event"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="mt-3 min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-sm"
+        />
+        {!matches.length && query && (
+          <p className={muted}>No matching modules.</p>
+        )}
       </div>
-      {data.sources.map(
+      {matches.map(
         (source) =>
           isSourceId(source.module_type) && (
             <RouteRow

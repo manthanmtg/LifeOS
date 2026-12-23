@@ -1,4 +1,5 @@
-import { sourceIds } from "./catalog";
+import { appOrigin } from "./messages";
+import { sourceIds, sourceCatalog, eventName, isSourceId } from "./catalog";
 import { z } from "zod";
 
 import {
@@ -125,6 +126,7 @@ export const NotificationPreferencesSchema = z
   });
 
 export const NotificationCandidateSchema = z.object({
+  scheduled_at: z.iso.datetime().optional(),
   source: z.object({
     module_type: z.string().trim().min(1).max(100),
     document_id: z.string().trim().min(1).max(100),
@@ -142,19 +144,86 @@ export const NotificationCandidateSchema = z.object({
   message: NotificationMessageSchema,
 });
 
-const RoutesSchema = z.partialRecord(
-  z.enum(sourceIds),
-  z.strictObject({
-    enabled: z.boolean(),
-    channel_ids: z
-      .array(ObjectIdStringSchema)
-      .max(20)
-      .refine((ids) => new Set(ids).size === ids.length, "Duplicate channels")
-      .optional(),
-  }),
-);
-export const NotificationSettingsSchema: z.ZodType<NotificationSettings> = z
-  .object({
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const destinations = z
+  .array(ObjectIdStringSchema)
+  .max(20)
+  .refine((ids) => new Set(ids).size === ids.length, "Duplicate channels")
+  .optional();
+const RoutesSchema = z
+  .partialRecord(
+    z.enum(sourceIds),
+    z.strictObject({
+      enabled: z.boolean(),
+      channel_ids: destinations,
+      inbox: z.boolean().optional(),
+      deliveryTime: clock.optional(),
+      digest: z.boolean().optional(),
+      offsets_days: z
+        .array(z.int().min(0).max(365))
+        .min(1)
+        .max(10)
+        .refine((a) => new Set(a).size === a.length)
+        .optional(),
+      weekdays: z
+        .array(z.int().min(0).max(6))
+        .min(1)
+        .max(7)
+        .refine((a) => new Set(a).size === a.length)
+        .optional(),
+      threshold: z.int().min(1).max(100).optional(),
+      events: z
+        .record(
+          NotificationEventSchema,
+          z.strictObject({
+            enabled: z.boolean(),
+            channel_ids: destinations,
+            urgent: z.boolean().optional(),
+          }),
+        )
+        .optional(),
+    }),
+  )
+  .superRefine((routes, ctx) => {
+    for (const [id, route] of Object.entries(routes)) {
+      if (!isSourceId(id)) continue;
+      const supported = sourceCatalog[id].events.map(eventName);
+      for (const name of Object.keys(route.events ?? {}))
+        if (!supported.includes(name))
+          ctx.addIssue({
+            code: "custom",
+            path: [id, "events", name],
+            message: "Unsupported event",
+          });
+      if (id === "reminder" && route.digest)
+        ctx.addIssue({
+          code: "custom",
+          path: [id],
+          message: "Time-specific reminders cannot be grouped",
+        });
+    }
+  });
+const timing = {
+  appOrigin: z
+    .string()
+    .max(500)
+    .refine(
+      (v) => !!appOrigin(v),
+      "Enter a base URL without paths or credentials",
+    )
+    .nullable()
+    .optional(),
+  inbox: z.boolean().optional(),
+  deliveryMinute: z.int().min(0).max(59).optional(),
+  quietHours: z
+    .strictObject({ start: clock, end: clock })
+    .refine((v) => v.start !== v.end, "Start and end must differ")
+    .nullable()
+    .optional(),
+};
+export const NotificationSettingsSchema: z.ZodType<NotificationSettings> =
+  z.object({
+    ...timing,
     routes: RoutesSchema.optional(),
     enabled: z.boolean().default(DEFAULT_NOTIFICATION_SETTINGS.enabled),
     timezone: z
@@ -175,14 +244,11 @@ export const NotificationSettingsSchema: z.ZodType<NotificationSettings> = z
       .min(1)
       .max(168)
       .default(DEFAULT_NOTIFICATION_SETTINGS.catchUpHours),
-  })
-  .transform((settings) => ({
-    ...settings,
-    catchUpHours: DEFAULT_NOTIFICATION_SETTINGS.catchUpHours,
-  }));
+  });
 
 export const NotificationSettingsUpdateSchema = z
   .object({
+    ...timing,
     routes: RoutesSchema.optional(),
     enabled: z.boolean().optional(),
     timezone: z
@@ -192,6 +258,7 @@ export const NotificationSettingsUpdateSchema = z
       .refine(validateIanaTimezone, "Must be a valid IANA timezone")
       .optional(),
     deliveryHour: z.number().int().min(0).max(23).optional(),
+    catchUpHours: z.int().min(1).max(168).optional(),
   })
   .strict();
 

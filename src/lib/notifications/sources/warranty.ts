@@ -114,7 +114,10 @@ export const warrantyNotificationSource: NotificationSource = {
               url: `/admin/warranty?item=${String(record._id)}`,
             },
           };
-          if (isCandidateDue(candidate, context.settings, context.now))
+          if (
+            context.includeSchedule ||
+            isCandidateDue(candidate, context.settings, context.now)
+          )
             candidates.push(candidate);
         }
       }

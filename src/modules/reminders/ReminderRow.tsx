@@ -16,10 +16,12 @@ import {
 import ActionMenu from "@/components/ui/ActionMenu";
 import { cn } from "@/lib/utils";
 import type { Reminder } from "@/lib/schemas";
+import { alertSummary } from "./alerts";
 import {
   dayLabel,
   inMinutes,
   localDay,
+  snoozeReminder,
   timeLabel,
   toggleComplete,
   tomorrowMorning,
@@ -60,11 +62,7 @@ export default function ReminderRow({
   }
   function snooze(date: Date) {
     update(
-      {
-        ...p,
-        original_due_at: p.original_due_at ?? p.due_at,
-        due_at: date.toISOString(),
-      },
+      snoozeReminder(p, date),
       "Snoozed until " +
         dayLabel(localDay(date), localDay(now)) +
         " · " +
@@ -127,7 +125,16 @@ export default function ReminderRow({
               {p.repeat}
             </span>
           )}
-          {p.notify && <Send size={13} aria-label="Reminder alert" />}
+          {p.notify && !done && (
+            <span className="inline-flex items-center gap-1.5">
+              <Send
+                className="shrink-0"
+                size={13}
+                aria-label="Reminder alert"
+              />
+              {alertSummary(p)}
+            </span>
+          )}
         </span>
       </button>
       {!done && (
@@ -155,28 +162,23 @@ export default function ReminderRow({
         </button>
         {!done && (
           <>
-            <button
-              onClick={() =>
-                snooze(
-                  inMinutes(new Date(Math.max(Date.now(), due.getTime())), 15),
-                )
-              }
-              className={action}
-            >
-              <AlarmClock size={16} />
-              Snooze 15 min
-            </button>
-            <button
-              onClick={() =>
-                snooze(
-                  inMinutes(new Date(Math.max(Date.now(), due.getTime())), 60),
-                )
-              }
-              className={action}
-            >
-              <AlarmClock size={16} />
-              Snooze 1 hour
-            </button>
+            {[5, 10, 15, 60].map((minutes) => (
+              <button
+                key={minutes}
+                onClick={() =>
+                  snooze(
+                    inMinutes(
+                      new Date(Math.max(Date.now(), due.getTime())),
+                      minutes,
+                    ),
+                  )
+                }
+                className={action}
+              >
+                <AlarmClock size={16} />
+                Snooze {minutes === 60 ? "1 hour" : minutes + " min"}
+              </button>
+            ))}
             {due < tomorrowMorning(now) && (
               <button
                 onClick={() => snooze(tomorrowMorning(new Date()))}

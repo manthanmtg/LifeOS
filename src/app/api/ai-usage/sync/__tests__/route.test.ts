@@ -43,8 +43,10 @@ describe("/api/ai-usage/sync", () => {
   });
 
   it("masks internal errors during sync", async () => {
+    const updateOne = vi.fn().mockResolvedValue({});
     vi.mocked(getDb).mockResolvedValue({
       collection: vi.fn().mockReturnValue({
+        updateOne,
         find: vi.fn().mockReturnValue({
           project: vi.fn().mockReturnThis(),
           toArray: vi.fn().mockResolvedValue([
@@ -71,6 +73,15 @@ describe("/api/ai-usage/sync", () => {
     expect(response.status).toBe(200);
     expect(body.data.results[0].status).toBe("error");
     expect(body.data.results[0].error).toBe("Sync failed");
+    expect(updateOne).toHaveBeenCalledWith(
+      { _id: "123" },
+      {
+        $set: {
+          last_sync_failed_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+        },
+      },
+    );
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
   it("masks top-level catch block errors", async () => {
@@ -115,6 +126,10 @@ describe("/api/ai-usage/sync", () => {
     const response = await POST(createRequest({}));
 
     expect(response.status).toBe(200);
+    expect(updateOne).toHaveBeenCalledWith(
+      { _id: "provider-1" },
+      expect.objectContaining({ $unset: { last_sync_failed_at: "" } }),
+    );
     expect(project).toHaveBeenCalledWith({
       _id: 1,
       name: 1,

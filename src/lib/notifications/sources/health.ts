@@ -95,7 +95,10 @@ export const healthNotificationSource: NotificationSource = {
               url: "/admin/health",
             },
           };
-          if (isCandidateDue(candidate, context.settings, context.now))
+          if (
+            context.includeSchedule ||
+            isCandidateDue(candidate, context.settings, context.now)
+          )
             candidates.push(candidate);
         }
       }

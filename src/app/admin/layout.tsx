@@ -1,4 +1,5 @@
 "use client";
+import { InboxProvider } from "@/components/notifications/Inbox";
 
 import AdminSidebar from "@/components/shell/AdminSidebar";
 import AdminHeader from "@/components/shell/AdminHeader";
@@ -26,23 +27,25 @@ export default function AdminLayout({
   return (
     <MotionConfig reducedMotion="user">
       <ZenModeProvider>
-        <div className="workspace flex h-dvh bg-zinc-950 text-zinc-50 font-sans overflow-hidden">
-          <AdminSidebar />
-          <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-950 relative">
-            <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-[calc(3.5rem+env(safe-area-inset-top))] lg:pt-4 [padding-bottom:max(1.5rem,env(safe-area-inset-bottom))]">
-              <AdminHeader />
-              <motion.div
-                key={pathname}
-                initial={false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.15, ease: "easeOut" }}
-              >
-                {children}
-              </motion.div>
-            </div>
-          </main>
-          <CommandPalette />
-        </div>
+        <InboxProvider>
+          <div className="workspace flex h-dvh bg-zinc-950 text-zinc-50 font-sans overflow-hidden">
+            <AdminSidebar />
+            <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-950 relative">
+              <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-[calc(3.5rem+env(safe-area-inset-top))] lg:pt-4 [padding-bottom:max(1.5rem,env(safe-area-inset-bottom))]">
+                <AdminHeader />
+                <motion.div
+                  key={pathname}
+                  initial={false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.15, ease: "easeOut" }}
+                >
+                  {children}
+                </motion.div>
+              </div>
+            </main>
+            <CommandPalette />
+          </div>
+        </InboxProvider>
       </ZenModeProvider>
     </MotionConfig>
   );

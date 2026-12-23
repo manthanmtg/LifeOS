@@ -16,6 +16,12 @@ export interface SystemConfig {
   notificationSettings?: import("./notifications/contracts").NotificationSettings;
   notificationEncryptionKey?: string;
   notificationLastDispatchAt?: string;
+  notificationWorker?: Partial<
+    Record<
+      "reminders" | "modules",
+      { tick: number; at?: string; issues?: number }
+    >
+  >;
   tieredVisits?: Record<
     string,
     {

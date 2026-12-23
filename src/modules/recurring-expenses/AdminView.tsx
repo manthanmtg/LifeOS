@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import ExpenseEditor from "./components/ExpenseEditor";
+import ExpenseEditor, { DefaultReminderDays } from "./components/ExpenseEditor";
 import dynamic from "next/dynamic";
 import {
   Plus,
@@ -45,9 +45,7 @@ import ExpenseRow, { LedgerHead } from "./components/ExpenseRow";
 import RecurringOverview from "./components/RecurringOverview";
 
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
-import { RelativeDateNotificationFields } from "@/components/notifications/RelativeDateNotificationFields";
 
-import { normalizeNotificationOffsetsDays } from "@/lib/notifications/recurring-preferences";
 import {
   renewalReminderDays,
   monthlyEquivalent,
@@ -730,14 +728,9 @@ export default function RecurringExpensesAdminView() {
                 Enable reminders for new items by default
               </label>
             </div>
-            <RelativeDateNotificationFields
-              enabled={true}
-              eventLabel="Renewal"
-              offsetsDays={normalizeNotificationOffsetsDays(
-                settings.defaultNotificationOffsetsDays,
-              )}
-              onEnabledChange={() => undefined}
-              onOffsetsChange={(offsetsDays) =>
+            <DefaultReminderDays
+              offsets={settings.defaultNotificationOffsetsDays}
+              onChange={(offsetsDays) =>
                 updateSettings({ defaultNotificationOffsetsDays: offsetsDays })
               }
             />

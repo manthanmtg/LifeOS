@@ -341,9 +341,9 @@ export default function PersonForm({
         rule?.offsets_days ?? [0],
         [0],
       );
-      return `Custom reminder: every ${
+      return `Custom reminder · ${
         rule?.cadence_days ?? DEFAULT_CONTACT_REMINDER_CADENCE_DAYS
-      } days, ${formatReminderOffsets(offsets, "on due date")}.`;
+      } days after contact, ${formatReminderOffsets(offsets, "on due date")}.`;
     }
 
     if (!draftEffectiveContactRule) {
@@ -354,10 +354,10 @@ export default function PersonForm({
       draftEffectiveContactPreferences.origin.kind === "relationship"
         ? `${draftEffectiveContactPreferences.origin.relationship} relationship`
         : "People default";
-    return `Inherited from ${sourceLabel}: every ${
+    return `Inherited from ${sourceLabel} · ${
       draftEffectiveContactRule.cadence_days ??
       DEFAULT_CONTACT_REMINDER_CADENCE_DAYS
-    } days, ${formatReminderOffsets(
+    } days after contact, ${formatReminderOffsets(
       normalizeNotificationOffsetsDays(
         draftEffectiveContactRule.offsets_days,
         [0],
@@ -893,6 +893,7 @@ export default function PersonForm({
             />
             {contactNotificationMode === "custom" && (
               <ModuleChannels
+                event="contact_reminder"
                 source="person"
                 ids={contactReminderChannelIds}
                 onChange={setContactReminderChannelIds}

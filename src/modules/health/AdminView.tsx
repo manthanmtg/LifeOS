@@ -6,6 +6,7 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useDashboardItem } from "@/hooks/useDashboardItem";
@@ -76,6 +77,20 @@ import {
   type HealthListFilter,
 } from "./components/selectors";
 
+function parseVaccinationOffsets(text: string) {
+  const days = text
+    .split(",")
+    .map((day) => day.trim())
+    .filter(Boolean);
+  if (
+    !days.length ||
+    days.length > 10 ||
+    days.some((day) => !/^\d+$/.test(day) || Number(day) > 3650)
+  )
+    return undefined;
+  return [...new Set(days.map(Number))];
+}
+
 // ─── Shared form styling ─────────────────────────────────────────────────────
 
 const inputCls = INPUT_CLASSES;
@@ -137,6 +152,17 @@ export default function HealthAdminView() {
   const [vaccinationForm, setVaccinationForm] = useState<Partial<Vaccination>>(
     {},
   );
+  const [offsetDraft, setOffsetDraft] = useState<string>();
+  const offsetInput = useRef<HTMLInputElement>(null);
+  const vaccineReminders =
+    vaccinationForm.reminder_enabled ??
+    (vaccinationForm.next_due ? true : undefined);
+  const offsetText =
+    offsetDraft ??
+    (vaccinationForm.reminder_offsets_days ?? [30, 7, 1]).join(", ");
+  const vaccineOffsets = vaccineReminders
+    ? parseVaccinationOffsets(offsetText)
+    : undefined;
   const [editingVaccination, setEditingVaccination] =
     useState<Vaccination | null>(null);
   const [repeatingVaccination, setRepeatingVaccination] = useState(false);
@@ -410,6 +436,7 @@ export default function HealthAdminView() {
   // ─── Vaccinations ────────────────────────────────────────────────────────
 
   const openVaccinationForm = (v?: Vaccination) => {
+    setOffsetDraft(undefined);
     setRepeatingVaccination(false);
     setRepeatSourceVaccination(null);
     setVaccinationTargetProfileIds([]);
@@ -430,6 +457,7 @@ export default function HealthAdminView() {
   };
 
   const openVaccinationRepeatForm = (vaccination: Vaccination) => {
+    setOffsetDraft(undefined);
     setEditingVaccination(null);
     setRepeatingVaccination(true);
     setRepeatSourceVaccination(vaccination);
@@ -453,6 +481,10 @@ export default function HealthAdminView() {
       return;
     }
     if (!selectedProfile || saving) return;
+    if (vaccineReminders && !vaccineOffsets) {
+      offsetInput.current?.focus();
+      return;
+    }
     const campaignId = vaccinationTargetProfileIds.length ? uuid() : undefined;
     const record: Vaccination = {
       id: editingVaccination?.id || uuid(),
@@ -468,10 +500,8 @@ export default function HealthAdminView() {
       notes: vaccinationForm.notes || undefined,
       dose_label: vaccinationForm.dose_label || undefined,
       repeat_interval_months: vaccinationForm.repeat_interval_months,
-      reminder_enabled: vaccinationForm.reminder_enabled ?? undefined,
-      reminder_offsets_days: vaccinationForm.reminder_enabled
-        ? vaccinationForm.reminder_offsets_days || [30, 7, 1]
-        : undefined,
+      reminder_enabled: vaccineReminders,
+      reminder_offsets_days: vaccineOffsets,
       attachments: vaccinationForm.attachments || [],
       series_id:
         repeatSourceVaccination?.series_id ||
@@ -1137,51 +1167,46 @@ export default function HealthAdminView() {
                     Vaccine reminders
                     <input
                       type="checkbox"
-                      checked={
-                        vaccinationForm.reminder_enabled ??
-                        Boolean(vaccinationForm.next_due)
-                      }
+                      checked={Boolean(vaccineReminders)}
                       onChange={(e) =>
                         setVaccinationForm((form) => ({
                           ...form,
                           reminder_enabled: e.target.checked,
-                          reminder_offsets_days: form.reminder_offsets_days || [
-                            30, 7, 1,
-                          ],
                         }))
                       }
                       className="size-4 accent-accent"
                     />
                   </label>
-                  {(vaccinationForm.reminder_enabled ??
-                    Boolean(vaccinationForm.next_due)) && (
+                  {vaccineReminders && (
                     <div className="mt-2">
-                      <label className="text-xs text-zinc-500">
+                      <label
+                        htmlFor="vaccine-offsets"
+                        className="text-xs text-zinc-500"
+                      >
                         Days before due, comma separated
                       </label>
                       <input
+                        ref={offsetInput}
+                        id="vaccine-offsets"
                         type="text"
-                        inputMode="numeric"
-                        value={(
-                          vaccinationForm.reminder_offsets_days || [30, 7, 1]
-                        ).join(", ")}
-                        onChange={(e) =>
-                          setVaccinationForm((form) => ({
-                            ...form,
-                            reminder_offsets_days: e.target.value
-                              .split(",")
-                              .map((value) => Number(value.trim()))
-                              .filter(
-                                (value) =>
-                                  Number.isInteger(value) &&
-                                  value >= 0 &&
-                                  value <= 3650,
-                              )
-                              .slice(0, 10),
-                          }))
+                        value={offsetText}
+                        aria-invalid={!vaccineOffsets}
+                        aria-describedby={
+                          !vaccineOffsets ? "vaccine-offsets-error" : undefined
                         }
+                        onChange={(e) => setOffsetDraft(e.target.value)}
                         className={cn(inputCls, "mt-1")}
                       />
+                      {!vaccineOffsets && (
+                        <p
+                          id="vaccine-offsets-error"
+                          role="alert"
+                          className="mt-1 text-xs text-danger"
+                        >
+                          Enter 1 to 10 whole numbers from 0 to 3650. Use 0 for
+                          the due date.
+                        </p>
+                      )}
                     </div>
                   )}
                   <ModuleChannels source="health_profile" />

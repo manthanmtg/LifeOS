@@ -76,7 +76,7 @@ _Interaction types: `call`, `meeting`, `in_person`, `message`, `email`, `gift`, 
 
 ## Reminder Precedence
 
-People reminders are opt-in and use the same shared delivery channels as other LifeOS notifications. Birthday reminders use the `birthday` event. Contact-cadence reminders use the `contact_reminder` event with a `cadence_days` value and are based on `last_contacted` or the latest logged interaction date. The effective rule for each event is resolved in this order:
+People reminders are opt-in and use the same shared delivery channels as other LifeOS notifications. Birthday reminders use the `birthday` event. Contact-cadence reminders use the `contact_reminder` event with a `cadence_days` value and are based on the more recent of `last_contacted` and the latest logged interaction date. The effective rule for each event is resolved in this order:
 
 1. Person-level `payload.notifications`.
 2. Relationship override in `system.peopleSettings.birthdayNotifications.relationships` or `system.peopleSettings.contactNotifications.relationships`.

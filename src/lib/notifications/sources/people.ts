@@ -91,7 +91,7 @@ function buildContactReminderBody(
 
   return `Last contacted ${daysSinceContact} days ago · ${formatRelationship(
     relationship,
-  )} · every ${cadenceDays} days`;
+  )} · ${cadenceDays}-day check-in`;
 }
 
 function addBirthdayCandidatesForOccurrence(
@@ -134,7 +134,10 @@ function addBirthdayCandidatesForOccurrence(
       candidate.channel_ids = person.ruleChannelIds;
     }
 
-    if (isCandidateDue(candidate, context.settings, context.now)) {
+    if (
+      context.includeSchedule ||
+      isCandidateDue(candidate, context.settings, context.now)
+    ) {
       candidates.push(candidate);
     }
   }
@@ -189,9 +192,13 @@ function getLatestInteractionDate(
 }
 
 function getLastContactedDate(payload: ProjectedPeoplePayload) {
-  return (
-    payload.last_contacted ?? getLatestInteractionDate(payload.interactions)
-  );
+  return [
+    payload.last_contacted,
+    getLatestInteractionDate(payload.interactions),
+  ]
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1);
 }
 
 function collectContactReminderCandidateList(
@@ -238,7 +245,10 @@ function collectContactReminderCandidateList(
       candidate.channel_ids = rule.channel_ids;
     }
 
-    if (isCandidateDue(candidate, context.settings, context.now)) {
+    if (
+      context.includeSchedule ||
+      isCandidateDue(candidate, context.settings, context.now)
+    ) {
       candidates.push(candidate);
     }
   }

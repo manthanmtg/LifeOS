@@ -102,7 +102,8 @@
 │  ├── content (polymorphic: module_type + payload)          │
 │  ├── metrics (analytics events)                            │
 │  ├── notification_channels (encrypted adapters)             │
-│  └── notification_deliveries (90-day delivery history)      │
+│  ├── notification_deliveries (90-day delivery history)      │
+│  └── notification_inbox (private alerts, 90 days)          │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -138,7 +139,17 @@ ADMIN_PASSWORD=YourSecurePassword123
 JWT_SECRET=some-long-random-secret-string
 ```
 
-Open **Settings → Notifications** to connect Telegram, [Slack incoming webhooks](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/) or [Discord webhooks](https://docs.discord.com/developers/resources/webhook).
+In **Settings → Notifications** enable the private inbox, connect external
+channels or use both. Turn on global delivery when ready. Choose an event in
+module routing to change its destinations or allow it through quiet hours.
+Set the LifeOS address in **Edit schedule** for links back to your workspace.
+
+In **Reminders** select **Send a reminder alert**, then **10 min before** and
+optionally **At due time**. Choose **Keep reminding me until done** and an
+interval for follow-ups. Snoozing moves alerts to the new time. You can also
+complete and snooze reminders from the bell in the admin shell.
+
+External channels support Telegram, [Slack incoming webhooks](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/) or [Discord webhooks](https://docs.discord.com/developers/resources/webhook).
 Connecting sends a real test message. New channels in Settings start paused.
 Review module routing before switching a channel on, especially for private
 health and financial reminders. **Preview due** works with global delivery
@@ -184,7 +195,15 @@ pnpm build
 pnpm start
 ```
 
-Any Node.js hosting works — just set the environment variables. For scheduled notifications, run `python3 scripts/dispatch-notifications.py` hourly from a host scheduler with `ADMIN_PASSWORD` available in its environment. Set `LIFEOS_DISPATCH_ORIGIN` if the local server uses a different port; the default is `http://127.0.0.1:3091`. The command authenticates locally and reports a failure with a nonzero exit code.
+Automatic notifications require a running Node.js process. In production the
+built-in worker checks reminders every 15 seconds and other sources every minute
+while global delivery is enabled. Sleeping or serverless hosts can delay alerts.
+Use `LIFEOS_NOTIFICATION_WORKER=on` to opt in during development. To use a host
+scheduler, set `LIFEOS_NOTIFICATION_WORKER=off` and run
+`python3 scripts/dispatch-notifications.py` **every minute** with `ADMIN_PASSWORD`
+in its environment. Set `LIFEOS_DISPATCH_ORIGIN` for a different loopback origin
+(default `http://127.0.0.1:3091`). The script exits nonzero on failure or when
+the batch limit is reached.
 
 ---
 
