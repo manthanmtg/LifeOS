@@ -11,7 +11,6 @@ import {
 } from "@/components/dashboard/widget-primitives";
 import {
   buildDefaultCalculatorsSettings,
-  CALCULATOR_CATEGORIES,
   CALCULATOR_DEFINITIONS,
 } from "./catalog";
 import { CalculatorsModuleSettings } from "./types";
@@ -44,9 +43,6 @@ export default function CalculatorsWidget() {
   const normalized = useMemo(() => normalizeSettings(settings), [settings]);
 
   const summary = useMemo(() => {
-    const enabledCategories = CALCULATOR_CATEGORIES.filter(
-      (c) => normalized.enabledCategories[c.id] !== false,
-    );
     const enabledCalculators = CALCULATOR_DEFINITIONS.filter((calc) => {
       const catEnabled =
         normalized.enabledCategories[calc.categoryId] !== false;
@@ -65,7 +61,6 @@ export default function CalculatorsWidget() {
     ).length;
 
     return {
-      enabledCategories,
       enabledCalculators,
       investingCount,
       debtCount,
@@ -79,11 +74,6 @@ export default function CalculatorsWidget() {
       icon={Calculator}
       href="/admin/calculators"
       loading={!loaded}
-      footer={
-        <div className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-          {summary.enabledCategories.length} categories available
-        </div>
-      }
     >
       <motion.div
         initial={{ opacity: 0, y: 3 }}
