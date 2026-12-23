@@ -4,6 +4,7 @@ import { ReminderSchema } from "@/lib/schemas";
 import { navigationState } from "@/test/mocks/navigation";
 import AdminView from "../AdminView";
 import Editor from "../Editor";
+import { timeLabel } from "../schedule";
 
 // Keep form controls mounted across updates despite the global motion stub.
 vi.mock("@/components/ui/Dialog", () => ({
@@ -56,6 +57,7 @@ it("saves custom alerts and channels independently of weekly recurrence", async 
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "10 min before" }));
+  fireEvent.click(screen.getByRole("button", { name: "Custom" }));
   fireEvent.change(screen.getByLabelText("Custom minutes before"), {
     target: { value: "43" },
   });
@@ -77,8 +79,12 @@ it("saves custom alerts and channels independently of weekly recurrence", async 
   });
 });
 
-it("requires at least one alert and supports advance only", () => {
+it("requires at least one alert and supports advance only", async () => {
   const onSave = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response(null, { status: 503 })),
+  );
   render(
     <Editor
       initial={initial}
@@ -89,6 +95,7 @@ it("requires at least one alert and supports advance only", () => {
       onSave={onSave}
     />,
   );
+  expect(await screen.findByText(/Could not load channels/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "At due time" }));
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect(screen.getByRole("alert")).toHaveTextContent(
@@ -99,6 +106,68 @@ it("requires at least one alert and supports advance only", () => {
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect(onSave).toHaveBeenCalledWith(
     expect.objectContaining({ alert_offsets_minutes: [10] }),
+  );
+});
+
+it("previews a preset and saves a pending lead time in hours without changing recurrence", async () => {
+  const onSave = vi.fn();
+  const fetch = vi.fn().mockResolvedValue(
+    Response.json({
+      data: {
+        global_enabled: true,
+        module_enabled: true,
+        inbox: true,
+        channels: [],
+      },
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <Editor
+      date={date}
+      busy={false}
+      error=""
+      onClose={vi.fn()}
+      onSave={onSave}
+    />,
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "Call home" },
+  });
+  fireEvent.click(screen.getByLabelText("Daily"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "10 min before and at due time" }),
+  );
+  expect(
+    screen.getByRole("checkbox", { name: "Reminder alerts" }),
+  ).toBeChecked();
+  expect(await screen.findByText("Will send to Inbox.")).toBeVisible();
+  const advance = screen.getByRole("button", { name: "10 min before" });
+  expect(advance).toHaveAttribute("aria-pressed", "true");
+  expect(advance).toHaveAccessibleDescription(
+    timeLabel(new Date(+date - 600000)),
+  );
+  fireEvent.change(screen.getByLabelText("Time"), {
+    target: { value: "10:30" },
+  });
+  expect(advance).toHaveTextContent(timeLabel(new Date("2026-12-23T10:20")));
+  fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+  fireEvent.change(screen.getByLabelText("Lead time unit"), {
+    target: { value: "60" },
+  });
+  fireEvent.change(screen.getByLabelText("Custom hours before"), {
+    target: { value: "2" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add reminder" }));
+  expect(onSave).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: "Call home",
+      due_at: new Date("2026-12-23T10:30").toISOString(),
+      repeat: "daily",
+      notify: true,
+      alert_offsets_minutes: [0, 10, 120],
+    }),
   );
 });
 

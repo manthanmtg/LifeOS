@@ -4,6 +4,26 @@ import { ModuleChannels } from "../ModuleChannels";
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+it("shows paused delivery without expanding and retries failed summaries", async () => {
+  const get = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(
+      Response.json({
+        data: { global_enabled: false, module_enabled: true, channels: [] },
+      }),
+    );
+  vi.stubGlobal("fetch", get);
+  render(<ModuleChannels source="reminder" showSummary />);
+  fireEvent.click(await screen.findByText(/Open to retry/));
+  fireEvent.click(screen.getByRole("button", { name: /Retry/ }));
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    /unavailable or paused/,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Delivery channels/ }));
+  expect(screen.getByText(/unavailable or paused/)).toBeVisible();
+  expect(get).toHaveBeenCalledTimes(2);
+});
 it("only loads destinations on demand and requires an explicit action to return to all channels", async () => {
   const change = vi.fn();
   const get = vi.fn().mockResolvedValue({

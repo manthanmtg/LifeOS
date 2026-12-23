@@ -1,6 +1,6 @@
 "use client";
-import { useState } from "react";
-import { ChevronDown, Radio } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, CircleAlert, Radio } from "lucide-react";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
 import {
   sourceCatalog,
@@ -10,52 +10,113 @@ import {
 import type { ModuleDestinations } from "@/lib/notifications/contracts";
 import { cn } from "@/lib/utils";
 
-type Props = { source: SourceId; event?: string } & (
+type Props = { source: SourceId; event?: string; showSummary?: boolean } & (
   | { ids: string[]; onChange: (ids: string[]) => void }
   | { ids?: never; onChange?: never }
 );
-export function ModuleChannels({ source, event, ids = [], onChange }: Props) {
+export function ModuleChannels({
+  source,
+  event,
+  ids = [],
+  onChange,
+  showSummary = false,
+}: Props) {
   const [expanded, setExpanded] = useState(false);
   const [data, setData] = useState<ModuleDestinations>();
   const [failed, setFailed] = useState(false);
-  async function load() {
-    setExpanded(true);
-    setFailed(false);
-    setData(undefined);
-    try {
-      const response = await fetch(
-        "/api/notifications/channels?source=" +
-          source +
-          (event ? "&event=" + event : ""),
-        { cache: "no-store" },
-      );
-      if (!response.ok) throw new Error();
-      setData((await response.json()).data);
-    } catch {
-      setFailed(true);
+  const [attempt, retry] = useState(0);
+  const panel = useRef<HTMLDivElement>(null);
+  const visible = expanded || showSummary;
+  useEffect(() => {
+    if (!visible) return;
+    const controller = new AbortController();
+    async function load() {
+      setFailed(false);
+      setData(undefined);
+      try {
+        const response = await fetch(
+          "/api/notifications/channels?source=" +
+            source +
+            (event ? "&event=" + event : ""),
+          { cache: "no-store", signal: controller.signal },
+        );
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        if (!controller.signal.aborted) setData(result.data);
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
     }
-  }
-  const selected = data?.channels.filter(
-    (c) => c.enabled && (!ids.length || ids.includes(c.id)),
-  );
-  const status = !data?.module_enabled
+    void load();
+    return () => controller.abort();
+  }, [visible, source, event, attempt]);
+  useEffect(() => {
+    if (showSummary && expanded) {
+      panel.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [expanded, showSummary, data, failed]);
+  const destinations = [
+    ...(data?.inbox ? ["Inbox"] : []),
+    ...(data?.channels ?? [])
+      .filter((c) => c.enabled && (!ids.length || ids.includes(c.id)))
+      .map((c) => c.name),
+  ];
+  const issue = !data?.module_enabled
     ? `${sourceCatalog[source].label} delivery is paused.`
     : !data.global_enabled
       ? "Global delivery is unavailable or paused."
-      : !selected?.length && !data.inbox
+      : !destinations.length
         ? "No active destination matches."
-        : `Will send to ${[...(data.inbox ? ["Inbox"] : []), ...(selected ?? []).map((c) => c.name)].join(", ")}.`;
+        : null;
+  const status = issue ?? `Will send to ${destinations.join(", ")}.`;
   return (
-    <div className="col-span-full text-sm text-zinc-300">
+    <div ref={panel} className="col-span-full text-sm text-zinc-300">
       <button
         type="button"
-        className="flex min-h-11 items-center gap-2 font-medium hover:text-accent"
+        className={cn(
+          "flex min-h-11 items-center gap-2 font-medium hover:text-accent",
+          showSummary && "w-full text-left",
+        )}
         aria-expanded={expanded}
-        onClick={() => (expanded ? setExpanded(false) : load())}
+        onClick={() => setExpanded(!expanded)}
       >
-        <Radio size={15} />
-        Delivery channels{ids.length > 0 && ` · ${ids.length} selected`}
-        <ChevronDown size={14} className={cn(expanded && "rotate-180")} />
+        {showSummary && (failed || (data && issue)) ? (
+          <CircleAlert
+            size={17}
+            aria-hidden
+            className="shrink-0 text-warning"
+          />
+        ) : (
+          <Radio size={16} aria-hidden className="shrink-0" />
+        )}
+        <span className="min-w-0">
+          Delivery channels{ids.length > 0 && ` · ${ids.length} selected`}
+          {showSummary &&
+            !expanded &&
+            (data || failed ? (
+              <span className="mt-0.5 block text-xs font-normal leading-5 text-zinc-400 [overflow-wrap:anywhere]">
+                {failed
+                  ? "Could not load channels. Open to retry."
+                  : !issue && destinations.length > 2
+                    ? `Will send to ${destinations.length} destinations.`
+                    : status}
+              </span>
+            ) : (
+              <span
+                className="mt-1 block h-3 w-32 animate-pulse rounded bg-zinc-800"
+                aria-label="Loading channels"
+              />
+            ))}
+        </span>
+        <ChevronDown
+          size={16}
+          aria-hidden
+          className={cn(
+            "shrink-0",
+            showSummary && "ml-auto",
+            expanded && "rotate-180",
+          )}
+        />
       </button>
       {expanded && (
         <div className="rounded-xl border border-zinc-800 p-3">
@@ -63,7 +124,7 @@ export function ModuleChannels({ source, event, ids = [], onChange }: Props) {
             <button
               type="button"
               className="min-h-11 text-danger"
-              onClick={load}
+              onClick={() => retry((v) => v + 1)}
             >
               Could not load channels. Retry
             </button>
@@ -82,10 +143,12 @@ export function ModuleChannels({ source, event, ids = [], onChange }: Props) {
               </p>
               {onChange && (
                 <>
-                  <p className="mt-2 text-xs text-zinc-400">
-                    Select channels to limit this reminder. Module restrictions
-                    always apply.
-                  </p>
+                  {data.channels.length > 0 && (
+                    <p className="mt-2 text-xs text-zinc-400">
+                      Select channels to limit this reminder. Module
+                      restrictions always apply.
+                    </p>
+                  )}
                   {data.channels.map((c) => (
                     <label
                       key={c.id}
