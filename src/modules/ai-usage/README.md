@@ -18,20 +18,20 @@ The module payload is validated by `AiUsageSchema` in `src/lib/schemas.ts`.
 | Field                | Type      | Rules                                                                                                                                                    |
 | -------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `provider`           | enum      | `"openai"`, `"anthropic"`, `"google"`, `"mistral"`, `"cohere"`, `"perplexity"`, `"groq"`, `"together"`, `"fireworks"`, `"deepseek"`, `"xai"`, `"other"`. |
-| `provider_config_id` | `string`  | Optional string linking to a specific provider configuration.                                                                                            |
+| `provider_config_id` | `string`  | Optional MongoDB ObjectId string linking to a provider configuration.                                                                                    |
 | `model`              | `string`  | Trimmed, required, max 100 characters.                                                                                                                   |
-| `input_tokens`       | `number`  | Defaults to 0.                                                                                                                                           |
-| `output_tokens`      | `number`  | Defaults to 0.                                                                                                                                           |
-| `cache_read_tokens`  | `number`  | Defaults to 0.                                                                                                                                           |
-| `cache_write_tokens` | `number`  | Defaults to 0.                                                                                                                                           |
-| `num_requests`       | `number`  | Defaults to 0.                                                                                                                                           |
+| `input_tokens`       | `number`  | Non-negative integer; defaults to 0.                                                                                                                     |
+| `output_tokens`      | `number`  | Non-negative integer; defaults to 0.                                                                                                                     |
+| `cache_read_tokens`  | `number`  | Non-negative integer; defaults to 0.                                                                                                                     |
+| `cache_write_tokens` | `number`  | Non-negative integer; defaults to 0.                                                                                                                     |
+| `num_requests`       | `number`  | Non-negative integer; defaults to 0.                                                                                                                     |
 | `cost`               | `number`  | Required, non-negative.                                                                                                                                  |
-| `currency`           | `string`  | ISO currency code, defaults to `"USD"`.                                                                                                                  |
+| `currency`           | `string`  | Three-letter uppercase currency code; defaults to `"USD"`.                                                                                               |
 | `date`               | `string`  | Required ISO date-time of the usage.                                                                                                                     |
 | `bucket_width`       | enum      | Either `"1d"` or `"1h"`; defaults to `"1d"`.                                                                                                             |
-| `api_key_label`      | `string`  | Optional context string, max 100 chars.                                                                                                                  |
-| `session_label`      | `string`  | Optional context string, max 100 chars.                                                                                                                  |
-| `notes`              | `string`  | Optional text, max 2000 chars.                                                                                                                           |
+| `api_key_label`      | `string`  | Optional trimmed context string, max 100 chars.                                                                                                          |
+| `session_label`      | `string`  | Optional trimmed context string, max 100 chars.                                                                                                          |
+| `notes`              | `string`  | Optional trimmed text, max 2000 chars.                                                                                                                   |
 | `synced`             | `boolean` | Defaults to `false`. Tracks external sync state.                                                                                                         |
 
 ## Features
@@ -39,7 +39,7 @@ The module payload is validated by `AiUsageSchema` in `src/lib/schemas.ts`.
 - **Usage Logging**: Record detailed API metrics including distinct token types (input, output, cache reads/writes).
 - **Multi-Provider Support**: Seamlessly track costs and usage across 10+ major model providers including OpenAI, Anthropic, Google, and DeepSeek.
 - **Admin Dashboard**: View comprehensive trends, search and filter logs by provider or model, and analyze daily or monthly aggregated usage.
-- **Cost Trends**: Monitor your month-over-month expenditure through the module widget, which highlights your top provider and total monthly cost.
+- **Cost Trends**: The widget shows the current monthly cost and call count. Its highlight shows the month-over-month trend when nonzero, otherwise the top provider when available.
 
 ## Components
 
