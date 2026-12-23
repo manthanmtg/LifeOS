@@ -439,7 +439,7 @@ export function Planner({
       <nav
         id="trip-sections"
         aria-label="Trip sections"
-        className="grid grid-cols-5 gap-1 border-b border-zinc-800 @3xl:flex @3xl:gap-5"
+        className="grid grid-cols-5 gap-1 border-b border-zinc-800 max-[375px]:gap-0 max-[375px]:tracking-tight @3xl:flex @3xl:gap-5"
       >
         {(Object.keys(sections) as Section[]).map((s) => {
           const Icon = sections[s];
