@@ -12,7 +12,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 from typing import Any
 
@@ -173,15 +172,36 @@ class CliHttpClient:
 
         try:
             payload = response.json()
-        except (json.JSONDecodeError, ValueError) as error:
-            if status >= 200 and status < 300:
+        except ValueError as error:
+            if status != 413:
+                if 200 <= status < 300:
+                    raise CompatibilityError(
+                        "The server returned a non-JSON success response.",
+                        hint="Check the server URL. A proxy may have returned an app page.",
+                    ) from error
                 raise CompatibilityError(
-                    "The server returned a non-JSON success response.",
-                    hint="Check the server URL; a proxied app page was probably returned.",
+                    f"The server returned an unreadable error (HTTP {status}).",
                 ) from error
-            raise CompatibilityError(
-                f"The server returned an unreadable error (HTTP {status}).",
-            ) from error
+            payload = None
+
+        if status == 413:
+            # A reverse proxy can reject the body before the CLI route runs.
+            # Never echo its page or treat a size limit as an API mismatch.
+            detail = payload.get("error") if isinstance(payload, dict) else None
+            if (
+                not isinstance(detail, dict)
+                or detail.get("code") != "INPUT_TOO_LARGE"
+                or payload.get("success") is not False
+            ):
+                hint = "Check the deployment's request size limit."
+                if response.request.url.path.endswith("/insurance/upload-document"):
+                    hint += " Use server and CLI 1.24.0 or later for chunked uploads."
+                raise ServerError(
+                    code="INPUT_TOO_LARGE",
+                    status=413,
+                    message="The server or proxy rejected the request body (HTTP 413).",
+                    hint=hint,
+                )
 
         envelope = parse_envelope(payload)
 

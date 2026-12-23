@@ -1,4 +1,5 @@
 import "server-only";
+import { acceptUploadPart } from "./upload-parts";
 import { randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
 import { z } from "zod";
@@ -57,12 +58,10 @@ export async function removePolicyFiles(db: Db, payload: unknown) {
     ?.filter((d) => d.kind === "file")
     .map((d) => d.id);
   if (keys?.length)
-    await db
-      .collection("content")
-      .deleteMany({
-        module_type: "insurance_file",
-        "payload.key": { $in: keys },
-      });
+    await db.collection("content").deleteMany({
+      module_type: "insurance_file",
+      "payload.key": { $in: keys },
+    });
 }
 async function load(ctx: Context) {
   const record = await loadTypedRecord(ctx.db, "insurance_policy", ctx.id);
@@ -85,13 +84,11 @@ export async function downloadDocument(ctx: Context) {
     throw CliErrors.invalidInput(
       "This is a link. Open it instead of downloading an upload.",
     );
-  const blob = await ctx.db
-    .collection("content")
-    .findOne({
-      module_type: "insurance_file",
-      "payload.key": doc.id,
-      is_public: false,
-    });
+  const blob = await ctx.db.collection("content").findOne({
+    module_type: "insurance_file",
+    "payload.key": doc.id,
+    is_public: false,
+  });
   if (!blob)
     throw CliErrors.recordNotFound(
       "insurance",
@@ -148,12 +145,28 @@ export async function writeDocument(ctx: Context, action: DocumentWrite) {
     }
     case "upload-document": {
       const value = parse(documentWrites[action], input);
+      if (value.category && !categoryNames(p).includes(value.category))
+        throw CliErrors.invalidInput("Choose a category on this policy.");
+      if (value.chunk) {
+        const part = await acceptUploadPart(
+          ctx.db,
+          String(record._id),
+          version,
+          value,
+        );
+        if ("uploadId" in part)
+          return {
+            status: 202,
+            data: { id: String(record._id), version, ...part },
+          };
+        value.data = part.data;
+      }
       let file;
       try {
         file = parseWarrantyUpload(value);
       } catch {
         throw CliErrors.invalidInput(
-          "Choose a non-empty file up to 5 MB with a valid filename and base64 data.",
+          "Choose a non-empty file up to 5 MiB with a valid filename and base64 data.",
         );
       }
       const id = randomUUID();

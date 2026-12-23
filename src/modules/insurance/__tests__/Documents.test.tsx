@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { uploadPartBytes, uploadPartChars } from "@/lib/insurance/documents";
 import { afterEach, expect, it, vi } from "vitest";
 import { PolicySchema } from "@/lib/insurance/model";
 import { Documents } from "../Documents";
@@ -73,5 +74,52 @@ it("chains versions when uploading multiple files to a custom category", async (
       input: { category: "Certificates", filename: "a.pdf" },
     },
     { version: "v1", input: { category: "Certificates", filename: "b.pdf" } },
+  ]);
+});
+
+it("uploads large files in order and only publishes the completed policy", async () => {
+  const change = setup(),
+    total = uploadPartBytes + 1;
+  const requests: unknown[] = [];
+  vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+    const { input } = JSON.parse(String(init.body));
+    requests.push({
+      chunk: input.chunk,
+      chars: input.data.length,
+      filename: input.filename,
+      version: new Headers(init.headers).get("If-Match"),
+    });
+    if (requests.length === 1)
+      return Response.json(
+        {
+          success: true,
+          data: { uploadId: "transfer", nextOffset: uploadPartBytes },
+        },
+        { status: 202 },
+      );
+    return Response.json({
+      success: true,
+      data: { ...item, version: "final" },
+    });
+  });
+  fireEvent.change(
+    screen.getByLabelText("Upload documents", { selector: "input" }),
+    { target: { files: [new File([new Uint8Array(total)], "scan.pdf")] } },
+  );
+  await waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+  expect(change).toHaveBeenCalledWith({ ...item, version: "final" });
+  expect(requests).toEqual([
+    {
+      filename: "scan.pdf",
+      version: "initial",
+      chars: uploadPartChars,
+      chunk: { offset: 0, total },
+    },
+    {
+      filename: "scan.pdf",
+      version: "initial",
+      chars: 4,
+      chunk: { offset: uploadPartBytes, total, uploadId: "transfer" },
+    },
   ]);
 });

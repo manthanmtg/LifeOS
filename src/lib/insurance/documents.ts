@@ -23,6 +23,25 @@ const filename = z
   );
 const documentId = z.union([z.uuid(), z.literal("legacy")]);
 export const maxBytes = 5 * 1024 * 1024;
+// Multiple of three so separately encoded parts concatenate without padding.
+export const uploadPartBytes = 384 * 1024;
+export const uploadPartChars = (uploadPartBytes / 3) * 4;
+const chunk = z
+  .strictObject({
+    offset: z
+      .int()
+      .min(0)
+      .max(maxBytes - 1)
+      .multipleOf(uploadPartBytes),
+    total: z
+      .int()
+      .min(uploadPartBytes + 1)
+      .max(maxBytes),
+    uploadId: z.uuid().optional(),
+  })
+  .describe(
+    "Sequential upload in 384 KiB parts. Offset and total are decoded bytes. Omit uploadId on the first part, then use the returned ID.",
+  );
 const data = z
   .string()
   .min(4)
@@ -101,6 +120,7 @@ export const documentWrites = {
     category: category.optional(),
     filename,
     data,
+    chunk: chunk.optional(),
     content_type: z.string().max(150).optional(),
   }),
   "add-link": z.strictObject({

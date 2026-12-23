@@ -254,6 +254,14 @@ Each POST action requires the top-level policy `id`. Document writes also requir
 
 Policy CRUD preserves the library. Use document actions to change it. A legacy `document` link appears with ID `legacy` until the first document write assigns a UUID. Re-read the list after that write. File bytes are stored in private `insurance_file` records excluded from generic content reads.
 
+#### Insurance upload parts (CLI 1.24.0)
+
+When `upload-document.inputSchema.properties.chunk` is advertised, the CLI and TUI split files above 384 KiB into sequential POSTs to the same action. Older clients and servers can still use a single POST. Each part carries the same policy ID, version and file metadata. Supply canonical base64 `input.data` for that part and `input.chunk` with decoded byte counts `offset` (starting at 0) and `total` (393,217 through 5,242,880). Use exactly 393,216 bytes per part except for the final remainder. Omit `uploadId` on the first request.
+
+HTTP 202 returns `data.{id,version,uploadId,nextOffset}`. Repeat the returned upload ID and use the acknowledged offset for the next part. Pending data expires 15 minutes after the first part and is excluded from policies and exports. Out-of-order parts, changes to metadata or stale versions cannot complete the transfer. Only the final HTTP 200 returns the updated policy and counts as a mutation. Clients must check the policy before restarting an interrupted transfer.
+
+Allow at least 1 MiB per request on the upload route to accommodate 512 KiB of base64 plus JSON metadata. A proxy HTTP 413 without a CLI error envelope maps to `INPUT_TOO_LARGE` (exit 2). No POST is automatically retried.
+
 ### Maintenance
 
 `maintenance` supports private schema-backed CRUD (`list` filters: `status`, `category`, `priority`, `service_type`, `recurring`, `tag`, `search`) and the `log-completion` and `due-schedule` run actions. `log-completion` requires an ID and observed version and accepts optional `completed_at` (`YYYY-MM-DD` or ISO datetime), `cost`, `vendor`, and `notes`; it appends history and updates the task schedule. `due-schedule` accepts optional `limit` and `cursor` in `input` and returns paginated records with a computed `effective_status` and `meta.nextCursor`. CRUD exposes the complete task payload, including history, tags and reminders.

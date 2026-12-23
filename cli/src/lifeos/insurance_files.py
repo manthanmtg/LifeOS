@@ -2,10 +2,11 @@
 
 import base64
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .errors import LocalError
+from .errors import CompatibilityError, LocalError
 
 MAX_BYTES = 5 * 1024 * 1024
 
@@ -35,7 +36,7 @@ def prepare(action: str, fields: dict[str, Any], *, typed: bool) -> Path | None:
     except OSError as exc:
         raise LocalError(2, "Could not read --file. Check its permissions.") from exc
     if not 0 < len(data) <= MAX_BYTES:
-        raise LocalError(2, "Choose a non-empty file up to 5 MB.")
+        raise LocalError(2, "Choose a non-empty file up to 5 MiB.")
     fields.update(filename=path.name, data=base64.b64encode(data).decode("ascii"))
     return None
 
@@ -58,3 +59,59 @@ def save_download(envelope: dict[str, Any], target: Path) -> None:
         raise LocalError(2, "File exists. Choose a new --output path.") from exc
     except OSError as exc:
         raise LocalError(6, "Could not save the download. Check the destination.") from exc
+
+
+PART_BYTES = 384 * 1024
+PART_CHARS = PART_BYTES // 3 * 4
+
+
+def send_upload(action: dict[str, Any], body: dict[str, Any], send: Callable) -> dict[str, Any]:
+    """Send one logical upload. Never retry a POST or publish an intermediate response."""
+    fields = body.get("input", {})
+    data = fields.get("data")
+    schema = action.get("inputSchema") or {}
+    if "chunk" in fields:
+        raise LocalError(2, "The CLI manages upload parts. Supply a complete file or base64 input.")
+    if (
+        not isinstance(data, str)
+        or len(data) <= PART_CHARS
+        or "chunk" not in schema.get("properties", {})
+    ):
+        # Older servers only understand a single upload.
+        return send(body)
+    if len(data) > ((MAX_BYTES + 2) // 3) * 4:
+        raise LocalError(2, "Choose a non-empty file up to 5 MiB.")
+    try:
+        total = len(base64.b64decode(data, validate=True))
+    except ValueError as exc:
+        raise LocalError(2, "Supply valid base64 document data.") from exc
+    if total > MAX_BYTES:
+        raise LocalError(2, "Choose a non-empty file up to 5 MiB.")
+
+    upload_id = None
+    for index, start in enumerate(range(0, len(data), PART_CHARS)):
+        offset = index * PART_BYTES
+        chunk = {"offset": offset, "total": total}
+        if upload_id:
+            chunk["uploadId"] = upload_id
+        part = {**fields, "data": data[start : start + PART_CHARS], "chunk": chunk}
+        response = send({**body, "input": part})
+        result = response.get("data")
+        if not isinstance(result, dict):
+            raise CompatibilityError("The server did not acknowledge the upload.")
+        if start + PART_CHARS >= len(data):
+            if "payload" not in result or result.get("id") != body.get("id"):
+                raise CompatibilityError(
+                    "Upload completion was not confirmed. Check the policy before retrying."
+                )
+            return response
+        received_id = result.get("uploadId")
+        if (
+            not isinstance(received_id, str)
+            or not received_id
+            or (upload_id and received_id != upload_id)
+            or result.get("nextOffset") != offset + PART_BYTES
+        ):
+            raise CompatibilityError("The server did not acknowledge the expected document part.")
+        upload_id = received_id
+    raise CompatibilityError("Incomplete document upload.")

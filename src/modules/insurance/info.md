@@ -4,7 +4,7 @@ Choose a policy type or select **Add policy**. Start with the plan name and insu
 
 ## Documents
 
-Open a saved policy and select **Documents**. Choose **Policy documents**, **Renewal receipts** or **Other**, or create your own category. Select or drop several files at once (up to 5 MB each) or use **Add link** to save a named HTTPS link. Existing policy links appear in Policy documents.
+Open a saved policy and select **Documents**. Choose **Policy documents**, **Renewal receipts** or **Other**, or create your own category. Select or drop several files at once (up to 5 MiB each) or use **Add link** to save a named HTTPS link. Existing policy links appear in Policy documents.
 
 Select a file to preview PDFs and common images, or download the original. Use the pencil to rename a document, move it, edit a link or delete the entry. Search covers all categories and original filenames. Deleting a custom category moves its contents to Other. Deleting a policy removes its uploads.
 

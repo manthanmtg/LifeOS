@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { uploadPartBytes as part, maxBytes } from "@/lib/insurance/documents";
 import { validateInsuranceBackup } from "@/lib/insurance/backup";
 import type { Db } from "mongodb";
 import { describe, expect, it } from "vitest";
@@ -410,5 +411,98 @@ describe("private policy documents", () => {
         .db.collection("content")
         .findOne({ module_type: "insurance_file" }),
     ).toBeNull();
+  });
+});
+
+describe("sequential insurance uploads", () => {
+  const full = Buffer.alloc(part, 42).toString("base64");
+  const total = 2 * part + 1;
+  async function start() {
+    const ctx = setup();
+    const a = (await api.create(ctx(policy))).data;
+    const upload = (
+      offset: number,
+      data: string,
+      uploadId?: string,
+      record = a,
+      filename = "scan.pdf",
+    ) =>
+      api["upload-document"](
+        ctx({ filename, data, chunk: { total, offset, uploadId } }, record),
+      );
+    const first = await upload(0, full);
+    expect(first.status).toBe(202);
+    expect(first.data).toMatchObject({ nextOffset: part, version: a.version });
+    if (!("uploadId" in first.data)) throw new Error("Missing upload ID");
+    const uploadId = first.data.uploadId;
+    return {
+      ctx,
+      a,
+      upload,
+      uploadId,
+      staging: ctx().db.collection("insurance_uploads"),
+    };
+  }
+  it("keeps parts private, enforces order and metadata and commits exactly once", async () => {
+    const { ctx, a, upload, uploadId, staging } = await start();
+    const b = (await api.create(ctx({ ...policy, name: "Another policy" })))
+      .data;
+    const finish = () => upload(2 * part, "YQ==", uploadId);
+    await expect(finish()).rejects.toThrow();
+    await expect(upload(part, full, uploadId, b)).rejects.toThrow();
+    await expect(
+      upload(part, full, uploadId, a, "renamed.pdf"),
+    ).rejects.toThrow();
+    await expect(upload(part, "YQ==", uploadId)).rejects.toThrow();
+    await expect(upload(part, full)).rejects.toThrow();
+    expect((await upload(part, full, uploadId)).data).toMatchObject({
+      uploadId,
+      nextOffset: 2 * part,
+    });
+    await expect(upload(part, full, uploadId)).rejects.toThrow();
+    await expect(upload(2 * part, "YR==", uploadId)).rejects.toThrow();
+    expect((await api.documents(ctx({}, a))).data).toHaveLength(0);
+    expect(
+      await ctx()
+        .db.collection("content")
+        .findOne({ module_type: "insurance_file" }),
+    ).toBeNull();
+    const saved = (await finish()).data;
+    expect(saved.version).not.toBe(a.version);
+    await expect(finish()).rejects.toThrow();
+    const docs = (await api.documents(ctx({}, saved))).data;
+    expect(docs).toMatchObject([{ size: total, filename: "scan.pdf" }]);
+    const file = await api["download-document"](
+      ctx({ documentId: docs[0].id }, saved),
+    );
+    expect(file.data.data === full + full + "YQ==").toBe(true);
+    expect(await staging.findOne({})).toBeNull();
+  });
+  it("rejects oversized totals, expired transfers and concurrent edits", async () => {
+    const { ctx, a, upload, uploadId, staging } = await start();
+    await expect(
+      api["upload-document"](
+        ctx(
+          {
+            filename: "scan.pdf",
+            data: full,
+            chunk: { total: maxBytes + 1, offset: 0 },
+          },
+          a,
+        ),
+      ),
+    ).rejects.toThrow();
+    await staging.updateOne({}, { $set: { expiresAt: new Date(0) } });
+    await expect(upload(part, full, uploadId)).rejects.toThrow(/expired/);
+    const second = (await upload(0, full)).data;
+    if (!("uploadId" in second)) throw new Error("Missing upload ID");
+    const edited = (await api.update(ctx({ name: "Edited" }, a))).data;
+    await expect(upload(part, full, second.uploadId)).rejects.toThrow(
+      /changed/,
+    );
+    await expect(upload(part, full, second.uploadId, edited)).rejects.toThrow(
+      /expired/,
+    );
+    expect((await api.documents(ctx({}, edited))).data).toHaveLength(0);
   });
 });

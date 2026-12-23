@@ -160,3 +160,29 @@ def test_url_construction_uses_fixed_origin_and_prefix():
         "https://lifeos.example", "/resources/expenses/list", {"limit": "50", "empty": ""}
     )
     assert url == "https://lifeos.example/api/cli/v1/resources/expenses/list?limit=50"
+
+
+@pytest.mark.parametrize("body", [b"", b"<html>private</html>", b'{"error":"private"}'])
+def test_proxy_413_is_a_size_error_without_retry(body):
+    calls = []
+
+    def handler(request):
+        calls.append(request.method)
+        return httpx.Response(413, content=body)
+
+    with pytest.raises(ServerError) as exc:
+        make_client(handler).request("POST", "/resources/insurance/upload-document", json_body={})
+    assert calls == ["POST"]
+    assert exc.value.code == "INPUT_TOO_LARGE"
+    assert exc.value.exit_code == 2
+    assert "private" not in str(exc.value)
+    assert "413" in str(exc.value)
+    assert "chunked" in exc.value.hint
+
+
+def test_server_413_keeps_its_error_message():
+    error = {"code": "INPUT_TOO_LARGE", "message": "Maximum 15 MiB."}
+    client = make_client(lambda _: httpx.Response(413, json={"success": False, "error": error}))
+    with pytest.raises(ServerError) as exc:
+        client.request("POST", "/resources/insurance/upload-document", json_body={})
+    assert exc.value.message == error["message"]

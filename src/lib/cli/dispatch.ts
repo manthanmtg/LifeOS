@@ -542,6 +542,13 @@ export async function dispatchCliRequest(
     }
 
     const result = await handler({ db, query, body, id, parentId });
+    // Log every exchange, but count only a completed upload as a mutation.
+    if (
+      resource === "insurance" &&
+      action === "upload-document" &&
+      result.status === 202
+    )
+      operation = undefined;
 
     outcome = {
       status: result.status ?? 200,

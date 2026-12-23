@@ -362,3 +362,52 @@ def test_invalid_insurance_files(tmp_path):
         with pytest.raises(LocalError):
             insurance_files.save_download({"data": {"size": 2, "data": data}}, tmp_path / "bad")
         assert not (tmp_path / "bad").exists()
+
+
+def test_chunked_upload_preserves_metadata_and_returns_only_completed_policy():
+    import base64
+
+    from lifeos.insurance_files import PART_BYTES, send_upload
+
+    action = {"inputSchema": {"properties": {"chunk": {}}}}
+    raw = b"a" * (2 * PART_BYTES + 1)
+    fields = {"filename": "scan.pdf", "name": "Scan", "category": "Other"}
+    body = {"id": "p", "version": "v", "input": {**fields, "data": base64.b64encode(raw).decode()}}
+    received = bytearray()
+    completed = {"data": {"id": "p", "payload": {}, "version": "next"}}
+
+    def send(request):
+        part = request["input"].copy()
+        chunk = part.pop("chunk")
+        data = base64.b64decode(part.pop("data"), validate=True)
+        assert request["id"] == "p" and request["version"] == "v"
+        assert part == fields
+        assert chunk.get("uploadId") == ("transfer" if received else None)
+        assert chunk["offset"] == len(received) and chunk["total"] == len(raw)
+        assert len(data) <= PART_BYTES
+        received.extend(data)
+        if len(received) == len(raw):
+            return completed
+        return {"data": {"uploadId": "transfer", "nextOffset": len(received)}}
+
+    assert send_upload(action, body, send) is completed
+    assert received == raw
+    assert send_upload({}, body, lambda request: request) is body
+    body["input"]["data"] = base64.b64encode(raw[:PART_BYTES]).decode()
+    assert send_upload(action, body, lambda request: request) is body
+
+
+def test_upload_stops_on_bad_acknowledgement_or_invalid_input():
+    from lifeos.errors import CompatibilityError
+    from lifeos.insurance_files import MAX_BYTES, PART_BYTES, PART_CHARS, send_upload
+
+    action = {"inputSchema": {"properties": {"chunk": {}}}}
+    body = {"id": "p", "input": {"data": "AAAA" * (PART_CHARS // 4 + 1)}}
+    ack = {"data": {"uploadId": "transfer", "nextOffset": PART_BYTES}}
+    for responses in [[{}], [{"data": {"uploadId": "t", "nextOffset": 1}}], [ack, ack]]:
+        with pytest.raises(CompatibilityError):
+            send_upload(action, body, lambda _, queue=responses: queue.pop(0))
+        assert not responses
+    for fields in [{"chunk": {}}, {"data": "!" * (PART_CHARS + 4)}, {"data": "A" * (MAX_BYTES * 2)}]:
+        with pytest.raises(LocalError):
+            send_upload(action, {"input": fields}, lambda _: pytest.fail("unexpected request"))

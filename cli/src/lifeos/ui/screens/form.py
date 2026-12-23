@@ -438,13 +438,20 @@ class FormScreen(Screen):
                 destination = None
                 if self.resource == "insurance":
                     destination = insurance_files.prepare(self.mode, body.get("input", {}), typed=True)
-                envelope = run_action(
-                    self.app.ctx,
-                    self.resource,
-                    self.mode,
-                    str(self.action.get("method", "POST")),
-                    body or None,
-                )
+
+                def submit(request_body):
+                    return run_action(
+                        self.app.ctx,
+                        self.resource,
+                        self.mode,
+                        str(self.action.get("method", "POST")),
+                        request_body or None,
+                    )
+
+                if self.resource == "insurance" and self.mode == "upload-document":
+                    envelope = insurance_files.send_upload(self.action, body, submit)
+                else:
+                    envelope = submit(body)
                 if destination is not None:
                     insurance_files.save_download(envelope, destination)
         except (ServerError, TransportError, CompatibilityError) as error:

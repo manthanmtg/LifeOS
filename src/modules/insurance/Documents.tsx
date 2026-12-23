@@ -21,6 +21,8 @@ import {
 import DocPreview from "@/components/ui/DocPreview";
 import DocumentUpload from "@/components/ui/DocumentUpload";
 import {
+  uploadPartBytes,
+  uploadPartChars,
   documentsOf,
   categoryNames,
   permanentCategories,
@@ -159,7 +161,7 @@ export function Documents({
     edit(undefined);
     setError("");
   }
-  async function write(action: DocumentWrite, input: object) {
+  async function post(action: DocumentWrite, input: object) {
     const response = await fetch(endpoint(item._id), {
       method: "POST",
       headers: {
@@ -168,9 +170,21 @@ export function Documents({
       },
       body: JSON.stringify({ action, input }),
     });
+    if (response.status === 413)
+      throw new Error(
+        "The server rejected the upload size. Check the server or proxy request limit.",
+      );
     const result = await response.json();
     if (!response.ok || !result.success)
       throw new Error(result.error || "Could not save changes.");
+    return { status: response.status, data: result.data };
+  }
+  async function write(action: DocumentWrite, input: object) {
+    const result = await post(action, input);
+    if (result.status !== 200 || !result.data?.payload)
+      throw new Error(
+        "Upload completion was not confirmed. Check the policy before retrying.",
+      );
     // The shared drop zone sends files sequentially, including across renders.
     version.current = result.data.version;
     onChange({
@@ -178,6 +192,41 @@ export function Documents({
       version: version.current,
       payload: result.data.payload,
     });
+  }
+  async function upload(file: {
+    filename: string;
+    content_type: string;
+    data: string;
+  }) {
+    const { data, ...metadata } = file;
+    if (data.length <= uploadPartChars)
+      return write("upload-document", { ...file, category });
+    const total =
+      (data.length / 4) * 3 -
+      (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0);
+    let uploadId: string | undefined;
+    for (let start = 0; start < data.length; start += uploadPartChars) {
+      const offset = (start / 4) * 3;
+      const part = {
+        ...metadata,
+        category,
+        data: data.slice(start, start + uploadPartChars),
+        chunk: { offset, total, uploadId },
+      };
+      if (start + uploadPartChars >= data.length)
+        return write("upload-document", part);
+      const result = await post("upload-document", part);
+      if (
+        result.status !== 202 ||
+        !result.data?.uploadId ||
+        (uploadId && result.data.uploadId !== uploadId) ||
+        result.data.nextOffset !== offset + uploadPartBytes
+      )
+        throw new Error(
+          "Could not confirm the uploaded part. Reload and try again.",
+        );
+      uploadId = result.data.uploadId;
+    }
   }
   async function save(action: DocumentWrite, input: object, next: string) {
     setBusy(true);
@@ -436,11 +485,9 @@ export function Documents({
               variant="compact"
               inputLabel="Upload documents"
               prompt="Choose files or drop them here"
-              helpText="5 MB per file · Use the pencil to rename or move"
+              helpText="5 MiB per file · Use the pencil to rename or move"
               onUploadingChange={setBusy}
-              onUpload={(file) =>
-                write("upload-document", { ...file, category })
-              }
+              onUpload={upload}
             />
           )}
           <ul className="divide-y divide-zinc-800">

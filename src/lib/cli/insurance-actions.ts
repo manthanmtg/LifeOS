@@ -218,7 +218,7 @@ export const insuranceActions = [
   ),
   action(
     "upload-document",
-    "Upload a file up to 5 MB",
+    "Upload a file up to 5 MiB",
     '--file ./receipt.pdf --name "April receipt" --category "Renewal receipts"',
     "write",
   ),

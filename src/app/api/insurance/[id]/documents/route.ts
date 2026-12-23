@@ -75,6 +75,7 @@ export async function POST(request: Request, { params }: Params) {
       },
       action,
     );
+    if (result.status === 202) return ApiSuccess(result.data, 202);
     recordMutation("insurance", action);
     return ApiSuccess(result.data);
   } catch (error) {

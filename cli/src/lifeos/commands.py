@@ -1418,9 +1418,16 @@ def cmd_run(args, client) -> int:
     query = dict(filters)
     path = f"/resources/{resource}/{action}"
     method = action_entry.get("method", "POST") if action_entry else "POST"
-    envelope = client.request(
-        method, path, json_body=body if method == "POST" else None, query=query
-    )
+
+    def submit(request_body):
+        return client.request(
+            method, path, json_body=request_body if method == "POST" else None, query=query
+        )
+
+    if resource == "insurance" and action == "upload-document":
+        envelope = insurance_files.send_upload(action_entry or {}, body, submit)
+    else:
+        envelope = submit(body)
     if destination is not None:
         insurance_files.save_download(envelope, destination)
     if action_entry and resource == "insurance" and action_entry.get("outputKind") == "list":
