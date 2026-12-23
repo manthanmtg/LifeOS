@@ -183,6 +183,41 @@ lifeos list fitness.bca --filter from 2026-12-01 --filter to 2026-12-31 --format
 
 A scan needs a calendar `date` and `weight_kg`. Use the observed version for updates and deletes. The app includes scan weights in the shared Fitness and Health weight history.
 
+## Insurance
+
+Use `lifeos describe insurance` for the complete action list. Insurance records are private. Commands record payments and claims in LifeOS. They do not move money or contact an insurer.
+
+```bash
+lifeos create insurance --name "Family cover" --insurer Example --category Health \
+  --currency INR --cover 500000 --premium 1200 --frequency Monthly \
+  --first-due 2026-01-31 --expiry 2027-01-30 --notify true --format json
+lifeos list insurance --filter status Active --filter search Family
+lifeos run insurance summary
+lifeos run insurance schedule --kind Premium --to 2026-12-31
+lifeos run insurance destinations --event claim_follow_up
+```
+
+Use the policy ID and **latest** version returned by each successful write. Read the current version with `lifeos get insurance ID --format json`. For edits or removals use the zero-based `index` and `version` from the same report row. Sorted row positions can differ from these indexes.
+
+```bash
+lifeos update insurance ID --version VERSION --maturity 2036-01-31 --benefit 600000
+lifeos run insurance set-nominees ID --version VERSION --nominee Jo Parent 60 --nominee Sam Sibling 40
+lifeos run insurance record-payment ID --version VERSION --reference receipt-42
+lifeos run insurance payments ID --format json
+lifeos run insurance update-payment ID --version VERSION --index 0 --amount 1250
+lifeos run insurance add-claim ID --version VERSION --title "Exam" --amount 800 --reference claim-1
+lifeos run insurance claims ID --status Open --format json
+lifeos run insurance update-claim ID --version VERSION --index 0 --status Settled --received 750
+lifeos run insurance archive ID --version VERSION
+lifeos run insurance restore ID --version VERSION
+```
+
+- Supply `--due`, `--paid` or `--amount` to override the next unpaid due date, today's date or the scheduled premium. Without a schedule, provide a due date and amount. Use `--date` for claim submission and `--follow-up` for a reminder.
+- Repeat `--nominee NAME RELATION SHARE` to replace the entire allocation. Shares must total 100. To clear the allocation, pass `{"nominees":[]}` via `--input -` to `set-nominees`.
+- Omit the ID from `summary`, `payments`, `claims`, `schedule` or `nominees` for a portfolio view. Page through the four lists with `--limit` and `--cursor`. Use `--as-of YYYY-MM-DD` on summary or schedule for a different calendar day.
+- To remove a single entry, run `delete-payment` or `delete-claim` with the policy ID, version and index. Headless deletions require `--yes`. Use `lifeos delete insurance ID --version VERSION --yes` only to delete the whole policy, including all history.
+- Use `lifeos update insurance ID --version VERSION --notify true` for reminders. Archiving pauses reminders while retaining the opt-in. Manage workspace channels in notification settings.
+
 ## Interactive TUI
 
 ```sh

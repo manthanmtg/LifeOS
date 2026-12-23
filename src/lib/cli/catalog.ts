@@ -1,5 +1,6 @@
 import { PlaceSchema } from "@/modules/places/model";
 import { TripSchema } from "@/modules/trips/model";
+import { insuranceActions, insuranceFilters } from "./insurance-actions";
 import { PolicySchema } from "@/lib/insurance/model";
 import {
   ReminderComplete,
@@ -3637,34 +3638,39 @@ export const cliResources: CliResourceDescriptor[] = [
     owner: "insurance",
     contentType: "insurance_policy",
     summary: "Private insurance policies, payments and claims.",
-    actions: crudActions({ resource: "insurance", state: "available" }).map(
-      (action) => {
-        if (action.verb === "list")
-          return {
-            ...action,
-            filters: [],
-            tableColumns: [
-              "id",
-              "payload.name",
-              "payload.insurer",
-              "payload.category",
-              "payload.expiry",
-              "payload.maturity",
-            ],
-          };
-        if (action.verb === "create" || action.verb === "update")
-          return {
-            ...action,
-            inputSchema: z.toJSONSchema(
-              action.verb === "create"
-                ? PolicySchema
-                : z.strictObject(PolicySchema.shape).partial(),
-              { io: "input" },
-            ),
-          };
-        return action;
-      },
-    ),
+    actions: [
+      ...crudActions({ resource: "insurance", state: "available" }).map(
+        (action) => {
+          if (action.verb === "list")
+            return {
+              ...action,
+              filters: insuranceFilters,
+              tableColumns: [
+                "id",
+                "payload.name",
+                "payload.insurer",
+                "payload.category",
+                "status",
+                "nextDue",
+                "payload.expiry",
+                "payload.maturity",
+              ],
+            };
+          if (action.verb === "create" || action.verb === "update")
+            return {
+              ...action,
+              inputSchema: z.toJSONSchema(
+                action.verb === "create"
+                  ? PolicySchema
+                  : z.strictObject(PolicySchema.shape).partial(),
+                { io: "input" },
+              ),
+            };
+          return action;
+        },
+      ),
+      ...insuranceActions,
+    ],
   },
   {
     name: "wishlist",

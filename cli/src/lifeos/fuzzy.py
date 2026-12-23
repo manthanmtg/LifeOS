@@ -497,6 +497,31 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         "lifeos run reminders destinations",
         ("reminder channels", "reminder delivery"),
     ),
+    FuzzyCommand("lifeos list insurance", ("insurance policies", "my policies")),
+    FuzzyCommand(
+        'lifeos create insurance --name "<TEXT>" --insurer "<TEXT>" --category Health',
+        ("new insurance policy", "add health insurance"),
+    ),
+    FuzzyCommand("lifeos run insurance summary", ("coverage totals", "annual premiums")),
+    FuzzyCommand(
+        "lifeos run insurance schedule",
+        ("insurance due dates", "policy maturity", "premium schedule"),
+    ),
+    FuzzyCommand("lifeos run insurance payments", ("premium history",)),
+    FuzzyCommand(
+        "lifeos run insurance record-payment <ID> --version <VERSION>",
+        ("record premium", "log insurance payment"),
+    ),
+    FuzzyCommand("lifeos run insurance claims", ("insurance claims", "claim status")),
+    FuzzyCommand(
+        'lifeos run insurance add-claim <ID> --version <VERSION> --title "<TEXT>" --amount <AMOUNT>',
+        ("new insurance claim", "log claim"),
+    ),
+    FuzzyCommand("lifeos run insurance nominees", ("insurance beneficiaries", "nominee directory")),
+    FuzzyCommand(
+        "lifeos run insurance set-nominees <ID> --version <VERSION> --input <FILE>",
+        ("allocate nominee shares",),
+    ),
     FuzzyCommand(
         "lifeos list maintenance",
         ("maintenance tasks", "repairs", "upkeep", "service schedule"),

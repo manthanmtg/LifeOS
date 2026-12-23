@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
-import { createContentAdapter } from "../adapters/content";
+import { createInsuranceAdapter } from "../adapters/insurance";
 import { ObjectId } from "mongodb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAiUsageAdapter } from "../adapters/ai-usage";
@@ -36,10 +36,7 @@ describe("extended CLI life & media adapters", () => {
   });
 
   it("validates and versions private insurance policy CRUD", async () => {
-    const adapter = createContentAdapter({
-      resource: "insurance",
-      contentType: "insurance_policy",
-    });
+    const adapter = createInsuranceAdapter();
     const ctx = { db, query: new URLSearchParams(), body: null };
     const input = { name: "Family", insurer: "Example", category: "Health" };
     await expect(

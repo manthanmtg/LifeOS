@@ -1,3 +1,4 @@
+import { createInsuranceAdapter } from "./adapters/insurance";
 import { createNotesAdapter } from "./adapters/notes";
 import { createAiUsageAdapter } from "./adapters/ai-usage";
 import { createAnalyticsAdapter } from "./adapters/analytics";
@@ -132,13 +133,7 @@ function buildHandlerIndex(): Map<string, AdapterAction> {
     ["bills", createBillsAdapter()],
     ["bills.folders", createBillFoldersAdapter()],
     ["blog", createBlogAdapter()],
-    [
-      "insurance",
-      createContentAdapter({
-        resource: "insurance",
-        contentType: "insurance_policy",
-      }),
-    ],
+    ["insurance", createInsuranceAdapter()],
     ["bookshelf", createBookshelfAdapter()],
     ["calculators", createCalculatorsAdapter()],
     [
@@ -542,6 +537,7 @@ export async function dispatchCliRequest(
         options.bodyLimitBytes ??
         ([
           "health",
+          "insurance",
           "fitness.bca",
           "people",
           "blog",

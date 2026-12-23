@@ -103,6 +103,9 @@ class FormScreen(Screen):
         self.entry = entry
         self.action = action
         self.mode = str(action.get("name", "run"))
+        self.report = resource == "insurance" and action.get("mode") == "read"
+        if self.report:
+            record = None  # Reports default to the portfolio, irrespective of the highlighted row.
         self.record = record
         self.flag_map = flag_map_for(resource, self.mode)
         self.version = record.get("version") if record else None
@@ -127,6 +130,9 @@ class FormScreen(Screen):
                 else {}
             )
             with VerticalScroll(id="form-fields"):
+                if self.report and self.mode != "destinations":
+                    yield Label("Policy ID (leave blank for all policies)")
+                    yield Input(id="report-policy")
                 for _spec_flag, (field, kind) in self.flag_map.items():
                     if kind == "markdown-file":
                         continue
@@ -145,6 +151,8 @@ class FormScreen(Screen):
                             hint = "(integer)"
                     elif kind == "boolean":
                         hint = "(true/false)"
+                    elif kind == "repeat-nominee":
+                        hint = '(JSON array of name, relation and share objects, [] to clear)'
                     elif kind == "repeat-string":
                         hint = "(comma separated)"
                     elif kind == "repeat-nonneg-int":
@@ -189,7 +197,9 @@ class FormScreen(Screen):
         yield Footer()
 
     def on_mount(self) -> None:
-        if self.flag_map and (self.mode == "update" or self.action.get("requiresConfirmation")):
+        if self.flag_map and (
+            self.mode in ("update", "set-nominees") or self.action.get("requiresConfirmation")
+        ):
             payload = self._payload()
             for _flag, (field, _kind) in self.flag_map.items():
                 if _kind == "markdown-file":
@@ -201,7 +211,9 @@ class FormScreen(Screen):
                 value = payload.get(field)
                 if value is None:
                     continue
-                if isinstance(value, list):
+                if _kind == "repeat-nominee":
+                    widget.value = json.dumps(value, ensure_ascii=False)
+                elif isinstance(value, list):
                     widget.value = ", ".join(str(item) for item in value)
                 else:
                     widget.value = str(value)
@@ -321,6 +333,10 @@ class FormScreen(Screen):
                 if not self.version:
                     raise LocalFormError("This record has no observed version; re-open it first.")
                 body["version"] = self.version
+        if self.report and self.mode != "destinations":
+            policy_id = self.query_one("#report-policy", Input).value.strip()
+            if policy_id:
+                body["id"] = policy_id
         input_obj = self._build_input()
         if input_obj is not None:
             body["input"] = input_obj
@@ -338,6 +354,11 @@ class FormScreen(Screen):
                     widget = self.query_one(f"#field-{field}", Input)
                     text = widget.value.strip()
                 if not text:
+                    if (
+                        self.resource == "insurance" and self.mode == "update"
+                        and kind == "string" and self._original.get(field)
+                    ):
+                        values[field] = ""
                     if self.resource == "reminders" and self.mode == "update" and self._original.get(field):
                         if field in ("alert_offsets_minutes", "repeat_alert_minutes"):
                             values[field] = None
@@ -356,7 +377,13 @@ class FormScreen(Screen):
                 if self.mode == "update" and self._unchanged(field, kind, text):
                     # Optimistic editing: only send what the user changed.
                     continue
-                if kind == "repeat-string":
+                if kind == "repeat-nominee":
+                    nominees = json.loads(text)
+                    if not isinstance(nominees, list):
+                        raise LocalFormError("Enter nominees as a JSON array.")
+                    if self.mode != "update" or nominees != self._original.get(field):
+                        values[field] = nominees
+                elif kind == "repeat-string":
                     values[field] = [part.strip() for part in text.split(",") if part.strip()]
                 elif kind == "repeat-nonneg-int":
                     values[field] = [parse_nonneg_int(part.strip()) for part in text.split(",")]
@@ -429,12 +456,22 @@ class FormScreen(Screen):
         self.query_one("#form-error", Label).update(message)
 
     def _succeeded(self, envelope: dict[str, Any]) -> None:
+        if self.report:
+            from .insurance import InsuranceReport
+
+            self.app.push_screen(InsuranceReport(self.action, envelope), self._next_page)
+            return
         self.app.notify(f"{self.mode} succeeded.", title=self.resource, timeout=6)
         self.app.pop_screen()
         below = self.app.screen
         reload = getattr(below, "reload", None)
         if callable(reload):
             reload()
+
+    def _next_page(self, cursor: str | None) -> None:
+        if cursor:
+            self.query_one("#field-cursor", Input).value = cursor
+            self.action_submit()
 
 
 class LocalFormError(Exception):

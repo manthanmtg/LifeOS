@@ -464,6 +464,57 @@ REMINDER_FLAGS: dict[str, tuple[str, str]] = {
     "--channel-id": ("channel_ids", "repeat-string"),
 }
 
+INSURANCE_NOMINEES = {"--nominee": ("nominees", "repeat-nominee")}
+INSURANCE_FLAGS = {
+    **INSURANCE_NOMINEES,
+    "--name": ("name", "string"),
+    "--insurer": ("insurer", "string"),
+    "--category": ("category", "string"),
+    "--number": ("number", "string"),
+    "--holder": ("holder", "string"),
+    "--insured": ("insured", "string"),
+    "--contact": ("contact", "string"),
+    "--notes": ("notes", "string"),
+    "--document": ("document", "string"),
+    "--currency": ("currency", "string"),
+    "--cover": ("cover", "nonneg-number"),
+    "--premium": ("premium", "nonneg-number"),
+    "--frequency": ("frequency", "string"),
+    "--start": ("start", "string"),
+    "--expiry": ("expiry", "string"),
+    "--maturity": ("maturity", "string"),
+    "--benefit": ("benefit", "nonneg-number"),
+    "--first-due": ("firstDue", "string"),
+    "--pay-until": ("payUntil", "string"),
+    "--archived": ("archived", "boolean"),
+    "--notify": ("notify", "boolean"),
+}
+INSURANCE_PAYMENT = {
+    "--amount": ("amount", "number"),
+    "--due": ("due", "string"),
+    "--paid": ("paid", "string"),
+    "--reference": ("reference", "string"),
+}
+INSURANCE_CLAIM = {
+    "--title": ("title", "string"),
+    "--date": ("date", "string"),
+    "--status": ("status", "string"),
+    "--amount": ("amount", "number"),
+    "--received": ("received", "nonneg-number"),
+    "--follow-up": ("followUp", "string"),
+    "--reference": ("reference", "string"),
+    "--notes": ("notes", "string"),
+}
+INSURANCE_INDEX = {"--index": ("index", "nonneg-int")}
+INSURANCE_PAGE = {"--limit": ("limit", "pos-int"), "--cursor": ("cursor", "string")}
+INSURANCE_SCOPE = {"--as-of": ("asOf", "string"), "--currency": ("currency", "string")}
+INSURANCE_RANGE = {
+    **INSURANCE_PAGE,
+    "--from": ("from", "string"),
+    "--to": ("to", "string"),
+    "--currency": ("currency", "string"),
+}
+
 RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "expenses": EXPENSE_FLAGS,
     "binge": BINGE_FLAGS,
@@ -508,9 +559,27 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "bills": BILLS_FLAGS,
     "bills.folders": BILL_FOLDERS_FLAGS,
     "warranty": WARRANTY_FLAGS,
+    "insurance": INSURANCE_FLAGS,
 }
 
 RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
+    ("insurance", "set-nominees"): INSURANCE_NOMINEES,
+    ("insurance", "summary"): INSURANCE_SCOPE,
+    ("insurance", "schedule"): {
+        **INSURANCE_RANGE,
+        **INSURANCE_SCOPE,
+        "--kind": ("kind", "string"),
+    },
+    ("insurance", "claims"): {**INSURANCE_RANGE, "--status": ("status", "string")},
+    ("insurance", "payments"): INSURANCE_RANGE,
+    ("insurance", "nominees"): {**INSURANCE_PAGE, "--search": ("search", "string")},
+    ("insurance", "destinations"): {"--event": ("event", "string")},
+    ("insurance", "record-payment"): INSURANCE_PAYMENT,
+    ("insurance", "update-payment"): {**INSURANCE_PAYMENT, **INSURANCE_INDEX},
+    ("insurance", "delete-payment"): INSURANCE_INDEX,
+    ("insurance", "add-claim"): INSURANCE_CLAIM,
+    ("insurance", "update-claim"): {**INSURANCE_CLAIM, **INSURANCE_INDEX},
+    ("insurance", "delete-claim"): INSURANCE_INDEX,
     ("reminders", "complete"): {"--timezone": ("timezone", "string")},
     ("reminders", "snooze"): {"--minutes": ("minutes", "pos-int"), "--until": ("until", "string")},
     ("habits", "check-in"): HABIT_DATE_FLAGS,
@@ -677,7 +746,16 @@ def build_input(
             if mapping is None:
                 continue
             field, kind = mapping
-            if kind == "repeat-nonneg-int":
+            if kind == "repeat-nominee":
+                if not values or len(values) % 3:
+                    raise LocalError(2, "--nominee takes NAME RELATION SHARE for each person.")
+                typed[field] = [
+                    {"name": name, "relation": relation, "share": parse_decimal_amount(share)}
+                    for name, relation, share in zip(
+                        values[::3], values[1::3], values[2::3], strict=True
+                    )
+                ]
+            elif kind == "repeat-nonneg-int":
                 if not values:
                     raise LocalError(2, f"{flag} needs one or more integers.")
                 typed[field] = [parse_nonneg_int(value) for value in values]
@@ -771,6 +849,8 @@ def _schema_field_usage(
     repeatable: set[str],
 ) -> str:
     flag = field_to_flag.get(field) or "--" + field.replace("_", "-")
+    if resource == "insurance" and field == "nominees":
+        return "--nominee NAME RELATION SHARE (repeatable)"
     placeholder = _schema_usage_type(props.get(field))
     return f"{flag} {placeholder} (repeatable)" if field in repeatable else f"{flag} {placeholder}"
 
@@ -1289,6 +1369,11 @@ def cmd_run(args, client) -> int:
     envelope = client.request(
         method, path, json_body=body if method == "POST" else None, query=query
     )
+    if action_entry and resource == "insurance" and action_entry.get("outputKind") == "list":
+        output.print_list_result(
+            envelope, action_entry["tableColumns"], getattr(args, "format", None), resource=resource
+        )
+        return 0
     output.print_record_result(envelope, getattr(args, "format", None))
     return 0
 

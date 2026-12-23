@@ -115,7 +115,7 @@ fingerprint}`. Reuse with different filters or across resources → 400.
 
 ## Body limits
 
-- POST bodies are capped at 256 KiB, except `health`, `people`, `blog`, `slides`, `bills`, `warranty`, `expense-spaces`, and `expense-spaces.entries`, which allow 15 MiB (`INPUT_TOO_LARGE`, 413). Bodies are streamed and bounded before parsing.
+- POST bodies are capped at 256 KiB, except `health`, `insurance`, `people`, `blog`, `slides`, `bills`, `warranty`, `expense-spaces`, and `expense-spaces.entries`, which allow 15 MiB (`INPUT_TOO_LARGE`, 413). Bodies are streamed and bounded before parsing.
 - Health lists return profile name and type only (filterable by `type` and `search`); get retrieves the full private profile. `date_of_birth` accepts `YYYY-MM-DD` or ISO datetimes. Updates replace supplied top-level arrays, so fetch the profile and preserve sibling records when editing them.
 - Expenses `export` caps at 5,000 rows; narrow the filters to export more.
 
@@ -207,6 +207,25 @@ Habits supports `list`, `get`, `create`, `update`, and `delete` for habit record
 ### Fitness
 
 `fitness` (`fitness_workout`, list filters: `activity`, inclusive `from`/`to` `YYYY-MM-DD`, `search`), `fitness.weigh-ins` (`fitness_weigh_in`, list filters: inclusive `from`/`to` `YYYY-MM-DD`, `search`), and `fitness.bca` (`fitness_bca`, list filters: `device`, inclusive `from`/`to` `YYYY-MM-DD`, `search`) expose private CRUD under the Fitness module. Use `lifeos describe RESOURCE create --format json` to discover the input schema. Each record uses a `YYYY-MM-DD` calendar date. BCA scans preserve reported values including segmental measurements, impedance by frequency, and custom metrics. The optional attachment accepts a base64 PDF, JPEG, PNG, or WebP up to 5 MiB. Send `attachment: null` to remove it. Updates merge top-level fields and replace any supplied arrays or nested objects. A scan's weight appears in the app's shared weight history. The standalone weigh-in resource lists records entered as weigh-ins.
+
+### Insurance
+
+Client 1.21.0 adds typed insurance flags and named actions. The guarded `insurance` resource stores private `insurance_policy` records. GET `list` accepts `search`, `category`, `status` (Active, Upcoming, Expired, Matured, Archived), `currency`, `notify` and `asOf`. Rows include `status`, `nextDue` (empty when unscheduled) and `annualPremium`. GET `get` returns the full policy. POST `create` requires name, insurer and category. POST `update` merges supplied top-level fields, replacing any supplied arrays. Payment or claim history locks the currency. Use the capabilities schemas for allowed categories, currencies, frequencies and claim stages.
+
+All named actions use POST with options inside `input`. Read actions work with a read token. An optional top-level `id` scopes reports to a policy. Dates are YYYY-MM-DD in the workspace notification timezone (UTC by default). Date ranges include both endpoints.
+
+| Action         | Inputs and result                                                                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `summary`      | Optional `asOf`, `currency`. Active coverage and annual recurring cost by currency, recorded totals, open claims and overdue dates.                             |
+| `schedule`     | Optional `asOf`, `currency`, `from`, `to`, `kind` (Premium, Expiry, Maturity, Follow-up). Includes the next unpaid premium and open follow-ups, earliest first. |
+| `payments`     | Optional `currency`, `from`, `to` by payment date, newest first.                                                                                                |
+| `claims`       | Optional `currency`, `from`, `to` by submission date, `status` by stage or Open/Closed.                                                                         |
+| `nominees`     | Optional `search` by name, relationship or policy.                                                                                                              |
+| `destinations` | Optional `event` (premium by default, expiry, maturity or claim_follow_up). Returns permitted reminder channels and enablement.                                 |
+
+The four list reports accept `input.limit` (1–100, default 50) and `input.cursor` from `meta.nextCursor`. Each entry carries policy `id` and `version`. Nested entries use their original zero-based array `index`, independent of sorting. Restart a report if its cursor anchor has changed.
+
+Named writes require top-level `id` and observed `version`, returning the updated policy. `record-payment` accepts `due`, `paid`, `amount`, `reference` with defaults from the schedule. `add-claim` requires `title` and `amount`, with optional `date`, `status`, `reference`, `received`, `followUp` and `notes`. `update-payment` and `update-claim` require `index` and a patch. `delete-payment` and `delete-claim` require `index` and top-level `confirmed: true`. `set-nominees` replaces `nominees` with an empty array or an allocation totaling 100%. `archive` and `restore` toggle archiving without changing `notify`. None of these actions initiate transactions or submit claims to third parties.
 
 ### Maintenance
 

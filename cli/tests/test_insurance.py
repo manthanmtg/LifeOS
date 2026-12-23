@@ -1,0 +1,287 @@
+"""Insurance policy flags, reports and nested entries."""
+
+import shlex
+
+import pytest
+
+from lifeos import commands, fuzzy
+from lifeos.errors import LocalError
+from lifeos.main import build_parser, collect_typed_flags
+
+
+def parse_flags(command: str):
+    args, extra = build_parser().parse_known_args(shlex.split(command))
+    return commands.build_input(
+        args.resource, getattr(args, "action", args.command), collect_typed_flags(extra), None
+    )
+
+
+def test_policy_fields_and_allocations() -> None:
+    assert parse_flags(
+        'create insurance --name "Family cover" --insurer Example --category Health '
+        "--premium 18.25 --first-due 2024-04-30 --pay-until 2030-01-20 --notify true "
+        "--nominee Jo Parent 60 --nominee Alex Sibling 40"
+    ) == {
+        "name": "Family cover",
+        "insurer": "Example",
+        "category": "Health",
+        "premium": 18.25,
+        "firstDue": "2024-04-30",
+        "payUntil": "2030-01-20",
+        "notify": True,
+        "nominees": [
+            {"name": "Jo", "relation": "Parent", "share": 60},
+            {"name": "Alex", "relation": "Sibling", "share": 40},
+        ],
+    }
+    assert parse_flags("update insurance ID --notify false") == {"notify": False}
+    assert parse_flags("run insurance set-nominees ID --nominee Jo Parent 100") == {
+        "nominees": [{"name": "Jo", "relation": "Parent", "share": 100}]
+    }
+
+
+def test_reports_and_entries() -> None:
+    assert parse_flags("run insurance schedule --as-of 2026-12-01 --kind Premium --limit 2") == {
+        "asOf": "2026-12-01",
+        "kind": "Premium",
+        "limit": 2,
+    }
+    assert parse_flags("run insurance record-payment ID --amount 30.25 --reference abc") == {
+        "amount": 30.25,
+        "reference": "abc",
+    }
+    assert parse_flags(
+        'run insurance update-claim ID --index 0 --status "In review" '
+        "--follow-up 2026-12-01 --received 0"
+    ) == {"index": 0, "status": "In review", "followUp": "2026-12-01", "received": 0}
+    assert "run insurance schedule" in fuzzy.rank_commands("premium schedule")[0][1].text
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        "delete-payment ID --index -1",
+        "add-claim ID --amount 0",
+        "record-payment ID --amount nan",
+        "set-nominees ID --nominee Jo Parent",
+        "update-claim ID --unknown field",
+        "schedule --limit 0",
+        "schedule --limit 1 --limit 2",
+        "schedule --limit abc",
+        "add-claim ID --amount 1 --amount 2",
+        "add-claim ID --amount 1e999",
+        "update-claim ID --received 0 --received 1",
+        "update-claim ID --index 0 --index 1",
+        "update-claim ID --index abc",
+        "update-claim ID --received nan",
+        "update-claim ID --received 1e999",
+    ],
+)
+def test_reject_invalid_flags(args: str) -> None:
+    with pytest.raises(LocalError):
+        parse_flags("run insurance " + args)
+
+
+@pytest.mark.asyncio
+async def test_terminal_insurance_forms_and_reports(monkeypatch) -> None:
+    from conftest import VALID_TOKEN
+    from fake_server import FakeServer
+    from textual.widgets import DataTable, Input
+
+    from lifeos.http import CliHttpClient
+    from lifeos.ui.app import LifeosApp
+    from lifeos.ui.context import AppContext
+    from lifeos.ui.screens.form import FormScreen
+    from lifeos.ui.screens.insurance import InsuranceReport
+
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=FakeServer().transport())
+    app = LifeosApp(AppContext(client=client, profile="test", origin="https://life.test"))
+    async with app.run_test() as pilot:
+        record = {
+            "id": "a" * 24,
+            "version": "v1-" + "a" * 32,
+            "payload": {"notes": "Clear", "nominees": [{"name": "Jo", "share": 100}]},
+        }
+        screen = FormScreen("insurance", {}, {"name": "update"}, record=record)
+        await app.push_screen(screen)
+        await pilot.pause()
+        screen.query_one("#field-notes", Input).value = ""
+        assert screen._build_body()["input"] == {"notes": ""}
+        screen.query_one("#field-nominees", Input).value = "[]"
+        assert screen._build_body()["input"]["nominees"] == []
+        report = FormScreen("insurance", {}, {"name": "summary", "mode": "read"})
+        await app.push_screen(report)
+        await pilot.pause()
+        assert report._build_body() == {}
+        report.query_one("#report-policy", Input).value = record["id"]
+        assert report._build_body() == {"id": record["id"]}
+        report._succeeded({"data": {"active": 1, "currencies": [{"currency": "INR", "paid": 10}]}})
+        await pilot.pause()
+        assert isinstance(app.screen, InsuranceReport)
+        assert app.screen.query_one(DataTable).row_count == 1
+        await pilot.press("escape")
+        assert app.screen is report
+
+        history = FormScreen("insurance", {}, {"name": "payments", "mode": "read"})
+        await app.push_screen(history)
+        await pilot.pause()
+        history.query_one("#field-limit", Input).value = "1"
+        submitted = []
+        monkeypatch.setattr(history, "_submit", submitted.append)
+        history._succeeded({"data": [{"paid": "2024-02-01"}], "meta": {"nextCursor": "next"}})
+        await pilot.pause()
+        await pilot.press("n")
+        assert submitted == [{"input": {"cursor": "next", "limit": 1}}]
+        history._succeeded({"data": [], "meta": {"nextCursor": None}})
+        await pilot.pause()
+        await pilot.press("n")
+        assert isinstance(app.screen, InsuranceReport)
+        assert app.screen.query_one(DataTable).row_count == 0
+
+
+def test_versioned_commands_and_discovery(monkeypatch, capsys) -> None:
+    from unittest.mock import Mock
+
+    versioned = {
+        "state": "available",
+        "method": "POST",
+        "requiresId": True,
+        "requiresVersion": True,
+    }
+    entry = {
+        "name": "insurance",
+        "owner": "insurance",
+        "actions": [
+            {**versioned, "name": "archive"},
+            {
+                **versioned,
+                "name": "set-nominees",
+                "inputSchema": {"required": ["nominees"], "properties": {"nominees": {}}},
+            },
+            {
+                **versioned,
+                "name": "delete-payment",
+                "requiresConfirmation": True,
+                "inputSchema": {
+                    "required": ["index"],
+                    "properties": {"index": {"type": "integer"}},
+                },
+            },
+            {
+                "name": "payments",
+                "state": "available",
+                "outputKind": "list",
+                "tableColumns": ["paid", "amount"],
+            },
+        ],
+    }
+    monkeypatch.setattr(commands, "fetch_capabilities", lambda _: {"resources": [entry]})
+    client = Mock()
+
+    def invoke(text):
+        args, extra = build_parser().parse_known_args(shlex.split(text))
+        args.flags = collect_typed_flags(extra)
+        return commands.cmd_run(args, client)
+
+    args = build_parser().parse_args(["describe", "insurance", "--format", "table"])
+    commands.cmd_describe(args, client)
+    output = capsys.readouterr().out
+    assert "--nominee" in output and "--index" in output
+
+    with pytest.raises(LocalError, match="--nominee NAME RELATION SHARE"):
+        invoke("run insurance set-nominees ID --version V")
+    with pytest.raises(LocalError, match="record id"):
+        invoke("run insurance archive")
+    with pytest.raises(LocalError, match="--yes"):
+        invoke("run insurance delete-payment ID --index 1 --version V")
+    client.request.assert_not_called()
+    client.request.return_value = {
+        "success": True,
+        "meta": {"apiVersion": 1},
+        "data": {"id": "ID", "version": "V2"},
+    }
+    invoke("run insurance delete-payment ID --index 1 --version V --yes")
+    client.request.assert_called_once_with(
+        "POST",
+        "/resources/insurance/delete-payment",
+        json_body={"id": "ID", "version": "V", "input": {"index": 1}, "confirmed": True},
+        query={},
+    )
+    client.request.return_value = {
+        "success": True,
+        "data": [{"paid": "2024-01-15", "amount": 500}],
+        "meta": {"apiVersion": 1, "nextCursor": "next"},
+    }
+    invoke("run insurance payments ID --limit 1 --format table")
+    text = capsys.readouterr().out
+    assert "2024-01-15" in text and "500" in text and "--cursor next" in text
+
+    monkeypatch.setattr(commands, "is_headless", lambda: False)
+    monkeypatch.setattr("builtins.input", lambda prompt: "no")
+    client.request.return_value = {
+        "success": True,
+        "meta": {"apiVersion": 1},
+        "data": {"version": "latest"},
+    }
+    with pytest.raises(LocalError, match="Aborted"):
+        invoke("run insurance archive ID")
+    client.request.assert_called_with("GET", "/resources/insurance/get", query={"id": "ID"})
+    monkeypatch.setattr("builtins.input", lambda prompt: "yes")
+    invoke("run insurance archive ID")
+    assert client.request.call_args.kwargs["json_body"] == {"id": "ID", "version": "latest"}
+
+
+@pytest.mark.asyncio
+async def test_terminal_policy_deletion_and_payment_actions(monkeypatch) -> None:
+    from conftest import VALID_TOKEN
+    from fake_server import FakeServer
+    from textual.widgets import Input
+
+    from lifeos.http import CliHttpClient
+    from lifeos.ui.app import LifeosApp
+    from lifeos.ui.context import AppContext
+    from lifeos.ui.screens.form import DeleteModal, FormScreen
+    from lifeos.ui.screens.records import RecordsScreen
+
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=FakeServer().transport())
+    app = LifeosApp(AppContext(client=client, profile="test", origin="https://life.test"))
+    async with app.run_test() as pilot:
+        record = {"id": "a" * 24, "version": "V", "payload": {"name": "Family"}}
+        decisions = []
+        modal = DeleteModal("insurance", record)
+        await app.push_screen(modal, decisions.append)
+        await pilot.pause()
+        modal.query_one(Input).focus()
+        await pilot.press("enter")
+        assert not decisions and app.screen is modal
+        modal.query_one(Input).value = "delete"
+        await pilot.press("enter")
+        assert decisions == [True]
+        await app.push_screen(DeleteModal("insurance", record), decisions.append)
+        await pilot.press("escape")
+        assert decisions == [True, None]
+
+        action = {
+            "name": "delete-payment",
+            "requiresId": True,
+            "requiresVersion": True,
+            "requiresConfirmation": True,
+            "inputSchema": {"required": ["index"]},
+        }
+        listing = RecordsScreen("insurance", {"actions": [action]})
+        monkeypatch.setattr(listing, "reload", lambda: None)
+        await app.push_screen(listing)
+        listing._actions_modal_closed((action, record))
+        await pilot.pause()
+        form = app.screen
+        assert isinstance(form, FormScreen)
+        submitted = []
+        monkeypatch.setattr(form, "_submit", submitted.append)
+        form.query_one("#field-index", Input).value = "0"
+        form.action_submit()
+        assert not submitted
+        form.query_one("#form-confirm", Input).value = "yes"
+        form.action_submit()
+        assert submitted == [
+            {"id": record["id"], "version": "V", "input": {"index": 0}, "confirmed": True}
+        ]
