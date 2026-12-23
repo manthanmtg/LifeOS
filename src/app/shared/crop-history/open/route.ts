@@ -3,19 +3,22 @@ import { getDb } from "@/lib/mongodb";
 import { resumeReader } from "@/lib/crop-history-sharing/state";
 import {
   launchCookie,
+  launchPath,
   pendingCookie,
   setLaunchCookie,
 } from "@/lib/crop-history-sharing/launch";
 
-export async function GET(request: NextRequest) {
-  const cookie =
-    request.cookies.get(pendingCookie)?.value ??
-    request.cookies.get(launchCookie)?.value;
+async function launch(request: NextRequest, probe: boolean) {
   try {
-    const path = cookie ? await resumeReader(await getDb(), cookie) : null;
-    if (path && cookie) {
-      // Some Chrome installs start in a browser tab without appinstalled.
-      // Persist only after a successful, authorized launch in that case.
+    for (const name of [pendingCookie, launchCookie]) {
+      const cookie = request.cookies.get(name)?.value;
+      if (!cookie) continue;
+      const path = await resumeReader(await getDb(), cookie);
+      if (!path) continue;
+      if (probe) return new Response(null, { status: 204 });
+
+      // Some browsers launch before appinstalled fires. Only promote a
+      // session credential after rechecking the share on the server.
       const response = new NextResponse(null, {
         status: 307,
         headers: { Location: path },
@@ -23,14 +26,24 @@ export async function GET(request: NextRequest) {
       setLaunchCookie(response, cookie, true);
       return response;
     }
-    return new Response(
-      "Open your original Crop History share link in this browser to reconnect. If the link is unavailable, ask the owner for a new one.",
-      { status: 404 },
-    );
+    return probe
+      ? new Response(null, { status: 404 })
+      : new Response(null, {
+          status: 307,
+          headers: { Location: launchPath + "/connect" },
+        });
   } catch {
     return new Response(
       "Crop History is temporarily unavailable. Please try again.",
       { status: 503 },
     );
   }
+}
+
+export function GET(request: NextRequest) {
+  return launch(request, false);
+}
+
+export function HEAD(request: NextRequest) {
+  return launch(request, true);
 }

@@ -26,7 +26,9 @@ export function setLaunchCookie(
   const options = {
     httpOnly: true,
     path: launchPath,
-    sameSite: "strict" as const,
+    // Android starts a WebAPK with an external top-level GET. Strict omits
+    // the credential on that request even when Chrome has saved it.
+    sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
   };
   if (persistent) {

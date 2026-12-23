@@ -20,7 +20,7 @@ export default function ReaderApp({
           "X-Reader-Installed": installed ? "1" : "0",
         },
         cache: "no-store",
-        keepalive: installed,
+        keepalive: true,
         signal: installed ? undefined : controller.signal,
       }).catch(() => {
         // Direct links still work if the browser blocks the return cookie.

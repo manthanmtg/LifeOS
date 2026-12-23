@@ -228,7 +228,7 @@ Sharing is enabled by default. The owner creates one pair of links from the Crop
 
 Open an active share in Chrome over HTTPS and choose **Install Crop History**. Spreadsheet, Easy Read and Analytics use one app, separate from Life OS. The app opens the most recently remembered view. Crop and season filters are not pinned.
 
-The manifest contains no share URL. A path-scoped HTTP-only cookie remembers the link for the browser session. Installation or an authorized app launch saves a return credential for up to a year. Clearing browser data removes it. Reopen the original link to reconnect. Launch checks current access, so paused, revoked and replaced links stay blocked. Reports require a connection and are never cached for offline use.
+The manifest contains no share URL. A path-scoped HTTP-only cookie remembers the link for the browser session. Installation or an authorized app launch saves a return credential for up to a year. Android home-screen launches can send this cookie on a top-level navigation. Older installs retry from within the app to recover their existing credential. If browser data was cleared, paste the original link into **Reconnect your report**. Only links from this site are accepted. Launch checks current access, so paused, revoked and replaced links stay blocked. Reports require a connection and are never cached for offline use.
 
 ### Deployment and restore
 

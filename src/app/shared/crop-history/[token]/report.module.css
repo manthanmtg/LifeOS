@@ -66,6 +66,9 @@
 .report header[data-top] {
   position: relative;
   isolation: isolate;
+  /* Keep the masked artwork on its own layer to avoid stale tiles when
+     scrolling back to the header in Android Chrome. */
+  transform: translateZ(0);
   overflow: hidden;
   display: grid;
   align-items: center;

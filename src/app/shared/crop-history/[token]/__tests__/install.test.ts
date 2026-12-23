@@ -11,7 +11,7 @@ import {
   launchKey,
 } from "@/lib/crop-history-sharing/launch";
 import { HEAD } from "../remember/route";
-import { GET } from "../../open/route";
+import { GET, HEAD as probe } from "../../open/route";
 
 vi.mock("@/lib/mongodb", () => ({ getDb: vi.fn() }));
 vi.mock("@/lib/crop-history-sharing/state", () => ({
@@ -76,6 +76,7 @@ describe("Crop History installation", () => {
     });
     const session = await remember("analytics");
     expect(session.cookies.get(pendingCookie)?.maxAge).toBeUndefined();
+    expect(session.cookies.get(pendingCookie)?.sameSite).toBe("lax");
     expect(session.cookies.has(launchCookie)).toBe(false);
     expect(session.cookies.get(pendingCookie)?.value).toEqual(
       "analytics." + launchKey(token),
@@ -86,7 +87,7 @@ describe("Crop History installation", () => {
       path: launchPath,
       httpOnly: true,
       secure: true,
-      sameSite: "strict",
+      sameSite: "lax",
       maxAge: 31536000,
     });
     expect(app.headers.get("set-cookie")).not.toContain(token);
@@ -109,7 +110,7 @@ describe("Crop History installation", () => {
     );
     expect(launch.headers.get("set-cookie")).toContain("Max-Age=31536000");
     const denied = await GET(request);
-    expect(denied.status).toBe(404);
+    expect(denied.headers.get("location")).toBe(launchPath + "/connect");
     expect(denied.headers.has("set-cookie")).toBe(false);
   });
   it("does not remember unavailable shares, accept custom redirect targets or launch without a cookie", async () => {
@@ -117,8 +118,41 @@ describe("Crop History installation", () => {
     expect((await remember("easy")).headers.has("set-cookie")).toBe(false);
     expect((await remember("//other.example")).status).toBe(404);
     expect(getDb).toHaveBeenCalledTimes(1);
-    expect(
-      (await GET(new NextRequest("https://example.org" + launchPath))).status,
-    ).toBe(404);
+    const missing = new NextRequest("https://example.org" + launchPath);
+    expect((await GET(missing)).headers.get("location")).toBe(
+      launchPath + "/connect",
+    );
+    expect((await probe(missing)).status).toBe(404);
+    expect(resumeReader).not.toHaveBeenCalled();
+  });
+  it("checks legacy credentials on a same-site retry without exposing the report URL", async () => {
+    const request = new NextRequest("https://example.org" + launchPath, {
+      method: "HEAD",
+      headers: { cookie: launchCookie + "=easy." + launchKey(token) },
+    });
+    vi.mocked(resumeReader)
+      .mockResolvedValueOnce("/shared/crop-history/" + token + "/easy")
+      .mockResolvedValueOnce(null);
+    const retry = await probe(request);
+    expect(retry.status).toBe(204);
+    expect(retry.headers.has("location")).toBe(false);
+    expect((await probe(request)).status).toBe(404);
+  });
+  it("falls back to the authorized install when the pending credential is stale", async () => {
+    const credential = "easy." + launchKey(token);
+    const request = new NextRequest("https://example.org" + launchPath, {
+      headers: {
+        cookie: pendingCookie + "=stale; " + launchCookie + "=" + credential,
+      },
+    });
+    const target = "/shared/crop-history/" + token + "/easy";
+    vi.mocked(resumeReader)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(target);
+    const launch = await GET(request);
+    expect(launch.headers.get("location")).toBe(target);
+    expect(launch.headers.get("set-cookie")).toContain(
+      launchCookie + "=" + credential,
+    );
   });
 });
