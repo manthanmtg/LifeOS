@@ -11,7 +11,7 @@ The module stores shopping lists in the shared `content` collection using the di
 - Accessible tabs (`role="tablist"`) separate **active** and **completed** lists.
 - Create lists from the header or customize one of four built-in templates. Search by title or item name; `filterLists` sorts results newest-first by `created_at`.
 - Add items with free-text parsing via `parseSmartEntry`, paste multiple lines, or choose suggestions. Edit list titles and individual item names, quantities and units in place.
-- Remaining and purchased items are split into separate sections; the **Purchased** section is collapsible (`aria-expanded` / `aria-controls`) and includes a **Clear** action.
+- On phones, sticky filters switch between remaining and purchased items, with search, one-step undo and an add-items sheet. On desktop, remaining and purchased items are split into separate sections; the **Purchased** section is collapsible (`aria-expanded` / `aria-controls`) and includes a **Clear** action.
 - Lists can be marked complete/restored, duplicated, and deleted (with confirmation dialog) from admin screens.
 - `useShoppingLists` applies edits optimistically and serializes PUTs per list against the last successful payload. Failed edits roll back and show an error toast. Deletes wait for confirmation from the API.
 - Loading states render a 6-card skeleton (`ShoppingListSkeleton`).
@@ -141,6 +141,8 @@ const completed = filterLists(lists, "completed", "");
 - `components/ShoppingTemplates.tsx` — Starter lists with a selection dialog. Illustrations live in `public/shopping-list/`.
 - `components/ShoppingEditor.tsx` — Rename a list or edit an item.
 - `components/ListActions.tsx` — Duplicate and delete menu.
+- `components/MobileChecklist.tsx` — Phone checklist, item search, undo and add-items sheet.
+- `components/QuickAdd.tsx` — Shared free-text entry and suggestions.
 - `components/ShoppingListDetailView.tsx` — Detail header actions, quick-add form with live Smart Preview, and item sections.
 - `components/ItemSection.tsx` — Remaining and purchased items with check-off, edit and remove actions.
 - `components/ListCard.tsx` — List summary card with item preview, progress, updated date and actions menu.

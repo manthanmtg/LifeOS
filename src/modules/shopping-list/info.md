@@ -1,6 +1,6 @@
 # Shopping lists
 
-Enter a name and choose **Create list**, or open **Start from a template**. Rename the template and uncheck anything you already have before creating your list.
+On a phone with active lists, tap **+** to show the new list form. Enter a name and choose **Create list**, or open **Start from a template**. Rename the template and uncheck anything you already have before creating your list.
 
 ## Plan a trip
 
@@ -11,7 +11,9 @@ Enter a name and choose **Create list**, or open **Start from a template**. Rena
 
 ## At the store
 
-Tap an item to move it to **Purchased**. Tap it again to move it back. **Clear** removes the purchased items from this list.
+Tap an item to move it to **Purchased**. Tap it again there to move it back.
+
+On a phone, switch between **To buy** and **Purchased** while scrolling. Use the magnifying glass to find an item, **Undo** to reverse the last check-off, and **Add items** to enter anything you missed. To remove one item, tap its pencil and then the trash icon. **Clear purchased items** removes everything in Purchased.
 
 Choose **Finish trip** to move the list to **Completed**. You can finish with items still to buy and **Restore** the list later.
 

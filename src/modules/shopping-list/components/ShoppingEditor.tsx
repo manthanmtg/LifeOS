@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import type { ParsedShoppingEntry, ShoppingItem } from "../types";
 
@@ -9,6 +10,7 @@ interface EditorProps {
   item?: ShoppingItem;
   onSave: (entry: ParsedShoppingEntry) => Promise<boolean>;
   onClose: () => void;
+  onRemove?: () => void;
 }
 
 const field =
@@ -19,6 +21,7 @@ export default function ShoppingEditor({
   item,
   onSave,
   onClose,
+  onRemove,
 }: EditorProps) {
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(item ? item.name : title);
@@ -30,7 +33,7 @@ export default function ShoppingEditor({
       onClose={() => {
         if (!saving) onClose();
       }}
-      className="max-h-[90dvh] max-w-md overflow-y-auto p-6"
+      className="max-h-[90dvh] max-w-md overflow-y-auto p-4 sm:p-6"
     >
       <form
         className="space-y-5 text-sm text-zinc-300"
@@ -81,20 +84,31 @@ export default function ShoppingEditor({
             </label>
           </div>
         )}
-        <div className="flex justify-end gap-3 font-semibold">
+        <div className="flex flex-wrap justify-end gap-2 font-semibold">
+          {onRemove && (
+            <button
+              type="button"
+              aria-label={`Delete ${item?.name}`}
+              disabled={saving}
+              className="mr-auto grid size-11 place-items-center rounded-xl bg-danger/10 text-danger"
+              onClick={onRemove}
+            >
+              <Trash2 aria-hidden className="size-5" />
+            </button>
+          )}
           <button
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="min-h-11 px-3"
+            className="min-h-11 px-2"
           >
             Cancel
           </button>
           <button
             disabled={saving || !name.trim()}
-            className="min-h-11 rounded-xl bg-zinc-50 px-4 text-zinc-950 disabled:opacity-50"
+            className="min-h-11 rounded-xl bg-zinc-50 px-3 text-zinc-950 disabled:opacity-50"
           >
-            {saving ? "Saving…" : "Save changes"}
+            {saving ? "Saving…" : onRemove ? "Save" : "Save changes"}
           </button>
         </div>
       </form>

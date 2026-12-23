@@ -12,7 +12,7 @@ import React from "react";
 
 describe("ShoppingListAdminView", () => {
   beforeEach(() => {
-    vi.resetAllMocks();
+    vi.clearAllMocks();
     global.fetch = vi.fn().mockImplementation((url) => {
       if (url === "/api/system") {
         return Promise.resolve({
@@ -184,5 +184,72 @@ describe("ShoppingListAdminView", () => {
       { purchased: true },
     ]);
     expect(screen.getByRole("alert").textContent).toMatch(/save changes/);
+  });
+  it("supports mobile filtering, undo, item editing and a persistent add draft", async () => {
+    const original = window.matchMedia;
+    const media = original("(width < 64rem)");
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      ...media,
+      matches: query === "(width < 64rem)",
+    }));
+    try {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json({
+          data: [
+            {
+              _id: "mobile",
+              payload: {
+                title: "Pantry",
+                is_completed: false,
+                items: [
+                  { id: "a", name: "Apples", purchased: false },
+                  { id: "b", name: "Rice", purchased: false },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+      render(<ShoppingListAdminView />);
+      const tap = (name: string | RegExp) =>
+        fireEvent.click(screen.getByRole("button", { name }));
+      fireEvent.click(await screen.findByRole("button", { name: "Pantry" }));
+      expect(
+        screen.queryByRole("button", { name: "Delete Apples" }),
+      ).toBeNull();
+      tap("Find item");
+      fireEvent.change(screen.getByRole("searchbox"), {
+        target: { value: "apple" },
+      });
+      expect(screen.queryByRole("button", { name: "Mark Rice" })).toBeNull();
+      tap("Mark Apples");
+      tap(/Purchased 1/);
+      expect(
+        screen.getByRole("button", { name: "Unmark Apples" }),
+      ).toBeDefined();
+      tap(/Undo Apples/);
+      tap(/To buy 1/);
+      tap("Close item search");
+      tap("Edit Apples");
+      expect(
+        screen.getByRole("button", { name: "Delete Apples" }),
+      ).toBeDefined();
+      tap("Cancel");
+      tap("Add items");
+      const input = () =>
+        screen.getByRole("textbox", {
+          name: "Add item to shopping list",
+        }) as HTMLTextAreaElement;
+      fireEvent.change(input(), { target: { value: "Milk 2 L" } });
+      tap("Done");
+      tap("Add items");
+      expect(input().value).toBe("Milk 2 L");
+      tap("Add");
+      tap("Done");
+      expect(screen.getByRole("button", { name: "Mark Milk" })).toBeDefined();
+      await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledTimes(4));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
