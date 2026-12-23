@@ -1,21 +1,20 @@
-# Shopping List
+# Shopping lists
 
-A dedicated shopping list manager for groceries, household items, and other purchases.
+Enter a name and choose **Create list**, or open **Start from a template**. Rename the template and uncheck anything you already have before creating your list.
 
-## Features
+## Plan a trip
 
-- Add items quickly with name and optional quantity
-- Categorize items (groceries, household, personal care, etc.)
-- Check off items as you shop
-- Reuse previous lists or items for recurring purchases
-- Simple, mobile-friendly interface for use in-store
+- Enter an item and press **Enter** or tap **Add**. Try `Milk 2 L` or `2 kg apples`.
+- Paste several items at once, one per line. Use **Shift + Enter** to start another line.
+- Tap a suggestion under **Buy again** to add an item from another list.
+- Use the pencil beside an item to edit its name, quantity or unit. The pencil beside the list title renames the list.
 
-## How to Use
+## At the store
 
-Add items as you run out of things or think of what you need. When you're at the store, open the list and check items off as you pick them up. Checked items move to the bottom so you can focus on what's left. Clear the list after shopping or keep checked items for easy re-adding next time.
+Tap an item to move it to **Purchased**. Tap it again to move it back. **Clear** removes the purchased items from this list.
 
-## Tips
+Choose **Finish trip** to move the list to **Completed**. You can finish with items still to buy and **Restore** the list later.
 
-- Add items throughout the week as you notice you're running low
-- Group items by store section (produce, dairy, etc.) to shop more efficiently
-- Keep a "staples" set of items you buy every trip for quick list building
+## Repeat a trip
+
+Search the Active or Completed tab by list name or item. Open the three-dot menu and choose **Duplicate list** to start a fresh copy with every item unchecked. Keep purchased items on the original if you want them in the copy.

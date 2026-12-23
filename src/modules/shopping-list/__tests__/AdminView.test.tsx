@@ -1,4 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import ShoppingListAdminView from "../AdminView";
 import ShoppingListDetailView from "../components/ShoppingListDetailView";
@@ -75,6 +81,9 @@ describe("ShoppingListAdminView", () => {
             ],
           },
         },
+        isSaving: false,
+        onEditItem: vi.fn(),
+        onRename: vi.fn(),
         onBack: vi.fn(),
         onToggleComplete: vi.fn(),
         onDuplicate: vi.fn(),
@@ -100,8 +109,80 @@ describe("ShoppingListAdminView", () => {
         .getByRole("button", { name: /Unmark Bread/i })
         .getAttribute("aria-pressed"),
     ).toBe("true");
+    expect(screen.getByRole("button", { name: /Delete Milk/i })).toBeDefined();
+  });
+  it("only creates the selected template items and supports multi-line additions", async () => {
+    const fetchMock = vi.mocked(fetch);
+    render(<ShoppingListAdminView />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Weekly groceries/ }),
+    );
+    const dialog = () => within(screen.getByRole("dialog"));
+    fireEvent.click(dialog().getByRole("checkbox", { name: "Milk" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockImplementationOnce(async (_, init) =>
+      Response.json({
+        data: { _id: "new", ...JSON.parse(String(init?.body)) },
+      }),
+    );
+    fireEvent.click(dialog().getByRole("button", { name: "Create list" }));
+    const input = await screen.findByRole("textbox", {
+      name: "Add item to shopping list",
+    });
+    expect(screen.queryByRole("button", { name: "Mark Milk" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mark Eggs" })).toBeDefined();
+    fireEvent.change(input, { target: { value: "Milk 2 L\n3 green apples" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add 2" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const { payload } = JSON.parse(String(fetchMock.mock.calls[2][1]?.body));
+    expect(payload.items.slice(-2)).toMatchObject([
+      { name: "Milk", quantity: "2", unit: "L" },
+      { name: "green apples", quantity: "3" },
+    ]);
+  });
+
+  it("serializes rapid check-offs and keeps a later change when the first fails", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        data: [
+          {
+            _id: "abc",
+            payload: {
+              title: "Market",
+              is_completed: false,
+              items: [
+                { name: "Rice", id: "1", purchased: false },
+                { name: "Eggs", id: "2", purchased: false },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    render(<ShoppingListAdminView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Market" }));
+    let resolve!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((r) => {
+          resolve = r;
+        }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mark Rice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark Eggs" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: "Unmark Eggs" })).toBeDefined();
+    resolve(new Response(null, { status: 500 }));
     expect(
-      screen.getByRole("button", { name: /Delete Milk/i }).className,
-    ).toContain("focus-visible:opacity-100");
+      await screen.findByRole("button", { name: "Mark Rice" }),
+    ).toBeDefined();
+    expect(screen.getByRole("button", { name: "Unmark Eggs" })).toBeDefined();
+    const { payload } = JSON.parse(String(fetchMock.mock.calls[2][1]?.body));
+    expect(payload.items).toMatchObject([
+      { purchased: false },
+      { purchased: true },
+    ]);
+    expect(screen.getByRole("alert").textContent).toMatch(/save changes/);
   });
 });

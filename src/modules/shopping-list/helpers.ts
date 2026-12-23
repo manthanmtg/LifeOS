@@ -32,6 +32,20 @@ export function parseSmartEntry(text: string): ParsedShoppingEntry {
   // Try quantity first: "10 eggs" or "2kg Milk"
   const qFirstMatch = trimmed.match(QUANTITY_FIRST_PATTERN);
   if (qFirstMatch) {
+    // In "2 green apples", green belongs to the item, not the unit.
+    const unit = qFirstMatch[2];
+    if (
+      unit &&
+      /^\d+(?:\.\d+)?\s/.test(trimmed) &&
+      !/^(?:kg|g|gm|gms|mg|lbs?|oz|ml|l|ltr|litres?|liters?|pcs?|packs?|packets?|boxes|box|cans?|bags?|bottles?|dozen|bunch|loaves|jars?|rolls?)$/i.test(
+        unit,
+      )
+    ) {
+      return {
+        name: trimmed.slice(qFirstMatch[1].length).trim(),
+        quantity: qFirstMatch[1],
+      };
+    }
     return {
       name: qFirstMatch[3].trim(),
       quantity: qFirstMatch[1],
@@ -81,7 +95,10 @@ export function filterLists(
       (list) =>
         list.payload.is_completed === (activeTab === "completed") &&
         (normalizedQuery.length === 0 ||
-          list.payload.title.toLowerCase().includes(normalizedQuery)),
+          list.payload.title.toLowerCase().includes(normalizedQuery) ||
+          list.payload.items.some((item) =>
+            item.name.toLowerCase().includes(normalizedQuery),
+          )),
     )
     .sort(
       (left, right) =>
@@ -168,4 +185,21 @@ export function formatUpdatedDate(updatedAt: string) {
   }
 
   return updatedDateFormatter.format(date);
+}
+
+export function parseShoppingLines(text: string) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map(parseSmartEntry);
+}
+
+export function validateShoppingEntry(entry: ParsedShoppingEntry) {
+  if (!entry.name.trim() || entry.name.length > 100)
+    return "Use 1 to 100 characters for each item name.";
+  if ((entry.quantity?.length ?? 0) > 50)
+    return "Keep each quantity to 50 characters or fewer.";
+  if ((entry.unit?.length ?? 0) > 20)
+    return "Keep each unit to 20 characters or fewer.";
 }

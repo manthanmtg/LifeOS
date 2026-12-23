@@ -3,120 +3,92 @@
 import { useMemo, useState } from "react";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Toast from "@/components/ui/Toast";
-import ShoppingListHeader from "./components/ShoppingListHeader";
 import ShoppingListGridView from "./components/ShoppingListGridView";
 import ShoppingListDetailView from "./components/ShoppingListDetailView";
 import { useShoppingLists } from "./hooks/useShoppingLists";
-import { buildSuggestionNames, filterLists } from "./helpers";
-import { ShoppingListDocument, ShoppingListTab } from "./types";
+import { buildSuggestionNames } from "./helpers";
+import type { ShoppingListDocument, ShoppingListTab } from "./types";
 
 export default function ShoppingListAdminView() {
-  const {
-    lists,
-    loading,
-    isSaving,
-    toast,
-    hideToast,
-    handleCreateList,
-    handleDeleteList,
-    handleDuplicateList,
-    handleToggleListComplete,
-    handleAddItem,
-    handleToggleItem,
-    handleDeleteItem,
-    handleClearPurchased,
-  } = useShoppingLists();
-
+  const shopping = useShoppingLists();
+  const { lists, loading, isSaving, toast, hideToast } = shopping;
   const [activeTab, setActiveTab] = useState<ShoppingListTab>("active");
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
-  const filteredLists = useMemo(
-    () => filterLists(lists, activeTab, searchQuery),
-    [lists, activeTab, searchQuery],
-  );
-
-  const selectedList = useMemo(
-    () => lists.find((list) => list._id === selectedListId) ?? null,
-    [lists, selectedListId],
-  );
-
+  const selectedList = lists.find((list) => list._id === selectedListId);
   const suggestionNames = useMemo(
     () => buildSuggestionNames(lists, selectedListId),
     [lists, selectedListId],
   );
-
-  const handleCreateAndOpen = async (title: string) => {
-    const newList = await handleCreateList(title);
-    if (newList) {
-      setSelectedListId(newList._id);
-      setActiveTab("active");
-    }
-  };
-
-  const handleDuplicateAndOpen = async (list: ShoppingListDocument) => {
-    const newList = await handleDuplicateList(list);
-    if (newList) {
-      setSelectedListId(newList._id);
-      setActiveTab("active");
-    }
-  };
+  async function openNew(request: Promise<ShoppingListDocument | undefined>) {
+    const list = await request;
+    if (!list) return false;
+    setActiveTab("active");
+    setSearchQuery("");
+    setSelectedListId(list._id);
+    return true;
+  }
+  const duplicate = (list: ShoppingListDocument) =>
+    openNew(shopping.handleDuplicateList(list));
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <ShoppingListHeader
-        activeTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          setSelectedListId(null);
-        }}
-      />
-
+    <div className="@container space-y-5 pb-8 [overflow-wrap:anywhere]">
       {!selectedList ? (
         <ShoppingListGridView
-          lists={filteredLists}
+          lists={lists}
           loading={loading}
+          loadFailed={shopping.loadFailed}
+          onRetry={() => void shopping.fetchLists()}
           activeTab={activeTab}
+          onTabChange={setActiveTab}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          onCreateList={handleCreateAndOpen}
+          onCreateList={(title, items) =>
+            openNew(shopping.handleCreateList(title, items))
+          }
           onSelectList={setSelectedListId}
-          onDuplicateList={handleDuplicateAndOpen}
+          onDuplicateList={duplicate}
           onDeleteList={setConfirmDeleteId}
           isSaving={isSaving}
         />
       ) : (
         <ShoppingListDetailView
+          key={selectedList._id}
           list={selectedList}
-          onBack={() => setSelectedListId(null)}
-          onToggleComplete={handleToggleListComplete}
-          onDuplicate={handleDuplicateAndOpen}
+          isSaving={isSaving}
+          onBack={() => {
+            setActiveTab(
+              selectedList.payload.is_completed ? "completed" : "active",
+            );
+            setSelectedListId(null);
+          }}
+          onToggleComplete={shopping.handleToggleListComplete}
+          onDuplicate={duplicate}
           onDelete={setConfirmDeleteId}
-          onAddItem={handleAddItem}
-          onToggleItem={handleToggleItem}
-          onDeleteItem={handleDeleteItem}
-          onClearPurchased={handleClearPurchased}
+          onAddItem={shopping.handleAddItem}
+          onToggleItem={shopping.handleToggleItem}
+          onRename={shopping.handleRename}
+          onEditItem={shopping.handleEditItem}
+          onDeleteItem={shopping.handleDeleteItem}
+          onClearPurchased={shopping.handleClearPurchased}
           suggestions={suggestionNames}
         />
       )}
-
       <ConfirmDialog
-        isOpen={Boolean(confirmDeleteId)}
+        isOpen={!!confirmDeleteId}
         title="Delete list"
-        description="Are you sure you want to delete this shopping list? All items will be removed."
+        description="This will permanently delete the shopping list and all its items."
         confirmLabel="Delete"
-        onConfirm={() => {
-          if (confirmDeleteId) {
-            void handleDeleteList(confirmDeleteId);
-            if (selectedListId === confirmDeleteId) {
-              setSelectedListId(null);
-            }
-          }
+        onConfirm={async () => {
+          if (
+            confirmDeleteId &&
+            (await shopping.handleDeleteList(confirmDeleteId))
+          )
+            setSelectedListId((id) => (id === confirmDeleteId ? null : id));
         }}
         onClose={() => setConfirmDeleteId(null)}
       />
-
       <Toast {...toast} onClose={hideToast} />
     </div>
   );

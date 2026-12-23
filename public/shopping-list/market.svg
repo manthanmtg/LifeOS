@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 250" fill="none">
+  <defs>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#86bcff"/><stop offset="1" stop-color="#4886f0"/></linearGradient>
+    <linearGradient id="box" x2=".15" y2="1"><stop stop-color="#3470e4"/><stop offset=".42" stop-color="#589aff"/><stop offset="1" stop-color="#3675de"/></linearGradient>
+    <linearGradient id="bread" x2="1" y2=".2"><stop stop-color="#ffc45b"/><stop offset=".48" stop-color="#ffac33"/><stop offset="1" stop-color="#db6616"/></linearGradient>
+    <radialGradient id="red" cx=".35" cy=".25" r=".75"><stop stop-color="#ff8250"/><stop offset=".5" stop-color="#ff4936"/><stop offset="1" stop-color="#ce2834"/></radialGradient>
+    <linearGradient id="leaf" x2=".3" y2="1"><stop stop-color="#b2dd44"/><stop offset="1" stop-color="#3eaa45"/></linearGradient>
+    <path id="star" d="M0-12Q1 0 10 0Q1 1 0 12Q-1 1-10 0Q-1 0 0-12"/>
+    <g id="apple">
+      <path fill="url(#red)" d="M0-18C-34-32-31 7-18 19C-10 27-6 20 0 22C21 30 32-11 17-18Q11-23 0-18"/>
+      <path d="M-16-8q1-5 6-5" stroke="#ffb496" stroke-width="4" stroke-linecap="round"/>
+      <path d="M0-15q0-9 7-15" stroke="#78341c" stroke-linecap="round" stroke-width="3.5"/>
+      <path d="M2-22q-2-16-22-15 4 17 22 15" fill="#188652"/>
+    </g>
+    <g id="slot"><rect width="12" height="49" rx="6" y="2" fill="#9acaff"/><rect width="12" height="49" rx="6" fill="#1948a9"/><rect width="12" height="44" rx="6" y="5" fill="#2862c8"/></g>
+  </defs>
+  <!-- Sky and distant fields -->
+  <circle cx="406" cy="96" r="68" fill="#fff5c7" opacity=".78"/>
+  <path fill="#fff" opacity=".65" d="M43 87q4-16 24-14c1-30 46-32 50-3q21-5 28 17zm363-16q0-13 17-14c4-24 38-24 42-2q18-6 25 16z"/>
+  <path fill="#77aff8" opacity=".22" d="M0 229Q117 99 245 136T520 97V250H0Z"/>
+  <path fill="#6697ea" opacity=".2" d="M70 250Q171 167 283 174T520 133V250Z"/>
+  <path fill="#5386db" opacity=".28" d="M183 250Q419 215 520 162V250Z"/>
+  <path d="M106 119q6-3 13 5 2-9 10-11m-40-7q5-1 8 3 2-6 6-7" stroke="#447dc6" stroke-width="2.5" stroke-linecap="round"/>
+  <g fill="#fff"><use href="#star" x="176" y="39"/><use href="#star" x="440" y="110"/><use href="#star" x="457" y="129" transform="translate(137 39) scale(.7)"/><use href="#star" x="124" y="159"/></g>
+  <ellipse cx="288" cy="224" rx="182" ry="14" fill="#174baf" opacity=".16"/>
+  <ellipse cx="294" cy="222" rx="116" ry="10" fill="#174baf" opacity=".26"/>
+  <g transform="rotate(-4 284 141)">
+    <path fill="#204ba8" d="M155 119l52-21h207l-30 60H183Z"/>
+    <!-- Baguette -->
+    <g transform="translate(205 89) rotate(-26)">
+      <rect x="-22" y="-78" width="44" height="164" rx="22" fill="url(#bread)"/>
+      <path d="M-17-42q3-17 33-20-13 17-33 20m0 27q3-17 33-20-13 17-33 20m0 27Q-14-5 16-8 3 9-17 12" fill="#ffe29b"/>
+      <path d="M-16-56q1-14 13-16" stroke="#ffdf87" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <!-- Milk carton -->
+    <g transform="translate(292 43) rotate(12)">
+      <path d="M0 0h47v12l15 20v79H0Z" fill="#458fe9"/>
+      <path fill="#fcfcf4" d="M0 10h47L34 32h-49Z"/>
+      <path fill="#b0dafa" d="M47 10l15 22H34Z"/>
+      <path fill="#f7fcff" d="M-15 32h49v79h-49Z"/>
+      <path d="M-15 51q14-12 26-4t23 0v54h-49z" fill="#73bcff"/>
+      <path fill="#fff" d="M10 52q-19 23 0 23 18 0 0-23"/>
+    </g>
+    <!-- Greens -->
+    <path d="M348 140C321 80 344 28 365 39C402 5 414 48 391 66Q438 58 419 88Q426 115 348 140" fill="#158163"/>
+    <path d="M352 132q14-56 34-89m-20 48 38-14m-33-4-9-20" stroke="#64bf62" stroke-width="4" stroke-linecap="round"/>
+    <path d="M318 139q-7-42 20-48-1-23 23-18 10-22 26-8 25 2 4 30 15 26-73 44" fill="url(#leaf)"/>
+    <path d="M331 130q28-34 53-54m-16 15 15 1m-34 15 2-17" stroke="#e0f19b" stroke-width="3" stroke-linecap="round"/>
+    <path d="M250 131q-26-22-22-47-18-7-9-28-8-23 16-22 14-13 19 14 19 0 8 29 16 15-12 54" fill="url(#leaf)"/>
+    <path d="M249 107q0-38-18-60" stroke="#e5f396" stroke-width="3" stroke-linecap="round"/>
+    <use href="#apple" transform="translate(258 110) scale(1.35)"/>
+    <circle cx="308" cy="118" r="30" fill="#ffa122"/>
+    <path d="M286 108q3-8 12-11" stroke="#ffdc6c" stroke-linecap="round" stroke-width="5"/>
+    <!-- Basket and folding handles -->
+    <path d="M161 126h241l-18 75q-2 12-17 12H190q-12 0-14-12Z" fill="#2456bf"/>
+    <path d="M161 126h205l-11 76q-1 11-15 11H190q-12 0-14-12Z" fill="url(#box)"/>
+    <g transform="translate(194 151)"><use href="#slot"/><use href="#slot" x="25"/><use href="#slot" x="50"/><use href="#slot" x="75"/><use href="#slot" x="100"/><use href="#slot" x="125"/></g>
+    <path d="M377 146l-9 44m24-48-11 46" stroke="#163c93" stroke-width="7" stroke-linecap="round"/>
+    <path d="M361 119l51-20q9-2 8 6l-2 12-53 23h-14Z" fill="#2862cd"/>
+    <rect x="151" y="117" width="221" height="23" rx="7" fill="url(#rim)"/>
+    <path d="M159 119h204" stroke="#a6d3ff" stroke-width="3" stroke-linecap="round"/>
+    <path d="M196 128l50-51q6-6 12-6h27q7 0 12 6l42 51" stroke="#132e72" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M196 125l50-51q6-6 12-6h27q7 0 12 6l42 51" stroke="#31589e" stroke-width="3" stroke-linecap="round"/>
+    <g fill="#adcafa"><circle cx="196" cy="128" r="4"/><circle cx="339" cy="128" r="4"/></g>
+  </g>
+  <use href="#apple" transform="translate(167 214) rotate(-12) scale(1.09)"/>
+  <g transform="translate(404 214) rotate(16)">
+    <path d="M4-15q-3-23 23-25-5 24-23 25" fill="#18865a"/>
+    <path d="M-30 0Q-13-38 21-14L32 0Q0 36-30 0" fill="#ffbc19"/>
+    <path d="M-17-5q6-9 17-9" stroke="#fff088" stroke-linecap="round" stroke-width="5"/>
+  </g>
+</svg>

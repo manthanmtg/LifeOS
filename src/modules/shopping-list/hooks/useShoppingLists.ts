@@ -1,104 +1,109 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-  ShoppingItem,
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  ParsedShoppingEntry,
   ShoppingListDocument,
   ShoppingListPayload,
 } from "../types";
-import { createItemId, parseSmartEntry } from "../helpers";
+import { createItemId } from "../helpers";
+import type { ToastType } from "@/components/ui/Toast";
 
-type ToastType = "success" | "error" | "info";
+type Change = (payload: ShoppingListPayload) => ShoppingListPayload;
 
 export function useShoppingLists() {
   const [lists, setLists] = useState<ShoppingListDocument[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [isSaving, setSaving] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
     type: ToastType;
     isVisible: boolean;
-  }>({
-    message: "",
-    type: "success",
-    isVisible: false,
-  });
-
+  }>({ message: "", type: "success", isVisible: false });
   const showToast = useCallback(
-    (message: string, type: ToastType = "success") => {
-      setToast({ message, type, isVisible: true });
-    },
+    (message: string, type: ToastType = "success") =>
+      setToast({ message, type, isVisible: true }),
     [],
   );
+  const hideToast = useCallback(
+    () => setToast((current) => ({ ...current, isVisible: false })),
+    [],
+  );
+  const pending = useRef(new Map<string, Promise<ShoppingListPayload>>());
 
-  const hideToast = useCallback(() => {
-    setToast((current) => ({ ...current, isVisible: false }));
-  }, []);
-
-  const fetchLists = useCallback(async () => {
+  const fetchLists = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
-
+    setLoadFailed(false);
     try {
-      const response = await fetch("/api/content?module_type=shopping_list");
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to fetch lists");
-      }
-
-      setLists(data.data || []);
+      const response = await fetch("/api/content?module_type=shopping_list", {
+        signal,
+      });
+      if (!response.ok) throw new Error();
+      const { data } = await response.json();
+      if (!signal?.aborted) setLists(data ?? []);
     } catch {
-      showToast("Failed to fetch shopping lists", "error");
+      if (!signal?.aborted) setLoadFailed(true);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [showToast]);
-
+  }, []);
   useEffect(() => {
-    fetchLists();
+    const controller = new AbortController();
+    void fetchLists(controller.signal);
+    return () => controller.abort();
   }, [fetchLists]);
 
-  const updateListPayload = useCallback(
-    async (listId: string, updatedPayload: ShoppingListPayload) => {
-      const previousLists = lists;
-
-      setLists((current) =>
-        current.map((list) =>
-          list._id === listId ? { ...list, payload: updatedPayload } : list,
-        ),
-      );
-
+  // PUT replaces the whole list. Apply rapid taps immediately, then send each
+  // change against the last successful payload so a failed tap stays undone.
+  async function updateList(id: string, change: Change) {
+    const list = lists.find((l) => l._id === id);
+    if (!list) return false;
+    setLists((current) =>
+      current.map((l) =>
+        l._id === id ? { ...l, payload: change(l.payload) } : l,
+      ),
+    );
+    const previous = pending.current.get(id) ?? Promise.resolve(list.payload);
+    let success = false;
+    const write = previous.then(async (base) => {
+      const payload = change(base);
       try {
-        const response = await fetch(`/api/content/${listId}`, {
+        const response = await fetch(`/api/content/${id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ payload: updatedPayload }),
+          body: JSON.stringify({ payload }),
         });
-
-        if (!response.ok) {
-          throw new Error("Failed to update list");
-        }
+        if (!response.ok) throw new Error();
+        success = true;
+        return payload;
       } catch {
-        setLists(previousLists);
-        showToast("Failed to save changes", "error");
+        showToast("Couldn’t save changes. Please try again.", "error");
+        return base;
       }
-    },
-    [lists, showToast],
-  );
+    });
+    pending.current.set(id, write);
+    const payload = await write;
+    const last = pending.current.get(id) === write;
+    if (last) pending.current.delete(id);
+    const updatedAt = new Date().toISOString();
+    setLists((current) =>
+      current.map((l) =>
+        l._id === id
+          ? {
+              ...l,
+              payload: last ? payload : l.payload,
+              updated_at: success ? updatedAt : l.updated_at,
+            }
+          : l,
+      ),
+    );
+    return success;
+  }
 
-  const handleCreateList = async (title: string) => {
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
-      return;
-    }
-
-    setIsSaving(true);
-
+  async function create(payload: ShoppingListPayload, message: string) {
+    setSaving(true);
     try {
-      const payload: ShoppingListPayload = {
-        title: trimmedTitle,
-        items: [],
-        is_completed: false,
-      };
-
       const response = await fetch("/api/content", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -108,165 +113,89 @@ export function useShoppingLists() {
           payload,
         }),
       });
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to create list");
-      }
-
-      setLists((current) => [data.data, ...current]);
-      showToast("Shopping list created");
-      return data.data as ShoppingListDocument;
-    } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : "Failed to create list",
-        "error",
-      );
+      if (!response.ok) throw new Error();
+      const { data } = await response.json();
+      setLists((current) => [data, ...current]);
+      showToast(message);
+      return data as ShoppingListDocument;
+    } catch {
+      showToast("Couldn’t create list. Please try again.", "error");
     } finally {
-      setIsSaving(false);
+      setSaving(false);
     }
-  };
+  }
 
-  const handleDeleteList = async (listId: string) => {
-    const previousLists = lists;
-
-    setLists((current) => current.filter((list) => list._id !== listId));
-
+  async function handleDeleteList(id: string) {
+    setSaving(true);
     try {
-      const response = await fetch(`/api/content/${listId}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to delete list");
-      }
-
+      await pending.current.get(id);
+      const response = await fetch(`/api/content/${id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error();
+      setLists((current) => current.filter((l) => l._id !== id));
       showToast("List deleted");
+      return true;
     } catch {
-      setLists(previousLists);
       showToast("Failed to delete list", "error");
+      return false;
+    } finally {
+      setSaving(false);
     }
-  };
+  }
 
-  const handleDuplicateList = async (list: ShoppingListDocument) => {
-    const payload: ShoppingListPayload = {
-      ...list.payload,
-      title: `${list.payload.title} (Copy)`,
-      is_completed: false,
-      completed_at: undefined,
-      items: list.payload.items.map((item: ShoppingItem) => ({
-        ...item,
-        purchased: false,
-      })),
-    };
+  function handleCreateList(title: string, items: string[] = []) {
+    return create(
+      {
+        title: title.trim(),
+        items: items.map((name) => ({
+          id: createItemId(),
+          name,
+          purchased: false,
+        })),
+        is_completed: false,
+      },
+      "Shopping list created",
+    );
+  }
 
-    try {
-      const response = await fetch("/api/content", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          module_type: "shopping_list",
-          is_public: false,
-          payload,
-        }),
-      });
-      const data = await response.json();
+  function handleDuplicateList({ payload }: ShoppingListDocument) {
+    return create(
+      {
+        ...payload,
+        title: `${payload.title.slice(0, 193)} (Copy)`,
+        is_completed: false,
+        completed_at: undefined,
+        items: payload.items.map((item) => ({ ...item, purchased: false })),
+      },
+      "List duplicated",
+    );
+  }
 
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to duplicate list");
-      }
+  async function handleToggleListComplete(list: ShoppingListDocument) {
+    const done = !list.payload.is_completed;
+    const completed_at = done ? new Date().toISOString() : undefined;
+    const saved = await updateList(list._id, (p) => ({
+      ...p,
+      is_completed: done,
+      completed_at,
+    }));
+    if (saved) showToast(done ? "List marked as completed" : "List restored");
+    return saved;
+  }
 
-      setLists((current) => [data.data, ...current]);
-      showToast("List duplicated");
-      return data.data as ShoppingListDocument;
-    } catch {
-      showToast("Failed to duplicate list", "error");
-    }
-  };
-
-  const handleToggleListComplete = async (list: ShoppingListDocument) => {
-    const isCompleted = !list.payload.is_completed;
-
-    await updateListPayload(list._id, {
-      ...list.payload,
-      is_completed: isCompleted,
-      completed_at: isCompleted ? new Date().toISOString() : undefined,
-    });
-
-    showToast(isCompleted ? "List marked as completed" : "List restored");
-  };
-
-  const handleAddItem = async (listId: string, name: string) => {
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      return;
-    }
-
-    const list = lists.find((entry) => entry._id === listId);
-    if (!list) {
-      return;
-    }
-
-    const parsed = parseSmartEntry(trimmedName);
-    const newItem: ShoppingItem = {
+  function handleAddItem(id: string, entries: ParsedShoppingEntry[]) {
+    const added = entries.map((entry) => ({
+      ...entry,
       id: createItemId(),
-      name: parsed.name,
-      quantity: parsed.quantity,
-      unit: parsed.unit,
       purchased: false,
-    };
-
-    await updateListPayload(listId, {
-      ...list.payload,
-      items: [...list.payload.items, newItem],
-    });
-  };
-
-  const handleToggleItem = async (listId: string, itemId: string) => {
-    const list = lists.find((entry) => entry._id === listId);
-    if (!list) {
-      return;
-    }
-
-    await updateListPayload(listId, {
-      ...list.payload,
-      items: list.payload.items.map((item: ShoppingItem) =>
-        item.id === itemId ? { ...item, purchased: !item.purchased } : item,
-      ),
-    });
-  };
-
-  const handleDeleteItem = async (listId: string, itemId: string) => {
-    const list = lists.find((entry) => entry._id === listId);
-    if (!list) {
-      return;
-    }
-
-    await updateListPayload(listId, {
-      ...list.payload,
-      items: list.payload.items.filter(
-        (item: ShoppingItem) => item.id !== itemId,
-      ),
-    });
-  };
-
-  const handleClearPurchased = async (listId: string) => {
-    const list = lists.find((entry) => entry._id === listId);
-    if (!list) {
-      return;
-    }
-
-    await updateListPayload(listId, {
-      ...list.payload,
-      items: list.payload.items.filter((item: ShoppingItem) => !item.purchased),
-    });
-
-    showToast("Purchased items cleared", "info");
-  };
+    }));
+    return updateList(id, (p) => ({ ...p, items: [...p.items, ...added] }));
+  }
 
   return {
     lists,
     loading,
+    loadFailed,
+    fetchLists,
     isSaving,
     toast,
     hideToast,
@@ -275,8 +204,27 @@ export function useShoppingLists() {
     handleDuplicateList,
     handleToggleListComplete,
     handleAddItem,
-    handleToggleItem,
-    handleDeleteItem,
-    handleClearPurchased,
+    handleRename: (id: string, title: string) =>
+      updateList(id, (p) => ({ ...p, title })),
+    handleEditItem: (id: string, itemId: string, entry: ParsedShoppingEntry) =>
+      updateList(id, (p) => ({
+        ...p,
+        items: p.items.map((i) => (i.id === itemId ? { ...i, ...entry } : i)),
+      })),
+    handleToggleItem: (id: string, itemId: string, purchased: boolean) =>
+      updateList(id, (p) => ({
+        ...p,
+        items: p.items.map((i) => (i.id === itemId ? { ...i, purchased } : i)),
+      })),
+    handleDeleteItem: (id: string, itemId: string) =>
+      updateList(id, (p) => ({
+        ...p,
+        items: p.items.filter((i) => i.id !== itemId),
+      })),
+    handleClearPurchased: (id: string) =>
+      updateList(id, (p) => ({
+        ...p,
+        items: p.items.filter((i) => !i.purchased),
+      })),
   };
 }

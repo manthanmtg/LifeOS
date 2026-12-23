@@ -9,11 +9,11 @@ The module stores shopping lists in the shared `content` collection using the di
 ### Core behavior
 
 - Accessible tabs (`role="tablist"`) separate **active** and **completed** lists.
-- Create lists from the header form (with explicit submit button) and filter them with search + clear action; `filterLists` sorts results newest-first by `created_at`.
-- Add items with quick free-text parsing via `parseSmartEntry` and preview the parsed result live before submitting.
+- Create lists from the header or customize one of four built-in templates. Search by title or item name; `filterLists` sorts results newest-first by `created_at`.
+- Add items with free-text parsing via `parseSmartEntry`, paste multiple lines, or choose suggestions. Edit list titles and individual item names, quantities and units in place.
 - Remaining and purchased items are split into separate sections; the **Purchased** section is collapsible (`aria-expanded` / `aria-controls`) and includes a **Clear** action.
 - Lists can be marked complete/restored, duplicated, and deleted (with confirmation dialog) from admin screens.
-- `useShoppingLists` applies optimistic state updates for edits and deletes, rolling back and showing an error toast if the API request fails.
+- `useShoppingLists` applies edits optimistically and serializes PUTs per list against the last successful payload. Failed edits roll back and show an error toast. Deletes wait for confirmation from the API.
 - Loading states render a 6-card skeleton (`ShoppingListSkeleton`).
 
 ## Data Schema
@@ -131,16 +131,19 @@ const completed = filterLists(lists, "completed", "");
 
 ## Local Files
 
-- `AdminView.tsx` — Shell connecting `useShoppingLists`, header tabs, grid/detail views, delete confirmation dialog, and toasts.
+- `AdminView.tsx` — Shell connecting `useShoppingLists`, grid/detail views, delete confirmation dialog, and toasts.
 - `Widget.tsx` — Compact Bento Grid widget fetching `/api/widgets/summary?module_type=shopping_list` with error fallback.
 - `hooks/useShoppingLists.ts` — API CRUD hook with optimistic updates, error rollback, and toast state.
 - `helpers.ts` — `createItemId`, `parseSmartEntry`, `summarizeList`, `filterLists`, `partitionItems`, `buildSuggestionNames`, and `formatUpdatedDate`.
 - `types.ts` — TypeScript interfaces for items, payloads, documents, parsed entries, summaries, and tabs.
-- `components/ShoppingListHeader.tsx` — Module header and active/completed tab switcher.
-- `components/ShoppingListGridView.tsx` — Create-list form, search input with clear button, responsive card grid, and empty states.
+- `components/ShoppingListHeader.tsx` — Illustrated module header, remaining count and create-list form.
+- `components/ShoppingListGridView.tsx` — Accessible tabs, search, responsive card grid, retry and empty states.
+- `components/ShoppingTemplates.tsx` — Starter lists with a selection dialog. Illustrations live in `public/shopping-list/`.
+- `components/ShoppingEditor.tsx` — Rename a list or edit an item.
+- `components/ListActions.tsx` — Duplicate and delete menu.
 - `components/ShoppingListDetailView.tsx` — Detail header actions, quick-add form with live Smart Preview, and item sections.
-- `components/ItemSection.tsx` — Remaining/purchased sections, suggestion chips, item toggles, delete actions, and collapsible purchased list.
-- `components/ListCard.tsx` — Memoized list summary card with completion bar, updated date pill, and duplicate/delete actions.
+- `components/ItemSection.tsx` — Remaining and purchased items with check-off, edit and remove actions.
+- `components/ListCard.tsx` — List summary card with item preview, progress, updated date and actions menu.
 - `components/ShoppingListSkeleton.tsx` — 6-card loading shimmer built with `SkeletonBlock`.
 - `info.md` — Module guidance markdown served in the admin UI.
 - `__tests__/AdminView.test.tsx` and `__tests__/helpers.test.ts` — Unit tests for helpers and admin view behavior.
