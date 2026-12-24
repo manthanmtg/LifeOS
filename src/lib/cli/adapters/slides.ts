@@ -45,7 +45,12 @@ export const SlidesUpdateInputSchema = DeckFields.partial()
 
 export const SlidesLinkInputSchema = z
   .object({
-    deck_url: z.string().trim().url().max(2048),
+    deck_url: z
+      .string()
+      .trim()
+      .url("Must be a valid URL")
+      .max(2048)
+      .refine((url) => /^https?:\/\//i.test(url), "Must use HTTP or HTTPS"),
     format: z.enum(LINK_FORMATS).default("url"),
     embed_enabled: z.boolean().optional(),
   })

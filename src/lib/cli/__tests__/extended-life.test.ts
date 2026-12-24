@@ -363,11 +363,42 @@ describe("extended CLI life & media adapters", () => {
     });
     expect((dl.data as any).kind).toBe("inline");
 
+    for (const badUrl of [
+      "javascript:alert(1)",
+      "data:text/html;base64,SGk=",
+      "ftp://example.com/deck.pdf",
+    ]) {
+      await expect(
+        adapter.link({
+          db,
+          id: deck.data.id,
+          query: new URLSearchParams(),
+          body: {
+            version: uploaded.data.version,
+            input: { deck_url: badUrl, format: "url" },
+          },
+        }),
+      ).rejects.toMatchObject({ failure: { code: "VALIDATION_FAILED" } });
+    }
+
+    const linked = await adapter.link({
+      db,
+      id: deck.data.id,
+      query: new URLSearchParams(),
+      body: {
+        version: uploaded.data.version,
+        input: { deck_url: "https://example.com/deck", format: "url" },
+      },
+    });
+    expect((linked.data.payload as any).deck_url).toBe(
+      "https://example.com/deck",
+    );
+
     const pub = await adapter["set-visibility"]({
       db,
       id: deck.data.id,
       query: new URLSearchParams(),
-      body: { version: uploaded.data.version, input: { visibility: "public" } },
+      body: { version: linked.data.version, input: { visibility: "public" } },
     });
     expect(pub.data.is_public).toBe(true);
   });
