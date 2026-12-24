@@ -28,10 +28,24 @@ import {
   ExpenseSpaceEntryInputSchema,
   ExpenseSpaceDocumentSchema,
   PortfolioProfileSchema,
+  MetricEventSchema,
   SchemaRegistry,
 } from "../schemas";
 
 describe("schemas", () => {
+  describe("MetricEventSchema", () => {
+    it("rejects control characters in paths while accepting normal paths", () => {
+      expect(
+        MetricEventSchema.safeParse({ path: "/blog/example" }).success,
+      ).toBe(true);
+      expect(
+        MetricEventSchema.safeParse({ path: "/blog/\nexample" }).success,
+      ).toBe(false);
+      expect(
+        MetricEventSchema.safeParse({ path: "/blog/\x7fexample" }).success,
+      ).toBe(false);
+    });
+  });
   describe("CompassTaskSchema", () => {
     it("validates a valid task", () => {
       const task = {
