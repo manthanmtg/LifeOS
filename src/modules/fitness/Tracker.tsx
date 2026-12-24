@@ -5,6 +5,7 @@ import { Composition } from "./Composition";
 import { useState } from "react";
 import {
   ChevronDown,
+  Eye,
   FileDown,
   Files,
   GitCompareArrows,
@@ -12,83 +13,13 @@ import {
   Trash2,
   ScanLine,
 } from "lucide-react";
-import { bcaSections, regionKeys, regions, type BcaSummary } from "./model";
+import type { BcaSummary } from "./model";
+import { bcaRows, type ReportRow } from "./scanReport";
+import { ScanView } from "./ScanView";
 import { formatFitnessDate, type WeightReading } from "./history";
 import { sameFitnessDevice, type FitnessRecord } from "./records";
 import { WeightTrend } from "./WeightTrend";
-import { deleteButton, button, input, panel } from "./ui";
-
-type ReportRow = { key: string; group: string; label: string; value: string };
-
-function bcaRows(scan: BcaSummary): ReportRow[] {
-  const rows: ReportRow[] = [];
-  function add(
-    group: string,
-    key: string,
-    label: string,
-    value: unknown,
-    unit = "",
-  ) {
-    if (typeof value !== "number" && typeof value !== "string") return;
-    rows.push({
-      key,
-      group,
-      label,
-      value: unit ? `${value} ${unit}` : String(value),
-    });
-  }
-  add("Scan details", "device", "Device or source", scan.device);
-  add("Scan details", "weight_kg", "Weight", scan.weight_kg, "kg");
-  for (const [group, fields] of Object.entries(bcaSections)) {
-    for (const [key, field] of Object.entries(fields)) {
-      add(group, key, field.label, scan[key as keyof BcaSummary], field.unit);
-    }
-  }
-  for (const region of regionKeys) {
-    add(
-      "Segmental mass",
-      `lean-${region}`,
-      `${regions[region]} lean mass`,
-      scan.segments?.[region]?.lean_kg,
-      "kg",
-    );
-    add(
-      "Segmental mass",
-      `fat-${region}`,
-      `${regions[region]} fat mass`,
-      scan.segments?.[region]?.fat_kg,
-      "kg",
-    );
-  }
-  for (const row of [...(scan.impedance ?? [])].sort(
-    (a, b) => a.frequency_khz - b.frequency_khz,
-  )) {
-    for (const region of regionKeys) {
-      add(
-        "Impedance",
-        `${row.frequency_khz}-${region}`,
-        `${regions[region]} · ${row.frequency_khz} kHz`,
-        row[region],
-        "Ω",
-      );
-    }
-  }
-  const occurrences = new Map<string, number>();
-  for (const metric of scan.custom_metrics ?? []) {
-    const identifier = JSON.stringify([metric.label, metric.unit ?? ""]);
-    const occurrence = (occurrences.get(identifier) ?? 0) + 1;
-    occurrences.set(identifier, occurrence);
-    add(
-      "Custom metrics",
-      `custom-${identifier}-${occurrence}`,
-      metric.label,
-      metric.value,
-      metric.unit,
-    );
-  }
-  add("Notes", "notes", "Notes", scan.notes);
-  return rows;
-}
+import { deleteButton, button, input, panel, primary } from "./ui";
 
 function ScanComparison({ scans }: { scans: FitnessRecord<BcaSummary>[] }) {
   const [firstId, setFirstId] = useState("");
@@ -253,8 +184,13 @@ export function HealthTracker({
   download: (id: string) => void;
   remove: (id: string, label: string) => void;
 }) {
+  const [viewId, setViewId] = useState<string>();
+  const selected = scans.find(({ _id }) => _id === viewId);
   return (
     <div className="space-y-4">
+      {selected && (
+        <ScanView scan={selected.payload} close={() => setViewId(undefined)} />
+      )}
       <div className="grid gap-4 @4xl:grid-cols-[1.45fr_1fr]">
         <WeightTrend readings={readings} addWeight={addWeight} />
         <WeightHistory {...{ readings, addWeight, editWeight, remove }} />
@@ -282,9 +218,13 @@ export function HealthTracker({
                   {payload.attachment?.filename && (
                     <button className={button} onClick={() => download(_id)}>
                       <FileDown size={16} />
-                      Report
+                      Original file
                     </button>
                   )}
+                  <button className={primary} onClick={() => setViewId(_id)}>
+                    <Eye size={16} />
+                    View
+                  </button>
                   <button className={button} onClick={() => editBca(_id)}>
                     <Pencil size={15} />
                     Edit

@@ -1,0 +1,295 @@
+.stage {
+  --signal: var(--ink-chart);
+  --grid: color-mix(in srgb, var(--ink-text) 6%, transparent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 16px;
+  color: var(--ink-text);
+  background:
+    radial-gradient(
+      ellipse at 50% 50%,
+      color-mix(in srgb, var(--signal) 20%, transparent),
+      transparent 64%
+    ),
+    linear-gradient(
+      145deg,
+      var(--ink-panel),
+      color-mix(in srgb, var(--ink-panel) 65%, black)
+    );
+}
+.stage[data-fat="true"] {
+  --signal: color-mix(in srgb, var(--series-third) 85%, var(--ink-text));
+}
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(transparent, black 20%, black 80%, transparent);
+}
+.tint {
+  color: var(--signal);
+}
+.toggle,
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.toggle {
+  background: rgb(0 0 0/0.22);
+  border: 1px solid var(--grid);
+  border-radius: 14px;
+  padding: 3px;
+}
+.toggle button,
+.controls button {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 11px;
+  border-radius: 10px;
+  min-height: 38px;
+}
+.toggle button[aria-pressed="true"] {
+  background: var(--signal);
+  color: var(--ink-panel);
+}
+.toggle button:disabled {
+  opacity: 0.45;
+}
+.controls {
+  margin: 8px 0;
+}
+.controls button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--grid);
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+.controls button:hover,
+.toggle button[aria-pressed="false"]:enabled:hover {
+  background: color-mix(in srgb, var(--ink-text) 14%, transparent);
+}
+.figure {
+  width: min(100%, 390px);
+  margin: 4px auto 0;
+  aspect-ratio: 1;
+  position: relative;
+  isolation: isolate;
+}
+.figure::before {
+  content: "";
+  position: absolute;
+  bottom: -4%;
+  height: 11%;
+  width: 52%;
+  left: 24%;
+  border: 1px solid var(--signal);
+  border-radius: 50%;
+  opacity: 0.6;
+  background:
+    repeating-radial-gradient(ellipse, var(--grid) 0 3%, transparent 4% 18%),
+    radial-gradient(
+      ellipse,
+      color-mix(in srgb, var(--signal) 45%, transparent),
+      transparent 72%
+    );
+  box-shadow: 0 0 16px color-mix(in srgb, var(--signal) 42%, transparent);
+  z-index: -1;
+}
+.figure canvas {
+  position: absolute;
+  left: 25%;
+  height: 100%;
+  width: 50%;
+  cursor: grab;
+  touch-action: pan-y;
+  filter: drop-shadow(
+    0 0 9px color-mix(in srgb, var(--signal) 30%, transparent)
+  );
+}
+.figure canvas:active {
+  cursor: grabbing;
+}
+.leader {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--signal);
+  fill: currentColor;
+  width: 100%;
+  height: 100%;
+}
+.leader path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.29;
+  opacity: 0.78;
+}
+.readout {
+  position: absolute;
+  transform: translateY(calc(-100% - 4px));
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.readout strong {
+  display: block;
+  font-size: clamp(15px, 2.2cqw, 21px);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.readout small {
+  font-size: 12px;
+  color: var(--signal);
+}
+.left {
+  left: 0;
+}
+.right {
+  right: 0;
+  text-align: right;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.metrics > div,
+.section,
+.mass {
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--zinc-950) 56%, var(--surface));
+}
+.metrics > div {
+  --tone: var(--series-primary);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tone) 9%, var(--surface)),
+    var(--surface)
+  );
+}
+.metrics > div:nth-child(2),
+.metrics > div:nth-child(5) {
+  --tone: var(--series-third);
+}
+.metrics > div:nth-child(4),
+.metrics > div:nth-child(6) {
+  --tone: var(--series-secondary);
+}
+.metrics dt {
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--zinc-300);
+}
+.metrics svg {
+  color: var(--tone);
+  flex-shrink: 0;
+}
+.metrics dd {
+  margin-top: 6px;
+  font-size: clamp(23px, 3.6cqw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.metrics dd span {
+  font-size: 16px;
+  letter-spacing: 0;
+  color: var(--zinc-400);
+}
+.bar {
+  height: 12px;
+  border-radius: 10px;
+  background: var(--series-third);
+  margin: 12px 0;
+  overflow: hidden;
+}
+.bar div {
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--series-primary),
+    var(--series-secondary)
+  );
+}
+.mass b {
+  display: block;
+  font-size: 16px;
+  color: var(--zinc-100);
+}
+.section {
+  background: var(--surface);
+  min-width: 0;
+}
+.section h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin-bottom: 8px;
+}
+.section dl > div,
+.section td,
+.section th {
+  border-top: 1px solid var(--hairline);
+  padding: 10px 0;
+  font-size: 14px;
+}
+.section dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.section dd {
+  font-weight: 600;
+  white-space: pre-wrap;
+  font-variant-numeric: tabular-nums;
+}
+.section dt,
+.section th {
+  color: var(--zinc-400);
+}
+.section th,
+.section td {
+  padding-inline: 8px;
+}
+.section tr > :first-child {
+  text-align: left;
+}
+@container (width < 420px) {
+  .stage,
+  .metrics > div {
+    padding: 10px;
+  }
+  .stage h3 {
+    font-size: 14px;
+  }
+  .toggle button {
+    padding: 6px 8px;
+  }
+  .metrics dt {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
