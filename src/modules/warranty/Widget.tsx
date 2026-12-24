@@ -50,12 +50,15 @@ export default function WarrantyWidget() {
       href="/admin/warranty"
     >
       {failed || !summary ? (
-        <WidgetHighlight
-          icon={AlertTriangle}
-          text="Warranty summary unavailable"
-          subtext="Open Warranty to retry"
-          variant="warning"
-        />
+        <div className="space-y-3">
+          <WidgetStat value="—" label="warranty summary unavailable" />
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Unable to load warranty summary"
+            subtext="Open Warranty to retry"
+            variant="warning"
+          />
+        </div>
       ) : (
         <div className="space-y-3">
           <WidgetStat
