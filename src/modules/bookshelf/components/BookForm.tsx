@@ -465,6 +465,7 @@ export default function BookForm({
             </label>
             <textarea
               id="book-summary"
+              maxLength={5000}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               rows={2}
@@ -484,6 +485,7 @@ export default function BookForm({
             </label>
             <textarea
               id="book-notes"
+              maxLength={5000}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
