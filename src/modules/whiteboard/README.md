@@ -23,9 +23,9 @@ The module payload is validated by `WhiteboardNoteSchema` in
 
 | Field         | Type       | Rules                                                                                       |
 | ------------- | ---------- | ------------------------------------------------------------------------------------------- |
-| `name`        | `string`   | The title of the whiteboard.                                                                |
+| `name`        | `string`   | Required title, trimmed, 1–100 characters.                                                  |
 | `description` | `string`   | Optional, trimmed, max 1000 characters.                                                     |
-| `tags`        | `string[]` | Trimmed tags, max 20 entries, max 50 characters each.                                       |
+| `tags`        | `string[]` | Defaults to `[]`; max 20 trimmed, nonempty tags, max 50 characters each.                    |
 | `is_favorite` | `boolean`  | Defaults to `false`.                                                                        |
 | `color_label` | enum       | One of `none`, `red`, `blue`, `green`, `yellow`, `purple`, or `orange`; defaults to `none`. |
 | `elements`    | `unknown`  | Excalidraw scene elements; defaults to an empty array.                                      |
@@ -46,24 +46,9 @@ Open the board title in the editor to rename it or edit its description, tags an
 ## API Example
 
 ```bash
-curl -X POST http://localhost:3091/api/content \
-  -H "Content-Type: application/json" \
-  -d '{
-    "module_type": "whiteboard_note",
-    "is_public": false,
-    "payload": {
-      "name": "Architecture sketch",
-      "description": "Initial service boundary notes",
-      "tags": ["architecture", "planning"],
-      "is_favorite": false,
-      "color_label": "blue",
-      "elements": [],
-      "app_state": {},
-      "files": {}
-    }
-  }'
+curl 'http://localhost:3091/api/content?module_type=whiteboard_note&is_public=true'
 ```
 
-Authenticated admin requests can create, update, or delete whiteboards through
-the shared `/api/content` endpoints. Public reads use the same content
-collection but only render documents where `is_public` is `true`.
+This reads public whiteboards. Creating, updating, or deleting a whiteboard
+through the shared `/api/content` endpoints requires an authenticated admin
+session and a same-origin `Origin` or `Referer` header.
