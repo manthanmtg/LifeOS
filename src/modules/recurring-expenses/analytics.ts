@@ -3,12 +3,7 @@ import type { BillingCycle, RecurringExpense } from "./types";
 
 const DAY_MS = 86_400_000;
 
-export type RenewalHorizonKey =
-  | "overdue"
-  | "week"
-  | "month"
-  | "quarter"
-  | "later";
+type RenewalHorizonKey = "overdue" | "week" | "month" | "quarter" | "later";
 
 export interface RecurringAnalytics {
   currency: string;
@@ -57,13 +52,13 @@ export interface RecurringAnalytics {
   }>;
 }
 
-export interface BuildRecurringAnalyticsOptions {
+interface BuildRecurringAnalyticsOptions {
   includeAllCategories?: boolean;
   currency: string;
   now: number;
 }
 
-export type RenewalShiftDirection = 1 | -1;
+type RenewalShiftDirection = 1 | -1;
 
 export function shiftRenewalDate(
   current: Date,
