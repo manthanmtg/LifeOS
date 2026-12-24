@@ -39,7 +39,7 @@ export default memo(function ExpensesWidget() {
     monthlyBudget: 0,
   });
   const [summary, setSummary] = useState<ExpenseSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [completedQuery, setCompletedQuery] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
   const code = summary?.currencies?.[0]?.currency || settings.defaultCurrency;
   const sym = currencySymbol(code);
@@ -50,6 +50,7 @@ export default memo(function ExpensesWidget() {
     currency: settings.defaultCurrency,
     startDay: String(settings.monthStartDay || 1),
   }).toString();
+  const loading = completedQuery !== query;
   useEffect(() => {
     const ac = new AbortController();
     fetchWidgetSummary("/api/widgets/summary?module_type=expense&" + query, {
@@ -76,7 +77,7 @@ export default memo(function ExpensesWidget() {
         setHasError(true);
       })
       .finally(() => {
-        if (!ac.signal.aborted) setLoading(false);
+        if (!ac.signal.aborted) setCompletedQuery(query);
       });
     return () => ac.abort();
   }, [query]);
