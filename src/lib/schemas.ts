@@ -1881,6 +1881,13 @@ export const MetricEventSchema = z.object({
     .min(1, "Path is required")
     .max(400, "Path is too long")
     .regex(/^\//, "Path must start with a slash")
+    .refine(
+      (path) =>
+        [...path].every(
+          (char) => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127,
+        ),
+      "Path cannot contain control characters",
+    )
     .default("/"),
   module: z
     .string()
