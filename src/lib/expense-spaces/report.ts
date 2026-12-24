@@ -33,7 +33,7 @@ type ReportEntry = {
   >;
 };
 
-export interface ExpenseSpaceReportRow {
+interface ExpenseSpaceReportRow {
   id: string;
   date: string;
   description: string;
