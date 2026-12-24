@@ -105,6 +105,10 @@ describe("CalculatorCard", () => {
     expect(screen.getByLabelText("Amount")).toHaveValue(100);
     expect(screen.getByLabelText("Mode")).toHaveValue("monthly");
     expect(screen.getByLabelText("Rate")).toHaveValue(5);
+    expect(screen.getByLabelText("Amount")).toHaveAccessibleDescription(
+      "USD Enter the starting amount.",
+    );
+    expect(screen.getByLabelText("Rate")).toHaveAccessibleDescription("%");
     expect(screen.getByLabelText("Scenario Notes")).toHaveValue("baseline");
     expect(screen.getByText("Enter the starting amount.")).toBeInTheDocument();
     expect(screen.getByText("Choose the cadence.")).toBeInTheDocument();
