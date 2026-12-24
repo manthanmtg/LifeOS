@@ -37,11 +37,7 @@ export default function WhiteboardWidget() {
       title="Whiteboard"
       icon={PenLine}
       loading={loading}
-      href={
-        latest?.id
-          ? "/admin/whiteboard?id=" + encodeURIComponent(latest.id)
-          : "/admin/whiteboard"
-      }
+      href="/admin/whiteboard"
     >
       <div className="space-y-3">
         <WidgetStat value={summary?.total ?? "—"} label="whiteboards" />
@@ -54,8 +50,8 @@ export default function WhiteboardWidget() {
           subtext={
             latest
               ? latest.is_favorite
-                ? "Open favorite"
-                : "Open last edited board"
+                ? "Favorite board"
+                : "Last edited board"
               : undefined
           }
           variant={latest?.is_favorite ? "warning" : "default"}
