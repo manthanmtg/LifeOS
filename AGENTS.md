@@ -119,7 +119,7 @@ Follow [the analytics contract](src/modules/analytics/README.md#module-analytics
 
 ### Auth & Middleware
 
-`src/proxy.ts` is the Next.js middleware. It protects `/admin/*`, `/portfolio-preview`, admin-only API families (`/api/system`, `/api/portfolio/themes`, `/api/ai-usage`, `/api/export`, `/api/import`, `/api/db-stats`, `/api/widgets`, `/api/notifications`, `/api/maintenance`, `/api/module-info`, `/api/notes`, `/api/bills`, `/api/crop-history/`, `/api/binge`, `/api/warranty`, `/api/lending`, `/api/expense-spaces`, `/api/expenses`, `/api/health/`, `/api/fitness/`), GET `/api/metrics`, and non-GET `/api/content` requests using JWT tokens (jose library) stored in the `lifeos_token` HTTP-only cookie. GET requests to `/api/content` remain public.
+`src/proxy.ts` is the Next.js middleware. It protects `/admin/*`, `/portfolio-preview`, admin-only API families (`/api/system`, `/api/portfolio/themes`, `/api/ai-usage`, `/api/backups`, `/api/export`, `/api/import`, `/api/db-stats`, `/api/widgets`, `/api/notifications`, `/api/maintenance`, `/api/module-info`, `/api/notes`, `/api/bills`, `/api/crop-history/`, `/api/binge`, `/api/warranty`, `/api/insurance/`, `/api/lending`, `/api/expense-spaces`, `/api/expenses`, `/api/health/`, `/api/fitness/`), GET `/api/metrics`, and non-GET `/api/content` requests using JWT tokens (jose library) stored in the `lifeos_token` HTTP-only cookie. GET requests to `/api/content` remain public.
 
 `/api/maintenance` does not currently map to dedicated route files in `src/app/api`; maintenance tasks are read/written through `/api/content?module_type=maintenance_task`.
 
