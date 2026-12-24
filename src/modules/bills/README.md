@@ -31,7 +31,7 @@ Bills use `module_type: "bill"` and are validated by `BillSchema` in `src/lib/sc
 | `description` | `string` (optional)    | Optional trimmed description, capped at 1,000 characters.                  |
 | `notes`       | `string` (optional)    | Optional trimmed notes, capped at 5,000 characters.                        |
 | `folder_id`   | `string` (optional)    | Mongo document id of the containing `bill_folder`; omitted for root bills. |
-| `attachments` | `BillAttachment[]`     | Up to 50 inline attachments; defaults to an empty array.                   |
+| `attachments` | `BillAttachment[]`     | Defaults to an empty array; full-payload validation permits at most 50.    |
 | `tags`        | `string[]`             | Up to 20 trimmed tags, each capped at 50 characters.                       |
 
 ### Attachment Payload
@@ -53,6 +53,8 @@ Bills use `module_type: "bill"` and are validated by `BillSchema` in `src/lib/sc
 | `parent_id` | `string` (optional)           | Parent `bill_folder` id; omitted for root folders.          |
 | `color`     | hex color `string` (optional) | Optional `#rgb` or `#rrggbb` folder color.                  |
 
+The attachment upload endpoint appends directly to the stored array and does not enforce the 50-attachment `BillSchema` limit. A bill with more than 50 attachments cannot pass full-payload validation until the attachment count is reduced.
+
 ## API Routes
 
 | Method   | Path                                       | Description                                                                                                     |
@@ -70,6 +72,8 @@ Bills use `module_type: "bill"` and are validated by `BillSchema` in `src/lib/sc
 | `PUT`    | `/api/bills/folders/:id`                   | Rename or update folder payload fields.                                                                         |
 | `DELETE` | `/api/bills/folders/:id`                   | Delete a folder and its descendants, moving all their bills to Unfiled.                                         |
 | `PUT`    | `/api/bills/folders/:id/move`              | Move a folder with `{ "parent_id": "..." }` or `{ "parent_id": null }`; self and descendant moves are rejected. |
+
+A `PUT /api/bills/:id` replaces the entire payload. Fetch the full bill first rather than using a compact list record: compact responses omit attachment `data`, which the full payload requires.
 
 ## Registration
 
