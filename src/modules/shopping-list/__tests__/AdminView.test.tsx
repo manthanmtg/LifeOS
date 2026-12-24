@@ -30,6 +30,27 @@ describe("ShoppingListAdminView", () => {
     });
   });
 
+  it("renders a container-query loading skeleton while lists are fetching", async () => {
+    let resolveLists!: (response: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveLists = resolve;
+        }),
+    );
+
+    render(<ShoppingListAdminView />);
+    const status = screen.getByRole("status", {
+      name: "Loading shopping lists",
+    });
+    expect(status.getAttribute("aria-busy")).toBe("true");
+    expect(status.className).toContain("@xl:grid-cols-2");
+    expect(status.className).toContain("@4xl:grid-cols-3");
+
+    resolveLists(Response.json({ data: [] }));
+    await screen.findByText("No active lists yet");
+  });
+
   it("renders the Shopping List view with accessible controls", async () => {
     render(React.createElement(ShoppingListAdminView));
     await waitFor(
