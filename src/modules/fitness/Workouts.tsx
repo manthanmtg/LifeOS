@@ -1,18 +1,45 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Dumbbell, Plus, RotateCcw, Search } from "lucide-react";
+import {
+  Dumbbell,
+  Pencil,
+  RotateCcw,
+  Search,
+  Timer,
+  Route,
+  Trash2,
+  History,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { activities, type Workout } from "./model";
 import { formatFitnessDate } from "./history";
 import { matchingWorkout, type FitnessRecord } from "./records";
-import {
-  activityIcons,
-  deleteButton,
-  button,
-  input,
-  panel,
-  primary,
-} from "./ui";
+import { activityIcons, deleteButton, button, input, panel } from "./ui";
+
+const tones: Record<Workout["activity"], string> = {
+  strength: "bg-(--series-primary)/10 text-(--series-primary)",
+  run: "bg-(--series-third)/15 text-(--series-third)",
+  cycle: "bg-(--series-secondary)/10 text-(--series-secondary)",
+  walk: "bg-accent/10 text-accent",
+  swim: "bg-accent/10 text-accent",
+  mobility: "bg-(--series-fourth)/10 text-(--series-fourth)",
+  sport: "bg-(--series-third)/15 text-(--series-third)",
+  other: "bg-(--series-secondary)/10 text-(--series-secondary)",
+};
+function ActivityIcon({ activity }: { activity: Workout["activity"] }) {
+  const Icon = activityIcons[activity];
+  return (
+    <span
+      className={cn(
+        "grid size-12 shrink-0 place-items-center rounded-2xl",
+        tones[activity],
+      )}
+    >
+      <Icon size={23} />
+    </span>
+  );
+}
 
 export function WorkoutSummary({
   workout,
@@ -23,30 +50,35 @@ export function WorkoutSummary({
   repeat: (session: Workout) => void;
   children?: ReactNode;
 }) {
-  const Icon = activityIcons[workout.activity];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-          <Icon size={21} />
-        </span>
+        <ActivityIcon activity={workout.activity} />
         <div className="min-w-0">
           <h3 className="font-semibold wrap-anywhere text-zinc-100">
             {workout.title}
           </h3>
-          <p className="mt-1 text-xs text-zinc-400">
-            {[
-              formatFitnessDate(workout.date),
-              activities[workout.activity],
-              workout.duration_minutes && `${workout.duration_minutes} min`,
-              workout.distance_km && `${workout.distance_km} km`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-zinc-400">
+            <span className="rounded-lg bg-(--series-primary)/10 px-2 py-1 font-medium text-zinc-300">
+              {activities[workout.activity]}
+            </span>
+            {formatFitnessDate(workout.date)}
+            {workout.duration_minutes && (
+              <span className="inline-flex items-center gap-1">
+                <Timer size={14} className="text-(--series-third)" />
+                {workout.duration_minutes} min
+              </span>
+            )}
+            {workout.distance_km && (
+              <span className="inline-flex items-center gap-1">
+                <Route size={14} className="text-(--series-secondary)" />
+                {workout.distance_km} km
+              </span>
+            )}
+          </div>
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 [&>button]:px-2 @sm:[&>button]:px-3">
         <button className={button} onClick={() => repeat(workout)}>
           <RotateCcw size={15} />
           Repeat
@@ -65,7 +97,7 @@ export function Workouts({
   remove,
 }: {
   records: FitnessRecord<Workout>[];
-  add: () => void;
+  add: (activity: Workout["activity"]) => void;
   repeat: (workout: Workout) => void;
   edit: (id: string) => void;
   remove: (id: string, label: string) => void;
@@ -81,7 +113,8 @@ export function Workouts({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-lg font-semibold tracking-tight">
+        <h2 className="mr-auto flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <History className="text-(--series-primary)" size={20} />
           Workout history{" "}
           <span className="ml-1 text-sm text-zinc-400">{visible.length}</span>
         </h2>
@@ -95,7 +128,7 @@ export function Workouts({
               <input
                 aria-label="Search workouts or exercises"
                 placeholder="Search workouts or exercises"
-                className={input + " pl-10"}
+                className={cn(input, "pl-10")}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 type="search"
@@ -125,21 +158,34 @@ export function Workouts({
             panel + " flex flex-col items-center gap-3 py-8 text-center"
           }
         >
-          <Dumbbell size={28} className="text-accent" />
           {records.length === 0 ? (
             <>
-              <p className="font-semibold">Your first workout starts here</p>
-              <p className="text-sm text-zinc-400">
-                Track time, distance or strength sets. Repeat a session from
-                your history anytime.
+              <p className="text-xl font-semibold tracking-tight">
+                Log your first workout
               </p>
-              <button onClick={add} className={primary}>
-                <Plus size={16} />
-                Log workout
-              </button>
+              <p className="text-sm text-zinc-400">
+                Choose an activity to get started.
+              </p>
+              <div className="mt-2 grid w-full grid-cols-2 gap-2 @[23rem]:grid-cols-4 @4xl:grid-cols-8">
+                {(Object.keys(activities) as Workout["activity"][]).map(
+                  (key) => {
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => add(key)}
+                        className="flex flex-col items-center gap-3 rounded-2xl border border-(--hairline) bg-zinc-950/60 px-2 py-4 text-sm font-medium transition-colors hover:border-accent hover:bg-accent/10"
+                      >
+                        <ActivityIcon activity={key} />
+                        {activities[key]}
+                      </button>
+                    );
+                  },
+                )}
+              </div>
             </>
           ) : (
             <>
+              <Dumbbell size={28} className="text-accent" />
               <p>No workouts match these filters.</p>
               <button
                 className={button}
@@ -158,12 +204,14 @@ export function Workouts({
         <article className={panel + " wrap-anywhere"} key={_id}>
           <WorkoutSummary workout={payload} repeat={repeat}>
             <button className={button} onClick={() => edit(_id)}>
+              <Pencil size={15} />
               Edit
             </button>
             <button
               className={deleteButton}
               onClick={() => remove(_id, "workout")}
             >
+              <Trash2 size={15} />
               Delete
             </button>
           </WorkoutSummary>

@@ -52,3 +52,17 @@ export function weightSeries(
   }
   return points.reverse();
 }
+
+// Each logged day contributes one value, regardless of its source or how often the user weighed in.
+export function weightStats(points: { kg: number }[]) {
+  if (!points.length) return;
+  let low = points[0].kg,
+    high = low,
+    total = 0;
+  for (const { kg } of points) {
+    low = Math.min(low, kg);
+    high = Math.max(high, kg);
+    total += kg;
+  }
+  return { low, high, average: Number((total / points.length).toFixed(2)) };
+}

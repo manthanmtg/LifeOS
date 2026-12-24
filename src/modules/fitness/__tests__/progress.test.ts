@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { shiftDate, trainingWeek, weightSeries } from "../progress";
+import {
+  shiftDate,
+  trainingWeek,
+  weightSeries,
+  weightStats,
+} from "../progress";
 
 describe("Fitness progress", () => {
   it("groups multiple workouts by local calendar day across the year boundary", () => {
@@ -30,6 +35,30 @@ describe("Fitness progress", () => {
     expect(week.days[0].sessions).toEqual(["Run 1", "Run 2"]);
     expect(week.days[6].sessions).toEqual(["Run 3"]);
     expect(shiftDate(week.start, -7)).toBe("2026-12-21");
+  });
+  it("summarizes the chart using one reading per logged day", () => {
+    const readings = [
+      ["2026-12-09", 93.5],
+      ["2026-12-09", 94],
+      ["2026-03-15", 91],
+    ] as const;
+    const history = readings.map(([date, weight_kg], i) => ({
+      date,
+      weight_kg,
+      id: String(i),
+      source: "weigh_in" as const,
+    }));
+    expect(weightStats(weightSeries(history, "2026-12-24"))).toEqual({
+      low: 91,
+      high: 93.5,
+      average: 92.25,
+    });
+    expect(weightStats(weightSeries(history, "2026-12-24", 30))).toEqual({
+      low: 93.5,
+      high: 93.5,
+      average: 93.5,
+    });
+    expect(weightStats([])).toBeUndefined();
   });
   it("uses the newest reading per day and includes today in the range", () => {
     const readings = [

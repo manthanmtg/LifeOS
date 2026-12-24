@@ -1,6 +1,16 @@
 "use client";
 import { useId, useState } from "react";
-import { Scale, Plus, TrendingUp, TrendingDown, MoveRight } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  ChartSpline,
+  Plus,
+  TrendingUp,
+  TrendingDown,
+  MoveRight,
+  Scale,
+  Waves,
+} from "lucide-react";
 import {
   AreaChart,
   Area,
@@ -9,6 +19,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  ReferenceDot,
 } from "recharts";
 import { cn } from "@/lib/utils";
 import {
@@ -16,11 +27,11 @@ import {
   localFitnessDate,
   type WeightReading,
 } from "./history";
-import { weightSeries } from "./progress";
-import { button, panel } from "./ui";
+import { weightSeries, weightStats } from "./progress";
+import styles from "./Fitness.module.css";
 
 const ranges = { "30D": 30, "90D": 90, "1Y": 365, All: undefined };
-const tick = { fontSize: 12, fill: "var(--zinc-400)" };
+const tick = { fontSize: 12, fill: "var(--axis)" };
 const dateLabel = (date: number) =>
   formatFitnessDate(new Date(date).toISOString());
 
@@ -34,6 +45,7 @@ export function WeightTrend({
   const [range, setRange] = useState<keyof typeof ranges>("All");
   const gradient = useId();
   const chart = weightSeries(readings, localFitnessDate(), ranges[range]);
+  const stats = weightStats(chart);
   const first = chart[0];
   const last = chart.at(-1);
   const delta = last ? Number((last.kg - first.kg).toFixed(2)) : 0;
@@ -43,16 +55,23 @@ export function WeightTrend({
     new Date(first.date).getUTCFullYear() ===
       new Date(last.date).getUTCFullYear();
   return (
-    <section className={panel}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <Scale size={20} className="text-accent" />
+    <section
+      className={cn(
+        styles.trend,
+        "@container relative flex min-w-0 flex-col overflow-hidden rounded-3xl p-5 @lg:p-6",
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+          <span className="grid size-10 place-items-center rounded-xl border border-(--ink-chart)/20 bg-(--ink-chart)/10 text-(--ink-chart)">
+            <ChartSpline size={21} />
+          </span>
           Weight trend
         </h2>
         <div
           role="group"
           aria-label="Weight trend range"
-          className="flex w-full rounded-xl bg-zinc-800/45 p-1 @md:w-auto"
+          className="flex w-full rounded-full border border-current/10 bg-(--ink-panel)/55 p-1 @sm:w-auto"
         >
           {(Object.keys(ranges) as (keyof typeof ranges)[]).map((key) => (
             <button
@@ -60,10 +79,10 @@ export function WeightTrend({
               aria-pressed={range === key}
               onClick={() => setRange(key)}
               className={cn(
-                "min-h-10 min-w-10 grow @md:min-h-8 rounded-lg px-2 text-xs font-semibold transition-colors",
+                "min-h-9 min-w-11 grow rounded-full px-2 text-xs font-semibold transition-colors",
                 range === key
-                  ? "bg-(--surface) text-zinc-100 shadow-sm"
-                  : "text-zinc-400 hover:text-zinc-100",
+                  ? "bg-(--ink-chart) text-(--ink-panel) shadow-sm"
+                  : "text-(--axis) hover:bg-current/10 hover:text-(--ink-text)",
               )}
             >
               {key}
@@ -72,131 +91,185 @@ export function WeightTrend({
         </div>
       </div>
       {last && (
-        <div
-          className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1"
-          aria-live="polite"
-        >
-          <p className="text-4xl font-semibold tracking-tight tabular-nums">
-            {last.kg}
-            <span className="ml-1.5 text-lg font-medium text-zinc-400">kg</span>
-          </p>
-          <div className="text-xs text-zinc-400">
+        <div className="mt-5" aria-live="polite">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="text-5xl font-semibold leading-none tracking-[-0.05em] tabular-nums @md:text-[3.5rem]">
+              {last.kg}
+              <span className="ml-2 text-xl font-medium tracking-normal text-(--axis)">
+                kg
+              </span>
+            </p>
             {chart.length > 1 && (
-              <p className="flex items-center gap-1 font-medium text-zinc-200">
-                <Trend size={15} />
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full bg-(--ink-chart)/15 px-3 py-1.5 text-sm font-semibold text-(--ink-chart)"
+                title={"Since " + dateLabel(first.date)}
+              >
+                <Trend size={16} />
                 {delta > 0 ? "+" : ""}
-                {delta} kg since {dateLabel(first.date)}
-              </p>
+                {delta} kg
+                <span className="sr-only"> since {dateLabel(first.date)}</span>
+              </span>
             )}
-            <p>Last logged {dateLabel(last.date)}</p>
           </div>
+          <p className="mt-2 text-xs text-(--axis)">
+            {chart.length > 1
+              ? dateLabel(first.date) + " – " + dateLabel(last.date)
+              : "Last logged " + dateLabel(last.date)}
+          </p>
         </div>
       )}
-      {last && chart.length > 1 ? (
-        <div
-          className="mt-5 h-44"
-          role="img"
-          aria-label={`Weight in kg, ${first.kg} to ${last.kg} over ${chart.length} logged days`}
-        >
-          <ResponsiveContainer
-            width="100%"
-            height="100%"
-            initialDimension={{ width: 300, height: 176 }}
+      {last && chart.length > 1 && stats ? (
+        <>
+          <div
+            className="mt-4 mb-3 h-44"
+            role="img"
+            aria-label={`Weight in kg, ${first.kg} to ${last.kg} over ${chart.length} logged days`}
           >
-            <AreaChart
-              data={chart}
-              margin={{ right: 10, top: 10, left: 0, bottom: 0 }}
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+              initialDimension={{ width: 300, height: 176 }}
             >
-              <defs>
-                <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-                  <stop
-                    offset="0%"
-                    stopColor="var(--accent)"
-                    stopOpacity={0.28}
+              <AreaChart
+                data={chart}
+                margin={{ right: 18, top: 12, left: 0, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+                    <stop
+                      offset="0%"
+                      stopColor="var(--ink-chart)"
+                      stopOpacity={0.44}
+                    />
+                    <stop
+                      offset="100%"
+                      stopColor="var(--ink-chart)"
+                      stopOpacity={0.01}
+                    />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  vertical={false}
+                  stroke="var(--grid)"
+                  strokeDasharray="3 5"
+                />
+                <XAxis
+                  dataKey="date"
+                  type="number"
+                  scale="utc"
+                  domain={["dataMin", "dataMax"]}
+                  tickFormatter={(date) =>
+                    new Date(date).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      year: sameYear ? undefined : "2-digit",
+                      timeZone: "UTC",
+                    })
+                  }
+                  minTickGap={22}
+                  tick={tick}
+                  tickMargin={9}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  width={40}
+                  domain={[
+                    (min: number) => Math.max(0, Math.floor(min - 0.25)),
+                    (max: number) => Math.ceil(max + 0.25),
+                  ]}
+                  tick={tick}
+                  tickMargin={11}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  labelFormatter={(value) => dateLabel(Number(value))}
+                  cursor={{ stroke: "var(--axis)", strokeDasharray: "4 4" }}
+                  contentStyle={{
+                    background: "var(--ink-panel)",
+                    border: "1px solid var(--grid)",
+                    borderRadius: 12,
+                    fontSize: 13,
+                  }}
+                />
+                <Area
+                  name="Weight"
+                  unit=" kg"
+                  type="linear"
+                  dataKey="kg"
+                  stroke="var(--ink-chart)"
+                  strokeWidth={3}
+                  fill={`url(#${gradient})`}
+                  dot={
+                    chart.length <= 24
+                      ? { fill: "var(--ink-panel)", strokeWidth: 2.5, r: 4 }
+                      : false
+                  }
+                  activeDot={{ r: 6 }}
+                  isAnimationActive={false}
+                />
+                <ReferenceDot
+                  x={last.date}
+                  y={last.kg}
+                  fill="var(--ink-chart)"
+                  r={12}
+                  fillOpacity={0.22}
+                  stroke="none"
+                />
+                <ReferenceDot
+                  x={last.date}
+                  y={last.kg}
+                  fill="var(--ink-chart)"
+                  r={5}
+                  stroke="var(--ink-text)"
+                  strokeWidth={2}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+          <dl className="mt-auto grid grid-cols-3 divide-x divide-(--grid) border-t border-(--grid) pt-4">
+            {[
+              { label: "Low", value: stats.low, Icon: ArrowDownRight },
+              { label: "Average", value: stats.average, Icon: Waves },
+              { label: "High", value: stats.high, Icon: ArrowUpRight },
+            ].map(({ label, value, Icon }) => (
+              <div key={label} className="pl-2 first:pl-0 @sm:pl-6">
+                <dt className="flex items-center gap-1.5 text-xs font-medium text-(--axis)">
+                  <Icon
+                    className="hidden text-(--ink-chart) @[18rem]:block"
+                    size={15}
                   />
-                  <stop
-                    offset="100%"
-                    stopColor="var(--accent)"
-                    stopOpacity={0.02}
-                  />
-                </linearGradient>
-              </defs>
-              <CartesianGrid
-                vertical={false}
-                stroke="var(--zinc-800)"
-                strokeDasharray="4 4"
-              />
-              <XAxis
-                dataKey="date"
-                type="number"
-                scale="utc"
-                domain={["dataMin", "dataMax"]}
-                tickFormatter={(date) =>
-                  new Date(date).toLocaleDateString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    year: sameYear ? undefined : "2-digit",
-                    timeZone: "UTC",
-                  })
-                }
-                minTickGap={26}
-                tick={tick}
-                tickMargin={9}
-                tickLine={false}
-                axisLine={false}
-              />
-              <YAxis
-                width={44}
-                domain={[
-                  (min: number) => Math.max(0, Math.floor(min - 0.25)),
-                  (max: number) => Math.ceil(max + 0.25),
-                ]}
-                tick={tick}
-                tickMargin={10}
-                tickLine={false}
-                axisLine={false}
-              />
-              <Tooltip
-                labelFormatter={(value) => dateLabel(Number(value))}
-                contentStyle={{
-                  background: "var(--surface)",
-                  border: "1px solid var(--hairline)",
-                  borderRadius: 12,
-                  fontSize: 13,
-                }}
-              />
-              <Area
-                name="Weight"
-                unit=" kg"
-                type="linear"
-                dataKey="kg"
-                stroke="var(--accent)"
-                strokeWidth={3}
-                fill={`url(#${gradient})`}
-                dot={
-                  chart.length <= 24
-                    ? { fill: "var(--surface)", strokeWidth: 2.5, r: 4 }
-                    : false
-                }
-                activeDot={{ r: 5 }}
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
+                  {label}
+                </dt>
+                <dd className="mt-1 text-base font-semibold tracking-tight tabular-nums @sm:text-lg">
+                  {value}{" "}
+                  <span className="text-xs font-medium text-(--axis)">kg</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
       ) : (
-        <div className="mt-4 flex min-h-40 flex-col items-center justify-center gap-3 rounded-xl bg-accent/5 p-4 text-center text-sm text-zinc-400">
+        <div className="mt-5 flex min-h-40 grow flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-current/20 bg-current/5 p-5 text-center text-sm">
+          <Scale className="text-(--ink-chart)" size={28} />
           {last
             ? "Log weight on another day to see a trend."
             : readings.length
               ? "No readings in this period."
               : "Log your first weight to start tracking changes."}
           {readings.length > 0 && range !== "All" ? (
-            <button className={button} onClick={() => setRange("All")}>
+            <button
+              className="min-h-11 font-semibold text-(--ink-chart)"
+              onClick={() => setRange("All")}
+            >
               Show all readings
             </button>
           ) : (
-            <button className={button} onClick={addWeight}>
+            <button
+              className="flex min-h-11 items-center gap-1 font-semibold text-(--ink-chart)"
+              onClick={addWeight}
+            >
               <Plus size={16} />
               Log weight
             </button>

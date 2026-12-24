@@ -1,7 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Plus, X } from "lucide-react";
+import {
+  Plus,
+  X,
+  ScanLine,
+  ChartPie,
+  Ruler,
+  ClipboardCheck,
+  PersonStanding,
+  Activity,
+  SlidersHorizontal,
+  CloudUpload,
+  ChevronDown,
+  type LucideIcon,
+} from "lucide-react";
 import {
   bcaSections,
   bcaAttachmentTypes,
@@ -18,10 +31,38 @@ import {
   FormActions,
   input,
   Notes,
-  panel,
   readNumber,
   readText,
 } from "./ui";
+
+const sectionIcons: Record<keyof typeof bcaSections, LucideIcon> = {
+  "Scan details": ScanLine,
+  "Body composition": ChartPie,
+  "Indices and measurements": Ruler,
+  "Device assessment": ClipboardCheck,
+};
+const accordion =
+  "group rounded-2xl border border-(--hairline) bg-(--surface) px-4 open:pb-4 open:border-(--series-primary)/40";
+function SectionTitle({
+  icon: Icon,
+  label,
+}: {
+  icon: LucideIcon;
+  label: string;
+}) {
+  return (
+    <summary className="flex cursor-pointer list-none items-center gap-3 py-3 text-sm font-semibold text-zinc-200">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-(--series-primary)/10 text-(--series-primary)">
+        <Icon size={18} />
+      </span>
+      {label}
+      <ChevronDown
+        size={16}
+        className="ml-auto transition-transform group-open:rotate-180"
+      />
+    </summary>
+  );
+}
 
 const standardFrequencies = [5, 50, 250];
 
@@ -206,11 +247,15 @@ export default function BcaForm({
           </div>
         </div>
 
+        <p className="pt-3 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+          Optional measurements
+        </p>
         {Object.entries(bcaSections).map(([section, fields]) => (
-          <details key={section} className={panel}>
-            <summary className="cursor-pointer font-medium text-zinc-200">
-              {section}
-            </summary>
+          <details key={section} className={accordion}>
+            <SectionTitle
+              icon={sectionIcons[section as keyof typeof bcaSections]}
+              label={section}
+            />
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {Object.entries(fields).map(([key, field]) => {
                 const numeric = field.schema.unwrap().type === "number";
@@ -239,10 +284,11 @@ export default function BcaForm({
           </details>
         ))}
 
-        <details className={panel}>
-          <summary className="cursor-pointer font-medium text-zinc-200">
-            Segmental lean and fat mass
-          </summary>
+        <details className={accordion}>
+          <SectionTitle
+            icon={PersonStanding}
+            label="Segmental lean and fat mass"
+          />
           <div className="mt-4 grid gap-3">
             {regionKeys.map((region) => (
               <fieldset key={region} className="grid grid-cols-2 gap-2">
@@ -270,10 +316,8 @@ export default function BcaForm({
           </div>
         </details>
 
-        <details className={panel}>
-          <summary className="cursor-pointer font-medium text-zinc-200">
-            Impedance by frequency
-          </summary>
+        <details className={accordion}>
+          <SectionTitle icon={Activity} label="Impedance by frequency" />
           <div className="mt-4 space-y-4">
             {frequencies.map(({ key, value }) => {
               const existing = initial?.impedance?.find(
@@ -336,10 +380,8 @@ export default function BcaForm({
           </div>
         </details>
 
-        <details className={panel}>
-          <summary className="cursor-pointer font-medium text-zinc-200">
-            Custom metrics
-          </summary>
+        <details className={accordion}>
+          <SectionTitle icon={SlidersHorizontal} label="Custom metrics" />
           <div className="mt-4 space-y-3">
             {custom.map(({ key, label, value, unit }, index) => (
               <fieldset
@@ -411,12 +453,19 @@ export default function BcaForm({
         </details>
 
         <Notes value={initial?.notes} />
-        <Field
-          label="Attach report (optional, up to 5 MB)"
-          name="attachment"
-          type="file"
-          accept={bcaAttachmentTypes.join(",")}
-        />
+        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-(--series-primary)/50 bg-(--series-primary)/5 p-4 text-center">
+          <CloudUpload size={24} className="text-(--series-primary)" />
+          <span className="text-sm font-semibold">Attach report</span>
+          <span className="text-xs text-zinc-400">
+            PDF, JPEG, PNG or WebP · up to 5 MB
+          </span>
+          <input
+            type="file"
+            name="attachment"
+            accept={bcaAttachmentTypes.join(",")}
+            className="max-w-full text-xs text-zinc-300 file:mr-2 file:cursor-pointer file:rounded-xl file:border file:border-zinc-800 file:bg-(--surface) file:px-3 file:py-2 file:text-sm file:font-medium"
+          />
+        </label>
         {initial?.attachment && (
           <label className="flex items-center gap-2 text-sm text-zinc-300">
             <input

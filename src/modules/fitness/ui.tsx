@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
   X,
+  type LucideIcon,
   Bike,
   Dumbbell,
   Footprints,
@@ -13,6 +14,7 @@ import {
   Trophy,
   StretchHorizontal,
 } from "lucide-react";
+import styles from "./Fitness.module.css";
 import Dialog from "@/components/ui/Dialog";
 
 export const activityIcons = {
@@ -26,7 +28,8 @@ export const activityIcons = {
   other: Activity,
 };
 
-export const panel = "surface min-w-0 p-4 @lg:p-6";
+export const panel =
+  "min-w-0 rounded-3xl border border-(--hairline) bg-(--surface) shadow-(--elevation) p-4 @lg:p-6";
 export const input =
   "min-h-11 w-full min-w-0 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent";
 export const button =
@@ -35,8 +38,10 @@ export const deleteButton = cn(
   button,
   "hover:border-danger/50 hover:text-danger",
 );
-export const primary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-sm font-semibold text-zinc-950 shadow-sm transition-colors hover:bg-zinc-200 @md:px-4 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
+export const primary = cn(
+  styles.action,
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-[filter] @md:px-4 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50",
+);
 
 export function Field({
   label,
@@ -67,12 +72,16 @@ export function Notes({ value }: { value?: string }) {
 
 export function FormDialog({
   title,
+  icon: Icon,
+  compact,
   close,
   children,
   busy,
   error,
 }: {
   title: string;
+  icon: LucideIcon;
+  compact?: boolean;
   close: () => void;
   children: ReactNode;
   busy: boolean;
@@ -85,13 +94,21 @@ export function FormDialog({
         if (!busy) close();
       }}
       aria-label={title}
-      className="flex max-h-[85dvh] max-w-3xl flex-col"
+      className={cn("flex max-h-[85dvh] flex-col", !compact && "max-w-3xl")}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 bg-accent/5 px-4 py-3 sm:px-6">
-        <h2 className="text-xl font-semibold text-zinc-100">{title}</h2>
+      <div
+        className={cn(
+          styles.trend,
+          "relative flex shrink-0 items-center gap-3 px-4 py-4 sm:px-6",
+        )}
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-(--ink-chart)/15 text-(--ink-chart)">
+          <Icon size={23} />
+        </span>
+        <h2 className="grow text-lg font-semibold tracking-tight">{title}</h2>
         <button
           type="button"
-          className={button}
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-current/10 hover:bg-current/20"
           aria-label={`Close ${title}`}
           onClick={close}
           disabled={busy}
@@ -103,7 +120,7 @@ export function FormDialog({
         {error && (
           <p
             role="alert"
-            className="mb-4 rounded-lg bg-danger-muted p-3 text-sm text-danger"
+            className="mb-4 rounded-lg bg-danger/10 p-3 text-sm text-danger"
           >
             {error}
           </p>

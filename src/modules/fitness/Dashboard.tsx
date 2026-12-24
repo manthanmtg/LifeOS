@@ -8,6 +8,9 @@ import {
   Plus,
   ScanLine,
 } from "lucide-react";
+import Image from "next/image";
+import { cn } from "@/lib/utils";
+import styles from "./Fitness.module.css";
 import type { BcaSummary, Workout } from "./model";
 import { formatFitnessDate, type WeightReading } from "./history";
 import { latestBcaMetric, type FitnessRecord } from "./records";
@@ -62,7 +65,12 @@ export function FitnessDashboard({
     <>
       <div className="grid gap-4 @4xl:grid-cols-[1.65fr_1fr]">
         <WeightTrend {...{ readings, addWeight }} />
-        <section className={panel + " flex flex-col"}>
+        <section
+          className={cn(
+            styles.composition,
+            "relative flex flex-col justify-between overflow-hidden rounded-3xl p-5 @lg:p-6",
+          )}
+        >
           <div className="flex min-h-10 items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <ScanLine className="text-accent" size={20} />
@@ -78,7 +86,16 @@ export function FitnessDashboard({
               </button>
             )}
           </div>
-          <dl className="my-2 grid grow divide-y divide-zinc-800">
+          <Image
+            src="/fitness/scan.webp"
+            alt=""
+            width={840}
+            height={560}
+            loading="eager"
+            unoptimized
+            className="my-2 h-36 w-full object-contain"
+          />
+          <dl className="mb-3 grid divide-y divide-zinc-800">
             {metrics.map(
               ({
                 label,
@@ -89,7 +106,7 @@ export function FitnessDashboard({
               }) => (
                 <div
                   key={label}
-                  className="flex items-center justify-between gap-2 py-4"
+                  className="flex items-center justify-between gap-2 py-3"
                 >
                   <dt className="flex items-center gap-3 text-sm font-medium">
                     <span
@@ -119,7 +136,7 @@ export function FitnessDashboard({
               ),
             )}
           </dl>
-          <button className={button + " w-full bg-accent/5"} onClick={addBca}>
+          <button className={cn(button, styles.action)} onClick={addBca}>
             <Plus size={16} />
             Add BCA scan
           </button>

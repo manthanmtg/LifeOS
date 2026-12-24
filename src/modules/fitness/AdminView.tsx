@@ -31,8 +31,14 @@ import {
   type WeighIn,
   type Workout,
 } from "./model";
-import { localFitnessDate, type WeightHistory } from "./history";
+import {
+  formatFitnessDate,
+  localFitnessDate,
+  type WeightReading,
+  type WeightHistory,
+} from "./history";
 import { newestFirst, type FitnessRecord } from "./records";
+import styles from "./Fitness.module.css";
 import { TrainingWeek } from "./TrainingWeek";
 import { FitnessDashboard } from "./Dashboard";
 import { HealthTracker } from "./Tracker";
@@ -88,8 +94,8 @@ const titles = {
   [FITNESS_WORKOUT]: { create: "Log workout", update: "Edit workout" },
   [FITNESS_WEIGH_IN]: { create: "Log weight", update: "Edit weigh-in" },
   [FITNESS_BCA]: {
-    create: "Add body composition analysis (BCA)",
-    update: "Edit body composition analysis (BCA)",
+    create: "Add BCA scan",
+    update: "Edit BCA scan",
   },
 };
 
@@ -320,10 +326,18 @@ export default function FitnessAdminView() {
     <div className="@container mx-auto max-w-6xl space-y-5 pb-8 text-zinc-100 sm:px-4">
       <header className="flex flex-wrap items-center justify-between gap-y-4">
         <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight @[19rem]:text-2xl @md:text-3xl">
-          <Activity
-            className="hidden size-7 text-accent @[19rem]:block"
-            strokeWidth={2.5}
-          />{" "}
+          <span
+            className={cn(
+              styles.brand,
+              "hidden size-10 place-items-center rounded-[14px] @[20rem]:grid",
+            )}
+          >
+            <Activity
+              size={24}
+              strokeWidth={2.5}
+              className="text-(--ink-chart)"
+            />
+          </span>
           Fitness
         </h1>
         <div
@@ -443,7 +457,12 @@ export default function FitnessAdminView() {
         {data && tab === "workout" && (
           <Workouts
             records={data.workouts}
-            add={addWorkout}
+            add={(activity) =>
+              open({
+                type: FITNESS_WORKOUT,
+                initial: { date: localFitnessDate(), title: "", activity },
+              })
+            }
             edit={(id) => edit(id, FITNESS_WORKOUT)}
             repeat={repeat}
             remove={confirmRemove}
@@ -454,6 +473,7 @@ export default function FitnessAdminView() {
             scans={data.scans}
             readings={data.weights.readings}
             addWeight={addWeight}
+            addBca={addBca}
             download={download}
             editWeight={(id) => edit(id, FITNESS_WEIGH_IN)}
             editBca={(id) => edit(id, FITNESS_BCA)}
@@ -464,6 +484,14 @@ export default function FitnessAdminView() {
 
       {editor && (
         <FormDialog
+          icon={
+            editor.type === FITNESS_WEIGH_IN
+              ? Scale
+              : editor.type === FITNESS_BCA
+                ? ScanLine
+                : Dumbbell
+          }
+          compact={editor.type === FITNESS_WEIGH_IN}
           title={titles[editor.type][editor.id ? "update" : "create"]}
           error={formError}
           {...{ busy, close }}
@@ -479,7 +507,11 @@ export default function FitnessAdminView() {
             <BcaForm initial={editor.initial} {...formProps} />
           )}
           {editor.type === FITNESS_WEIGH_IN && (
-            <WeighInForm initial={editor.initial} {...formProps} />
+            <WeighInForm
+              latest={data?.weights.readings[0]}
+              initial={editor.initial}
+              {...formProps}
+            />
           )}
         </FormDialog>
       )}
@@ -499,11 +531,13 @@ export default function FitnessAdminView() {
 
 function WeighInForm({
   initial,
+  latest,
   save,
   close,
   busy,
 }: {
   initial?: WeighIn;
+  latest?: WeightReading;
   save: (payload: Record<string, unknown>) => void;
   close: () => void;
   busy: boolean;
@@ -521,25 +555,39 @@ function WeighInForm({
   return (
     <form className="space-y-4" onSubmit={submit}>
       <fieldset className="space-y-3" disabled={busy}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field
-            label="Date"
-            name="date"
-            type="date"
-            required
-            defaultValue={initial?.date ?? localFitnessDate()}
-          />
-          <Field
-            label="Weight (kg)"
-            name="weight_kg"
-            type="number"
-            min="0.01"
-            max="1000"
-            step="any"
-            required
-            defaultValue={initial?.weight_kg}
-          />
+        <div className="rounded-2xl border border-(--series-primary)/15 bg-(--series-primary)/5 p-4 text-center">
+          <label className="flex flex-col items-center gap-2 text-sm font-medium text-zinc-300">
+            Weight (kg)
+            <span className="flex items-baseline justify-center gap-2">
+              <input
+                className="w-36 rounded-xl border-b-2 border-(--series-primary)/40 bg-transparent text-center text-4xl font-semibold tracking-tight text-zinc-100 tabular-nums focus:border-accent"
+                name="weight_kg"
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                max="1000"
+                step="any"
+                required
+                defaultValue={initial?.weight_kg}
+                placeholder="0.0"
+              />
+              <span className="text-lg">kg</span>
+            </span>
+          </label>
+          {!initial && latest && (
+            <p className="mt-3 text-xs font-medium text-zinc-400">
+              Last reading · {latest.weight_kg} kg on{" "}
+              {formatFitnessDate(latest.date)}
+            </p>
+          )}
         </div>
+        <Field
+          label="Date"
+          name="date"
+          type="date"
+          required
+          defaultValue={initial?.date ?? localFitnessDate()}
+        />
         <Notes value={initial?.notes} />
       </fieldset>
       <FormActions close={close} busy={busy} />

@@ -1,8 +1,17 @@
 "use client";
 
-import Link from "@/components/shell/AdminNavigation";
+import { WeightHistory } from "./WeightHistory";
+import { Composition } from "./Composition";
 import { useState } from "react";
-import { Scale, ScanLine } from "lucide-react";
+import {
+  ChevronDown,
+  FileDown,
+  Files,
+  GitCompareArrows,
+  Pencil,
+  Trash2,
+  ScanLine,
+} from "lucide-react";
 import { bcaSections, regionKeys, regions, type BcaSummary } from "./model";
 import { formatFitnessDate, type WeightReading } from "./history";
 import { sameFitnessDevice, type FitnessRecord } from "./records";
@@ -108,11 +117,12 @@ function ScanComparison({ scans }: { scans: FitnessRecord<BcaSummary>[] }) {
 
   return (
     <section className={panel}>
-      <h2 className="font-semibold text-zinc-100">
+      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <GitCompareArrows size={20} className="text-(--series-primary)" />
         Scan details and comparison
       </h2>
       <div className="my-4 grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm text-zinc-300">
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium text-zinc-300">
           Scan
           <select
             className={input}
@@ -129,7 +139,7 @@ function ScanComparison({ scans }: { scans: FitnessRecord<BcaSummary>[] }) {
             ))}
           </select>
         </label>
-        <label className="grid gap-1 text-sm text-zinc-300">
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium text-zinc-300">
           Compare with
           <select
             className={input}
@@ -158,23 +168,33 @@ function ScanComparison({ scans }: { scans: FitnessRecord<BcaSummary>[] }) {
         {Array.from(groups.entries()).map(([group, fields]) => (
           <details
             key={group}
-            className="rounded-lg border border-zinc-800 p-3"
+            className="group rounded-2xl border border-(--hairline) bg-zinc-950/60 p-4 open:bg-(--surface)"
             open={group === "Scan details"}
           >
-            <summary className="cursor-pointer text-lg font-semibold tracking-tight tabular-nums">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
               {group}
+              <span className="rounded-lg bg-(--series-primary)/10 px-2 py-1 text-xs text-zinc-300">
+                {fields.length}
+              </span>
+              <ChevronDown
+                size={16}
+                className="ml-auto transition-transform group-open:rotate-180"
+              />
             </summary>
-            <table className="mt-2 w-full table-fixed text-left text-sm">
-              <thead className="text-xs text-zinc-400">
+            <table className="mt-4 w-full table-fixed text-left text-sm tabular-nums">
+              <thead className="bg-(--series-primary)/10 text-xs text-zinc-300">
                 <tr>
-                  <th scope="col" className="w-1/2 p-1 font-medium">
+                  <th
+                    scope="col"
+                    className="w-1/2 px-1 py-3 font-medium @md:px-3"
+                  >
                     Measurement
                   </th>
-                  <th scope="col" className="p-1 font-medium">
+                  <th scope="col" className="px-1 py-3 font-medium @md:px-3">
                     {formatFitnessDate(first.payload.date)}
                   </th>
                   {second && (
-                    <th scope="col" className="p-1 font-medium">
+                    <th scope="col" className="px-1 py-3 font-medium @md:px-3">
                       {formatFitnessDate(second.payload.date)}
                     </th>
                   )}
@@ -185,15 +205,15 @@ function ScanComparison({ scans }: { scans: FitnessRecord<BcaSummary>[] }) {
                   <tr key={key} className="border-t border-zinc-800 align-top">
                     <th
                       scope="row"
-                      className="break-words p-1 font-medium text-zinc-300"
+                      className="break-words px-1 py-3 font-medium @md:px-3 text-zinc-300"
                     >
                       {label}
                     </th>
-                    <td className="break-words p-1 text-zinc-100">
+                    <td className="wrap-anywhere px-1 py-3 font-semibold text-zinc-100 @md:px-3">
                       {leadingKeys.has(key) ? value : "—"}
                     </td>
                     {second && (
-                      <td className="break-words p-1 text-zinc-100">
+                      <td className="wrap-anywhere px-1 py-3 font-semibold text-zinc-100 @md:px-3">
                         {other.get(key)?.value ?? "—"}
                       </td>
                     )}
@@ -218,6 +238,7 @@ export function HealthTracker({
   scans,
   readings,
   addWeight,
+  addBca,
   editWeight,
   editBca,
   download,
@@ -226,6 +247,7 @@ export function HealthTracker({
   scans: FitnessRecord<BcaSummary>[];
   readings: WeightReading[];
   addWeight: () => void;
+  addBca: () => void;
   editWeight: (id: string) => void;
   editBca: (id: string) => void;
   download: (id: string) => void;
@@ -235,108 +257,51 @@ export function HealthTracker({
     <div className="space-y-4">
       <div className="grid gap-4 @4xl:grid-cols-[1.45fr_1fr]">
         <WeightTrend readings={readings} addWeight={addWeight} />
+        <WeightHistory {...{ readings, addWeight, editWeight, remove }} />
+      </div>
+      <Composition scan={scans[0]?.payload} addBca={addBca} />
+      {scans.length > 0 && (
         <section className={panel}>
           <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <Scale size={20} className="text-accent" />
-            Weight history
+            <Files size={20} className="text-(--series-primary)" />
+            Scan history
           </h2>
-          {readings.length === 0 && (
-            <p className="mt-4 rounded-xl bg-accent/5 p-5 text-sm text-zinc-400">
-              Use Log weight to record your first weigh-in.
-            </p>
-          )}
-          <ul className="mt-2 max-h-64 divide-y divide-zinc-800 overflow-y-auto p-1">
-            {readings.map((reading) => (
+          <ul className="mt-3 max-h-64 divide-y divide-(--hairline) overflow-y-auto p-1">
+            {scans.map(({ _id, payload }) => (
               <li
-                key={`${reading.source}:${reading.id}`}
+                key={_id}
                 className="flex flex-wrap items-center justify-between gap-2 py-3"
               >
-                <div className="min-w-0 wrap-anywhere">
-                  <p className="text-lg font-semibold tracking-tight tabular-nums">
-                    {reading.weight_kg} kg
-                  </p>
-                  <p className="text-xs text-zinc-400">
-                    {formatFitnessDate(reading.date)} ·{" "}
-                    {reading.source === "bca"
-                      ? "BCA"
-                      : reading.source === "health"
-                        ? "Health"
-                        : "Weigh-in"}
-                  </p>
-                  {reading.notes && (
-                    <p className="mt-1 break-words text-xs text-zinc-400">
-                      {reading.notes}
-                    </p>
+                <p className="flex items-center gap-3 wrap-anywhere text-sm font-medium text-zinc-200">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-(--series-secondary)/10 text-(--series-secondary)">
+                    <ScanLine size={20} />
+                  </span>
+                  {scanLabel(payload)}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {payload.attachment?.filename && (
+                    <button className={button} onClick={() => download(_id)}>
+                      <FileDown size={16} />
+                      Report
+                    </button>
                   )}
-                </div>
-                {reading.source === "weigh_in" && (
-                  <div className="flex gap-2">
-                    <button
-                      className={button}
-                      onClick={() => editWeight(reading.id)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className={deleteButton}
-                      onClick={() => remove(reading.id, "weigh-in")}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                )}
-                {reading.source === "health" && (
-                  <Link
-                    href="/admin/health"
-                    className="text-sm text-accent hover:underline"
+                  <button className={button} onClick={() => editBca(_id)}>
+                    <Pencil size={15} />
+                    Edit
+                  </button>
+                  <button
+                    className={deleteButton}
+                    onClick={() => remove(_id, "BCA scan")}
                   >
-                    Edit in Health
-                  </Link>
-                )}
+                    <Trash2 size={15} />
+                    Delete
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
         </section>
-      </div>
-      <section className={panel}>
-        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <ScanLine size={20} className="text-accent" />
-          Body composition scans
-        </h2>
-        {scans.length === 0 && (
-          <p className="mt-4 rounded-xl bg-accent/5 p-5 text-sm text-zinc-400">
-            Add a BCA scan to track body composition and compare reports.
-          </p>
-        )}
-        <ul className="mt-2 max-h-64 divide-y divide-zinc-800 overflow-y-auto p-1">
-          {scans.map(({ _id, payload }) => (
-            <li
-              key={_id}
-              className="flex flex-wrap items-center justify-between gap-2 py-3"
-            >
-              <p className="wrap-anywhere text-sm text-zinc-200">
-                {scanLabel(payload)}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {payload.attachment?.filename && (
-                  <button className={button} onClick={() => download(_id)}>
-                    Report
-                  </button>
-                )}
-                <button className={button} onClick={() => editBca(_id)}>
-                  Edit
-                </button>
-                <button
-                  className={deleteButton}
-                  onClick={() => remove(_id, "BCA scan")}
-                >
-                  Delete
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      )}
       <ScanComparison scans={scans} />
     </div>
   );
