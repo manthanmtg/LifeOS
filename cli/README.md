@@ -170,7 +170,7 @@ Use `lifeos create slides --input deck.json --format json` with a JSON object su
 The private Fitness module exposes workouts (`fitness`), standalone weigh-ins (`fitness.weigh-ins`), and body composition scans (`fitness.bca`). Each resource supports `list`, `get`, `create`, `update`, and `delete` with typed flags or `--input FILE|-` JSON:
 
 - `fitness` (`fitness_workout`) — `list` filters: `activity` (`strength`/`run`/`cycle`/`walk`/`swim`/`mobility`/`sport`/`other`), inclusive `from`/`to` dates (`YYYY-MM-DD`), and `search` (title, notes, exercise names). Typed flags: `--date`, `--activity`, `--title`, `--duration`, `--distance`, `--notes`. Supply `exercises` via `--input FILE|-`.
-- `fitness.bca` (`fitness_bca`) — `list` filters: `device` (case-insensitive exact match), inclusive `from`/`to` dates (`YYYY-MM-DD`), and `search` (device, notes, custom metric labels). Typed flags: `--date`, `--weight-kg`, `--device`, `--height-cm`, `--age-years`, `--gender`, `--body-fat-percent`, `--skeletal-muscle-mass-kg`, `--body-fat-mass-kg`, `--bmi`, `--visceral-fat-level`, `--bmr-kcal`, `--tdee-kcal`, `--notes`. Supply segmental data, impedance rows, custom metrics, or attachments via `--input FILE|-`.
+- `fitness.bca` (`fitness_bca`) — `list` filters: `device` (case-insensitive exact match), inclusive `from`/`to` dates (`YYYY-MM-DD`), and `search` (device, notes, custom metric labels). CLI 1.26.0 supports every scan field in both the command line and the interactive form.
 - `fitness.weigh-ins` (`fitness_weigh_in`) — `list` filters: inclusive `from`/`to` dates (`YYYY-MM-DD`), and `search` (notes). Typed flags: `--date`, `--weight-kg`, `--notes`.
 
 ```sh
@@ -181,7 +181,40 @@ lifeos create fitness.weigh-ins --date 2026-12-05 --weight-kg 75.8 --notes "Morn
 lifeos list fitness.bca --filter from 2026-12-01 --filter to 2026-12-31 --format json
 ```
 
-A scan needs a calendar `date` and `weight_kg`. Use the observed version for updates and deletes. The app includes scan weights in the shared Fitness and Health weight history.
+#### Adding a body composition scan
+
+Only the scan date and weight are required. Leave unmeasured values out. Use `lifeos create fitness.bca --help` for flags grouped by report section, or run `lifeos tui` and open **Fitness / BCA** for a form. Each scalar field uses its JSON name with underscores changed to hyphens. For example, `ecw_ratio_recheck` becomes `--ecw-ratio-recheck`. Weight, muscle and fat control accept signed kg, including zero.
+
+```sh
+lifeos create fitness.bca --date 2026-12-05 --weight-kg 76.2 \
+  --device "InBody 270" --body-water-l 45.5 --ecw-ratio 0.38 \
+  --phase-angle-deg 6.2 --fat-control-kg -2 --muscle-control-kg 0 \
+  --segments '{"right_arm":{"lean_kg":3.2,"fat_kg":0.6}}' \
+  --impedance '[{"frequency_khz":50,"right_arm":299,"trunk":24}]' \
+  --custom-metrics '[{"label":"Hydration","value":74,"unit":"%"}]' \
+  --report scan.pdf
+```
+
+For automation, inspect `lifeos describe fitness.bca create --format json` and send one JSON object with `--input scan.json` or stdin. Keep private readings out of shell history by using a file or pipe. The optional `--report FILE` works with either flags or JSON. It attaches a PDF, JPEG, PNG or WebP up to 5 MiB. Enter readings separately. JSON can also supply an encoded `attachment` directly. Choose one attachment source. JSON results include the report data, so keep them private.
+
+```sh
+lifeos create fitness.bca --input - --format json <<'JSON'
+{
+  "date": "2026-12-05",
+  "weight_kg": 76.2,
+  "body_fat_percent": 18.4,
+  "segments": {"left_leg": {"lean_kg": 9.5}},
+  "impedance": [{"frequency_khz": 250, "left_leg": 210}]
+}
+JSON
+
+lifeos get fitness.bca "$scan_id" --format json
+lifeos update fitness.bca "$scan_id" --version "$version" --report revised.pdf
+```
+
+Use any subset of `right_arm`, `left_arm`, `trunk`, `right_leg`, and `left_leg`. Supply impedance in ohms, one row per frequency in kHz (up to 30). Each of up to 60 custom metrics takes a label, a number or text value, and an optional unit.
+
+Updates require the latest observed version in scripts. Omitted fields stay unchanged. Send the complete replacement for each nested field you edit. To remove the report, supply `{"attachment":null}` through `--input`. The app includes scan weights in the shared Fitness and Health weight history.
 
 ## Insurance
 

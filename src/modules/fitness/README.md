@@ -125,5 +125,9 @@ curl -X POST http://localhost:3091/api/content \
 ```bash
 lifeos list fitness --filter activity strength --filter from 2026-12-01 --filter to 2026-12-31 --format json
 lifeos create fitness.weigh-ins --date 2026-12-14 --weight-kg 75.8 --notes "Morning"
+lifeos create fitness.bca --help
+lifeos create fitness.bca --date 2026-12-05 --weight-kg 76.2 --body-fat-percent 18.4
+lifeos describe fitness.bca create --format json
+lifeos create fitness.bca --input scan.json --report scan.pdf --format json
 lifeos list fitness.bca --filter device "InBody 270" --format json
 ```

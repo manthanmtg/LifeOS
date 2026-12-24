@@ -1,11 +1,69 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { Db } from "mongodb";
+import scan from "../../../../tests/fixtures/cli-v1/fitness.bca.json";
 import { getCliAction, getCliResource } from "../catalog";
 import { getHandlerIndex } from "../dispatch";
 import { MockCollection, mockDb } from "./mongo-mock";
 
 describe("fitness CLI adapters", () => {
+  it("publishes all scan fields and preserves unedited data across versioned updates", async () => {
+    const schema = getCliAction("fitness.bca", "create")!.inputSchema!;
+    expect(schema.required).toEqual(["date", "weight_kg"]);
+    expect(Object.keys(schema.properties as object).sort()).toEqual(
+      Object.keys(scan).sort(),
+    );
+    expect(schema.properties).toMatchObject({
+      segments: {
+        propertyNames: {
+          enum: expect.arrayContaining(Object.keys(scan.segments)),
+        },
+      },
+      impedance: { maxItems: 30, items: { required: ["frequency_khz"] } },
+      custom_metrics: { maxItems: 60 },
+    });
+    const db = mockDb({ content: new MockCollection() }) as unknown as Db;
+    const ctx = { db, query: new URLSearchParams() };
+    const handlers = getHandlerIndex();
+    const create = handlers.get("fitness.bca:create")!;
+    const update = handlers.get("fitness.bca:update")!;
+    const created = await create({ ...ctx, body: { input: scan } });
+    expect(created.data).toMatchObject({ payload: scan, is_public: false });
+    const { id, version } = created.data as { id: string; version: string };
+    const edited = await update({
+      ...ctx,
+      id,
+      body: { version, input: { fat_control_kg: -3.5 } },
+    });
+    expect(edited.data).toMatchObject({
+      payload: { ...scan, fat_control_kg: -3.5 },
+    });
+    const clear = (observed: string) =>
+      update({
+        ...ctx,
+        id,
+        body: { version: observed, input: { attachment: null } },
+      });
+    await expect(clear(version)).rejects.toMatchObject({
+      failure: { code: "CONFLICT" },
+    });
+    await expect(
+      clear((edited.data as { version: string }).version),
+    ).resolves.toMatchObject({
+      data: { payload: { ...scan, fat_control_kg: -3.5, attachment: null } },
+    });
+    for (const invalid of [
+      { impedance: [scan.impedance[0], scan.impedance[0]] },
+      { segments: { head: { lean_kg: 1 } } },
+      { attachment: { ...scan.attachment, data: "invalid!" } },
+      { weight_kg: 0 },
+    ]) {
+      await expect(
+        create({ ...ctx, body: { input: { ...scan, ...invalid } } }),
+      ).rejects.toMatchObject({ failure: { code: "VALIDATION_FAILED" } });
+    }
+  });
+
   it("lets agents discover and save a private BCA report without touching any weigh-in records", async () => {
     const resource = getCliResource("fitness.bca");
     expect(resource).toMatchObject({

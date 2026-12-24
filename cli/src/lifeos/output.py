@@ -228,6 +228,13 @@ def _print_record_plain(data: dict[str, Any]) -> None:
         if isinstance(value, dict):
             sys.stdout.write(f"\n{key}:\n")
             for nested_key, nested_value in value.items():
+                if (
+                    key == "payload"
+                    and nested_key == "attachment"
+                    and isinstance(nested_value, dict)
+                    and {"filename", "content_type", "data"} <= nested_value.keys()
+                ):
+                    nested_value = {k: v for k, v in nested_value.items() if k != "data"}
                 text = (
                     json.dumps(nested_value, default=str)
                     if isinstance(nested_value, (dict, list))

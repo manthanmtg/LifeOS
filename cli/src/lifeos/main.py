@@ -13,7 +13,7 @@ import getpass
 import sys
 from typing import Any
 
-from . import __version__, commands, output
+from . import __version__, bca, commands, output
 from .auth import (
     CredentialStore,
     read_token_from_stdin,
@@ -93,7 +93,7 @@ class HintArgumentParser(argparse.ArgumentParser):
         self.exit(2, text)
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(*, bca_help: bool = False) -> argparse.ArgumentParser:
     # Subcommand-level options use SUPPRESS defaults so a flag given before
     # the subcommand (parsed by the main parser) is not clobbered, and
     # --format json stays global even after the subcommand.
@@ -227,6 +227,9 @@ def build_parser() -> argparse.ArgumentParser:
             "example: lifeos delete expenses <id> --version <observed> --yes",
         ),
     ):
+        if bca_help and verb in ("create", "update"):
+            usage_line = usage_line.replace("RESOURCE", "fitness.bca") + " [--report FILE]"
+            epilog = bca.help_text(verb)
         verb_p = sub.add_parser(
             verb,
             help=f"{verb.title()} a record.",
@@ -407,7 +410,7 @@ def do_auth_status(args: argparse.Namespace, store: CredentialStore) -> int:
 def main(argv: list[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
-    parser = build_parser()
+    parser = build_parser(bca_help="fitness.bca" in argv and ("--help" in argv or "-h" in argv))
     json_parser_errors = ("--format" in argv and "json" in argv) or "--format=json" in argv
     try:
         args, extra = parser.parse_known_args(argv)

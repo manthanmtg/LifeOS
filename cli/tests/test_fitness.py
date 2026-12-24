@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 
 import pytest
-from conftest import VALID_TOKEN
+from conftest import VALID_TOKEN, json_response, load_fixture, run_main
 from fake_server import FakeServer
 from test_render import tty_stream
 
-from lifeos import commands, fuzzy, output, render
+from lifeos import bca, commands, fuzzy, output, render
 from lifeos.errors import LocalError
 from lifeos.http import CliHttpClient
 from lifeos.ui.app import LifeosApp
@@ -101,14 +102,18 @@ def test_fitness_bca_missing_input_error_avoids_unmapped_flags() -> None:
                 "device": {"type": "string"},
                 "ecw_ratio": {"type": "number"},
                 "segments": {"type": "object"},
+                "attachment": {"type": "object"},
+                "future_field": {"type": "string"},
             },
         },
     }
     text = str(commands.missing_input_error("create", "fitness.bca", entry))
     assert "--date <text>, --weight-kg <number>" in text
     assert "--device <text>" in text
-    assert "--ecw-ratio" not in text
-    assert "--segments" not in text
+    assert "--ecw-ratio <number>" in text
+    assert "--segments <JSON>" in text
+    assert "--report FILE" in text
+    assert "--future-field" not in text
     assert "--input FILE|-" in text
 
 
@@ -299,3 +304,143 @@ async def test_tui_form_renders_typed_fields_for_fitness() -> None:
         screen.query_one("#field-duration_minutes").value = "60"
         body = screen._build_body()
         assert body["input"] == {"duration_minutes": 60.0}
+
+
+@pytest.fixture()
+def bca_server(monkeypatch, fake_keyring):
+    server = FakeServer()
+    actions = [
+        {"name": "create", "state": "available", "inputSchema": {"required": ["date", "weight_kg"]}},
+        {"name": "update", "state": "available", "requiresId": True, "requiresVersion": True},
+    ]
+    server.capabilities["data"]["resources"].append({"name": "fitness.bca", "actions": actions})
+    original = server.handle
+
+    def handle(request):
+        if "/resources/fitness.bca/" not in request.url.path:
+            return original(request)
+        assert request.method == "POST"
+        body = json.loads(request.content)
+        server.bodies.append(body)
+        return json_response({
+            "success": True,
+            "data": {"id": "b1", "version": "v2", "payload": body["input"]},
+            "meta": {"apiVersion": 1, "requestId": "req-test"},
+        })
+
+    monkeypatch.setattr(server, "handle", handle)
+    monkeypatch.setenv("LIFEOS_SERVER", "https://life.test")
+    monkeypatch.setenv("LIFEOS_TOKEN", VALID_TOKEN)
+    monkeypatch.setattr(
+        "lifeos.main.CliHttpClient",
+        lambda origin, token: CliHttpClient(origin, token, transport=server.transport()),
+    )
+    return server
+
+
+def test_bca_flags_match_complete_api_scan(bca_server, tmp_path):
+    scan = load_fixture("fitness.bca.json")
+    assert {field for field, _ in bca.FLAGS.values()} == scan.keys()
+    args = ["create", "fitness.bca", "--format", "json"]
+    for field, value in scan.items():
+        if field == "attachment":
+            path = tmp_path / value["filename"]
+            path.write_bytes(base64.b64decode(value["data"]))
+            args.extend(["--report", str(path)])
+        elif isinstance(value, (dict, list)):
+            args.extend([bca.option(field), json.dumps(value)])
+        else:
+            args.extend([bca.option(field), str(value)])
+    code, out, err = run_main(args)
+    assert code == 0 and not err, err
+    assert bca_server.bodies == [{"input": scan}]
+    assert json.loads(out)["data"]["payload"] == scan
+
+
+def test_bca_json_with_report_and_versioned_update(bca_server, tmp_path):
+    path = tmp_path / "test report.PDF"
+    path.write_bytes(b"%PDF-1.4\n")
+    args = ["create", "fitness.bca", "--input", "-", "--report", str(path), "--format", "table"]
+    code, out, err = run_main(args, stdin='{"date":"2026-12-05","weight_kg":76.2}')
+    assert code == 0, err
+    report = bca_server.bodies[0]["input"]["attachment"]
+    assert report["filename"] == path.name and report["content_type"] == "application/pdf"
+    assert base64.b64decode(report["data"]) == path.read_bytes()
+    assert path.name in out and report["data"] not in out
+
+    update = ["update", "fitness.bca", "b1", "--version", "v2"]
+    code, _, err = run_main([*update, "--fat-control-kg", "-1.25", "--segments", "{}"])
+    assert code == 0, err
+    assert bca_server.bodies[-1] == {
+        "id": "b1", "version": "v2", "input": {"fat_control_kg": -1.25, "segments": {}},
+    }
+    code, _, err = run_main([*update, "--input", "-"], stdin='{"attachment":null}')
+    assert code == 0, err
+    assert bca_server.bodies[-1]["input"] == {"attachment": None}
+    code, out, err = run_main([*args[:-1], "json"], stdin='{"attachment":null}')
+    assert code == 2 and not out and "either --report" in json.loads(err)["error"]["message"]
+    assert len(bca_server.bodies) == 3
+
+
+@pytest.mark.parametrize("args, message", [
+    (["--date", "2026-12-05"], "weight_kg"),
+    (["--impedance", "{}"], "array"),
+    (["--segments", "[]"], "object"),
+    (["--segments", '{"trunk":{},"trunk":{}}'], "Duplicate"),
+    (["--custom-metrics", "bad"], "JSON"),
+    (["--body-water-l", "-1"], "non-negative"),
+    (["--weight-control-kg", "nan"], "finite"),
+    (["--fat-control-kg", "abc"], "finite"),
+    (["--device", "a", "--device", "b"], "exactly one"),
+    (["--input", "-"], "finite"),
+    (["--report", "invalid.txt"], "PDF"),
+])
+def test_bca_invalid_options_do_not_post(bca_server, args, message):
+    code, out, err = run_main(["create", "fitness.bca", *args, "--format", "json"], stdin='{"bmi":NaN}')
+    assert code == 2 and not out and not bca_server.bodies
+    assert message in json.loads(err)["error"]["message"]
+
+
+def test_bca_report_limits(tmp_path):
+    path = tmp_path / "scan.webp"
+    for size in (0, bca.MAX_BYTES + 1):
+        path.write_bytes(b"x" * size)
+        with pytest.raises(LocalError, match="5 MiB"):
+            bca.report(str(path))
+    path.write_bytes(b"x" * bca.MAX_BYTES)
+    assert bca.report(str(path))["content_type"] == "image/webp"
+
+
+@pytest.mark.parametrize("verb", ["create", "update"])
+def test_bca_help_offline(verb):
+    code, out, err = run_main([verb, "fitness.bca", "--help"])
+    assert code == 0 and not err
+    assert all(flag in out for flag in bca.FLAGS)
+    assert "frequency_khz" in out and "--input FILE|-" in out
+
+
+@pytest.mark.asyncio
+async def test_bca_form_preserves_nested_fields_and_never_loads_server_paths(tmp_path):
+    server = FakeServer()
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=server.transport())
+    app = LifeosApp(AppContext(client=client, profile="test", origin="https://life.test"))
+    action = {"name": "update", "requiresVersion": True, "method": "POST"}
+    entry = {"name": "fitness.bca", "actions": [action]}
+    scan = load_fixture("fitness.bca.json")
+    record = {"id": "b1", "version": "v1", "payload": scan}
+    async with app.run_test() as pilot:
+        screen = FormScreen("fitness.bca", entry, action, record=record)
+        await app.push_screen(screen)
+        await pilot.pause()
+        assert not screen.query_one("#field-attachment").value
+        assert json.loads(screen.query_one("#field-impedance").value) == scan["impedance"]
+        screen.query_one("#field-weight_control_kg").value = "-3"
+        screen.query_one("#field-custom_metrics").value = "[]"
+        assert screen._build_body() == {
+            "id": "b1", "version": "v1",
+            "input": {"weight_control_kg": -3, "custom_metrics": []},
+        }
+        path = tmp_path / "new.jpg"
+        path.write_bytes(b"test")
+        screen.query_one("#field-attachment").value = str(path)
+        assert screen._build_body()["input"]["attachment"]["content_type"] == "image/jpeg"

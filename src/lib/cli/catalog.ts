@@ -2006,12 +2006,26 @@ const fitnessBcaResource: CliResourceDescriptor = {
       method: "POST",
       outputKind: "record",
       state: "available",
-      inputSchema: toJsonSchemaSafe(FitnessBcaCreateInputSchema),
+      inputSchema: toJsonSchemaSafe(
+        FitnessBcaCreateInputSchema.describe(
+          "Provide date (YYYY-MM-DD) and weight_kg. Omit unmeasured fields. Control values are signed kg. Supply one impedance row per frequency in kHz with regional values in ohms. attachment.data is base64 (5 MiB decoded maximum).",
+        ),
+      ),
       examples: [
         {
           title: "Log a BCA scan",
           command:
             'lifeos create fitness.bca --date 2026-12-05 --weight-kg 76.2 --body-fat-percent 18.4 --skeletal-muscle-mass-kg 34.2 --device "InBody 270"',
+        },
+        {
+          title: "Import measurements and attach a report (CLI 1.26+)",
+          command:
+            "lifeos create fitness.bca --input scan.json --report scan.pdf --format json",
+        },
+        {
+          title:
+            "Pipe a partial scan with signed controls, regional readings and device metrics",
+          command: `echo '{"date":"2026-12-05","weight_kg":76.2,"fat_control_kg":-2,"segments":{"right_arm":{"lean_kg":3.2}},"impedance":[{"frequency_khz":50,"right_arm":299}],"custom_metrics":[{"label":"Hydration","value":74,"unit":"%"}]}' | lifeos create fitness.bca --input - --format json`,
         },
       ],
     },
@@ -2024,12 +2038,21 @@ const fitnessBcaResource: CliResourceDescriptor = {
       requiresVersion: true,
       outputKind: "record",
       state: "available",
-      inputSchema: toJsonSchemaSafe(FitnessBcaUpdateInputSchema),
+      inputSchema: toJsonSchemaSafe(
+        FitnessBcaUpdateInputSchema.describe(
+          "Send at least one changed field. Supplied segments, impedance and custom_metrics replace the entire field. Omit attachment to preserve it or send null to remove it.",
+        ),
+      ),
       examples: [
         {
           title: "Update BCA scan notes",
           command:
             'lifeos update fitness.bca "$scan_id" --version "$version" --notes "Morning fasted scan"',
+        },
+        {
+          title: "Replace only the attached report (CLI 1.26+)",
+          command:
+            'lifeos update fitness.bca "$scan_id" --version "$version" --report scan.pdf --format json',
         },
       ],
     },

@@ -19,8 +19,10 @@ from textual.containers import VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Footer, Header, Input, Label, Static, TextArea
 
+from ... import bca
 from ...commands import (
     flag_map_for,
+    parse_bca_field,
     parse_bool_flag,
     parse_decimal_amount,
     parse_nonneg_int,
@@ -142,6 +144,12 @@ class FormScreen(Screen):
                     enum_vals = prop.get("enum") if isinstance(prop, dict) else None
                     if isinstance(enum_vals, list) and enum_vals:
                         hint = f"({'|'.join(str(v) for v in enum_vals)})"
+                    elif kind == "bca-report":
+                        hint = "(PDF, JPEG, PNG or WebP path, up to 5 MiB)"
+                    elif kind == "bca-json":
+                        hint = bca.EXAMPLES[field]
+                    elif kind == "signed-number":
+                        hint = "(signed kg, e.g. -2.5)"
                     elif kind in ("number", "nonneg-number"):
                         hint = "(number)"
                     elif kind in ("pos-int", "nonneg-int"):
@@ -179,7 +187,15 @@ class FormScreen(Screen):
                         hint = "(YYYY-MM-DD)"
                     else:
                         hint = ""
-                    yield Label(human_label(field), id=f"label-{field}")
+                    label = human_label(field)
+                    if self.resource == "fitness.bca":
+                        if field in ("date", "weight_kg") and self.mode == "create":
+                            label += " (required)"
+                        elif kind == "bca-report":
+                            label = "Report file" if self.mode == "create" else "Report file (blank keeps current)"
+                        elif kind == "bca-json":
+                            label += " (JSON)"
+                    yield Label(label, id=f"label-{field}")
                     if self.resource == "blog" and field == "content":
                         yield TextArea(id=f"field-{field}")
                     else:
@@ -204,7 +220,7 @@ class FormScreen(Screen):
         ):
             payload = self._payload()
             for _flag, (field, _kind) in self.flag_map.items():
-                if _kind == "markdown-file":
+                if _kind in ("markdown-file", "bca-report"):
                     continue
                 if self.resource == "blog" and field == "content":
                     self.query_one(f"#field-{field}", TextArea).text = str(payload.get(field) or "")
@@ -213,7 +229,7 @@ class FormScreen(Screen):
                 value = payload.get(field)
                 if value is None:
                     continue
-                if _kind == "repeat-nominee":
+                if _kind in ("repeat-nominee", "bca-json"):
                     widget.value = json.dumps(value, ensure_ascii=False)
                 elif isinstance(value, list):
                     widget.value = ", ".join(str(item) for item in value)
@@ -375,6 +391,11 @@ class FormScreen(Screen):
                         and self._original.get(field)
                     ):
                         values[field] = ""
+                    continue
+                if self.resource == "fitness.bca":
+                    value = parse_bca_field(field, kind, text)
+                    if self.mode != "update" or value != self._original.get(field):
+                        values[field] = value
                     continue
                 if self.mode == "update" and self._unchanged(field, kind, text):
                     # Optimistic editing: only send what the user changed.

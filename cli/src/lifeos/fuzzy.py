@@ -769,6 +769,10 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("edit workout", "update workout duration"),
     ),
     FuzzyCommand(
+        "lifeos create fitness.bca --input <JSON_FILE> --report <REPORT_FILE>",
+        ("attach bca report", "import inbody scan", "body composition pdf"),
+    ),
+    FuzzyCommand(
         "lifeos list fitness.bca",
         ("body composition", "bca scans", "inbody", "body fat"),
     ),

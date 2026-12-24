@@ -21,7 +21,7 @@ import os
 import sys
 from typing import Any
 
-from . import insurance_files, output
+from . import bca, insurance_files, output
 from .auth import Credentials
 from .errors import LocalError, ServerError
 
@@ -429,22 +429,7 @@ FITNESS_FLAGS: dict[str, tuple[str, str]] = {
     "--notes": ("notes", "string"),
 }
 
-FITNESS_BCA_FLAGS: dict[str, tuple[str, str]] = {
-    "--date": ("date", "string"),
-    "--weight-kg": ("weight_kg", "number"),
-    "--device": ("device", "string"),
-    "--height-cm": ("height_cm", "number"),
-    "--age-years": ("age_years", "nonneg-number"),
-    "--gender": ("gender", "string"),
-    "--body-fat-percent": ("body_fat_percent", "nonneg-number"),
-    "--skeletal-muscle-mass-kg": ("skeletal_muscle_mass_kg", "nonneg-number"),
-    "--body-fat-mass-kg": ("body_fat_mass_kg", "nonneg-number"),
-    "--bmi": ("bmi", "nonneg-number"),
-    "--visceral-fat-level": ("visceral_fat_level", "nonneg-number"),
-    "--bmr-kcal": ("bmr_kcal", "nonneg-number"),
-    "--tdee-kcal": ("tdee_kcal", "nonneg-number"),
-    "--notes": ("notes", "string"),
-}
+FITNESS_BCA_FLAGS = bca.FLAGS
 
 FITNESS_WEIGH_IN_FLAGS: dict[str, tuple[str, str]] = {
     "--date": ("date", "string"),
@@ -763,6 +748,34 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def parse_bca_field(field: str, kind: str, text: str) -> Any:
+    """Normalize an explicit terminal field. JSON input never resolves local paths."""
+    if kind == "bca-report":
+        return bca.report(text)
+    if kind == "signed-number":
+        return bca.signed_number(field, text)
+    if kind == "bca-json":
+        expected = dict if field == "segments" else list
+        try:
+            value = json.loads(text, object_pairs_hook=_reject_duplicate_keys)
+            if isinstance(value, expected):
+                json.dumps(value, allow_nan=False)
+                return value
+        except (ValueError, RecursionError):
+            pass
+        raise LocalError(
+            2, f"Invalid JSON {('object' if expected is dict else 'array')} for {bca.option(field)}.",
+            hint=f"Example: {bca.EXAMPLES[field]}",
+        )
+    if kind in ("number", "nonneg-number"):
+        try:
+            return parse_decimal_amount(text) if kind == "number" else parse_nonneg_number(text)
+        except LocalError as error:
+            constraint = "positive" if kind == "number" else "non-negative"
+            raise LocalError(2, f"{bca.option(field)} needs a {constraint} finite number.") from error
+    return text
+
+
 def build_input(
     resource: str,
     action: str,
@@ -795,7 +808,11 @@ def build_input(
             if mapping is None:
                 continue
             field, kind = mapping
-            if kind == "repeat-nominee":
+            if resource == "fitness.bca":
+                if len(values) != 1:
+                    raise LocalError(2, f"{flag} needs exactly one value.")
+                typed[field] = parse_bca_field(field, kind, values[0])
+            elif kind == "repeat-nominee":
                 if not values or len(values) % 3:
                     raise LocalError(2, "--nominee takes NAME RELATION SHARE for each person.")
                 typed[field] = [
@@ -853,12 +870,21 @@ def build_input(
                 typed[field] = values[0]
 
     generic = load_input_object(input_spec)
+    if resource == "fitness.bca" and generic is not None:
+        try:
+            json.dumps(generic, allow_nan=False)
+        except ValueError as error:
+            raise LocalError(2, "Use finite numbers in the scan JSON.") from error
 
     if flag_map is None and flags:
         raise LocalError(
             2,
             "Unknown options for a generic JSON action; use --input only.",
         )
+    if resource == "fitness.bca" and typed and generic is not None and typed.keys() == {"attachment"}:
+        if "attachment" in generic:
+            raise LocalError(2, "Choose either --report or attachment in --input.")
+        return {**generic, **typed}
     if typed and generic is not None:
         raise LocalError(
             2,
@@ -900,6 +926,11 @@ def _schema_field_usage(
     flag = field_to_flag.get(field) or "--" + field.replace("_", "-")
     if resource == "insurance" and field == "nominees":
         return "--nominee NAME RELATION SHARE (repeatable)"
+    if resource == "fitness.bca":
+        if field == "attachment":
+            return "--report FILE"
+        if field in bca.EXAMPLES:
+            return f"{flag} <JSON>"
     placeholder = _schema_usage_type(props.get(field))
     return f"{flag} {placeholder} (repeatable)" if field in repeatable else f"{flag} {placeholder}"
 
@@ -1313,6 +1344,13 @@ def cmd_mutate(args, client, verb: str) -> int:
         input_obj = build_input(
             resource, verb, dict(getattr(args, "flags", {}) or {}), getattr(args, "input", None)
         )
+        if resource == "fitness.bca" and verb == "create" and input_obj:
+            missing = [key for key in ("date", "weight_kg") if key not in input_obj]
+            if missing:
+                raise LocalError(
+                    2, "Missing scan fields: " + ", ".join(missing),
+                    hint="Supply --date YYYY-MM-DD and --weight-kg KG or both keys in --input.",
+                )
         if action_entry and action_entry.get("inputSchema") and not input_obj:
             raise missing_input_error(verb, resource, action_entry)
 
