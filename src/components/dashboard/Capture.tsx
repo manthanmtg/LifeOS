@@ -204,7 +204,7 @@ export default function Capture({
             <button
               type="button"
               aria-label="Close"
-              className="p-3"
+              className="rounded-md p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               onClick={onClose}
             >
               <X size={18} />
@@ -256,7 +256,10 @@ export default function Capture({
           )}
           {kind === "lending" &&
             (!borrowers ? (
-              <SkeletonBlock className="h-12 my-3" />
+              <div role="status">
+                <span className="sr-only">Loading borrowers</span>
+                <SkeletonBlock className="h-12 my-3" />
+              </div>
             ) : (
               <label>
                 Borrower {title && "· " + title}
