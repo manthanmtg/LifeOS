@@ -912,7 +912,7 @@ export const aiUsageResource: CliResourceDescriptor = {
         { name: "to", description: "End date", type: "date" },
         {
           name: "search",
-          description: "Search provider, model, session, notes",
+          description: "Search provider, model, session, API key label, notes",
           type: "string",
         },
       ],
