@@ -6,7 +6,8 @@ import { Scale, ScanLine } from "lucide-react";
 import { bcaSections, regionKeys, regions, type BcaSummary } from "./model";
 import { formatFitnessDate, type WeightReading } from "./history";
 import { sameFitnessDevice, type FitnessRecord } from "./records";
-import { button, input, panel, primary } from "./ui";
+import { WeightTrend } from "./WeightTrend";
+import { deleteButton, button, input, panel } from "./ui";
 
 type ReportRow = { key: string; group: string; label: string; value: string };
 
@@ -160,7 +161,7 @@ function ScanComparison({ scans }: { scans: FitnessRecord<BcaSummary>[] }) {
             className="rounded-lg border border-zinc-800 p-3"
             open={group === "Scan details"}
           >
-            <summary className="cursor-pointer text-sm font-medium text-zinc-200">
+            <summary className="cursor-pointer text-lg font-semibold tracking-tight tabular-nums">
               {group}
             </summary>
             <table className="mt-2 w-full table-fixed text-left text-sm">
@@ -217,7 +218,6 @@ export function HealthTracker({
   scans,
   readings,
   addWeight,
-  addBca,
   editWeight,
   editBca,
   download,
@@ -226,7 +226,6 @@ export function HealthTracker({
   scans: FitnessRecord<BcaSummary>[];
   readings: WeightReading[];
   addWeight: () => void;
-  addBca: () => void;
   editWeight: (id: string) => void;
   editBca: (id: string) => void;
   download: (id: string) => void;
@@ -234,28 +233,26 @@ export function HealthTracker({
 }) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <button className={primary} onClick={addWeight}>
-          <Scale size={16} /> Log weight
-        </button>
-        <button className={button} onClick={addBca}>
-          <ScanLine size={16} /> Add BCA
-        </button>
-      </div>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 @4xl:grid-cols-[1.45fr_1fr]">
+        <WeightTrend readings={readings} addWeight={addWeight} />
         <section className={panel}>
-          <h2 className="font-semibold text-zinc-100">Weight history</h2>
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <Scale size={20} className="text-accent" />
+            Weight history
+          </h2>
           {readings.length === 0 && (
-            <p className="mt-3 text-sm text-zinc-400">No weigh-ins recorded.</p>
+            <p className="mt-4 rounded-xl bg-accent/5 p-5 text-sm text-zinc-400">
+              Use Log weight to record your first weigh-in.
+            </p>
           )}
-          <ul className="mt-2 divide-y divide-zinc-800">
+          <ul className="mt-2 max-h-64 divide-y divide-zinc-800 overflow-y-auto p-1">
             {readings.map((reading) => (
               <li
                 key={`${reading.source}:${reading.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 py-3"
               >
-                <div>
-                  <p className="text-sm font-medium text-zinc-200">
+                <div className="min-w-0 wrap-anywhere">
+                  <p className="text-lg font-semibold tracking-tight tabular-nums">
                     {reading.weight_kg} kg
                   </p>
                   <p className="text-xs text-zinc-400">
@@ -281,7 +278,7 @@ export function HealthTracker({
                       Edit
                     </button>
                     <button
-                      className={button}
+                      className={deleteButton}
                       onClick={() => remove(reading.id, "weigh-in")}
                     >
                       Delete
@@ -300,43 +297,46 @@ export function HealthTracker({
             ))}
           </ul>
         </section>
-        <section className={panel}>
-          <h2 className="font-semibold text-zinc-100">
-            Body composition analysis (BCA) scans
-          </h2>
-          {scans.length === 0 && (
-            <p className="mt-3 text-sm text-zinc-400">
-              No body composition scans recorded.
-            </p>
-          )}
-          <ul className="mt-2 divide-y divide-zinc-800">
-            {scans.map(({ _id, payload }) => (
-              <li
-                key={_id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2"
-              >
-                <p className="text-sm text-zinc-200">{scanLabel(payload)}</p>
-                <div className="flex flex-wrap gap-2">
-                  {payload.attachment?.filename && (
-                    <button className={button} onClick={() => download(_id)}>
-                      Report
-                    </button>
-                  )}
-                  <button className={button} onClick={() => editBca(_id)}>
-                    Edit
-                  </button>
-                  <button
-                    className={button}
-                    onClick={() => remove(_id, "BCA scan")}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
       </div>
+      <section className={panel}>
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <ScanLine size={20} className="text-accent" />
+          Body composition scans
+        </h2>
+        {scans.length === 0 && (
+          <p className="mt-4 rounded-xl bg-accent/5 p-5 text-sm text-zinc-400">
+            Add a BCA scan to track body composition and compare reports.
+          </p>
+        )}
+        <ul className="mt-2 max-h-64 divide-y divide-zinc-800 overflow-y-auto p-1">
+          {scans.map(({ _id, payload }) => (
+            <li
+              key={_id}
+              className="flex flex-wrap items-center justify-between gap-2 py-3"
+            >
+              <p className="wrap-anywhere text-sm text-zinc-200">
+                {scanLabel(payload)}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {payload.attachment?.filename && (
+                  <button className={button} onClick={() => download(_id)}>
+                    Report
+                  </button>
+                )}
+                <button className={button} onClick={() => editBca(_id)}>
+                  Edit
+                </button>
+                <button
+                  className={deleteButton}
+                  onClick={() => remove(_id, "BCA scan")}
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
       <ScanComparison scans={scans} />
     </div>
   );

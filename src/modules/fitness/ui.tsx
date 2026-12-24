@@ -1,17 +1,42 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
-import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  X,
+  Bike,
+  Dumbbell,
+  Footprints,
+  Activity,
+  PersonStanding,
+  Waves,
+  Trophy,
+  StretchHorizontal,
+} from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 
-export const panel =
-  "min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 sm:p-5";
+export const activityIcons = {
+  strength: Dumbbell,
+  run: PersonStanding,
+  walk: Footprints,
+  cycle: Bike,
+  mobility: StretchHorizontal,
+  swim: Waves,
+  sport: Trophy,
+  other: Activity,
+};
+
+export const panel = "surface min-w-0 p-4 @lg:p-6";
 export const input =
-  "min-h-11 w-full min-w-0 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent";
+  "min-h-11 w-full min-w-0 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent";
 export const button =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-(--surface) px-3 transition-colors py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
+export const deleteButton = cn(
+  button,
+  "hover:border-danger/50 hover:text-danger",
+);
 export const primary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-zinc-950 hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-sm font-semibold text-zinc-950 shadow-sm transition-colors hover:bg-zinc-200 @md:px-4 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
 
 export function Field({
   label,
@@ -62,7 +87,7 @@ export function FormDialog({
       aria-label={title}
       className="flex max-h-[85dvh] max-w-3xl flex-col"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 px-4 py-2 sm:px-6">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 bg-accent/5 px-4 py-3 sm:px-6">
         <h2 className="text-xl font-semibold text-zinc-100">{title}</h2>
         <button
           type="button"
@@ -74,7 +99,7 @@ export function FormDialog({
           <X size={18} />
         </button>
       </div>
-      <div className="min-h-0 overflow-y-auto p-4 sm:p-6">
+      <div className="min-h-0 overflow-y-auto scroll-pb-24 px-4 pt-4 sm:px-6 sm:pt-6">
         {error && (
           <p
             role="alert"
@@ -97,7 +122,7 @@ export function FormActions({
   busy: boolean;
 }) {
   return (
-    <div className="flex justify-end gap-2 border-t border-zinc-800 pt-4">
+    <div className="sticky bottom-0 flex justify-end gap-2 border-t border-zinc-800 bg-zinc-950 py-3">
       <button type="button" onClick={close} className={button} disabled={busy}>
         Cancel
       </button>

@@ -8,7 +8,15 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { Dumbbell } from "lucide-react";
+import {
+  Dumbbell,
+  LayoutDashboard,
+  HeartPulse,
+  Plus,
+  Scale,
+  ScanLine,
+  Activity,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
@@ -25,6 +33,7 @@ import {
 } from "./model";
 import { localFitnessDate, type WeightHistory } from "./history";
 import { newestFirst, type FitnessRecord } from "./records";
+import { TrainingWeek } from "./TrainingWeek";
 import { FitnessDashboard } from "./Dashboard";
 import { HealthTracker } from "./Tracker";
 import { Workouts } from "./Workouts";
@@ -32,6 +41,7 @@ import { WorkoutForm } from "./WorkoutForm";
 import BcaForm from "./BcaForm";
 import {
   button,
+  primary,
   Field,
   FormActions,
   FormDialog,
@@ -45,6 +55,11 @@ const tabs = {
   workout: "Workout",
   health: "Health Tracker",
 } as const;
+const tabIcons = {
+  dashboard: LayoutDashboard,
+  workout: Dumbbell,
+  health: HeartPulse,
+};
 type Tab = keyof typeof tabs;
 const tabOrder: Tab[] = ["dashboard", "workout", "health"];
 
@@ -52,6 +67,7 @@ type Editor =
   | {
       type: typeof FITNESS_WORKOUT;
       initial?: Workout;
+      date?: string;
       id?: string;
       version?: string;
     }
@@ -288,6 +304,11 @@ export default function FitnessAdminView() {
   if (loading) return <AdminModuleSkeleton />;
 
   const addWorkout = () => open({ type: FITNESS_WORKOUT });
+  const repeat = (workout: Workout) =>
+    open({
+      type: FITNESS_WORKOUT,
+      initial: { ...workout, date: localFitnessDate() },
+    });
   const addWeight = () => open({ type: FITNESS_WEIGH_IN });
   const addBca = () => open({ type: FITNESS_BCA });
   const confirmRemove = (id: string, label: string) =>
@@ -296,36 +317,74 @@ export default function FitnessAdminView() {
   const formProps = { save, close, busy };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 px-4 pb-8 sm:px-6">
-      <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight text-zinc-100">
-        <Dumbbell className="size-7 text-accent" /> Fitness
-      </h1>
-      <div
-        role="tablist"
-        aria-label="Fitness"
-        className="flex flex-wrap gap-1 border-b border-zinc-800"
-      >
-        {tabOrder.map((key) => (
+    <div className="@container mx-auto max-w-6xl space-y-5 pb-8 text-zinc-100 sm:px-4">
+      <header className="flex flex-wrap items-center justify-between gap-y-4">
+        <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight @[19rem]:text-2xl @md:text-3xl">
+          <Activity
+            className="hidden size-7 text-accent @[19rem]:block"
+            strokeWidth={2.5}
+          />{" "}
+          Fitness
+        </h1>
+        <div
+          role="tablist"
+          aria-label="Fitness"
+          className="order-last flex w-full rounded-2xl bg-zinc-800/55 p-1 @[56rem]:order-none @[56rem]:w-auto"
+        >
+          {tabOrder.map((key) => {
+            const Icon = tabIcons[key];
+            return (
+              <button
+                key={key}
+                id={`fitness-tab-${key}`}
+                role="tab"
+                aria-selected={tab === key}
+                aria-controls={`fitness-panel-${key}`}
+                tabIndex={tab === key ? 0 : -1}
+                onKeyDown={moveTab}
+                onClick={() => selectTab(key)}
+                className={cn(
+                  "flex min-h-10 grow items-center justify-center gap-2 rounded-xl px-1 text-xs font-semibold transition-colors @md:px-4 @md:text-sm",
+                  tab === key
+                    ? "bg-(--surface) text-zinc-100 shadow-sm"
+                    : "text-zinc-400 hover:text-zinc-100",
+                )}
+              >
+                <Icon
+                  size={16}
+                  className={cn(
+                    "hidden @md:block",
+                    tab === key && "text-accent",
+                  )}
+                />
+                {tabs[key]}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex gap-2">
           <button
-            key={key}
-            id={`fitness-tab-${key}`}
-            role="tab"
-            aria-selected={tab === key}
-            aria-controls={`fitness-panel-${key}`}
-            tabIndex={tab === key ? 0 : -1}
-            onKeyDown={moveTab}
-            onClick={() => selectTab(key)}
-            className={cn(
-              "min-h-11 border-b-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent",
-              tab === key
-                ? "border-accent text-accent"
-                : "border-transparent text-zinc-400 hover:text-zinc-100",
-            )}
+            className={button}
+            aria-label="Log weight"
+            title="Log weight"
+            onClick={addWeight}
           >
-            {tabs[key]}
+            <Scale size={17} />
+            <span className="hidden @md:inline">Log weight</span>
           </button>
-        ))}
-      </div>
+          {tab === "health" ? (
+            <button className={primary} onClick={addBca}>
+              <ScanLine size={17} />
+              Add BCA
+            </button>
+          ) : (
+            <button className={primary} onClick={addWorkout}>
+              <Plus size={17} />
+              Log workout
+            </button>
+          )}
+        </div>
+      </header>
       {error && (
         <div
           role="alert"
@@ -362,14 +421,23 @@ export default function FitnessAdminView() {
         id={`fitness-panel-${tab}`}
         aria-labelledby={`fitness-tab-${tab}`}
         tabIndex={0}
+        className="space-y-4"
         aria-busy={busy}
       >
+        {data && tab !== "health" && (
+          <TrainingWeek
+            workouts={data.workouts}
+            logDay={(date) => open({ type: FITNESS_WORKOUT, date })}
+          />
+        )}
         {data && tab === "dashboard" && (
           <FitnessDashboard
             workouts={data.workouts}
             scans={data.scans}
             readings={data.weights.readings}
-            {...{ addWorkout, addWeight, addBca }}
+            {...{ addWorkout, addWeight, addBca, repeat }}
+            viewWorkouts={() => selectTab("workout")}
+            viewHealth={() => selectTab("health")}
           />
         )}
         {data && tab === "workout" && (
@@ -377,12 +445,7 @@ export default function FitnessAdminView() {
             records={data.workouts}
             add={addWorkout}
             edit={(id) => edit(id, FITNESS_WORKOUT)}
-            repeat={(workout) =>
-              open({
-                type: FITNESS_WORKOUT,
-                initial: { ...workout, date: localFitnessDate() },
-              })
-            }
+            repeat={repeat}
             remove={confirmRemove}
           />
         )}
@@ -390,7 +453,8 @@ export default function FitnessAdminView() {
           <HealthTracker
             scans={data.scans}
             readings={data.weights.readings}
-            {...{ addWeight, addBca, download }}
+            addWeight={addWeight}
+            download={download}
             editWeight={(id) => edit(id, FITNESS_WEIGH_IN)}
             editBca={(id) => edit(id, FITNESS_BCA)}
             remove={confirmRemove}
@@ -405,7 +469,11 @@ export default function FitnessAdminView() {
           {...{ busy, close }}
         >
           {editor.type === FITNESS_WORKOUT && (
-            <WorkoutForm initial={editor.initial} {...formProps} />
+            <WorkoutForm
+              initial={editor.initial}
+              date={editor.date}
+              {...formProps}
+            />
           )}
           {editor.type === FITNESS_BCA && (
             <BcaForm initial={editor.initial} {...formProps} />

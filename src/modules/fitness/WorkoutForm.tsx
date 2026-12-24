@@ -8,7 +8,7 @@ import {
   button,
   Field,
   FormActions,
-  input,
+  activityIcons,
   Notes,
   panel,
   readNumber,
@@ -23,11 +23,13 @@ type ExerciseDraft = {
 
 export function WorkoutForm({
   initial,
+  date,
   save,
   close,
   busy,
 }: {
   initial?: Workout;
+  date?: string;
   save: (value: Record<string, unknown>) => void;
   close: () => void;
   busy: boolean;
@@ -64,37 +66,49 @@ export function WorkoutForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <fieldset disabled={busy} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-sm text-zinc-300">
-            Activity
-            <select
-              value={activity}
-              onChange={(event) =>
-                setActivity(event.target.value as Workout["activity"])
-              }
-              className={input}
-            >
-              {Object.entries(activities).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Field
-            label="Date"
-            name="date"
-            type="date"
-            required
-            defaultValue={initial?.date ?? localFitnessDate()}
-          />
-          <Field
-            label="Workout name (optional)"
-            name="title"
-            maxLength={160}
-            placeholder={activities[activity]}
-            defaultValue={initial?.title}
-          />
+        <fieldset>
+          <legend className="mb-2 text-sm text-zinc-300">Activity</legend>
+          <div className="grid grid-cols-2 gap-1.5 min-[375px]:grid-cols-4 sm:grid-cols-8">
+            {(Object.keys(activities) as Workout["activity"][]).map((key) => {
+              const Icon = activityIcons[key];
+              return (
+                <label key={key} className="cursor-pointer">
+                  <input
+                    type="radio"
+                    className="peer sr-only"
+                    name="activity"
+                    value={key}
+                    checked={activity === key}
+                    onChange={() => setActivity(key)}
+                  />
+                  <span className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-(--surface) text-xs font-medium text-zinc-400 transition-colors peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:text-zinc-100 peer-focus-visible:ring-2 peer-focus-visible:ring-accent hover:border-zinc-600">
+                    <Icon size={20} />
+                    {activities[key]}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2 sm:col-span-1">
+            <Field
+              label="Date"
+              name="date"
+              type="date"
+              required
+              defaultValue={initial?.date ?? date ?? localFitnessDate()}
+            />
+          </div>
+          <div className="col-span-2 sm:col-span-1">
+            <Field
+              label="Workout name (optional)"
+              name="title"
+              maxLength={160}
+              placeholder={activities[activity]}
+              defaultValue={initial?.title}
+            />
+          </div>
           <Field
             label="Duration (min)"
             name="duration_minutes"
@@ -114,8 +128,6 @@ export function WorkoutForm({
             defaultValue={initial?.distance_km}
           />
         </div>
-        <Notes value={initial?.notes} />
-
         {(activity === "strength" || exercises.length > 0) && (
           <div className="space-y-3">
             {exercises.map(({ key, name, sets }, exerciseIndex) => (
@@ -231,6 +243,7 @@ export function WorkoutForm({
             </button>
           </div>
         )}
+        <Notes value={initial?.notes} />
       </fieldset>
       <FormActions close={close} busy={busy} />
     </form>

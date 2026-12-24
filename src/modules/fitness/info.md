@@ -1,6 +1,6 @@
 # Fitness
 
-- **Dashboard** shows workouts this week, the latest workout, and trends in weight and body composition.
+- **Dashboard** shows weekly activity, recent workouts, and trends in weight and body composition. Use the arrows to browse weeks and select a date to log a workout. Filter weight by the last 30 days, 90 days, year or all readings.
 - **Workout** logs strength sets and reps or activities with time and distance. Search by workout or exercise and repeat a past session to reuse its exercises and sets.
 - **Health Tracker** records weigh-ins and body composition analysis (BCA) scans. Add segmental measurements, impedance by frequency, device readings, custom metrics, and a PDF or image of the report. Select two scans to compare their recorded values.
 

@@ -1,0 +1,42 @@
+.banner {
+  background-color: var(--ink-panel);
+  color: var(--ink-text);
+  background-image:
+    linear-gradient(
+      90deg,
+      var(--ink-panel) 0%,
+      color-mix(in srgb, var(--ink-panel) 88%, transparent) min(26rem, 48%),
+      transparent 70%
+    ),
+    url("/fitness/trail.webp");
+  background-size: cover;
+  background-position: 50% 54%;
+}
+
+@container (width < 50rem) {
+  .banner {
+    background-image:
+      linear-gradient(
+        90deg,
+        var(--ink-panel) 0%,
+        color-mix(in srgb, var(--ink-panel) 88%, transparent) 52%,
+        transparent 78%
+      ),
+      url("/fitness/trail.webp");
+    background-position: 76% center;
+  }
+}
+
+@container (width < 39rem) {
+  .banner {
+    padding-top: max(6.5rem, 30cqw);
+    background-image:
+      linear-gradient(to top, var(--ink-panel) 0.25rem, transparent 45%),
+      url("/fitness/trail.webp");
+    background-position: top right;
+    background-size:
+      100% 34cqw,
+      100% auto;
+    background-repeat: no-repeat;
+  }
+}

@@ -1,25 +1,19 @@
 "use client";
 
-import ActionMenu from "@/components/ui/ActionMenu";
-import { ChevronDown, Plus, Scale, ScanLine } from "lucide-react";
 import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+  ArrowRight,
+  BicepsFlexed,
+  Droplets,
+  History,
+  Plus,
+  ScanLine,
+} from "lucide-react";
 import type { BcaSummary, Workout } from "./model";
-import {
-  fitnessWeek,
-  formatFitnessDate,
-  localFitnessDate,
-  type WeightReading,
-} from "./history";
+import { formatFitnessDate, type WeightReading } from "./history";
 import { latestBcaMetric, type FitnessRecord } from "./records";
-import { button, panel, primary } from "./ui";
+import { button, panel } from "./ui";
+import { WeightTrend } from "./WeightTrend";
+import { WorkoutSummary } from "./Workouts";
 
 function metricChange(value?: number, baseline?: number, unit = "") {
   if (value === undefined || baseline === undefined) return undefined;
@@ -34,6 +28,9 @@ export function FitnessDashboard({
   addWorkout,
   addWeight,
   addBca,
+  viewWorkouts,
+  viewHealth,
+  repeat,
 }: {
   workouts: FitnessRecord<Workout>[];
   scans: FitnessRecord<BcaSummary>[];
@@ -41,144 +38,128 @@ export function FitnessDashboard({
   addWorkout: () => void;
   addWeight: () => void;
   addBca: () => void;
+  viewWorkouts: () => void;
+  viewHealth: () => void;
+  repeat: (workout: Workout) => void;
 }) {
-  const { start, end } = fitnessWeek(localFitnessDate());
-  const count = workouts.filter(
-    ({ payload }) => payload.date >= start && payload.date <= end,
-  ).length;
-  const latest = workouts[0]?.payload;
-  const fat = latestBcaMetric(scans, "body_fat_percent");
-  const muscle = latestBcaMetric(scans, "skeletal_muscle_mass_kg");
   const metrics = [
     {
-      label: "Workouts this week",
-      value: count,
-      detail:
-        latest && `Last · ${latest.title} · ${formatFitnessDate(latest.date)}`,
-    },
-    {
-      label: "Latest weight",
-      value: readings[0] && `${readings[0].weight_kg} kg`,
-      detail: readings[0] && formatFitnessDate(readings[0].date),
-    },
-    {
       label: "Body fat",
-      value: fat.value === undefined ? undefined : `${fat.value}%`,
-      detail:
-        metricChange(fat.value, fat.previous, " pp") ??
-        (fat.date && formatFitnessDate(fat.date)),
+      unit: "%",
+      data: latestBcaMetric(scans, "body_fat_percent"),
+      Icon: Droplets,
+      tone: "bg-(--series-third)/15 text-(--series-third)",
     },
     {
       label: "Skeletal muscle mass",
-      value: muscle.value === undefined ? undefined : `${muscle.value} kg`,
-      detail:
-        metricChange(muscle.value, muscle.previous, " kg") ??
-        (muscle.date && formatFitnessDate(muscle.date)),
+      unit: "kg",
+      data: latestBcaMetric(scans, "skeletal_muscle_mass_kg"),
+      Icon: BicepsFlexed,
+      tone: "bg-(--series-secondary)/12 text-(--series-secondary)",
     },
   ];
-  const lastByDate = new Map<string, number>();
-  for (const reading of readings) {
-    if (!lastByDate.has(reading.date))
-      lastByDate.set(reading.date, reading.weight_kg);
-    if (lastByDate.size === 30) break;
-  }
-  const chart = Array.from(lastByDate, ([date, kg]) => ({
-    date: Date.parse(`${date}T00:00:00Z`),
-    kg,
-  })).reverse();
-  const dateLabel = (value: number) =>
-    formatFitnessDate(new Date(value).toISOString());
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <button className={primary} onClick={addWorkout}>
-          <Plus size={16} /> Log workout
-        </button>
-        <ActionMenu label="More logs" icon={ChevronDown} showLabel>
-          <div className="grid gap-1 text-left">
-            <button className={button} onClick={addWeight}>
-              <Scale size={16} /> Log weight
-            </button>
-            <button className={button} onClick={addBca}>
-              <ScanLine size={16} className="shrink-0" /> Add body composition
-              analysis (BCA)
-            </button>
+    <>
+      <div className="grid gap-4 @4xl:grid-cols-[1.65fr_1fr]">
+        <WeightTrend {...{ readings, addWeight }} />
+        <section className={panel + " flex flex-col"}>
+          <div className="flex min-h-10 items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+              <ScanLine className="text-accent" size={20} />
+              Body composition
+            </h2>
+            {scans.length > 0 && (
+              <button
+                aria-label="View scans in Health Tracker"
+                className={button}
+                onClick={viewHealth}
+              >
+                <ArrowRight size={17} />
+              </button>
+            )}
           </div>
-        </ActionMenu>
-      </div>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {metrics.map(({ label, value, detail }) => (
-          <section className={panel} key={label}>
-            <h2 className="text-sm text-zinc-400">{label}</h2>
-            <p className="mt-2 text-2xl font-semibold tabular-nums text-zinc-100">
-              {value ?? "—"}
-            </p>
-            {detail && <p className="mt-1 text-xs text-zinc-400">{detail}</p>}
-          </section>
-        ))}
+          <dl className="my-2 grid grow divide-y divide-zinc-800">
+            {metrics.map(
+              ({
+                label,
+                unit,
+                data: { value, date, previous },
+                Icon,
+                tone,
+              }) => (
+                <div
+                  key={label}
+                  className="flex items-center justify-between gap-2 py-4"
+                >
+                  <dt className="flex items-center gap-3 text-sm font-medium">
+                    <span
+                      className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}
+                    >
+                      <Icon size={20} />
+                    </span>
+                    <span>
+                      {label}
+                      <span className="mt-0.5 block text-xs font-normal text-zinc-400">
+                        {metricChange(
+                          value,
+                          previous,
+                          unit === "%" ? " pp" : " kg",
+                        ) ??
+                          (date ? formatFitnessDate(date) : "No reading yet")}
+                      </span>
+                    </span>
+                  </dt>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    {value ?? "—"}{" "}
+                    <span className="text-sm font-medium text-zinc-400">
+                      {unit}
+                    </span>
+                  </dd>
+                </div>
+              ),
+            )}
+          </dl>
+          <button className={button + " w-full bg-accent/5"} onClick={addBca}>
+            <Plus size={16} />
+            Add BCA scan
+          </button>
+        </section>
       </div>
       <section className={panel}>
-        <h2 className="flex items-center gap-2 font-semibold text-zinc-100">
-          <Scale size={17} className="text-accent" /> Weight trend (kg)
-        </h2>
-        {chart.length < 2 ? (
-          <p className="mt-3 text-sm text-zinc-400">
-            Log weight on two different days to see the trend.
-          </p>
-        ) : (
-          <div
-            className="mt-4 h-56"
-            role="img"
-            aria-label={`Weight trend from ${chart[0].kg} kg to ${chart.at(-1)?.kg} kg over the latest ${chart.length} logged days`}
-          >
-            <ResponsiveContainer
-              width="100%"
-              height="100%"
-              initialDimension={{ width: 300, height: 224 }}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <History size={20} className="text-accent" />
+            Recent workouts
+          </h2>
+          {workouts.length > 0 && (
+            <button
+              onClick={viewWorkouts}
+              className="flex min-h-10 items-center gap-1 text-sm font-medium text-zinc-300 hover:text-accent"
             >
-              <LineChart data={chart} margin={{ right: 12, left: 0, top: 10 }}>
-                <CartesianGrid
-                  vertical={false}
-                  stroke="var(--color-zinc-800)"
-                />
-                <XAxis
-                  dataKey="date"
-                  type="number"
-                  scale="time"
-                  domain={["dataMin", "dataMax"]}
-                  tickFormatter={dateLabel}
-                  tick={{ fontSize: 11, fill: "var(--color-zinc-400)" }}
-                  minTickGap={28}
-                />
-                <YAxis
-                  dataKey="kg"
-                  width={40}
-                  tickFormatter={(value: number) => value.toFixed(1)}
-                  domain={["dataMin - 1", "dataMax + 1"]}
-                  tick={{ fontSize: 11, fill: "var(--color-zinc-400)" }}
-                />
-                <Tooltip
-                  labelFormatter={(value) => dateLabel(Number(value))}
-                  contentStyle={{
-                    background: "var(--color-zinc-950)",
-                    borderColor: "var(--color-zinc-800)",
-                    color: "var(--color-zinc-100)",
-                  }}
-                />
-                <Line
-                  type="linear"
-                  dataKey="kg"
-                  stroke="var(--color-accent)"
-                  strokeWidth={2}
-                  dot={{ r: 3 }}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+              View all <ArrowRight size={16} />
+            </button>
+          )}
+        </div>
+        {workouts.length === 0 ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-zinc-700 px-4 py-3">
+            <p className="text-sm text-zinc-400">
+              Log your first workout to start building your history.
+            </p>
+            <button className={button} onClick={addWorkout}>
+              <Plus size={16} />
+              Log workout
+            </button>
           </div>
+        ) : (
+          <ul className="mt-2 divide-y divide-zinc-800">
+            {workouts.slice(0, 3).map(({ _id, payload }) => (
+              <li className="py-3 last:pb-0" key={_id}>
+                <WorkoutSummary workout={payload} repeat={repeat} />
+              </li>
+            ))}
+          </ul>
         )}
       </section>
-    </div>
+    </>
   );
 }
