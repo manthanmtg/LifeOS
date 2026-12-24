@@ -2001,7 +2001,7 @@ export default function HealthAdminView() {
 
       {/* Profile Cards */}
       {profiles.length === 0 ? (
-        <div className="bg-zinc-900 border border-dashed border-zinc-800 rounded-2xl p-16 text-center">
+        <div className="bg-zinc-900 border border-dashed border-zinc-800 rounded-2xl p-6 text-center sm:p-16">
           <HeartPulse className="w-10 h-10 text-zinc-700 mx-auto mb-4" />
           <p className="text-zinc-400 font-medium text-lg">
             No health profiles yet
