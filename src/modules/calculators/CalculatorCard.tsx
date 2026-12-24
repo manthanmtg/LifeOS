@@ -44,7 +44,13 @@ function CalculatorField({
   const props = {
     id,
     value,
-    "aria-describedby": input.helper ? id + "-hint" : undefined,
+    "aria-describedby":
+      [
+        input.kind === "number" && input.unit && id + "-unit",
+        input.helper && id + "-hint",
+      ]
+        .filter(Boolean)
+        .join(" ") || undefined,
     onChange: (
       event: React.ChangeEvent<
         HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -89,7 +95,7 @@ function CalculatorField({
             />
             {input.unit && (
               <span
-                aria-hidden="true"
+                id={id + "-unit"}
                 className="shrink-0 text-sm font-medium text-zinc-400"
               >
                 {input.unit.replace("Rs", "₹")}
