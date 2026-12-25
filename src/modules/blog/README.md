@@ -21,19 +21,19 @@ authoring, tag filtering, SEO metadata, and a public reading surface under
 
 `src/lib/schemas.ts` validates `blog_post` payloads with `BlogPostSchema`.
 
-| Payload field            | Type            | Notes                                                      |
-| ------------------------ | --------------- | ---------------------------------------------------------- |
-| `title`                  | string          | Required. 3-200 characters.                                |
-| `slug`                   | string          | URL-safe slug (`[a-z0-9]+(?:-[a-z0-9]+)*`), max 200 chars. |
-| `content`                | string          | Required markdown content, max 1,000,000 chars.            |
-| `status`                 | enum            | `draft` (default), `published`, `archived`.                |
-| `published_at`           | datetime string | Optional ISO 8601 publication timestamp.                   |
-| `tags`                   | string array    | Optional up to 20 tags, defaults to `[]`.                  |
-| `estimated_reading_time` | number          | Optional integer read-time override (minutes).             |
-| `seo_description`        | string          | Optional SEO text, max 160 chars.                          |
-| `excerpt`                | string          | Optional summary, max 280 characters.                      |
-| `cover_image_url`        | URL string      | Optional hero image link.                                  |
-| `cover_image_alt`        | string          | Optional cover description, max 200 characters.            |
+| Payload field            | Type            | Notes                                                         |
+| ------------------------ | --------------- | ------------------------------------------------------------- |
+| `title`                  | string          | Required. 3-200 characters.                                   |
+| `slug`                   | string          | URL-safe slug (`[a-z0-9]+(?:-[a-z0-9]+)*`), max 200 chars.    |
+| `content`                | string          | Required markdown content, max 1,000,000 chars.               |
+| `status`                 | enum            | `draft` (default), `published`, `archived`.                   |
+| `published_at`           | datetime string | Optional ISO 8601 publication timestamp.                      |
+| `tags`                   | string array    | Up to 20 nonempty tags, 50 characters each; defaults to `[]`. |
+| `estimated_reading_time` | number          | Optional integer read-time override, 1-600 minutes.           |
+| `seo_description`        | string          | Optional SEO text, max 160 chars.                             |
+| `excerpt`                | string          | Optional summary, max 280 characters.                         |
+| `cover_image_url`        | URL string      | Optional HTTP(S) hero image URL, max 2,048 characters.        |
+| `cover_image_alt`        | string          | Optional cover description, max 200 characters.               |
 
 ### Runtime DTOs in `src/modules/blog/types.ts`
 
@@ -60,7 +60,8 @@ Valid new drafts autosave after 1.2 seconds and continue saving using the return
 
 - Fetches compact data from `/api/widgets/summary?module_type=blog_post`.
 - Shows hero published-count metric via `WidgetStat`.
-- Highlights the latest public post, or the draft backlog when there is none.
+- Highlights the latest public post, the draft backlog, or an archive/empty state.
+- Shows a warning when the summary request fails or returns no data.
 
 ## Public Experience
 
