@@ -301,6 +301,12 @@ export default function GlobalModuleSearch({
           )}
         </div>
 
+        <span role="status" className="sr-only">
+          {showResults
+            ? `${results.length} ${results.length === 1 ? "result" : "results"} available`
+            : ""}
+        </span>
+
         {showResults && (
           <div
             id={resultsId}
