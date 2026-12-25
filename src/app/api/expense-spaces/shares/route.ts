@@ -39,16 +39,18 @@ export async function GET() {
       .collection<Share>("expense_space_shares")
       .find({})
       .toArray();
-    const spaces = await db
-      .collection("content")
-      .find(
-        {
-          module_type: "expense_space",
-          _id: { $in: shares.map((s) => s._id) },
-        },
-        { projection: { "payload.name": 1 } },
-      )
-      .toArray();
+    const spaces = shares.length
+      ? await db
+          .collection("content")
+          .find(
+            {
+              module_type: "expense_space",
+              _id: { $in: shares.map((s) => s._id) },
+            },
+            { projection: { "payload.name": 1 } },
+          )
+          .toArray()
+      : [];
     const names = new Map(
       spaces.map((s) => [
         String(s._id),
