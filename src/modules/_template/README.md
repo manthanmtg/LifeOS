@@ -6,7 +6,7 @@ This module is **not registered** in `src/registry.ts`. It is not reachable as `
 
 ## Overview
 
-When the dynamic admin route (`src/app/admin/[module]/page.tsx`) tries to load an `AdminView` for a module slug, it falls back to `_template/AdminView` if the module folder has no `AdminView.tsx`. That means the template doubles as a graceful degradation layer: an unimplemented module still renders a working UI shell instead of crashing.
+The dynamic admin route (`src/app/admin/[module]/page.tsx`) first requires a registered slug, then falls back to `_template/AdminView` if its dynamic import fails. The fallback displays the template shell and queries `template` content; it does not provide CRUD for the requested module.
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ The template operates on `module_type: "template"` content with this payload sha
 
 ## Module Settings
 
-The template demonstrates `useModuleSettings("templateSettings", ...)` persisted in the global `system` config:
+The template reads `useModuleSettings("templateSettings", ...)` from the global `system` config. Its settings panel has no controls yet; add controls and call the hook’s update function when adapting it:
 
 | Setting           | Default                           | Purpose                                |
 | ----------------- | --------------------------------- | -------------------------------------- |
@@ -42,11 +42,11 @@ The template demonstrates `useModuleSettings("templateSettings", ...)` persisted
 ## Features
 
 - **Granular loading states:** separate `loading` (list fetch), `isSubmitting` (create/update), and `isProcessingId` (per-row delete) flags, with `ContentListSkeleton` while the list loads.
-- **Standardized error handling:** fetch errors surface through a `formError` banner in the form and inline alerts for deletes; failures never leave the UI stuck.
+- **Error handling:** list fetch failures are logged to the console, save failures appear in the form, and delete failures use an alert. Loading and processing flags are cleared on failure.
 - **Accessibility:** explicit `htmlFor`/`id` pairs, `aria-label` on icon-only buttons (settings toggle, search, close form, delete item), and `disabled` states during submission.
 - **Search & filtering:** client-side filter over `name` and `description`, memoized with `useMemo`.
-- **Settings integration:** `useModuleSettings` hook wired with a `saving` indicator, demonstrating how real modules persist UI preferences.
-- **Create/update flows:** a single form handles both modes via `editingId`, switching between `POST /api/content` and `PUT /api/content/[id]`.
+- **Settings integration:** `useModuleSettings` supplies defaults and a saving indicator; the panel is a placeholder without editable controls.
+- **Create/update scaffolding:** the submit handler supports `POST /api/content` and `PUT /api/content/[id]`, but the current UI has no edit action to set `editingId`. Only the name field is exposed; add the remaining fields when adapting the template.
 - **Delete confirmation:** `confirm()` gate before `DELETE /api/content/[id]`.
 
 ## Components
@@ -71,7 +71,9 @@ Then in the copy:
 4. Update `TemplateItem` and `TemplateSettings` types to match your schema.
 5. Add the icon to `IconMap` in `src/components/shell/AdminSidebar.tsx`.
 
-**Querying template content (read-only, works today)**
+**Querying public template content (read-only)**
+
+Unauthenticated requests only return public content; an authenticated admin can also see private content.
 
 ```bash
 curl "http://localhost:3091/api/content?module_type=template"
