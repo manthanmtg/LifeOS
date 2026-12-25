@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  formatAmount,
   formatBytes,
   formatDate,
   getAllDescendantFolderIds,
@@ -98,6 +99,22 @@ describe("bill helpers", () => {
       records[0],
     ]);
     expect(records[0]._id).toBe("none");
+  });
+
+  it("reuses cached Intl.NumberFormat instances per currency", () => {
+    const OriginalNumberFormat = Intl.NumberFormat;
+    const spy = vi.spyOn(Intl, "NumberFormat").mockImplementation(function (
+      ...args: ConstructorParameters<typeof Intl.NumberFormat>
+    ) {
+      return new OriginalNumberFormat(...args);
+    } as typeof Intl.NumberFormat);
+    try {
+      expect(formatAmount(10, "EUR")).toBe("€10");
+      expect(formatAmount(25.5, "EUR")).toBe("€25.5");
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("builds breadcrumb paths from root to the current folder", () => {
