@@ -31,7 +31,7 @@ export interface RecurringTemplate {
   notes?: string;
 }
 
-export interface DuePeriods {
+interface DuePeriods {
   /** Posting dates to create now (most recent periods, capped). */
   post: string[];
   /** Number of older missed periods beyond the cap. */

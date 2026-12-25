@@ -43,7 +43,7 @@ export interface TagTotal {
   total: number;
 }
 
-export interface MonthBreakdown {
+interface MonthBreakdown {
   name: string;
   income: number;
   expense: number;
