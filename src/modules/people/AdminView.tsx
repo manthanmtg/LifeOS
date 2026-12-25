@@ -317,13 +317,15 @@ export default function PeopleAdminView() {
   const directory = showFavorites
     ? filteredPeople.filter((p) => !p.payload.is_favorite)
     : filteredPeople;
+  const handleOpenQuickLog = useCallback((person: Person) => {
+    setLogError(false);
+    setLogPerson(person);
+  }, []);
+
   const cardActions = {
     onView: handleView,
     onToggleFavorite: handleToggleFavorite,
-    onQuickLog: (person: Person) => {
-      setLogError(false);
-      setLogPerson(person);
-    },
+    onQuickLog: handleOpenQuickLog,
   };
   const filtered = !!searchQuery.trim() || relationshipFilter !== "all";
   const addPerson = () => {
