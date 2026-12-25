@@ -277,7 +277,7 @@ export const TelegramChannelCreateSchema = z
   })
   .strict();
 
-export const TelegramChannelUpdateSchema = z
+const TelegramChannelUpdateSchema = z
   .object({
     name: z.string().trim().min(1).max(100).optional(),
     enabled: z.boolean().optional(),
