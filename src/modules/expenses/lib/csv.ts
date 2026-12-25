@@ -111,7 +111,7 @@ export interface ParsedExpenseRow {
   receipt_url?: string;
 }
 
-export interface CsvImportResult {
+interface CsvImportResult {
   valid: ParsedExpenseRow[];
   invalid: { rowNumber: number; errors: string[] }[];
 }
