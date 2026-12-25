@@ -126,13 +126,20 @@ export function filterBills(
     });
 }
 
+const amountFormatters = new Map<string, Intl.NumberFormat>();
+
 export function formatAmount(amount: number, currency = "INR") {
-  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 3,
-  }).format(amount);
+  let formatter = amountFormatters.get(currency);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 3,
+    });
+    amountFormatters.set(currency, formatter);
+  }
+  return formatter.format(amount);
 }
 
 export function summarizeBills(bills: Bill[]) {
