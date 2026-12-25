@@ -75,6 +75,14 @@ describe("share management", () => {
       404,
     );
   });
+  it("skips the space lookup when there are no shares", async () => {
+    shares.find.mockReturnValue({ toArray: async () => [] });
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual([]);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(content.find).not.toHaveBeenCalled();
+  });
   it("returns the right link for both existing and new shares", async () => {
     const oldId = new ObjectId();
     const nonce = "a".repeat(64);
