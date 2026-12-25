@@ -11,9 +11,16 @@ import {
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import type { BillPayload, BillAttachment } from "@/modules/bills/types";
+import { BillAttachmentSchema, MimeTypeSchema } from "@/lib/schemas";
 import { z } from "zod";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+const UploadBillAttachmentSchema = z.object({
+  filename: BillAttachmentSchema.shape.filename,
+  content_type: MimeTypeSchema,
+  data: z.string().trim().min(1, "Attachment data is required"),
+});
 
 async function handlePost(
   request: Request,
@@ -29,13 +36,7 @@ async function handlePost(
     if (!ObjectId.isValid(id)) return ApiError("Invalid ID", 400);
 
     const body = await request.json().catch(() => ({}));
-    const parsed = z
-      .object({
-        filename: z.string().min(1),
-        content_type: z.string().min(1),
-        data: z.string().min(1),
-      })
-      .safeParse(body);
+    const parsed = UploadBillAttachmentSchema.safeParse(body);
 
     if (!parsed.success) {
       return ApiValidationError(parsed.error.format());
