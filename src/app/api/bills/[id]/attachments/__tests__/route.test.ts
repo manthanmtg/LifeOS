@@ -152,6 +152,11 @@ describe("POST /api/bills/[id]/attachments", () => {
         data: "abcd",
       },
       {
+        filename: "../receipt.pdf",
+        content_type: "application/pdf",
+        data: "abcd",
+      },
+      {
         filename: "receipt.png",
         content_type: "image/png; invalid",
         data: "abcd",

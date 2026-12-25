@@ -56,6 +56,16 @@ export const MimeTypeSchema = z
 
 const IMAGE_MIME_TYPE_REGEX = /^image\/[a-z0-9.+-]+$/i;
 
+const SafeFilenameSchema = z
+  .string()
+  .trim()
+  .min(1, "Filename is required")
+  .max(255, "Filename is too long")
+  .refine(
+    (filename) => !/[\\/\u0000-\u001F\u007F]/.test(filename),
+    "Filename cannot contain path separators or control characters",
+  );
+
 const ImageMimeTypeSchema = MimeTypeSchema.refine(
   (value) => IMAGE_MIME_TYPE_REGEX.test(value),
   "Only image files are allowed",
@@ -457,7 +467,7 @@ const ExpenseSpaceTagsSchema = z
   });
 
 const ExpenseSpaceReceiptAttachmentSchema = z.object({
-  filename: z.string().trim().min(1).max(255),
+  filename: SafeFilenameSchema,
   content_type: MimeTypeSchema,
   data: z.string().trim().min(1).max(7_000_000),
   size: z
@@ -545,7 +555,7 @@ export const ExpenseSpaceEntrySchema = z.object({
 
 export const ExpenseSpaceDocumentSchema = z.object({
   space_key: z.string().uuid(),
-  filename: z.string().trim().min(1, "Filename is required").max(255),
+  filename: SafeFilenameSchema,
   content_type: MimeTypeSchema,
   data: z.string().trim().min(1, "Document data is required").max(7_000_000),
   size: z
@@ -1135,7 +1145,7 @@ export const PersonSchema = z.object({
       z.object({
         id: z.string().trim().min(1, "Document id is required").max(100),
         name: z.string().trim().min(1, "Document name is required").max(200),
-        filename: z.string().trim().min(1, "Filename is required").max(255),
+        filename: SafeFilenameSchema,
         content_type: MimeTypeSchema,
         data: z
           .string()
@@ -1352,11 +1362,7 @@ const BillAttachmentContentTypeSchema = MimeTypeSchema.refine(
 
 const GenericAttachmentSchema = z.object({
   id: z.string().trim().min(1).max(100),
-  filename: z
-    .string()
-    .trim()
-    .min(1, "Filename is required")
-    .max(255, "Filename is too long"),
+  filename: SafeFilenameSchema,
   content_type: MimeTypeSchema,
   data: z
     .string()
