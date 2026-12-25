@@ -198,6 +198,8 @@ export function Library({
 }) {
   const [filter, setFilter] = useState("All trips");
   const [query, setQuery] = useState("");
+  const trimmedQuery = query.trim().toLowerCase();
+  const hasQuery = trimmedQuery.length > 0;
   const sorted = [...records].sort((a, b) =>
     a.payload.start.localeCompare(b.payload.start),
   );
@@ -207,16 +209,17 @@ export function Library({
   const results = [...active, ...past].filter(
     ({ payload: t }) =>
       (filter === "All trips" || phase(t, today) === filter) &&
-      [t.title, t.destination, t.companions, t.start, t.end]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      (!hasQuery ||
+        [t.title, t.destination, t.companions, t.start, t.end]
+          .join(" ")
+          .toLowerCase()
+          .includes(trimmedQuery)),
   );
   const destinations = new Set(
     results.map((r) => r.payload.destination.toLowerCase()),
   ).size;
   const tripDays = results.reduce((a, t) => a + duration(t.payload), 0);
-  const showHero = filter === "All trips" && !query && featured;
+  const showHero = filter === "All trips" && !hasQuery && featured;
   const cards = showHero ? results.slice(1) : results;
   return (
     <div className="space-y-7 @4xl:space-y-9">
@@ -271,7 +274,8 @@ export function Library({
             </div>
             <label className="relative w-full @3xl:w-64">
               <Search
-                className="absolute left-3 top-3.5 text-zinc-400"
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-3.5 text-zinc-400"
                 size={17}
               />
               <input
@@ -332,14 +336,14 @@ export function Library({
           )}
           {!results.length && (
             <Hint>
-              {query
+              {hasQuery
                 ? "No trips match your search."
                 : filter === "History"
                   ? "Finished trips appear here automatically. You can also add past dates."
                   : "No trips in this view."}
             </Hint>
           )}
-          {filter === "All trips" && !query && <Starters create={create} />}
+          {filter === "All trips" && !hasQuery && <Starters create={create} />}
         </>
       )}
     </div>
