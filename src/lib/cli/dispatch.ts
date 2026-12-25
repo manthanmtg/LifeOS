@@ -341,7 +341,7 @@ export interface CliDispatchResult {
 }
 
 /** Structured rollout log — counts by action/result/duration, no record values. */
-export function logCliAccess(entry: {
+function logCliAccess(entry: {
   requestId: string;
   resource: string;
   action: string;
