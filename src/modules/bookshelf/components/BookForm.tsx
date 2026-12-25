@@ -203,10 +203,12 @@ export default function BookForm({
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition-colors"
+            aria-label="Close book form"
+            className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -402,8 +404,10 @@ export default function BookForm({
           </div>
 
           {/* Rating */}
-          <div>
-            <label className="block text-xs text-zinc-500 mb-1.5">Rating</label>
+          <fieldset>
+            <legend className="block text-xs text-zinc-500 mb-1.5">
+              Rating
+            </legend>
             <div className="flex items-center gap-1">
               {[1, 2, 3, 4, 5].map((star) => {
                 const filled = star <= (hoveredStar || rating);
@@ -415,9 +419,10 @@ export default function BookForm({
                     onMouseEnter={() => setHoveredStar(star)}
                     onMouseLeave={() => setHoveredStar(0)}
                     disabled={isSubmitting}
-                    aria-label={`Rate ${star} stars`}
+                    aria-label={`Rate ${star} ${star === 1 ? "star" : "stars"}`}
+                    aria-pressed={star === rating}
                     className={cn(
-                      "p-1 transition-all duration-150 disabled:opacity-50",
+                      "p-1 rounded focus:outline-none focus:ring-2 focus:ring-accent/40 transition-all duration-150 disabled:opacity-50",
                       filled
                         ? "text-warning scale-110"
                         : "text-zinc-600 hover:text-zinc-400",
@@ -425,6 +430,7 @@ export default function BookForm({
                   >
                     <Star
                       className="w-5 h-5"
+                      aria-hidden="true"
                       fill={filled ? "currentColor" : "none"}
                     />
                   </button>
@@ -434,7 +440,7 @@ export default function BookForm({
                 <span className="text-xs text-zinc-500 ml-2">{rating}/5</span>
               )}
             </div>
-          </div>
+          </fieldset>
 
           {/* Tags */}
           <div>
@@ -500,6 +506,7 @@ export default function BookForm({
             <AnimatePresence>
               {formError && (
                 <motion.span
+                  role="alert"
                   initial={{ opacity: 0, x: 10 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 10 }}
