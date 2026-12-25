@@ -114,7 +114,7 @@ Follow [the analytics contract](src/modules/analytics/README.md#module-analytics
 - `/api/export` / `/api/import` — Backup and restore
 - `/api/notifications/*` — Notification settings, Telegram channels, deliveries, and manual dispatch
 - `/api/bills/*` — Bill, folder, move, and attachment operations backed by `content`
-- `/api/ai-usage/*` — Provider, sync, limits, and debug operations backed by `content`
+- `/api/ai-usage/*` — Provider, sync, limits, and debug operations backed by `ai_providers` and `content`
 - Maintenance task CRUD uses `/api/content?module_type=maintenance_task`; there are currently no dedicated `/api/maintenance/*` route files.
 
 ### Auth & Middleware
