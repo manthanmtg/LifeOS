@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search, X } from "lucide-react";
 import { useModuleSettings } from "@/hooks/useModuleSettings";
@@ -96,7 +96,7 @@ function Toggle({
       aria-label={label}
       aria-checked={checked}
       onClick={onChange}
-      className="grid size-11 shrink-0 place-items-center rounded-xl"
+      className="grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
     >
       <span
         className={cn(
@@ -124,6 +124,7 @@ function VisibilityDialog({
   onSave: (next: CalculatorsModuleSettings) => Promise<boolean>;
   onClose: () => void;
 }) {
+  const titleId = useId();
   const [draft, setDraft] = useState(initial);
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
@@ -169,12 +170,15 @@ function VisibilityDialog({
       onClose={() => {
         if (!saving) onClose();
       }}
-      aria-label="Manage visibility"
+      aria-labelledby={titleId}
       className="flex max-h-[calc(100dvh-2rem)] max-w-2xl flex-col rounded-2xl bg-[var(--surface)]"
     >
       <header className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3 sm:px-6 sm:py-4">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-zinc-50">
+          <h2
+            id={titleId}
+            className="text-xl font-bold tracking-tight text-zinc-50"
+          >
             Catalog visibility
           </h2>
           <p aria-live="polite" className="mt-1 text-sm text-zinc-400">
@@ -187,9 +191,9 @@ function VisibilityDialog({
           aria-label="Close visibility settings"
           disabled={saving}
           onClick={onClose}
-          className="grid size-11 place-items-center rounded-xl text-zinc-300 hover:bg-zinc-800/50"
+          className="grid size-11 place-items-center rounded-xl text-zinc-300 hover:bg-zinc-800/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <X className="size-5" />
+          <X aria-hidden="true" className="size-5" />
         </button>
       </header>
       <div className="min-h-0 overflow-y-auto overscroll-contain">
@@ -209,14 +213,14 @@ function VisibilityDialog({
                 placeholder="Search calculators"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 pl-9 pr-3 text-base sm:text-sm"
+                className="min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 pl-9 pr-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-sm"
               />
             </label>
             <select
               aria-label="Filter settings by category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="min-h-11 min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-base sm:text-sm"
+              className="min-h-11 min-w-0 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-sm"
             >
               <option value="all">All categories</option>
               {CALCULATOR_CATEGORIES.map((c) => (
@@ -228,9 +232,12 @@ function VisibilityDialog({
           </div>
           {!filtered && (
             <details className="group rounded-xl bg-zinc-800/30 px-3 text-sm">
-              <summary className="flex min-h-11 list-none items-center justify-between font-semibold">
+              <summary className="flex min-h-11 list-none items-center justify-between rounded-xl font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
                 Bulk actions
-                <ChevronDown className="size-4 group-open:rotate-180" />
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-4 group-open:rotate-180"
+                />
               </summary>
               {(["enabledCategories", "enabledCalculators"] as const).map(
                 (scope) => {
@@ -253,7 +260,7 @@ function VisibilityDialog({
                           type="button"
                           key={String(enabled)}
                           onClick={() => setAll(scope, enabled)}
-                          className="min-h-11 rounded-lg px-2 text-[13px] font-semibold hover:bg-zinc-800/50"
+                          className="min-h-11 rounded-lg px-2 text-[13px] font-semibold hover:bg-zinc-800/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                         >
                           {enabled ? "Enable all" : "Disable all"}
                         </button>
@@ -267,9 +274,11 @@ function VisibilityDialog({
           {groups.map((group) => {
             const Icon = categoryIcons[group.id];
             const enabled = draft.enabledCategories?.[group.id] !== false;
+            const headingId = `${titleId}-category-${group.id}`;
             return (
               <section
                 key={group.id}
+                aria-labelledby={headingId}
                 className="overflow-hidden rounded-xl border border-[var(--hairline)]"
               >
                 <div className="flex items-center gap-3 bg-zinc-800/30 py-1 pl-3 pr-2">
@@ -277,7 +286,7 @@ function VisibilityDialog({
                     aria-hidden="true"
                     className="size-5 shrink-0 text-zinc-300"
                   />
-                  <h3 className="mr-auto text-sm font-semibold">
+                  <h3 id={headingId} className="mr-auto text-sm font-semibold">
                     {group.name}
                   </h3>
                   <Toggle
