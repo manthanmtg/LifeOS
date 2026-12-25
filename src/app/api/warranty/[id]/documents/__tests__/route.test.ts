@@ -55,6 +55,22 @@ describe("POST /api/warranty/[id]/documents", () => {
     );
 
     expect(response.status).toBe(201);
+    expect(findOne).toHaveBeenCalledWith(
+      {
+        _id: expect.anything(),
+        module_type: "warranty_item",
+      },
+      {
+        projection: {
+          "payload.warranty_key": 1,
+          "payload.archived": 1,
+          "payload.coverages.id": 1,
+          "payload.coverages.archived": 1,
+          "payload.service_history.id": 1,
+          "payload.service_history.archived": 1,
+        },
+      },
+    );
     expect(insertOne).toHaveBeenCalledWith(
       expect.objectContaining({
         module_type: "warranty_document",
@@ -89,11 +105,12 @@ describe("GET /api/warranty/[id]/documents", () => {
         ]),
       }),
     });
+    const findOne = vi
+      .fn()
+      .mockResolvedValue({ payload: { warranty_key: "key" } });
     vi.mocked(getDb).mockResolvedValue({
       collection: vi.fn().mockReturnValue({
-        findOne: vi
-          .fn()
-          .mockResolvedValue({ payload: { warranty_key: "key" } }),
+        findOne,
         find,
       }),
     } as any);
@@ -105,6 +122,13 @@ describe("GET /api/warranty/[id]/documents", () => {
       { params: Promise.resolve({ id }) },
     );
 
+    expect(findOne).toHaveBeenCalledWith(
+      {
+        _id: expect.anything(),
+        module_type: "warranty_item",
+      },
+      { projection: { "payload.warranty_key": 1 } },
+    );
     expect(find).toHaveBeenCalledWith(
       { module_type: "warranty_document", "payload.warranty_key": "key" },
       { projection: { "payload.data": 0 } },

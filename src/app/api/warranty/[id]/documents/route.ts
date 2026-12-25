@@ -73,10 +73,22 @@ async function handlePost(request: Request, { params }: Params) {
     }
     const db = await getDb();
     const content = db.collection<ContentDocument>("content");
-    const parent = await content.findOne({
-      _id: new ObjectId(id),
-      module_type: "warranty_item",
-    });
+    const parent = await content.findOne(
+      {
+        _id: new ObjectId(id),
+        module_type: "warranty_item",
+      },
+      {
+        projection: {
+          "payload.warranty_key": 1,
+          "payload.archived": 1,
+          "payload.coverages.id": 1,
+          "payload.coverages.archived": 1,
+          "payload.service_history.id": 1,
+          "payload.service_history.archived": 1,
+        },
+      },
+    );
     if (!parent) return ApiNotFound("Warranty item not found");
     const parentPayload = parent.payload as {
       warranty_key?: string;
@@ -144,10 +156,13 @@ export async function GET(request: Request, { params }: Params) {
     const { id } = await params;
     if (!ObjectId.isValid(id)) return ApiError("Invalid warranty item ID", 400);
     const content = (await getDb()).collection<ContentDocument>("content");
-    const parent = await content.findOne({
-      _id: new ObjectId(id),
-      module_type: "warranty_item",
-    });
+    const parent = await content.findOne(
+      {
+        _id: new ObjectId(id),
+        module_type: "warranty_item",
+      },
+      { projection: { "payload.warranty_key": 1 } },
+    );
     if (!parent) return ApiNotFound("Warranty item not found");
     const warrantyKey = (parent.payload as { warranty_key?: string })
       .warranty_key;
