@@ -86,7 +86,7 @@ export default function WishlistFilters({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={home ? "Search lists and wishes…" : "Search wishes…"}
             aria-label="Search wishlist items"
-            className="min-h-11 w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-accent"
+            className="min-h-11 w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
           />
         </div>
 
@@ -96,39 +96,43 @@ export default function WishlistFilters({
               type="button"
               aria-label="Filters and sorting"
               aria-expanded={open}
+              aria-controls="wishlist-filter-controls"
               onClick={() => setOpen(!open)}
               className={cn(
-                "flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-sm",
+                "flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 filtered && "border-accent text-accent",
               )}
             >
-              <SlidersHorizontal className="size-4" />
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
               <span className="hidden sm:block">Filters</span>
             </button>
             <button
               type="button"
               aria-label={rows ? "Grid view" : "List view"}
               onClick={onToggleView}
-              className="grid size-11 place-items-center rounded-xl border border-zinc-800 bg-zinc-900"
+              className="grid size-11 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               {rows ? (
-                <LayoutGrid className="size-4" />
+                <LayoutGrid className="size-4" aria-hidden="true" />
               ) : (
-                <List className="size-4" />
+                <List className="size-4" aria-hidden="true" />
               )}
             </button>
           </>
         )}
       </div>
       {!home && open && (
-        <div className="grid gap-2 sm:grid-cols-3 [&_select]:min-h-11 [&_select]:min-w-0">
+        <div
+          id="wishlist-filter-controls"
+          className="grid gap-2 sm:grid-cols-3 [&_select]:min-h-11 [&_select]:min-w-0"
+        >
           <select
             value={priorityFilter}
             onChange={(e) =>
               onPriorityChange(e.target.value as WishlistPriority | "all")
             }
             aria-label="Filter by priority"
-            className="px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-sm text-zinc-200 focus:outline-none focus:border-accent"
+            className="px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-sm text-zinc-200 focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
           >
             <option value="all">All Priorities</option>
             {WISHLIST_PRIORITIES.map((priority) => (
@@ -142,7 +146,7 @@ export default function WishlistFilters({
             value={categoryFilter}
             onChange={(e) => onCategoryChange(e.target.value)}
             aria-label="Filter by category"
-            className="px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-sm text-zinc-200 focus:outline-none focus:border-accent"
+            className="px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-sm text-zinc-200 focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
           >
             <option value="all">All Categories</option>
             {categories.map((category) => (
@@ -156,7 +160,7 @@ export default function WishlistFilters({
             value={sortBy}
             onChange={(e) => onSortChange(e.target.value as WishlistSortOption)}
             aria-label="Sort wishes"
-            className="px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-sm text-zinc-200 focus:outline-none focus:border-accent"
+            className="px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-sm text-zinc-200 focus:outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
           >
             <option value="priority">Sort: Priority</option>
             <option value="newest">Sort: Newest</option>
@@ -167,7 +171,11 @@ export default function WishlistFilters({
         </div>
       )}
       {!home && (
-        <div className="flex items-center gap-3 sm:gap-5 flex-wrap border-b border-zinc-800">
+        <div
+          role="group"
+          aria-label="Filter by status"
+          className="flex items-center gap-3 sm:gap-5 flex-wrap border-b border-zinc-800"
+        >
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;
             return (
@@ -177,7 +185,7 @@ export default function WishlistFilters({
                 onClick={() => onStatusChange(tab.value)}
                 aria-pressed={active}
                 className={cn(
-                  "min-h-11 border-b-2 text-xs font-semibold sm:text-sm",
+                  "min-h-11 border-b-2 text-xs font-semibold sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                   active
                     ? "text-accent border-accent"
                     : "text-zinc-400 border-transparent hover:text-zinc-200",
