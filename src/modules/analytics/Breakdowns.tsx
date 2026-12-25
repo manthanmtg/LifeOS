@@ -27,6 +27,8 @@ const tab =
   "min-h-9 border-b-2 border-transparent text-[13px] font-medium text-zinc-400 hover:text-zinc-100 aria-pressed:border-accent aria-pressed:text-zinc-50";
 const percent = (count: number, total: number) =>
   `${((100 * count) / total).toFixed(1)}%`;
+const formatEventCount = (count: number) =>
+  `${count.toLocaleString()} ${count === 1 ? "event" : "events"}`;
 
 export function ModuleRanking({
   metrics,
@@ -184,7 +186,8 @@ function HourlyBars({ report }: { report: Report }) {
         <h2 className={heading}>Activity on {displayDate}</h2>
         <span className="text-xs text-zinc-400" aria-live="polite">
           {active === null ? "Peak · " : ""}
-          {String(index).padStart(2, "0")}:00 · {counts[index]} events
+          {String(index).padStart(2, "0")}:00 ·{" "}
+          {formatEventCount(counts[index])}
         </span>
       </div>
       <div
@@ -195,7 +198,7 @@ function HourlyBars({ report }: { report: Report }) {
         aria-valuemin={0}
         aria-valuemax={23}
         aria-valuenow={index}
-        aria-valuetext={index + ":00 · " + counts[index] + " events"}
+        aria-valuetext={`${index}:00 · ${formatEventCount(counts[index])}`}
         tabIndex={0}
         onBlur={() => setActive(null)}
         onKeyDown={(e) => {
@@ -247,10 +250,10 @@ function Heatmap({ heatmap }: { heatmap: Report["heatmap"] }) {
     <section className={panel}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className={heading}>Activity by hour</h2>
-        <span className="text-xs text-zinc-400">
+        <span className="text-xs text-zinc-400" aria-live="polite">
           {cell === null ? "Peak · " : ""}
           {days[Math.floor(index / 24)]} {hourLabel(index % 24)} ·{" "}
-          {counts[index].toLocaleString()} events
+          {formatEventCount(counts[index])}
         </span>
       </div>
       <div
@@ -286,7 +289,7 @@ function Heatmap({ heatmap }: { heatmap: Report["heatmap"] }) {
           <div role="row" className="contents" key={days[d]}>
             <span className="leading-4">{days[d]}</span>
             {row.map((count, h) => {
-              const description = `${days[d]} ${hourLabel(h)} · ${count} events`;
+              const description = `${days[d]} ${hourLabel(h)} · ${formatEventCount(count)}`;
               return (
                 <span
                   key={h}
@@ -522,12 +525,17 @@ function EventLog({ events }: { events: MetricEvent[] }) {
               {isBrowser(m)
                 ? `${m.is_admin ? "Admin" : "Public"} · ${readableName(m.device_type)}`
                 : m.source === "cli"
-                  ? `CLI · ${m.metadata?.status}`
+                  ? m.metadata?.status != null
+                    ? `CLI · ${m.metadata.status}`
+                    : "CLI"
                   : "Admin · API"}
             </span>
             <span className="text-right font-mono text-xs text-zinc-400">
               {m.source === "cli"
-                ? `${m.metadata?.duration_ms} ms`
+                ? typeof m.metadata?.duration_ms === "number" &&
+                  Number.isFinite(m.metadata.duration_ms)
+                  ? `${m.metadata.duration_ms} ms`
+                  : "—"
                 : m.session_id
                   ? `#${m.session_id}`
                   : ""}
