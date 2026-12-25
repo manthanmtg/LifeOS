@@ -240,6 +240,31 @@ describe("WishlistAdminView", () => {
       ),
     );
   });
+  it("exposes accessible filter controls and status tab grouping", async () => {
+    render(<WishlistAdminView />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Desk Setup/ }));
+
+    const statusGroup = screen.getByRole("group", {
+      name: "Filter by status",
+    });
+    expect(
+      within(statusGroup).getByRole("button", { name: /^Wanted/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    const filterToggle = screen.getByRole("button", {
+      name: "Filters and sorting",
+    });
+    expect(filterToggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(filterToggle);
+    expect(filterToggle).toHaveAttribute("aria-expanded", "true");
+
+    const panel = document.getElementById(
+      filterToggle.getAttribute("aria-controls")!,
+    );
+    expect(panel).toContainElement(screen.getByLabelText("Filter by priority"));
+  });
+
   it("shows a recoverable error banner when loading fails", async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error("Network error"));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
