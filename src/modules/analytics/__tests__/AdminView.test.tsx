@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import AnalyticsAdminView, {
@@ -279,5 +280,39 @@ describe("AnalyticsAdminView", () => {
     expect(
       screen.getByRole("option", { name: "Expenses" }),
     ).toBeInTheDocument();
+  });
+
+  it("handles missing CLI metadata and singular event counts cleanly", async () => {
+    const now = new Date().toISOString();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: [
+            {
+              _id: "cli-1",
+              source: "cli",
+              path: "/api/cli/v1/expenses",
+              module: "expenses",
+              action: "list",
+              device_type: "unknown",
+              timestamp: now,
+              metadata: { resource: "expenses", action: "list" },
+            },
+          ],
+        }),
+    });
+
+    render(<AnalyticsAdminView />);
+
+    const recentHeading = await screen.findByRole("heading", {
+      name: "Recent events",
+    });
+    const recentSection = recentHeading.closest("section")!;
+    const peakReadout = screen.getByText(/Peak · .* · 1 event$/);
+    expect(peakReadout).toHaveAttribute("aria-live", "polite");
+    expect(within(recentSection).getByText("CLI")).toBeInTheDocument();
+    expect(within(recentSection).getByText("—")).toBeInTheDocument();
+    expect(within(recentSection).queryByText(/undefined/i)).toBeNull();
   });
 });
