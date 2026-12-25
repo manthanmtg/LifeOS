@@ -142,6 +142,63 @@ describe("POST /api/bills/[id]/attachments", () => {
     expect(mockFindOne).not.toHaveBeenCalled();
   });
 
+  it("rejects overlong filenames, malformed content types, and whitespace-only data", async () => {
+    mockAdminCookie();
+
+    const payloads = [
+      {
+        filename: "a".repeat(256),
+        content_type: "application/pdf",
+        data: "abcd",
+      },
+      {
+        filename: "receipt.png",
+        content_type: "image/png; invalid",
+        data: "abcd",
+      },
+      {
+        filename: "receipt.pdf",
+        content_type: "application/pdf",
+        data: "   ",
+      },
+    ];
+
+    for (const payload of payloads) {
+      const response = await POST(createJsonRequest(payload), params);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe("Validation failed");
+    }
+
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+  });
+
+  it("trims filename, content_type, and data before saving", async () => {
+    mockAdminCookie();
+    mockUpdateOne.mockResolvedValue({ matchedCount: 1 });
+
+    const response = await POST(
+      createJsonRequest({
+        filename: "  receipt.png  ",
+        content_type: "  image/png  ",
+        data: "  abcd  ",
+      }),
+      params,
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(body.data).toEqual({
+      id: "attachment-uuid",
+      filename: "receipt.png",
+      content_type: "image/png",
+      data: "abcd",
+      size: 3,
+      uploaded_at: "2026-05-07T12:00:00.000Z",
+    });
+  });
+
   it("rejects files over the 5 MB decoded size limit", async () => {
     mockAdminCookie();
 

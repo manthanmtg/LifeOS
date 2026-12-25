@@ -44,7 +44,7 @@ const ObjectIdStringSchema = z
   .trim()
   .regex(/^[a-f\d]{24}$/i, "Must be a valid ObjectId");
 
-const MimeTypeSchema = z
+export const MimeTypeSchema = z
   .string()
   .trim()
   .min(1, "Content type is required")
@@ -1374,7 +1374,7 @@ const GenericAttachmentSchema = z.object({
     .default(() => new Date().toISOString()),
 });
 
-const BillAttachmentSchema = GenericAttachmentSchema.extend({
+export const BillAttachmentSchema = GenericAttachmentSchema.extend({
   content_type: BillAttachmentContentTypeSchema,
 });
 
