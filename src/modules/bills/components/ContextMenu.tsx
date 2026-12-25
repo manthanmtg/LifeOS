@@ -71,7 +71,7 @@ export default function ContextMenu({
           aria-label={`Actions for ${name}`}
           className={cn(
             "absolute right-0 z-30 w-40 p-1.5 rounded-xl border border-zinc-800 bg-(--surface) shadow-lg",
-            above ? "bottom-full" : "top-full",
+            above ? "bottom-full mb-1" : "top-full mt-1",
           )}
           onKeyDown={(e) => {
             if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
