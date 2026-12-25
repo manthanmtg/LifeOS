@@ -153,7 +153,7 @@ async function credentialsCollection() {
 }
 
 /** Idempotently ensure storage indexes. Safe to call on every request. */
-export async function ensureCliTokenIndexes(): Promise<void> {
+async function ensureCliTokenIndexes(): Promise<void> {
   const collection = await credentialsCollection();
   // Lookup by digest is the only hot verification path; nameKey backs the
   // case-insensitive uniqueness rule.
