@@ -50,6 +50,12 @@ def test_fuzzy_includes_ideas_commands() -> None:
     assert any("ideas" in text for text in texts)
 
 
+def test_fuzzy_ranks_raw_ideas_to_raw_status_filter() -> None:
+    ranked = fuzzy.rank_commands("raw ideas")
+    assert ranked
+    assert ranked[0][1].text == "lifeos list ideas --filter status raw"
+
+
 def test_ideas_generic_cells_render_boolean_and_dates() -> None:
     record = {
         "id": "i1",
