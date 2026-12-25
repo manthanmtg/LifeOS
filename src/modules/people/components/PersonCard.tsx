@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Cake, Heart, Plus } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { memo, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import type { Person } from "../types";
 import {
@@ -58,7 +58,7 @@ function contactLabel(person: Person) {
   return `${interaction ? interactionLabels[interaction.type] : "Last contact"} · ${when}`;
 }
 
-export default function PersonCard({
+function PersonCard({
   person,
   featured,
   compact = false,
@@ -229,3 +229,5 @@ export default function PersonCard({
     </article>
   );
 }
+
+export default memo(PersonCard);
