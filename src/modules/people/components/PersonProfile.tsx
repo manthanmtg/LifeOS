@@ -90,12 +90,15 @@ export default function PersonProfile({
     avatar_url,
   } = person.payload;
 
+  const safeInteractions = useMemo(() => interactions ?? [], [interactions]);
   const sortedInteractions = useMemo(
     () =>
-      [...(interactions || [])].sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-      ),
-    [interactions],
+      safeInteractions
+        .map((it, originalIndex) => ({ ...it, originalIndex }))
+        .sort(
+          (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+        ),
+    [safeInteractions],
   );
   const lastContacted = getDerivedLastContacted(person);
   const daysSinceContact = useMemo(
@@ -112,22 +115,15 @@ export default function PersonProfile({
   );
   const interactionRows = useMemo(
     () =>
-      sortedInteractions.map((it) => {
-        const originalIndex = interactions.findIndex(
-          (i) => i.date === it.date && i.type === it.type && i.note === it.note,
-        );
-
-        return {
-          ...it,
-          originalIndex,
-          formattedDate: new Date(it.date).toLocaleDateString(undefined, {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          }),
-        };
-      }),
-    [interactions, sortedInteractions],
+      sortedInteractions.map((it) => ({
+        ...it,
+        formattedDate: new Date(it.date).toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        }),
+      })),
+    [sortedInteractions],
   );
 
   const handleLog = async (e: React.FormEvent) => {
@@ -167,7 +163,8 @@ export default function PersonProfile({
   };
 
   const startEditing = (index: number) => {
-    const it = interactions[index];
+    const it = safeInteractions[index];
+    if (!it) return;
     setLogType(it.type);
     setLogDate(it.date);
     setLogNote(it.note || "");
@@ -248,6 +245,18 @@ export default function PersonProfile({
 
               <div className="flex items-center gap-1.5">
                 <button
+                  type="button"
+                  aria-label={
+                    is_favorite
+                      ? `Remove ${name} from inner circle`
+                      : `Add ${name} to inner circle`
+                  }
+                  aria-pressed={!!is_favorite}
+                  title={
+                    is_favorite
+                      ? "Remove from inner circle"
+                      : "Add to inner circle"
+                  }
                   onClick={() => onToggleFavorite(person)}
                   className={cn(
                     "p-2.5 rounded-xl transition-all border",
@@ -261,12 +270,18 @@ export default function PersonProfile({
                   />
                 </button>
                 <button
+                  type="button"
+                  aria-label={`Edit ${name}`}
+                  title="Edit contact"
                   onClick={() => onEdit(person)}
                   className="p-2.5 rounded-xl bg-zinc-800/50 border border-zinc-700/50 text-zinc-500 hover:text-accent hover:bg-accent/10 transition-all"
                 >
                   <Edit3 className="w-4 h-4" />
                 </button>
                 <button
+                  type="button"
+                  aria-label={`Delete ${name}`}
+                  title="Delete contact"
                   onClick={() => onDelete(person._id)}
                   className="p-2.5 rounded-xl bg-zinc-800/50 border border-zinc-700/50 text-zinc-500 hover:text-danger hover:bg-danger/10 transition-all"
                 >
@@ -543,19 +558,23 @@ export default function PersonProfile({
                             <span className="text-xs font-semibold text-zinc-200 group-hover:text-accent transition-colors">
                               {interactionLabels[it.type]}
                             </span>
-                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex items-center gap-1 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                               <button
+                                type="button"
+                                aria-label="Edit moment"
                                 onClick={() => startEditing(it.originalIndex)}
-                                className="p-1 text-zinc-600 hover:text-accent transition-colors"
+                                className="p-1 text-zinc-500 hover:text-accent transition-colors"
                                 title="Edit moment"
                               >
                                 <Edit3 className="w-3 h-3" />
                               </button>
                               <button
+                                type="button"
+                                aria-label="Delete moment"
                                 onClick={() =>
                                   handleDeleteInteraction(it.originalIndex)
                                 }
-                                className="p-1 text-zinc-600 hover:text-danger transition-colors"
+                                className="p-1 text-zinc-500 hover:text-danger transition-colors"
                                 title="Delete moment"
                               >
                                 <Trash2 className="w-3 h-3" />
