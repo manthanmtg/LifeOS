@@ -1553,7 +1553,7 @@ export const DeckFields = z.object({
     .url()
     .max(DeckUrlMaxLength, "Deck URL or upload data is too large")
     .optional(),
-  file_name: z.string().trim().min(1).max(255).optional(),
+  file_name: SafeFilenameSchema.optional(),
   file_size: z.number().int().min(0).optional(),
   thumbnail_url: z
     .string()

@@ -948,6 +948,35 @@ describe("schemas", () => {
         }).success,
       ).toBe(true);
     });
+
+    it("rejects unsafe deck file names and accepts safe file names", () => {
+      const base = { title: "Quarterly planning" };
+
+      expect(
+        DeckSchema.safeParse({ ...base, file_name: "../slides.html" }).success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({ ...base, file_name: "dir\\slides.pdf" }).success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({ ...base, file_name: "slides\n.html" }).success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({ ...base, file_name: "slides.html\u0000" })
+          .success,
+      ).toBe(false);
+      expect(DeckSchema.safeParse({ ...base, file_name: "   " }).success).toBe(
+        false,
+      );
+      expect(
+        DeckSchema.safeParse({ ...base, file_name: `${"a".repeat(256)}.pdf` })
+          .success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({ ...base, file_name: "quarterly-planning.pdf" })
+          .success,
+      ).toBe(true);
+    });
   });
 
   describe("AiUsageSchema", () => {
