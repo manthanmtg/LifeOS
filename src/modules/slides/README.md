@@ -57,21 +57,21 @@ Energy is $E=mc^2$.
 
 `DeckSchema` (`src/lib/schemas.ts`) enforces constraints used by `/api/content` writes (`DeckUrlMaxLength = 14 * 1024 * 1024` chars to fit base64-encoded 10 MB uploads). For `marp` decks, `deck_url` must contain non-empty UTF-8 Markdown encoded as a base64 data URL.
 
-| Field           | Type                                                                             | Notes                                                           |
-| --------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `title`         | `string`                                                                         | Required; trimmed, 1–200 chars.                                 |
-| `description`   | `string \| undefined`                                                            | Optional; trimmed, max 1,000 chars.                             |
-| `format`        | `"html" \| "pdf" \| "pptx" \| "google_slides" \| "reveal_js" \| "marp" \| "url"` | Defaults to `"url"`.                                            |
-| `visibility`    | `"public" \| "private" \| "link_only"`                                           | Defaults to `"private"`.                                        |
-| `tags`          | `string[]`                                                                       | Defaults to `[]`; up to 20 trimmed values, each 1–50 chars.     |
-| `author`        | `string \| undefined`                                                            | Optional; trimmed, 1–100 chars.                                 |
-| `topic`         | `string \| undefined`                                                            | Optional; trimmed, 1–100 chars.                                 |
-| `folder`        | `string \| undefined`                                                            | Optional; trimmed, 1–100 chars.                                 |
-| `deck_url`      | `string \| undefined`                                                            | Optional; trimmed valid URL, max `14 * 1024 * 1024` characters. |
-| `file_name`     | `string \| undefined`                                                            | Optional; trimmed, 1–255 chars.                                 |
-| `file_size`     | `number \| undefined`                                                            | Optional; non-negative integer bytes.                           |
-| `thumbnail_url` | `string \| undefined`                                                            | Optional; trimmed valid URL, max 500 chars.                     |
-| `embed_enabled` | `boolean`                                                                        | Defaults to `false`.                                            |
+| Field           | Type                                                                             | Notes                                                                |
+| --------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `title`         | `string`                                                                         | Required; trimmed, 1–200 chars.                                      |
+| `description`   | `string \| undefined`                                                            | Optional; trimmed, max 1,000 chars.                                  |
+| `format`        | `"html" \| "pdf" \| "pptx" \| "google_slides" \| "reveal_js" \| "marp" \| "url"` | Defaults to `"url"`.                                                 |
+| `visibility`    | `"public" \| "private" \| "link_only"`                                           | Defaults to `"private"`.                                             |
+| `tags`          | `string[]`                                                                       | Defaults to `[]`; up to 20 trimmed values, each 1–50 chars.          |
+| `author`        | `string \| undefined`                                                            | Optional; trimmed, 1–100 chars.                                      |
+| `topic`         | `string \| undefined`                                                            | Optional; trimmed, 1–100 chars.                                      |
+| `folder`        | `string \| undefined`                                                            | Optional; trimmed, 1–100 chars.                                      |
+| `deck_url`      | `string \| undefined`                                                            | Optional; trimmed valid URL, max `14 * 1024 * 1024` characters.      |
+| `file_name`     | `string \| undefined`                                                            | Optional; trimmed, 1–255 chars, no path separators or control chars. |
+| `file_size`     | `number \| undefined`                                                            | Optional; non-negative integer bytes.                                |
+| `thumbnail_url` | `string \| undefined`                                                            | Optional; trimmed valid URL, max 500 chars.                          |
+| `embed_enabled` | `boolean`                                                                        | Defaults to `false`.                                                 |
 
 ## Widget summary
 
