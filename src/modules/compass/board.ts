@@ -40,18 +40,19 @@ export function signals(task: CompassTask, today: string) {
       overdue ||
       date === today ||
       idle);
+  const formattedDate =
+    date &&
+    formatDay.format(new Date(date)) +
+      (date.slice(0, 4) !== today.slice(0, 4) ? " " + date.slice(0, 4) : "");
   const due =
     date &&
     (overdue
-      ? "Overdue · " + formatDay.format(new Date(date))
+      ? "Overdue · " + formattedDate
       : date === today
         ? "Today"
         : date === shift(today, 1)
           ? "Tomorrow"
-          : formatDay.format(new Date(date)) +
-            (date.slice(0, 4) !== today.slice(0, 4)
-              ? " " + date.slice(0, 4)
-              : ""));
+          : formattedDate);
   return { date, due, overdue, idle, attention, done };
 }
 export const initialFilters = {
