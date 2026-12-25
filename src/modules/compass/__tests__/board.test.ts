@@ -68,6 +68,13 @@ describe("Compass board", () => {
     ]);
     expect(items[0]).toBe(done);
   });
+  it("includes the year for deadlines outside the current year", () => {
+    const old = task("old", { target_date: "2025-12-19T00:00:00.000Z" });
+    const future = task("future", { target_date: "2027-01-02T00:00:00.000Z" });
+    expect(signals(old, today).due).toBe("Overdue · 19 Dec 2025");
+    expect(signals(overdue, today).due).toBe("Overdue · 19 Dec");
+    expect(signals(future, today).due).toBe("2 Jan 2027");
+  });
   it("combines checklist search with priority and tag filters", () => {
     const row = task("kitchen", {
       category_tags: ["House"],
