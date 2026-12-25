@@ -100,10 +100,10 @@ export function AdminModuleSkeleton({
     <div className="animate-fade-in-up space-y-6">
       {/* Header */}
       {withHeader && (
-        <div className="flex items-center justify-between">
-          <div className="space-y-2">
-            <SkeletonBlock className="h-8 w-48" />
-            <SkeletonBlock className="h-4 w-72" />
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full space-y-2 sm:w-auto">
+            <SkeletonBlock className="h-8 w-48 max-w-full" />
+            <SkeletonBlock className="h-4 w-72 max-w-full" />
           </div>
           <SkeletonBlock className="h-10 w-32 rounded-xl" />
         </div>
