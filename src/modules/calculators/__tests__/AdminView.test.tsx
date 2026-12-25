@@ -131,4 +131,20 @@ describe("CalculatorsAdminView", () => {
     expect(screen.getByLabelText("Loading calculator settings")).toBeDefined();
     expect(screen.queryByRole("heading", { name: "Calculators" })).toBeNull();
   });
+
+  it("labels the visibility dialog and category sections from their headings", async () => {
+    render(<CalculatorsAdminView />);
+    const panel = await manage();
+
+    expect(
+      screen.getByRole("dialog", { name: "Catalog visibility" }),
+    ).toBeVisible();
+    expect(panel.getByRole("region", { name: "Loans & Debt" })).toBeVisible();
+    expect(
+      panel.getByRole("button", { name: "Close visibility settings" }),
+    ).toHaveClass("focus-visible:ring-accent");
+    expect(panel.getByRole("switch", { name: "SIP Calculator" })).toHaveClass(
+      "focus-visible:ring-accent",
+    );
+  });
 });
