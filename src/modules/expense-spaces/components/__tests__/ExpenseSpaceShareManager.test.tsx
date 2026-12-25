@@ -57,4 +57,16 @@ describe("public share manager", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/No public links/)).not.toBeInTheDocument();
   });
+  it("shows a busy loading skeleton while fetching public shares", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    render(<ExpenseSpaceShareManager spaces={[space]} />);
+    const status = screen.getByRole("status", {
+      name: "Loading public shares",
+    });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(status).toHaveClass("motion-safe:animate-pulse");
+  });
 });

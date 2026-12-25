@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Dialog from "@/components/ui/Dialog";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import {
   Copy,
   Link2,
@@ -159,9 +160,12 @@ export default function ExpenseSpaceShareManager({ spaces, spaceId }: Props) {
       {loading ? (
         <div
           role="status"
-          className="mt-4 h-12 animate-pulse rounded-xl bg-zinc-800"
+          aria-busy="true"
           aria-label="Loading public shares"
-        />
+          className="mt-4 motion-safe:animate-pulse"
+        >
+          <SkeletonBlock className="h-12 w-full rounded-xl" />
+        </div>
       ) : loadFailed ? (
         <button
           type="button"
