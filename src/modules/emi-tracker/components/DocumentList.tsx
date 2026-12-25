@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   Plus,
   Trash2,
@@ -34,6 +34,9 @@ export default function DocumentList({
   const [filter, setFilter] = useState<DocType | "all">("all");
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const titleId = useId();
+  const typeId = useId();
+  const fileId = useId();
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -85,7 +88,11 @@ export default function DocumentList({
         <p className="mb-5 text-sm text-zinc-500">
           Add sanction letters, certificates, receipts, or your NOC.
         </p>
-        <div className="mb-5 flex flex-wrap gap-2">
+        <div
+          role="group"
+          aria-label="Document type filter"
+          className="mb-5 flex flex-wrap gap-2"
+        >
           {[
             ["all", "All"],
             ["sanction_letter", "Sanction letters"],
@@ -96,8 +103,9 @@ export default function DocumentList({
             <button
               key={id}
               type="button"
+              aria-pressed={filter === id}
               onClick={() => setFilter(id as DocType | "all")}
-              className={`min-h-[44px] rounded-lg border px-4 py-2 text-sm font-bold transition-colors ${
+              className={`min-h-[44px] rounded-lg border px-4 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 filter === id
                   ? "border-accent/30 bg-accent/10 text-accent"
                   : "border-zinc-800 bg-zinc-950/35 text-zinc-400 hover:text-zinc-100"
@@ -112,10 +120,14 @@ export default function DocumentList({
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
         >
           <div className="lg:col-span-2">
-            <label className="block text-xs font-black uppercase tracking-widest text-zinc-500 mb-1.5 px-0.5">
+            <label
+              htmlFor={titleId}
+              className="block text-xs font-black uppercase tracking-widest text-zinc-500 mb-1.5 px-0.5"
+            >
               Document Title
             </label>
             <input
+              id={titleId}
               placeholder="e.g. Sanction Letter / NOC / Certificate"
               maxLength={200}
               value={docTitle}
@@ -124,10 +136,14 @@ export default function DocumentList({
             />
           </div>
           <div>
-            <label className="block text-xs font-black uppercase tracking-widest text-zinc-500 mb-1.5 px-0.5">
+            <label
+              htmlFor={typeId}
+              className="block text-xs font-black uppercase tracking-widest text-zinc-500 mb-1.5 px-0.5"
+            >
               Type
             </label>
             <select
+              id={typeId}
               value={docType}
               onChange={(e) => setDocType(e.target.value as DocType)}
               className="w-full min-h-[44px] bg-zinc-900 border border-zinc-800 rounded-md px-4 py-3 text-base text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all font-mono"
@@ -139,17 +155,24 @@ export default function DocumentList({
             </select>
           </div>
           <div className="lg:col-span-2">
-            <label className="block text-xs font-black uppercase tracking-widest text-zinc-500 mb-1.5 px-0.5">
+            <label
+              htmlFor={fileId}
+              className="block text-xs font-black uppercase tracking-widest text-zinc-500 mb-1.5 px-0.5"
+            >
               Upload File
             </label>
             <div className="flex items-center gap-2">
-              <label className="flex-1 min-h-[44px] flex items-center justify-center gap-2 border-2 border-dashed border-zinc-800 hover:border-accent/40 hover:bg-zinc-900/50 rounded-md p-3 cursor-pointer transition-all group">
+              <label className="flex-1 min-h-[44px] flex items-center justify-center gap-2 border-2 border-dashed border-zinc-800 hover:border-accent/40 hover:bg-zinc-900/50 focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/60 rounded-md p-3 cursor-pointer transition-all group">
                 <input
+                  id={fileId}
                   type="file"
-                  className="hidden"
+                  className="sr-only"
                   onChange={handleFileUpload}
                 />
-                <UploadCloud className="w-4 h-4 text-zinc-500 group-hover:text-accent transition-colors" />
+                <UploadCloud
+                  aria-hidden="true"
+                  className="w-4 h-4 text-zinc-500 group-hover:text-accent transition-colors"
+                />
                 <span className="text-xs text-zinc-400 font-bold truncate">
                   {docUrl ? "File loaded" : "Drop file or click to upload"}
                 </span>
