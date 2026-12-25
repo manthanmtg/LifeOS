@@ -55,6 +55,37 @@ describe("Fitness records", () => {
     ).toBe(false);
   });
 
+  it("rejects unsafe BCA attachment filenames and accepts safe ones", () => {
+    const validData = Buffer.from("pdf").toString("base64");
+    const parseWithFilename = (filename: string) =>
+      FitnessBcaSchema.safeParse({
+        date: "2024-07-25",
+        weight_kg: 76.2,
+        attachment: {
+          filename,
+          content_type: "application/pdf",
+          data: validData,
+        },
+      });
+
+    expect(parseWithFilename("inbody-scan-2024.pdf").success).toBe(true);
+    expect(
+      parseWithFilename("  report 2024.pdf  ").data?.attachment?.filename,
+    ).toBe("report 2024.pdf");
+
+    for (const unsafe of [
+      "../scan.pdf",
+      "folder/scan.pdf",
+      "folder\\scan.pdf",
+      "scan\u0000.pdf",
+      "scan\n.pdf",
+      "scan\u007F.pdf",
+      "   ",
+    ]) {
+      expect(parseWithFilename(unsafe).success).toBe(false);
+    }
+  });
+
   it("compares scan devices without treating capitalization as a difference", () => {
     expect(sameFitnessDevice("InBody 270", "inbody 270")).toBe(true);
     expect(sameFitnessDevice("InBody 270", "InBody 570")).toBe(false);
