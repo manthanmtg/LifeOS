@@ -102,7 +102,7 @@ Follow [the analytics contract](src/modules/analytics/README.md#module-analytics
 ### API Routes
 
 - `/api/content` — GET (query by `module_type`, `is_public`) / POST (creates with Zod validation)
-- `/api/content/[id]` — GET / PUT / DELETE single item
+- `/api/content/[id]` — GET / PUT / PATCH / DELETE single item
 - `/api/system` — GET / PUT global config
 - `/api/auth/login` — POST password-based JWT login
 - `/api/auth/logout` — POST clears the auth cookie
