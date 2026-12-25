@@ -46,7 +46,7 @@ type EventOverrideDraft =
       cadenceDays?: number;
     };
 
-export interface PeopleNotificationPreferenceDraft {
+interface PeopleNotificationPreferenceDraft {
   birthday?: EventOverrideDraft;
   contactReminder?: EventOverrideDraft;
 }
