@@ -26,15 +26,15 @@ The Notes module stores private Markdown notes with rich-text editing, `[[Note n
 
 Payloads are validated by `NoteSchema` in `src/modules/notes/model.ts` and registered under `note` in `SchemaRegistry` (`src/lib/schemas.ts`).
 
-| Field       | Type       | Constraints / Defaults                                                           |
-| ----------- | ---------- | -------------------------------------------------------------------------------- |
-| `name`      | `string`   | Trimmed, 1–120 chars; disallows `\r`, `\n`, `[`, `]`; unique by `noteKey(name)`  |
-| `body`      | `string`   | Markdown content, max 60,000 chars (default `""`)                                |
-| `tags`      | `string[]` | Up to 20 trimmed tags, 1–40 chars each, no commas or newlines (default `[]`)     |
-| `pinned`    | `boolean`  | Floats note to the top of lists and dashboard widget selection (default `false`) |
-| `dashboard` | `boolean`  | Includes note in the bento-grid widget selection (default `false`)               |
-| `trashed`   | `boolean`  | Soft-delete flag; trashed notes keep their reserved `noteKey` (default `false`)  |
-| `files`     | `File[]`   | Up to 50 entries `{ id: uuid, name: 1..255, size: int > 0 }`; total max `8 MiB`  |
+| Field       | Type       | Constraints / Defaults                                                                                                        |
+| ----------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `name`      | `string`   | Trimmed, 1–120 chars; disallows `\r`, `\n`, `[`, `]`; unique by `noteKey(name)`                                               |
+| `body`      | `string`   | Markdown content, max 60,000 chars (default `""`)                                                                             |
+| `tags`      | `string[]` | Up to 20 trimmed tags, 1–40 chars each, no commas or newlines (default `[]`)                                                  |
+| `pinned`    | `boolean`  | Floats note to the top of lists and dashboard widget selection (default `false`)                                              |
+| `dashboard` | `boolean`  | Includes note in the bento-grid widget selection (default `false`)                                                            |
+| `trashed`   | `boolean`  | Soft-delete flag; trashed notes keep their reserved `noteKey` (default `false`)                                               |
+| `files`     | `File[]`   | Up to 50 entries `{ id: uuid, name: trimmed 1..255 (no path separators or control chars), size: int > 0 }`; total max `8 MiB` |
 
 Document-level fields managed by `src/modules/notes/store.ts` (excluded from compact list projections via `compact = { blobs: 0, revisions: 0 }`):
 

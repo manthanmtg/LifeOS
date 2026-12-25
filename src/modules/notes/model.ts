@@ -48,7 +48,15 @@ export const NoteSchema = NoteInput.extend({
     .array(
       z.strictObject({
         id: FileId,
-        name: z.string().min(1).max(255),
+        name: z
+          .string()
+          .trim()
+          .min(1, "Filename is required")
+          .max(255, "Filename is too long")
+          .refine(
+            (filename) => !/[\\/\u0000-\u001F\u007F]/.test(filename),
+            "Filename cannot contain path separators or control characters",
+          ),
         size: z.number().int().positive().max(MAX_FILES_BYTES),
       }),
     )
