@@ -374,8 +374,12 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("ideas", "brainstorm", "concepts", "notes"),
     ),
     FuzzyCommand(
+        "lifeos list ideas --filter status raw",
+        ("raw ideas", "draft ideas"),
+    ),
+    FuzzyCommand(
         "lifeos list ideas --filter status exploring",
-        ("exploring ideas", "active ideas", "raw ideas"),
+        ("exploring ideas", "active ideas"),
     ),
     FuzzyCommand(
         'lifeos create ideas --title "<TEXT>" --category <CATEGORY> --priority <PRIORITY>',
