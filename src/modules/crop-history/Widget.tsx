@@ -3,7 +3,7 @@
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useEffect, useState } from "react";
-import { Wheat, TrendingUp, TrendingDown } from "lucide-react";
+import { Wheat, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetStat,
@@ -62,10 +62,22 @@ export default function CropHistoryWidget() {
             />
             {pctChange !== null ? (
               <WidgetHighlight
-                icon={pctChange > 0 ? TrendingUp : TrendingDown}
+                icon={
+                  pctChange > 0
+                    ? TrendingUp
+                    : pctChange < 0
+                      ? TrendingDown
+                      : Minus
+                }
                 text={`${pctChange > 0 ? "+" : ""}${pctChange.toFixed(1)}% revenue trend`}
                 subtext={`${compactCoverage ?? "No history"} · vs ${summary.prevPeriod}`}
-                variant={pctChange > 0 ? "success" : "danger"}
+                variant={
+                  pctChange > 0
+                    ? "success"
+                    : pctChange < 0
+                      ? "danger"
+                      : "default"
+                }
               />
             ) : (
               <WidgetHighlight
