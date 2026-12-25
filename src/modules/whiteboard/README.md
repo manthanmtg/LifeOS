@@ -41,7 +41,7 @@ Open the board title in the editor to rename it or edit its description, tags an
 - `Gallery.tsx` and `WhiteboardCard.tsx` render admin and public listings. `library.ts` defines the shared database projection for the public page and `/api/content?module_type=whiteboard_note&view=library`.
 - `WhiteboardPreview.tsx` renders a schematic of up to 96 elements. Freehand paths are sampled, long text is shortened, and images use placeholders. Opening or duplicating a board fetches the complete record by id.
 - `Workspace.tsx` hosts the on-demand editor or read-only public viewer. `Canvas.tsx` loads Excalidraw. `scene.ts` serializes scene saves and coalesces changes. Metadata and drawing updates use separate partial requests.
-- The dashboard links to the most recently updated favorite, falling back to the most recently updated board. Individual links use `/admin/whiteboard?id=<id>`.
+- The dashboard widget highlights the most recently updated favorite, falling back to the most recently updated board. The widget links to the board library at `/admin/whiteboard`.
 
 ## API Example
 
