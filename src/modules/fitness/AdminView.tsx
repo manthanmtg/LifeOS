@@ -358,7 +358,7 @@ export default function FitnessAdminView() {
                 onKeyDown={moveTab}
                 onClick={() => selectTab(key)}
                 className={cn(
-                  "flex min-h-10 grow items-center justify-center gap-2 rounded-xl px-1 text-xs font-semibold transition-colors @md:px-4 @md:text-sm",
+                  "flex min-h-11 grow items-center justify-center gap-2 rounded-xl px-1 text-xs font-semibold transition-colors @md:px-4 @md:text-sm @[56rem]:min-h-10",
                   tab === key
                     ? "bg-(--surface) text-zinc-100 shadow-sm"
                     : "text-zinc-400 hover:text-zinc-100",
