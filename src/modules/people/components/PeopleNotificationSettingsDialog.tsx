@@ -608,7 +608,7 @@ export default function PeopleNotificationSettingsDialog({
           disabled={isBusy}
           onClick={handleSave}
           className={cn(
-            "inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-zinc-50 hover:bg-accent-hover transition-colors disabled:opacity-50",
+            "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-accent-hover transition-colors disabled:opacity-50",
             isBusy && "pointer-events-none",
           )}
         >
