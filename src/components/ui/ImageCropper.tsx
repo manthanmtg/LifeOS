@@ -134,7 +134,7 @@ export default function ImageCropper({
               onChange={(e) => {
                 setZoom(Number(e.target.value));
               }}
-              className="w-full accent-accent h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+              className="w-full accent-accent h-11 py-5 sm:h-1 sm:py-0 bg-zinc-800 bg-clip-content rounded-lg appearance-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
             />
           </div>
           <div className="flex gap-3">
