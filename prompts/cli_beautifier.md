@@ -28,7 +28,7 @@ node -e 'const fs=require("fs"); const s=fs.readFileSync("src/registry.ts","utf8
 
 Inspect all server and client CLI surfaces touching the module:
 
-- **Server contract**: `src/registry.ts`, `src/lib/schemas.ts`, `src/lib/cli/catalog.ts`, `src/lib/cli/dispatch.ts`, `src/lib/cli/adapters/*`, `src/lib/cli/release.ts`, and `src/lib/cli/__tests__/*`.
+- **Server contract**: `src/registry.ts`, `src/lib/schemas.ts`, `src/lib/cli/catalog.ts`, `src/lib/cli/catalog-extended.ts`, `src/lib/cli/dispatch.ts`, `src/lib/cli/adapters/*`, `src/lib/cli/release.ts`, and `src/lib/cli/__tests__/*`.
 - **Python CLI & TUI**: `cli/src/lifeos/commands.py`, `cli/src/lifeos/render.py`, `cli/src/lifeos/fuzzy.py`, `cli/src/lifeos/ui/screens/dashboard.py`, `cli/src/lifeos/ui/screens/records.py`, `cli/src/lifeos/ui/screens/detail.py`, `cli/src/lifeos/ui/screens/form.py`, `cli/src/lifeos/ui/screens/human.py`, and `cli/tests/*`.
 - **Docs**: `cli/README.md` and `docs/cli-api.md`.
 
@@ -38,7 +38,7 @@ Verify every rule from `AGENTS.md` ("CLI (lifeos)") and Extension Rules 1–8:
 
 1. **Single grammar & auth**: Every operation uses `lifeos <verb> <noun> [identifier] [flags]` (`list`, `get`, `create`, `update`, `delete`, `run`). Never add a second binary, parallel flag style, or separate auth flow.
 2. **Self-describing catalog parity**:
-   - Module (and any child resources) exists in `src/lib/cli/catalog.ts` with `owner` matching `src/registry.ts`.
+   - Module (and any child resources) exists in `src/lib/cli/catalog.ts` (directly or via `src/lib/cli/catalog-extended.ts`) with `owner` matching `src/registry.ts`.
    - `available` actions resolve to handlers in `src/lib/cli/dispatch.ts` and expose accurate Zod-derived `inputSchema`, declared `filters`, `tableColumns`, `requiresVersion`, and `examples`.
    - `planned` actions carry concrete `reason` and `wave`; `ineligible` actions carry concrete `reason` and browser `uiHint`.
 3. **Concurrency & guardrails**:
@@ -51,7 +51,7 @@ Verify every rule from `AGENTS.md` ("CLI (lifeos)") and Extension Rules 1–8:
 
 Evaluate how the module looks and behaves for a human user in `lifeos` and `lifeos tui`:
 
-1. **Readable list tables (`tableColumns` in `catalog.ts`, `RecordsScreen`, `render.py`)**:
+1. **Readable list tables (`tableColumns` in `catalog.ts` / `catalog-extended.ts`, `RecordsScreen`, `render.py`)**:
    - Replace generic `["id", "updated_at", "payload"]` fallbacks on `available` modules with curated domain columns (`payload.title`, `payload.status`, `payload.category`, amounts/currencies, dates, etc.) so tables are immediately scannable.
    - Ensure nested or snake_case fields humanize cleanly via `human_label()`, dates format via `human_date()`, booleans render as `Yes`/`No`, and long/binary fields never dump raw JSON or base64 blobs.
 2. **Rich detail & summary presentation (`DetailScreen`, `RecordsScreen`, `human.py`)**:
