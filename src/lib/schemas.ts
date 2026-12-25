@@ -62,6 +62,10 @@ const SafeFilenameSchema = z
   .min(1, "Filename is required")
   .max(255, "Filename is too long")
   .refine(
+    (filename) => filename !== "." && filename !== "..",
+    "Filename cannot be '.' or '..'",
+  )
+  .refine(
     (filename) => !/[\\/\u0000-\u001F\u007F]/.test(filename),
     "Filename cannot contain path separators or control characters",
   );
@@ -567,15 +571,7 @@ export const ExpenseSpaceDocumentSchema = z.object({
 
 export const ExpenseSpaceDocumentRenameSchema = z
   .object({
-    filename: z
-      .string()
-      .trim()
-      .min(1, "Filename is required")
-      .max(255)
-      .refine(
-        (filename) => !/[\\/\u0000-\u001F\u007F]/.test(filename),
-        "Filename cannot contain path separators or control characters",
-      ),
+    filename: SafeFilenameSchema,
   })
   .strict();
 
@@ -1010,15 +1006,7 @@ export const RainEntrySchema = z.object({
 
 // --- 15. PORTFOLIO RESUME ---
 const ResumeSchema = z.object({
-  filename: z
-    .string()
-    .trim()
-    .min(1, "Filename is required")
-    .max(255)
-    .refine(
-      (filename) => !/[\\/\u0000-\u001F\u007F]/.test(filename),
-      "Filename cannot contain path separators or control characters",
-    ),
+  filename: SafeFilenameSchema,
   content: z.string().min(1, "Resume content is required").max(10485760), // Base64 PDF data, 10MB limit
   is_active: z.boolean().default(false),
   uploaded_at: z
@@ -1794,15 +1782,7 @@ export const WarrantyItemInputSchema = z
 export const WarrantyDocumentSchema = z
   .object({
     warranty_key: z.string().uuid(),
-    filename: z
-      .string()
-      .trim()
-      .min(1)
-      .max(255)
-      .refine(
-        (filename) => !/[\\/\u0000-\u001F\u007F]/.test(filename),
-        "Filename cannot contain path separators or control characters",
-      ),
+    filename: SafeFilenameSchema,
     content_type: MimeTypeSchema,
     data: z.string().min(1).max(6_990_508),
     size: z
@@ -1836,15 +1816,7 @@ export const WarrantyDocumentSchema = z
 
 export const WarrantyDocumentRenameSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, "Filename is required")
-      .max(255)
-      .refine(
-        (name) => !/[\\/\u0000-\u001F\u007F]/.test(name),
-        "Filename cannot contain path separators or control characters",
-      ),
+    name: SafeFilenameSchema,
   })
   .strict();
 

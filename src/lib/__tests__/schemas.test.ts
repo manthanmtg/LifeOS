@@ -444,6 +444,8 @@ describe("schemas", () => {
 
     it("rejects receipt and document filenames with path separators or control characters", () => {
       for (const filename of [
+        ".",
+        "..",
         "../receipt.pdf",
         "dir\\receipt.pdf",
         "receipt\n.pdf",
@@ -1415,6 +1417,8 @@ describe("schemas", () => {
   describe("Portfolio resume schema", () => {
     it("rejects filenames with path separators or control characters", () => {
       for (const filename of [
+        ".",
+        "..",
         "../resume.pdf",
         "resume\n.pdf",
         "resume\u0000.pdf",
