@@ -168,4 +168,93 @@ describe("SchedulesTab", () => {
     });
     expect(screen.getByText("Schedule deleted.")).toBeInTheDocument();
   });
+
+  it("keeps the category select controlled when changing categories", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      mockFetch();
+      render(
+        <SchedulesTab
+          settings={{
+            ...settings,
+            categories: [
+              { name: "Utilities", subcategories: ["Internet"] },
+              { name: "Housing", subcategories: ["Rent"] },
+            ],
+          }}
+          onPosted={vi.fn().mockResolvedValue(undefined)}
+        />,
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole("heading", { name: "Internet" }),
+        ).toBeInTheDocument(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /New schedule/ }));
+
+      const category = screen.getByLabelText("Category") as HTMLSelectElement;
+      expect(category.value).toBe("Utilities");
+      fireEvent.change(category, { target: { value: "Housing" } });
+      expect(category.value).toBe("Housing");
+      expect(screen.getByRole("option", { name: "Rent" })).toBeInTheDocument();
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("ignores duplicate delete confirmations while a delete is in flight", async () => {
+    let resolveDelete!: (value: unknown) => void;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url === "/api/expenses/schedules" && (!init || !init.method)) {
+        return schedulesResponse([schedule]);
+      }
+      if (url === "/api/expenses/schedules" && init?.method === "DELETE") {
+        return new Promise((resolve) => {
+          resolveDelete = resolve;
+        });
+      }
+      return schedulesResponse({});
+    }) as unknown as typeof global.fetch;
+
+    render(
+      <SchedulesTab
+        settings={settings}
+        onPosted={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "Internet" }),
+      ).toBeInTheDocument(),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Delete schedule Internet/ }),
+    );
+
+    const confirmBtn = screen.getByRole("button", { name: "Delete" });
+    fireEvent.click(confirmBtn);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Deleting…" }),
+      ).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Deleting…" }));
+
+    const deleteCalls = calls.filter(
+      ({ url, init }) =>
+        url === "/api/expenses/schedules" && init?.method === "DELETE",
+    );
+    expect(deleteCalls).toHaveLength(1);
+
+    resolveDelete({
+      ok: true,
+      json: () => Promise.resolve({ data: { id: schedule.id, deleted: true } }),
+    });
+    await waitFor(() =>
+      expect(screen.getByText("Schedule deleted.")).toBeInTheDocument(),
+    );
+  });
 });
