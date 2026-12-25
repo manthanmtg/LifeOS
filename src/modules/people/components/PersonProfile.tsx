@@ -278,7 +278,7 @@ export default function PersonProfile({
             {/* Quick info row */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
               <div className="p-3 bg-zinc-950/20 rounded-xl border border-zinc-800/30">
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-600 block mb-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-1">
                   Last Seen
                 </span>
                 <div className="flex items-center gap-2">
@@ -301,7 +301,7 @@ export default function PersonProfile({
               </div>
 
               <div className="p-3 bg-zinc-950/20 rounded-xl border border-zinc-800/30">
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-600 block mb-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-1">
                   Contact
                 </span>
                 <div className="flex items-center gap-2">
@@ -314,7 +314,7 @@ export default function PersonProfile({
               </div>
 
               <div className="p-3 bg-zinc-950/20 rounded-xl border border-zinc-800/30">
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-600 block mb-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-1">
                   Birthday
                 </span>
                 <div className="flex items-center gap-2">
