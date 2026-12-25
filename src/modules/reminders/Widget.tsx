@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BellRing, Clock } from "lucide-react";
+import { AlertTriangle, BellRing, CheckCircle2, Clock } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetHighlight,
@@ -26,9 +26,11 @@ export default function RemindersWidget() {
       .then(async (response) => {
         if (!response.ok) return;
         const { data } = await response.json();
-        if (!controller.signal.aborted) setSummary(data);
+        if (!controller.signal.aborted) setSummary(data ?? null);
       })
-      .catch(() => setSummary(null))
+      .catch(() => {
+        if (!controller.signal.aborted) setSummary(null);
+      })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
@@ -47,13 +49,20 @@ export default function RemindersWidget() {
           value={summary?.count ?? "—"}
           label={
             !summary
-              ? "summary unavailable"
+              ? "reminders summary unavailable"
               : summary.count
                 ? "pending"
                 : "all clear"
           }
         />
-        {first && (
+        {!summary ? (
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Unable to load reminders summary"
+            subtext="Open Reminders to retry"
+            variant="warning"
+          />
+        ) : first ? (
           <WidgetHighlight
             icon={Clock}
             text={first.title}
@@ -62,6 +71,13 @@ export default function RemindersWidget() {
               timeStyle: "short",
             })}
             variant="accent"
+          />
+        ) : (
+          <WidgetHighlight
+            icon={CheckCircle2}
+            text="No upcoming reminders"
+            subtext="Add a reminder to stay on track"
+            variant="success"
           />
         )}
       </div>
