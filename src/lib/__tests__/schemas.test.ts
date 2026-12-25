@@ -442,6 +442,44 @@ describe("schemas", () => {
       expect(result.success).toBe(true);
     });
 
+    it("rejects receipt and document filenames with path separators or control characters", () => {
+      for (const filename of [
+        "../receipt.pdf",
+        "dir\\receipt.pdf",
+        "receipt\n.pdf",
+        "receipt\u0000.pdf",
+      ]) {
+        expect(
+          ExpenseSpaceEntryInputSchema.safeParse({
+            amount: 10,
+            description: "Vet visit",
+            paid_to: "Clinic",
+            category_id: categoryId,
+            date: "2026-08-19",
+            tags: [],
+            receipts: [
+              {
+                filename,
+                content_type: "application/pdf",
+                data: "YQ==",
+                size: 1,
+              },
+            ],
+          }).success,
+        ).toBe(false);
+
+        expect(
+          ExpenseSpaceDocumentSchema.safeParse({
+            space_key: validSpace.space_key,
+            filename,
+            content_type: "application/pdf",
+            data: "YQ==",
+            size: 1,
+          }).success,
+        ).toBe(false);
+      }
+    });
+
     it("registers both private domain payload discriminators", () => {
       expect(SchemaRegistry.expense_space).toBe(ExpenseSpaceSchema);
       expect(SchemaRegistry.expense_space_entry).toBe(ExpenseSpaceEntrySchema);
@@ -655,6 +693,32 @@ describe("schemas", () => {
       const result = PersonSchema.safeParse(person);
 
       expect(result.success).toBe(false);
+    });
+
+    it("rejects person document filenames with path separators or control characters", () => {
+      for (const filename of [
+        "../id.pdf",
+        "folder\\id.pdf",
+        "id\r\n.pdf",
+        "id\u007f.pdf",
+      ]) {
+        const result = PersonSchema.safeParse({
+          name: "Jane Doe",
+          relationship: "friend",
+          documents: [
+            {
+              id: "doc-1",
+              name: "Passport",
+              filename,
+              content_type: "application/pdf",
+              data: "YQ==",
+              size: 1,
+            },
+          ],
+        });
+
+        expect(result.success).toBe(false);
+      }
     });
 
     it("rejects malformed person date fields", () => {
@@ -1407,6 +1471,32 @@ describe("schemas", () => {
       const result = BillSchema.safeParse(bill);
 
       expect(result.success).toBe(true);
+    });
+
+    it("rejects bill attachment filenames with path separators or control characters", () => {
+      for (const filename of [
+        "../receipt.pdf",
+        "folder\\receipt.pdf",
+        "receipt\n.pdf",
+        "receipt\u0000.pdf",
+      ]) {
+        const result = BillSchema.safeParse({
+          name: "Internet bill",
+          bill_date: new Date().toISOString(),
+          attachments: [
+            {
+              id: crypto.randomUUID(),
+              filename,
+              content_type: "application/pdf",
+              data: "YQ==",
+              size: 1,
+              uploaded_at: new Date().toISOString(),
+            },
+          ],
+        });
+
+        expect(result.success).toBe(false);
+      }
     });
   });
 
