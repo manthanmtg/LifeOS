@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import BookCard from "../components/BookCard";
+import BookForm from "../components/BookForm";
 import BookshelfFilters from "../components/BookshelfFilters";
 import type { Book } from "../components/types";
 
@@ -77,5 +78,38 @@ describe("BookshelfFilters", () => {
     const readingChip = screen.getByRole("button", { name: "Reading" });
     fireEvent.click(readingChip);
     expect(onStatusFilterChange).toHaveBeenCalledWith("reading");
+  });
+});
+
+describe("BookForm", () => {
+  it("exposes accessible close, rating, and error semantics", () => {
+    const onClose = vi.fn();
+    render(
+      <BookForm
+        editingBook={null}
+        defaultStatus="want_to_read"
+        onSave={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+
+    const closeButton = screen.getByRole("button", { name: "Close book form" });
+    expect(closeButton).toHaveAttribute("type", "button");
+    fireEvent.click(closeButton);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const oneStar = screen.getByRole("button", { name: "Rate 1 star" });
+    const fourStars = screen.getByRole("button", { name: "Rate 4 stars" });
+    expect(oneStar).toHaveAttribute("aria-pressed", "false");
+    expect(fourStars).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(fourStars);
+    expect(
+      screen.getByRole("button", { name: "Rate 4 stars" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("group", { name: "Rating" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add book" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Title required");
   });
 });
