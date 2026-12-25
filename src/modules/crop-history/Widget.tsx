@@ -3,7 +3,13 @@
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useEffect, useState } from "react";
-import { Wheat, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import {
+  Wheat,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  AlertTriangle,
+} from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetStat,
@@ -21,16 +27,33 @@ const formatINR = (val: number) =>
 export default function CropHistoryWidget() {
   const [summary, setSummary] = useState<CropHistorySummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
     const ac = new AbortController();
     fetchWidgetSummary("/api/widgets/summary?module_type=crop_history", {
       signal: ac.signal,
     })
-      .then((r) => r.json())
-      .then((d) => setSummary(d.data ?? null))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .then((r) => {
+        if (!r.ok) throw new Error("Crop history summary unavailable");
+        return r.json();
+      })
+      .then((d) => {
+        if (!d?.data) throw new Error("Crop history summary missing");
+        if (!ac.signal.aborted) {
+          setSummary(d.data);
+          setHasError(false);
+        }
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) {
+          setSummary(null);
+          setHasError(true);
+        }
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
 
     return () => ac.abort();
   }, []);
@@ -54,7 +77,17 @@ export default function CropHistoryWidget() {
       accentColor="success"
     >
       <div className="space-y-3">
-        {summary && summary.latestRevenue > 0 ? (
+        {hasError ? (
+          <>
+            <WidgetStat value="—" label="crop summary unavailable" />
+            <WidgetHighlight
+              icon={AlertTriangle}
+              text="Unable to load crop summary"
+              subtext="Open Crop History to retry"
+              variant="warning"
+            />
+          </>
+        ) : summary && summary.latestRevenue > 0 ? (
           <>
             <WidgetStat
               value={formatINR(summary.latestRevenue)}
