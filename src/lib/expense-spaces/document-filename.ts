@@ -10,6 +10,9 @@ export function validateDocumentFilename(filename: string) {
   const trimmed = filename.trim();
   if (!trimmed) return "Filename is required";
   if (trimmed.length > 255) return "Filename must be at most 255 characters";
+  if (trimmed === "." || trimmed === "..") {
+    return "Filename cannot be '.' or '..'";
+  }
   if (/[\\/\u0000-\u001F\u007F]/.test(trimmed)) {
     return "Filename cannot contain path separators or control characters";
   }

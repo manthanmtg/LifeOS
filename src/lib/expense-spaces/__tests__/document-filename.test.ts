@@ -47,6 +47,12 @@ describe("validateDocumentFilename", () => {
     );
   });
 
+  it.each([".", ".."])("rejects reserved relative filename %j", (filename) => {
+    expect(validateDocumentFilename(filename)).toBe(
+      "Filename cannot be '.' or '..'",
+    );
+  });
+
   it.each([
     "folder/file",
     "folder\\file",
