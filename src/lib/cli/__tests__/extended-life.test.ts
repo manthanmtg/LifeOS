@@ -11,7 +11,11 @@ import {
 } from "../adapters/bills";
 import { createPortfolioAdapter } from "../adapters/portfolio";
 import { createShoppingListAdapter } from "../adapters/shopping-list";
-import { createSlidesAdapter } from "../adapters/slides";
+import {
+  createSlidesAdapter,
+  SlidesUploadInputSchema,
+} from "../adapters/slides";
+import { DeckUrlMaxLength } from "@/lib/schemas";
 import { createVehicleAdapter } from "../adapters/vehicle";
 import { createWarrantyAdapter } from "../adapters/warranty";
 import { MockCollection, mockDb } from "./mongo-mock";
@@ -354,6 +358,30 @@ describe("extended CLI life & media adapters", () => {
       },
     });
     expect((uploaded.data.payload as any).format).toBe("pdf");
+
+    for (const badFileName of [
+      ".",
+      "..",
+      "../talk.pdf",
+      "dir\\talk.pdf",
+      "talk\n.pdf",
+    ]) {
+      expect(
+        SlidesUploadInputSchema.safeParse({
+          file_name: badFileName,
+          deck_url: "data:application/pdf;base64,JVBERi0xLjQ=",
+        }).success,
+      ).toBe(false);
+    }
+
+    const oversizedDataUrl =
+      "data:application/pdf;base64," + "A".repeat(DeckUrlMaxLength);
+    expect(
+      SlidesUploadInputSchema.safeParse({
+        file_name: "talk.pdf",
+        deck_url: oversizedDataUrl,
+      }).success,
+    ).toBe(false);
 
     const dl = await adapter.download({
       db,

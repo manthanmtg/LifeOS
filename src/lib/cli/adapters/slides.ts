@@ -5,7 +5,12 @@
 import { z } from "zod";
 import { FORMATS, LINK_FORMATS } from "@/modules/slides/types";
 import { markdownName } from "@/modules/slides/marp-source";
-import { DeckFields, DeckSchema } from "@/lib/schemas";
+import {
+  DeckFields,
+  DeckSchema,
+  DeckUrlMaxLength,
+  SafeFilenameSchema,
+} from "@/lib/schemas";
 import type { ContentDocument } from "@/lib/types";
 import { CliErrors, zodDetails } from "../errors";
 import {
@@ -58,10 +63,11 @@ export const SlidesLinkInputSchema = z
 
 export const SlidesUploadInputSchema = z
   .object({
-    file_name: z.string().trim().min(1).max(255),
+    file_name: SafeFilenameSchema,
     deck_url: z
       .string()
       .trim()
+      .max(DeckUrlMaxLength, "Deck URL or upload data is too large")
       .refine(
         (v) =>
           /^data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v),

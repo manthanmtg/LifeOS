@@ -56,7 +56,7 @@ export const MimeTypeSchema = z
 
 const IMAGE_MIME_TYPE_REGEX = /^image\/[a-z0-9.+-]+$/i;
 
-const SafeFilenameSchema = z
+export const SafeFilenameSchema = z
   .string()
   .trim()
   .min(1, "Filename is required")
@@ -123,7 +123,7 @@ const IsoCalendarDateOrDateTimeSchema = z.union([
   z.string().datetime("Must be a valid ISO date-time"),
 ]);
 
-const DeckUrlMaxLength = 14 * 1024 * 1024;
+export const DeckUrlMaxLength = 14 * 1024 * 1024;
 
 const PersonNotificationPreferencesSchema =
   NotificationPreferencesSchema.superRefine((preferences, ctx) => {
