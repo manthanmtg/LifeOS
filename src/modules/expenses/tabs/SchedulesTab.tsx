@@ -112,7 +112,7 @@ export default function SchedulesTab({
   }
 
   async function remove() {
-    if (!deleteTarget) return;
+    if (!deleteTarget || busy) return;
     setBusy(true);
     setError("");
     setStatus("");
@@ -166,7 +166,8 @@ export default function SchedulesTab({
   // The subcategory list follows the currently chosen category. Editing keeps
   // the record's own category/subcategory even when settings no longer list it.
   const [formCategory, setFormCategory] = useState("");
-  const categoryValue = formCategory || record?.category || [...categories][0];
+  const categoryValue =
+    formCategory || record?.category || [...categories][0] || "";
   const subcategoryOptions = [
     ...new Set([
       ...subcategoriesFor(settings, categoryValue),
@@ -223,7 +224,7 @@ export default function SchedulesTab({
       )}
       {editing && (
         <form
-          key={record?.version ?? "new"}
+          key={record ? `${record.id}-${record.version}` : "new"}
           onSubmit={save}
           className="grid min-w-0 grid-cols-2 gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 lg:grid-cols-4 lg:gap-4 lg:p-5"
         >
@@ -287,8 +288,7 @@ export default function SchedulesTab({
             <select
               className={field}
               name="category"
-              defaultValue={record?.category}
-              value={formCategory ? formCategory : undefined}
+              value={categoryValue}
               onChange={(e) => setFormCategory(e.target.value)}
             >
               {[...categories].map((value) => (
@@ -432,13 +432,13 @@ export default function SchedulesTab({
                   Edit<span className="sr-only"> {schedule.description}</span>
                 </button>
                 <button
+                  type="button"
                   className={`${button} border-danger/40 text-danger hover:bg-danger/10`}
                   disabled={busy || !!editing}
                   onClick={() => setDeleteTarget(schedule)}
                   aria-label={`Delete schedule ${schedule.description}`}
                 >
                   <Trash2 size={16} aria-hidden="true" />
-                  <span className="sr-only">Delete {schedule.description}</span>
                 </button>
               </div>
             </li>
@@ -453,9 +453,11 @@ export default function SchedulesTab({
             ? `Delete "${deleteTarget.description}"? Already posted entries stay in the ledger.`
             : ""
         }
-        confirmLabel="Delete"
+        confirmLabel={busy ? "Deleting…" : "Delete"}
         onConfirm={() => void remove()}
-        onCancel={() => setDeleteTarget(null)}
+        onCancel={() => {
+          if (!busy) setDeleteTarget(null);
+        }}
       />
     </section>
   );
