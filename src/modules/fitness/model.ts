@@ -164,7 +164,10 @@ export const BCA_ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 
 const attachment = z
   .strictObject({
-    filename: shortText,
+    filename: shortText.refine(
+      (filename) => !/[\\/\u0000-\u001F\u007F]/.test(filename),
+      "Filename cannot contain path separators or control characters",
+    ),
     content_type: z.enum(bcaAttachmentTypes),
     data: z
       .string()
