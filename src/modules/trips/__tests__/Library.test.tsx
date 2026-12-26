@@ -67,21 +67,31 @@ describe("Trips Library", () => {
       />,
     );
 
+    expect(
+      screen.getByRole("region", { name: "Search and filter trips" }),
+    ).toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText("Search trips"), {
       target: { value: "maya" },
     });
+    expect(screen.getByRole("status")).toHaveTextContent("1 trip found");
     expect(screen.getByText("Kyoto autumn")).toBeInTheDocument();
     expect(screen.queryByText("Goa weekend")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Search trips"), {
       target: { value: "no-match" },
     });
+    expect(screen.getByRole("status")).toHaveTextContent("0 trips found");
     expect(screen.getByText("No trips match your search.")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Search trips"), {
       target: { value: "" },
     });
     fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(
+      screen.getByRole("region", { name: "Completed trip summary" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 trip found");
     expect(screen.getByText("1 completed")).toBeInTheDocument();
     expect(screen.getByText("1 destination")).toBeInTheDocument();
     expect(screen.getByText("3 trip days")).toBeInTheDocument();

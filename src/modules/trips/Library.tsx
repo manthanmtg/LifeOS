@@ -247,7 +247,10 @@ export function Library({
         </>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <section
+            aria-label="Search and filter trips"
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
             <div
               className="flex max-w-full flex-wrap items-center gap-1"
               role="group"
@@ -256,6 +259,7 @@ export function Library({
               {["All trips", "Upcoming", "In progress", "History"].map((f) => (
                 <button
                   key={f}
+                  type="button"
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
                   className={cn(
@@ -266,7 +270,11 @@ export function Library({
                   )}
                 >
                   {f === "History" && (
-                    <History className="hidden @lg:block" size={16} />
+                    <History
+                      aria-hidden="true"
+                      className="hidden @lg:block"
+                      size={16}
+                    />
                   )}
                   {f}
                 </button>
@@ -287,7 +295,19 @@ export function Library({
                 className={cn(input, "pl-10")}
               />
             </label>
-          </div>
+          </section>
+          {(hasQuery || filter !== "All trips") && (
+            <p
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className="sr-only"
+            >
+              {results.length === 1
+                ? "1 trip found"
+                : `${results.length} trips found`}
+            </p>
+          )}
           {showHero && (
             <Hero
               today={today}
@@ -296,26 +316,27 @@ export function Library({
             />
           )}
           {filter === "History" && results.length > 0 && (
-            <div
+            <section
+              aria-label="Completed trip summary"
               className={cn(
                 panel,
                 "flex flex-wrap gap-6 p-5 text-sm font-medium text-zinc-200",
               )}
             >
               <span className="flex items-center gap-2">
-                <CheckCircle2 size={18} />
+                <CheckCircle2 aria-hidden="true" size={18} />
                 {results.length} completed
               </span>
               <span className="flex items-center gap-2">
-                <Route size={18} />
+                <Route aria-hidden="true" size={18} />
                 {destinations}{" "}
                 {destinations === 1 ? "destination" : "destinations"}
               </span>
               <span className="flex items-center gap-2">
-                <CalendarDays size={18} />
+                <CalendarDays aria-hidden="true" size={18} />
                 {tripDays} {tripDays === 1 ? "trip day" : "trip days"}
               </span>
-            </div>
+            </section>
           )}
           {!!cards.length && (
             <section className="space-y-4">
