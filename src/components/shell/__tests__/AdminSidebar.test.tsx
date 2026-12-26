@@ -285,6 +285,57 @@ describe("AdminSidebar", () => {
     });
   });
 
+  it("uses modal dialog semantics, closes on Escape, and restores opener focus on mobile", async () => {
+    const opener = document.createElement("button");
+    opener.textContent = "Open navigation menu";
+    document.body.appendChild(opener);
+    opener.focus();
+
+    try {
+      render(<AdminSidebar />);
+      // Wait for initial system config fetch so the framer-motion test proxy
+      // doesn't remount the drawer after opening and drop focus to <body>.
+      await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+      await screen.findByRole("navigation", { name: "Modules" });
+      fireEvent(window, new Event("open-mobile-sidebar"));
+
+      const drawer = await screen.findByRole("dialog", {
+        name: "Navigation menu",
+      });
+      expect(drawer).toHaveAttribute("aria-modal", "true");
+      expect(document.body.style.overflow).toBe("hidden");
+      expect(
+        within(drawer).getByRole("button", { name: "Close navigation menu" }),
+      ).toHaveFocus();
+
+      const search = within(drawer).getByRole("combobox", {
+        name: "Search modules",
+      });
+      fireEvent.focus(search);
+      fireEvent.change(search, { target: { value: "Notes" } });
+      expect(search).toHaveAttribute("aria-expanded", "true");
+
+      // First Escape dismisses search results without closing the drawer.
+      fireEvent.keyDown(search, { key: "Escape" });
+      expect(search).toHaveAttribute("aria-expanded", "false");
+      expect(
+        screen.getByRole("dialog", { name: "Navigation menu" }),
+      ).toBeInTheDocument();
+
+      // Next Escape closes the drawer, unlocks scroll, and restores opener focus.
+      fireEvent.keyDown(window, { key: "Escape" });
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("dialog", { name: "Navigation menu" }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(document.body.style.overflow).toBe("");
+      expect(opener).toHaveFocus();
+    } finally {
+      opener.remove();
+    }
+  });
+
   it("calls logout endpoint when the sidebar logout action is used", async () => {
     const fetchMock = vi.spyOn(global, "fetch");
     render(<AdminSidebar />);

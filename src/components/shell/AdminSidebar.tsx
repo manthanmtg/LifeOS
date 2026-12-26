@@ -6,7 +6,7 @@ import { fetchSystem } from "@/lib/fetch-system";
 import Link from "@/components/shell/AdminNavigation";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Fragment, useState, useEffect, useMemo } from "react";
+import { Fragment, useCallback, useState, useEffect, useMemo } from "react";
 import {
   getOrderedAdminModules,
   type AdminModuleItem,
@@ -64,6 +64,7 @@ import {
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import GlobalModuleSearch from "@/components/shell/GlobalModuleSearch";
+import { useDialogAccessibility } from "@/components/ui/Dialog";
 import { moduleRegistry } from "@/registry";
 
 interface LinkItem {
@@ -296,6 +297,11 @@ export default function AdminSidebar() {
     writeCachedModuleOrder(next, "sidebar.pins");
   }
   const [mobileOpen, setMobileOpen] = useState(false);
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const mobileDrawerRef = useDialogAccessibility({
+    isOpen: mobileOpen,
+    onClose: closeMobile,
+  });
   const [siteTitle, setSiteTitle] = useState("Life OS");
   const [config, setConfig] = useState<SystemConfig | null>(null);
   // Start with the server order during hydration, then use the cached order while loading.
@@ -406,12 +412,17 @@ export default function AdminSidebar() {
               className="lg:hidden fixed inset-0 bg-zinc-950/60 backdrop-blur-sm z-[60]"
             />
             <motion.div
+              ref={mobileDrawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              tabIndex={-1}
               data-zen-chrome
               initial={{ x: -280 }}
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="lg:hidden fixed left-0 top-0 h-dvh w-[85vw] max-w-[280px] bg-[var(--surface)] border-r border-zinc-800/80 flex flex-col text-sm text-zinc-400 z-[70] shadow-lg shadow-zinc-950/40 [padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)]"
+              className="lg:hidden fixed left-0 top-0 h-dvh w-[85vw] max-w-[280px] bg-[var(--surface)] border-r border-zinc-800/80 flex flex-col text-sm text-zinc-400 z-[70] shadow-lg shadow-zinc-950/40 [padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)] focus:outline-none"
             >
               <div className="flex items-center justify-between p-6">
                 <div className="flex items-center gap-3 min-w-0">
