@@ -4,7 +4,7 @@ A centralized vault for medical history, prescriptions, vaccinations, and health
 
 ## Overview
 
-The Health module manages private `health_profile` records through the shared LifeOS content API. Each profile represents one person or pet and keeps medical history, current care items, lab readings, body measurements, and related documents in one payload.
+The Health module manages `health_profile` records (private by default) through the shared LifeOS content API. Each profile represents one person or pet and keeps medical history, current care items, lab readings, body measurements, and related documents in one payload.
 
 | Contract          | Value                                             |
 | ----------------- | ------------------------------------------------- |
@@ -27,7 +27,7 @@ The module uses the `HealthProfileSchema` (defined in `src/lib/schemas.ts`):
 - **Allergies**: A list of strings for known sensitivities.
 - **Conditions**: Array of objects tracking name, diagnosed date, status (`active`, `managed`, `resolved`), and detailed notes.
 - **Medications**: Tracks dosage, prescriber, start/end dates, refill dates, status (`active`, `completed`, `discontinued`), and notes.
-- **Vaccinations**: Logs administration date, next due date, provider, batch number, and notes.
+- **Vaccinations**: Logs administration date, next due date, provider, batch number, and notes. Optional fields store a dose label, repeat interval (1, 3, 6, or 12 months), reminder settings, attachments, and series or campaign IDs.
 - **Visits**: Tracks doctor visits by type (`checkup`, `emergency`, `dental`, etc.), facility, doctor name, diagnosis, prescription, cost, and currency.
 - **Lab Results**: Logs test name, value, unit, reference range, status (`normal`, `borderline`, `abnormal`), and clinical notes.
 - **Measurements**: Physical tracking of height (cm) and weight (kg) over time with date logging.
@@ -40,6 +40,7 @@ Date fields are stored as ISO date-time strings. Currency defaults to `INR` for 
 
 - **Multi-Profile Support**: Separate, isolated tracking for humans and pets.
 - **Smart Alerts**: Flags active medication refills and vaccination due dates as overdue or due soon. Health, the widget and the dashboard use a 30-day window, extended for longer vaccination reminder offsets. Muted doses stay in history. The dashboard links to the profile and tab, and lists dated visits from today onward.
+- **Vaccination Scheduling**: Calculate a next due date from a repeat interval or enter a custom date. Recording a repeat clears the previous dose's next due date while retaining its history. A new vaccination can also be copied to other profiles as separate records.
 - **Trend Tracking**: Shows weight trend bars from measurements and grouped lab result mini-trends by test name. For the matching self profile, Body Stats also displays Fitness weight readings; those readings are managed in Fitness.
 - **Document Management**: Centralized digital vault for medical paperwork linked directly to specific health events or profiles.
 - **Timeline Insights**: Contextual dashboard showing the next follow-up, latest visit, and most recent lab results at a glance.
