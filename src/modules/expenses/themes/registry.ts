@@ -61,7 +61,7 @@ export interface ThemeDashboardProps {
   onRefresh: () => void;
 }
 
-export interface ExpenseThemeDefinition {
+interface ExpenseThemeDefinition {
   id: ExpenseThemeId;
   label: string;
   description: string;
