@@ -90,12 +90,12 @@ Make the smallest safe change that improves mobile view while preserving desktop
 
 ### 3. No-Op Conditions
 
+Stop without creating an issue if the target is already mobile-safe or an existing issue note tracks the same problem.
+
 Log an issue in `issues_to_look/` and stop if:
 
-- the target is already mobile-safe
 - the fix requires a broad layout rewrite
 - the behavior cannot be verified safely from local context
-- another existing issue note already tracks the same problem
 
 ### 4. Verify
 
