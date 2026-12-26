@@ -88,6 +88,11 @@ export default function ReadingWidget() {
           <WidgetHighlight
             icon={Inbox}
             text={summary.unreadCount > 0 ? "No high priority" : "Queue empty"}
+            subtext={
+              summary.unreadCount > 0
+                ? "Open Reading to pick your next read"
+                : "Save a link to read later"
+            }
             variant="default"
           />
         )}
