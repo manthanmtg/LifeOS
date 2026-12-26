@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, Clock } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetHighlight,
@@ -28,7 +28,9 @@ export default function CalendarWidget() {
         const { data } = await response.json();
         if (!controller.signal.aborted) setSummary(data);
       })
-      .catch(() => setSummary(undefined))
+      .catch(() => {
+        if (!controller.signal.aborted) setSummary(undefined);
+      })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
@@ -53,13 +55,20 @@ export default function CalendarWidget() {
           value={summary?.count ?? "—"}
           label={
             !summary
-              ? "summary unavailable"
+              ? "calendar summary unavailable"
               : summary.count === 1
                 ? "event today"
                 : "events today"
           }
         />
-        {first && (
+        {!summary ? (
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Unable to load calendar summary"
+            subtext="Open Calendar to retry"
+            variant="warning"
+          />
+        ) : first ? (
           <WidgetHighlight
             icon={Clock}
             text={first.title}
@@ -70,6 +79,13 @@ export default function CalendarWidget() {
                 : " · " + (first.start ?? "All day"))
             }
             variant="accent"
+          />
+        ) : (
+          <WidgetHighlight
+            icon={CheckCircle2}
+            text="No upcoming events"
+            subtext="Open Calendar to add an event"
+            variant="success"
           />
         )}
       </div>
