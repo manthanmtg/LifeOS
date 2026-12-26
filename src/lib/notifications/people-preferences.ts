@@ -21,7 +21,7 @@ type PeopleNotificationEvent =
   | typeof PEOPLE_BIRTHDAY_EVENT
   | typeof PEOPLE_CONTACT_REMINDER_EVENT;
 
-export type PeopleBirthdayPreferenceOrigin =
+type PeopleBirthdayPreferenceOrigin =
   | { kind: "person" }
   | { kind: "relationship"; relationship: Relationship }
   | { kind: "default" };
