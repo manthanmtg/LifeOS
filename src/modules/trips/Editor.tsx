@@ -4,6 +4,7 @@ import { Check, Images, Link2, Trash2, X } from "lucide-react";
 import Image from "next/image";
 import { coverImageUrl, MAX_COVER_URL_LENGTH } from "./cover-image";
 import Dialog from "@/components/ui/Dialog";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
 import { shift } from "@/lib/dashboard/period";
 import {
@@ -53,6 +54,7 @@ function CoverPicker({ initial }: { initial: string }) {
   const [custom, setCustom] = useState(!Object.hasOwn(covers, initial));
   const [url, setUrl] = useState(custom ? initial : "");
   const [failed, setFailed] = useState<string>();
+  const [loaded, setLoaded] = useState<string>();
   const src = coverImageUrl(url);
   const invalid = !!url && !src;
   const unavailable = !!src && failed === src;
@@ -108,6 +110,7 @@ function CoverPicker({ initial }: { initial: string }) {
                   : "",
               );
               setFailed(undefined);
+              setLoaded(undefined);
               setUrl(next);
             }}
           />
@@ -127,7 +130,15 @@ function CoverPicker({ initial }: { initial: string }) {
           </p>
           {src && !unavailable && (
             <div className="relative h-32 overflow-hidden rounded-xl bg-zinc-900">
-              <div className="absolute inset-0 animate-pulse bg-zinc-800" />
+              {loaded !== src && (
+                <div
+                  role="status"
+                  aria-label="Loading cover preview"
+                  className="absolute inset-0"
+                >
+                  <SkeletonBlock className="h-full w-full rounded-none" />
+                </div>
+              )}
               <Image
                 key={src}
                 src={src}
@@ -137,6 +148,7 @@ function CoverPicker({ initial }: { initial: string }) {
                 loading="eager"
                 referrerPolicy="no-referrer"
                 className="object-cover"
+                onLoad={() => setLoaded(src)}
                 onError={() => setFailed(src)}
               />
             </div>

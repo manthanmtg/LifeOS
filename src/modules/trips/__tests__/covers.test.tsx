@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { Editor } from "../Editor";
 import { Cover } from "../ui";
@@ -70,7 +70,7 @@ describe("Trip cover photos", () => {
     render(<Editor {...props} trip={{ ...trip, cover }} />);
     return submit;
   }
-  it("validates the URL and previews the image before saving", () => {
+  it("validates the URL and previews the image before saving", async () => {
     const submit = renderEditor("coast");
     fireEvent.click(screen.getByText("Image URL"));
     const field = screen.getByLabelText("Cover image URL");
@@ -78,9 +78,12 @@ describe("Trip cover photos", () => {
     expect(field).toBeInvalid();
     expect(screen.queryByAltText("Trip cover preview")).toBeNull();
     fireEvent.change(field, { target: { value: custom } });
-    expect(screen.getByAltText("Trip cover preview")).toHaveAttribute(
-      "src",
-      custom,
+    const preview = screen.getByAltText("Trip cover preview");
+    expect(preview).toHaveAttribute("src", custom);
+    expect(screen.getByLabelText("Loading cover preview")).toBeInTheDocument();
+    fireEvent.load(preview);
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Loading cover preview")).toBeNull(),
     );
     fireEvent.click(screen.getByText("Save"));
     expect(submit).toHaveBeenCalledWith({ ...trip, cover: custom });
