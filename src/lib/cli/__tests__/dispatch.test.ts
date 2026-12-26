@@ -561,6 +561,17 @@ describe("cli dispatcher", () => {
       (await call("rain-tracker", "analytics", { input: { area_id: "bad" } }))
         .status,
     ).toBe(400);
+    expect(
+      (await call("rain-tracker", "analytics", { input: { area_id: "   " } }))
+        .status,
+    ).toBe(422);
+    expect(
+      (
+        await call("rain-tracker", "analytics", {
+          input: { area_id: "a".repeat(101) },
+        })
+      ).status,
+    ).toBe(422);
     const settings = (await call("rain-tracker", "settings-get", {}))
       .body as any;
     const updated = await call("rain-tracker", "settings-update", {
