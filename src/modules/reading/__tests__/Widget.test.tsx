@@ -40,6 +40,31 @@ describe("ReadingWidget", () => {
     );
     render(<ReadingWidget />);
     expect(await screen.findByText("Queue empty")).toBeInTheDocument();
+    expect(screen.getByText("Save a link to read later")).toBeInTheDocument();
+  });
+
+  it("shows a helpful subtext when queued items have no high priority", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            data: {
+              unreadCount: 3,
+              readCount: 1,
+              highPriorityCount: 0,
+              typeCount: 1,
+              topPriority: null,
+            },
+          }),
+      }),
+    );
+    render(<ReadingWidget />);
+    expect(await screen.findByText("No high priority")).toBeInTheDocument();
+    expect(
+      screen.getByText("Open Reading to pick your next read"),
+    ).toBeInTheDocument();
   });
 
   it("omits the extra summary footer to stay within the widget contract", async () => {
