@@ -20,7 +20,7 @@ export interface CreateExpenseInput {
   receipt_url?: string;
 }
 
-export interface CreateExpenseOptions {
+interface CreateExpenseOptions {
   /** Skip the full refetch after creating (batch imports refresh once at the end). */
   refetch?: boolean;
 }

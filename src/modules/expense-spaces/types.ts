@@ -1,6 +1,6 @@
-export type ExpenseSpaceStatus = "active" | "archived";
+type ExpenseSpaceStatus = "active" | "archived";
 export type ExpenseSpaceNumberFormat = "western" | "indian";
-export type ExpenseSpaceBudgetCadence = "total" | "monthly";
+type ExpenseSpaceBudgetCadence = "total" | "monthly";
 
 export type ExpensePaymentMethod =
   | "Cash"

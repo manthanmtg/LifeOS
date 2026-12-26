@@ -6,7 +6,7 @@ export interface PeopleBirthdayNotificationSettings {
   relationships: Partial<Record<Relationship, NotificationPreferences>>;
 }
 
-export interface PeopleContactNotificationSettings {
+interface PeopleContactNotificationSettings {
   default: NotificationPreferences;
   relationships: Partial<Record<Relationship, NotificationPreferences>>;
 }

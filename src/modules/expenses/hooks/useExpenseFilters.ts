@@ -31,7 +31,7 @@ export const EMPTY_FILTERS: ExpenseFilterState = {
   maxAmount: "",
 };
 
-export interface UseExpenseFiltersResult {
+interface UseExpenseFiltersResult {
   filters: ExpenseFilterState;
   setFilter: <K extends keyof ExpenseFilterState>(
     key: K,
