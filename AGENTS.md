@@ -12,7 +12,7 @@ This file provides consolidated guidance to all AI agents (Antigravity, Claude C
 - `pnpm test` — Run tests using Vitest with `NODE_ENV=test`
 - `pnpm test:watch` — Run tests in watch mode with `NODE_ENV=test`
 - `pnpm test:coverage` — Run tests with coverage report under `NODE_ENV=test`
-- `pnpm test:ui` — Run tests with Vitest UI
+- `pnpm test:ui` — Run tests with Vitest UI (does not set `NODE_ENV=test`)
 - `pnpm format` — Format code with Prettier
 - `pnpm format:check` — Check formatting with Prettier
 - `pnpm check` — Run full CI check (lint, typecheck, build, test)
