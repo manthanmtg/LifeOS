@@ -1,10 +1,38 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RainOverview } from "../components/RainOverview";
 import { buildRainOverview } from "../utils";
 
+// Resolve next/dynamic loaders directly via React.lazy so the test exercises
+// the real RainTrendChart without Next's timing-sensitive lazy wrapper.
+vi.mock("next/dynamic", async () => {
+  const React = await import("react");
+
+  return {
+    default: (
+      loader: () => Promise<
+        React.ComponentType<unknown> | { default: React.ComponentType<unknown> }
+      >,
+      options?: { loading?: () => React.ReactNode },
+    ) => {
+      const Lazy = React.lazy(async () => {
+        const mod = await loader();
+        return typeof mod === "function" ? { default: mod } : mod;
+      });
+
+      const MockDynamic = (props: Record<string, unknown>) => (
+        <React.Suspense fallback={options?.loading?.() ?? null}>
+          <Lazy {...props} />
+        </React.Suspense>
+      );
+      MockDynamic.displayName = "MockDynamic";
+      return MockDynamic;
+    },
+  };
+});
+
 describe("RainOverview", () => {
-  it("keeps the trend visible while secondary statistics start collapsed", () => {
+  it("keeps the trend visible while secondary statistics start collapsed", async () => {
     const overview = buildRainOverview(
       [],
       null,
@@ -14,7 +42,7 @@ describe("RainOverview", () => {
     render(<RainOverview {...overview} displayUnit="mm" chartType="bar" />);
 
     expect(
-      screen.getByRole("heading", { name: "Monthly rainfall" }),
+      await screen.findByRole("heading", { name: "Monthly rainfall" }),
     ).toBeVisible();
     expect(screen.getByText("Last 30 days")).toBeVisible();
     expect(screen.getByText("Largest reading")).not.toBeVisible();
@@ -23,7 +51,7 @@ describe("RainOverview", () => {
     ).not.toHaveAttribute("open");
   });
 
-  it("keeps empty months distinct from zero and switches calendar years", () => {
+  it("keeps empty months distinct from zero and switches calendar years", async () => {
     const entries = [
       "2025-12-14",
       "2026-01-15",
@@ -41,7 +69,7 @@ describe("RainOverview", () => {
     }));
     const overview = buildRainOverview(entries, "home", "mm");
     render(<RainOverview {...overview} displayUnit="mm" chartType="bar" />);
-    const year = screen.getByRole("combobox", { name: "Chart year" });
+    const year = await screen.findByRole("combobox", { name: "Chart year" });
     expect(year).toHaveValue("2026");
     const months = within(
       screen.getByRole("list", { name: "Monthly totals for 2026" }),
