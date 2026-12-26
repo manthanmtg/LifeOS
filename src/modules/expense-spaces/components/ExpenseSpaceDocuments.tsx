@@ -15,6 +15,7 @@ import {
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import DocPreview from "@/components/ui/DocPreview";
 import DocumentUpload from "@/components/ui/DocumentUpload";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { expenseSpacesApi } from "../api";
 import type { ExpenseSpaceDetail, ExpenseSpaceStoredDocument } from "../types";
 import {
@@ -167,11 +168,12 @@ export default function ExpenseSpaceDocuments({
         {loading ? (
           <div
             role="status"
+            aria-busy="true"
             aria-label="Loading documents"
-            className="mt-5 space-y-3 animate-pulse"
+            className="mt-5 space-y-3 motion-safe:animate-pulse"
           >
-            <div className="h-16 rounded-xl bg-zinc-800" />
-            <div className="h-16 rounded-xl bg-zinc-800" />
+            <SkeletonBlock className="h-16 w-full rounded-xl" />
+            <SkeletonBlock className="h-16 w-full rounded-xl" />
           </div>
         ) : documents.length === 0 ? (
           <div className="py-12 text-center">
