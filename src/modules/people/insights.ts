@@ -27,7 +27,7 @@ interface BirthdayDisplay {
   age: number | null;
 }
 
-export interface PersonSummary {
+interface PersonSummary {
   total: number;
   favorites: number;
   staleCount: number;

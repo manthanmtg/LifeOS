@@ -6,7 +6,7 @@ import type {
 } from "@excalidraw/excalidraw/types";
 
 type ExcalidrawElements = readonly ExcalidrawElement[];
-export type ExcalidrawAppState = Readonly<Partial<AppState>>;
+type ExcalidrawAppState = Readonly<Partial<AppState>>;
 type ExcalidrawFiles = BinaryFiles;
 export type ExcalidrawApi = ExcalidrawImperativeAPI;
 

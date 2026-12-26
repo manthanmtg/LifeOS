@@ -190,7 +190,7 @@ export async function deleteNotificationChannel(
   return result.deletedCount === 1;
 }
 
-export interface MaterializeDeliveriesResult {
+interface MaterializeDeliveriesResult {
   created: number;
   deduplicated: number;
 }
