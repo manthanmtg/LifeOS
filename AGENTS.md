@@ -43,7 +43,7 @@ The admin dashboard includes several core shell features:
 
 ### Polymorphic Data Layer
 
-All module data lives in a **single MongoDB `content` collection** using a discriminator pattern:
+Module content records generally live in the MongoDB `content` collection using a discriminator pattern. Some supporting module data uses separate collections, such as `expense_space_shares` for expense-space share records:
 
 - `module_type` — string discriminator (e.g., `"expense"`, `"blog_post"`, `"compass_task"`)
 - `payload` — module-specific data validated by Zod schemas in `src/lib/schemas.ts`
