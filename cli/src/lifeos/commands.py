@@ -182,6 +182,17 @@ HABIT_DATE_FLAGS: dict[str, tuple[str, str]] = {
     "--date": ("date", "string"),
 }
 
+JOURNAL_FLAGS: dict[str, tuple[str, str]] = {
+    "--date": ("date", "string"),
+    "--title": ("title", "string"),
+    "--body": ("body", "string"),
+    "--kind": ("kind", "string"),
+    "--mood": ("mood", "string"),
+    "--place": ("place", "string"),
+    "--tag": ("tags", "repeat-string"),
+    "--starred": ("starred", "boolean"),
+}
+
 PEOPLE_FLAGS: dict[str, tuple[str, str]] = {
     "--name": ("name", "string"),
     "--relationship": ("relationship", "string"),
@@ -522,6 +533,7 @@ RESOURCE_FLAG_MAP: dict[str, dict[str, tuple[str, str]]] = {
     "whiteboard": WHITEBOARD_FLAGS,
     "compass": COMPASS_FLAGS,
     "habits": HABITS_FLAGS,
+    "journal": JOURNAL_FLAGS,
     "notes": {
         "--name": ("name", "string"),
         "--body": ("body", "string"),

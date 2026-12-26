@@ -35,7 +35,7 @@ from .ui.screens.human import (
     rich_cell,
     table_header_label,
 )
-from .ui.theme import DOMAIN_STATUS_STYLE, PRIORITY_STYLE
+from .ui.theme import DOMAIN_STATUS_STYLE, MOOD_STYLE, PRIORITY_STYLE
 
 STATUS_STYLE: dict[str, str] = {
     "available": "bold green",
@@ -91,6 +91,15 @@ def _rich_table_cell(
 
     if tail == "activity":
         return Text(human_enum(cleaned), style="cyan")
+
+    if tail == "kind":
+        return Text(cleaned, style="cyan")
+
+    if tail == "mood":
+        return Text(cleaned, style=MOOD_STYLE.get(cleaned.lower(), ""))
+
+    if tail == "starred" and cleaned in ("True", "False"):
+        return Text("★ Yes", style="yellow") if cleaned == "True" else Text("No", style="dim")
 
     if tail == "frequency":
         return Text(human_enum(cleaned), style="cyan")
