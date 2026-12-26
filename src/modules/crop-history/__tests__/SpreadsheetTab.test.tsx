@@ -328,4 +328,38 @@ describe("SpreadsheetTab", () => {
       screen.getByRole("spinbutton", { name: "Avg Price for 2026-27" }),
     ).toBeInTheDocument();
   });
+
+  it("exposes accessible labels and toggle state for edit toolbar and column actions", async () => {
+    renderSpreadsheet();
+
+    const viewButton = screen.getByRole("button", { name: "View" });
+    const editButton = screen.getByRole("button", { name: "Edit" });
+    expect(viewButton).toHaveAttribute("aria-pressed", "true");
+    expect(editButton).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(editButton);
+    expect(viewButton).toHaveAttribute("aria-pressed", "false");
+    expect(editButton).toHaveAttribute("aria-pressed", "true");
+
+    expect(
+      await screen.findByRole("button", { name: "Save 2025-26" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Delete 2025-26" }),
+    ).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /add period/i }));
+    expect(
+      screen.getByRole("textbox", { name: "New period name" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add period" }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cancel adding period" }),
+    );
+    expect(
+      screen.queryByRole("textbox", { name: "New period name" }),
+    ).not.toBeInTheDocument();
+  });
 });
