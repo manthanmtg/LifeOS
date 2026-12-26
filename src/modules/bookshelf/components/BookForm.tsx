@@ -317,6 +317,8 @@ export default function BookForm({
             <input
               id="book-cover"
               type="url"
+              pattern="[Hh][Tt][Tt][Pp][Ss]?://.*"
+              title="Use an HTTP or HTTPS URL"
               value={coverUrl}
               onChange={(e) => setCoverUrl(e.target.value)}
               placeholder="https://..."
