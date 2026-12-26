@@ -27,7 +27,7 @@ export default memo(function MaintenanceWidget() {
     ? summary.overdue > 0
       ? {
           value: summary.overdue,
-          label: "overdue tasks",
+          label: summary.overdue === 1 ? "overdue task" : "overdue tasks",
           tone: "danger" as const,
         }
       : summary.upcoming > 0
@@ -38,8 +38,10 @@ export default memo(function MaintenanceWidget() {
           }
         : {
             value: summary.total,
-            label: "maintenance tasks",
-            tone: "success" as const,
+            label:
+              summary.total === 1 ? "maintenance task" : "maintenance tasks",
+            tone:
+              summary.total > 0 ? ("success" as const) : ("accent" as const),
           }
     : {
         value: "—" as const,
@@ -115,16 +117,19 @@ export default memo(function MaintenanceWidget() {
                 subtext={`${summary.completedThisMonth} completed this month`}
                 variant="warning"
               />
+            ) : summary.total > 0 ? (
+              <WidgetHighlight
+                icon={Wrench}
+                text={`${summary.total} task${summary.total !== 1 ? "s" : ""} tracked`}
+                subtext={`${summary.completedThisMonth} completed this month`}
+                variant={hero.tone}
+              />
             ) : (
               <WidgetHighlight
                 icon={Wrench}
-                text={
-                  summary.total > 0
-                    ? `${summary.total} task${summary.total !== 1 ? "s" : ""} tracked`
-                    : "Add your first maintenance plan today"
-                }
-                subtext={`${summary.completedThisMonth} completed this month`}
-                variant={hero.tone}
+                text="No maintenance tasks yet"
+                subtext="Add your first task to get started"
+                variant="accent"
               />
             )}
           </div>
