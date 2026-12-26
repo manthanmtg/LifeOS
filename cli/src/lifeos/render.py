@@ -24,6 +24,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .ui.screens.human import (
+    _embedded_text,
     _is_numeric_text,
     detail_field_label,
     detail_rows,
@@ -92,6 +93,9 @@ def _rich_table_cell(
         return Text(human_enum(cleaned), style="cyan")
 
     if tail == "frequency":
+        return Text(human_enum(cleaned), style="cyan")
+
+    if tail == "number_format":
         return Text(human_enum(cleaned), style="cyan")
 
     if tail == "estimated_reading_time" and cleaned.isdigit():
@@ -247,12 +251,25 @@ def rich_record(data: dict[str, Any], stream: IO[str] | None = None) -> None:
         )
         table.add_column("field", style="bold cyan", ratio=1)
         table.add_column("value", ratio=3)
+        is_base64_payload = str(scalars.get("encoding") or "").lower() == "base64"
         for key, value in scalars.items():
-            text = Text(str(value))
-            if key == "status":
-                style = style_for_status(str(value))
-                if style:
-                    text = Text(str(value), style=style)
+            if key == "data" and is_base64_payload and isinstance(value, str):
+                size_val = scalars.get("size")
+                kb = (
+                    size_val / 1024
+                    if isinstance(size_val, (int, float))
+                    and not isinstance(size_val, bool)
+                    else len(value.strip()) * 3 / 4 / 1024
+                )
+                text = Text(f"(embedded file, {kb:,.1f} KB)", style="dim")
+            elif isinstance(value, str) and (embedded := _embedded_text(value)):
+                text = Text(embedded, style="dim")
+            else:
+                text = Text(str(value))
+                if key == "status":
+                    style = style_for_status(str(value))
+                    if style:
+                        text = Text(str(value), style=style)
             table.add_row(key, text)
         console.print(table)
     for key, value in data.items():
