@@ -31,7 +31,7 @@ const labels: Record<string, string> = {
   workout: "Workout check-in",
 };
 const check =
-  "flex min-h-10 items-center gap-2 text-sm [&_input]:size-4 [&_input]:shrink-0 [&_input]:accent-accent";
+  "flex min-h-11 items-center gap-2 text-sm [&_input]:size-4 [&_input]:shrink-0 [&_input]:accent-accent";
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function toggle<T>(values: T[], key: T) {
   return values.includes(key)
@@ -152,7 +152,7 @@ export function Timing({
             type="range"
             min={1}
             max={100}
-            className="block h-9 w-full accent-accent"
+            className="block h-11 w-full accent-accent"
             value={route.threshold ?? 80}
             onChange={(e) =>
               change({ ...route, threshold: Number(e.target.value) })
