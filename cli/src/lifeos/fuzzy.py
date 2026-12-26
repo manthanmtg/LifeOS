@@ -613,6 +613,14 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("trip expenses", "project budgets", "expense spaces"),
     ),
     FuzzyCommand(
+        "lifeos run expense-spaces analytics <ID>",
+        ("space analytics", "expense space breakdown", "space spend report"),
+    ),
+    FuzzyCommand(
+        "lifeos run expense-spaces report-download <ID>",
+        ("space pdf report", "download expense space report", "export space pdf"),
+    ),
+    FuzzyCommand(
         "lifeos list expense-spaces.entries",
         ("space entries", "project spending entries"),
     ),

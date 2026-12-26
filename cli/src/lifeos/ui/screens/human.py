@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from rich.text import Text
@@ -86,6 +87,9 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "paid_to": "Paid to",
     "payment_method": "Payment",
     "category_id": "Category",
+    "subcategory_id": "Subcategory",
+    "receipt_url": "Receipt URL",
+    "cadence": "Cadence",
     "lender_name": "Lender",
     "monthly_emi": "Monthly EMI",
     "annual_interest_rate": "Rate (%)",
@@ -233,6 +237,10 @@ def detail_field_label(key: str, *, table: bool = False) -> str:
         rest = parts[parts.index("segments") + 1 :]
         if len(rest) >= 2:
             return f"{human_label(rest[0])} · {table_header_label(rest[-1])}"
+    if "budget" in parts:
+        rest = parts[parts.index("budget") + 1 :]
+        if rest:
+            return f"Budget · {table_header_label(rest[-1])}"
     return table_header_label(key) if table else human_label(key)
 
 
@@ -323,6 +331,9 @@ def rich_cell(
         return Text(human_enum(cleaned), style="cyan")
 
     if tail == "frequency":
+        return Text(human_enum(cleaned), style="cyan")
+
+    if tail == "number_format":
         return Text(human_enum(cleaned), style="cyan")
 
     if tail == "duration_minutes" and _is_numeric_text(cleaned):
@@ -447,6 +458,13 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         hero.append("  ★ Favorite", style="yellow")
 
     is_note = resource == "notes" or record.get("module_type") == "note"
+    is_expense_space = (
+        resource == "expense-spaces" or record.get("module_type") == "expense_space"
+    )
+    is_expense_space_entry = (
+        resource == "expense-spaces.entries"
+        or record.get("module_type") == "expense_space_entry"
+    )
     if is_note and source.get("pinned") is True:
         hero.append("  Pinned", style="yellow")
     if is_note and source.get("dashboard") is True:
@@ -597,6 +615,40 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         if isinstance(files, list) and files:
             n_files = len(files)
             meta_parts.append(f"{n_files} {'file' if n_files == 1 else 'files'}")
+    if is_expense_space:
+        currency = str(source.get("currency") or "").strip().upper()
+        if currency:
+            meta_parts.append(currency)
+        number_format = source.get("number_format")
+        if isinstance(number_format, str) and number_format.strip():
+            meta_parts.append(human_enum(number_format))
+        budget = source.get("budget")
+        if isinstance(budget, dict):
+            b_amount = budget.get("amount")
+            b_cadence = str(budget.get("cadence") or "").strip().lower()
+            if isinstance(b_amount, (int, float)) and not isinstance(b_amount, bool):
+                prefix = f"{currency} " if currency else ""
+                suffix = "/month" if b_cadence == "monthly" else " total" if b_cadence == "total" else ""
+                meta_parts.append(f"Budget {prefix}{Decimal(str(b_amount)):,.2f}{suffix}")
+        categories = source.get("categories")
+        if isinstance(categories, list) and categories:
+            n_cats = len(categories)
+            meta_parts.append(f"{n_cats} {'category' if n_cats == 1 else 'categories'}")
+    if is_expense_space_entry:
+        currency = str(source.get("currency") or "").strip().upper()
+        amount = source.get("amount")
+        if isinstance(amount, (int, float)) and not isinstance(amount, bool):
+            prefix = f"{currency} " if currency else ""
+            meta_parts.append(f"{prefix}{Decimal(str(amount)):,.2f}")
+        paid_to = source.get("paid_to")
+        if isinstance(paid_to, str) and paid_to.strip():
+            meta_parts.append(paid_to.strip())
+        payment_method = source.get("payment_method")
+        if isinstance(payment_method, str) and payment_method.strip():
+            meta_parts.append(payment_method.strip())
+        entry_date = source.get("date")
+        if isinstance(entry_date, str) and entry_date.strip():
+            meta_parts.append(human_date(entry_date))
     updated = record.get("updated_at") or record.get("created_at")
     if updated:
         meta_parts.append(f"Updated {human_date(updated)}")
@@ -782,6 +834,49 @@ def resource_summary(
             summary.append("   ·   ", style="dim")
             summary.append(f"{dashboard_count} Dashboard", style="cyan")
 
+    elif resource == "expense-spaces":
+        currencies = sorted(
+            {
+                str(r["payload"]["currency"]).strip().upper()
+                for r in records
+                if isinstance(r.get("payload"), dict)
+                and isinstance(r["payload"].get("currency"), str)
+                and r["payload"]["currency"].strip()
+            }
+        )
+        if currencies:
+            summary.append("   ·   ", style="dim")
+            summary.append(", ".join(currencies), style="cyan")
+
+    elif resource == "expense-spaces.entries":
+        totals: dict[str, Decimal] = {}
+        payees: set[str] = set()
+        for r in records:
+            payload = r.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            paid_to = payload.get("paid_to")
+            if isinstance(paid_to, str) and paid_to.strip():
+                payees.add(paid_to.strip().lower())
+            raw_amount = payload.get("amount")
+            if isinstance(raw_amount, bool) or raw_amount is None:
+                continue
+            try:
+                amount = Decimal(str(raw_amount))
+                if not amount.is_finite():
+                    continue
+            except (InvalidOperation, ValueError):
+                continue
+            currency = str(payload.get("currency") or "").strip().upper() or "—"
+            totals[currency] = totals.get(currency, Decimal(0)) + amount
+        for currency, amount in sorted(totals.items()):
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{currency} {amount:,.2f}", style="cyan")
+        if payees:
+            n_payees = len(payees)
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{n_payees} {'payee' if n_payees == 1 else 'payees'}")
+
     if filters:
         active = "  ·  ".join(
             f"{table_header_label(k)}={v}" for k, v in sorted(filters.items())
@@ -934,6 +1029,20 @@ def _entry_summary(item: dict[str, Any]) -> str:
             text = str(value)
             if _embedded_text(text) is None and len(text) < 60:
                 parts.append(f"{human_label(key)}: {text}")
+    subcategories = item.get("subcategories")
+    if isinstance(subcategories, list) and subcategories:
+        sub_names = [
+            str(sub["name"]).strip()
+            for sub in subcategories
+            if isinstance(sub, dict)
+            and isinstance(sub.get("name"), str)
+            and sub["name"].strip()
+        ]
+        if sub_names:
+            shown = ", ".join(sub_names[:4])
+            if len(sub_names) > 4:
+                shown = f"{shown}, +{len(sub_names) - 4} more"
+            parts.append(f"Subcategories: {shown}")
     return " · ".join(parts) or "—"
 
 
