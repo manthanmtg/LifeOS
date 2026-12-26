@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { FileText } from "lucide-react";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
 
 // Prevent CSS loading errors by importing the required CSS (even though we disable the layers)
@@ -59,6 +60,28 @@ export default function PdfThumbnail({
     );
   }
 
+  const loadingSkeleton = (
+    <div
+      role="status"
+      aria-label="Loading PDF preview"
+      aria-busy="true"
+      className={cn(
+        "flex h-full w-full flex-col justify-center bg-zinc-900",
+        isListRow ? "p-1" : "min-h-24 min-w-24 gap-3 p-4",
+      )}
+    >
+      {isListRow ? (
+        <SkeletonBlock className="h-full w-full rounded" />
+      ) : (
+        <>
+          <SkeletonBlock className="h-4 w-2/3" />
+          <SkeletonBlock className="h-3 w-full" />
+          <SkeletonBlock className="h-3 w-5/6" />
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div
       className={cn(
@@ -68,7 +91,7 @@ export default function PdfThumbnail({
     >
       <Document
         file={file}
-        loading={<div className="animate-pulse bg-zinc-800 w-full h-full" />}
+        loading={loadingSkeleton}
         error={() => {
           setError(true);
           return null;
@@ -77,6 +100,7 @@ export default function PdfThumbnail({
         <Page
           pageNumber={1}
           width={isListRow ? 80 : 400} // Render width scale
+          loading={loadingSkeleton}
           renderTextLayer={false}
           renderAnnotationLayer={false}
           className="opacity-90 group-hover:opacity-100 transition-opacity pointer-events-none"
