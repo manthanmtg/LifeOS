@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from rich.text import Text
@@ -47,11 +48,22 @@ DETAIL_CSS = """
 #fields {
     height: 1fr;
 }
-#blog-markdown {
+#blog-markdown, #note-markdown {
     height: 1fr;
     padding: 0 2;
 }
 """
+
+
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+
+
+def _markdown_panel(resource: str) -> tuple[str, str, str] | None:
+    if resource == "blog":
+        return ("content", "blog-markdown", "blog-body")
+    if resource == "notes":
+        return ("body", "note-markdown", "note-body")
+    return None
 
 
 def _raw_value(record: dict[str, Any], key: str) -> Any:
@@ -95,9 +107,11 @@ class DetailScreen(Screen):
         else:
             yield Label("", id="detail-hero")
         yield DataTable(id="fields", cursor_type="row", zebra_stripes=True)
-        if self.resource == "blog":
-            with VerticalScroll(id="blog-markdown"):
-                yield Markdown("", id="blog-body")
+        markdown_panel = _markdown_panel(self.resource)
+        if markdown_panel is not None:
+            _, scroll_id, body_id = markdown_panel
+            with VerticalScroll(id=scroll_id):
+                yield Markdown("", id=body_id)
         yield StatusBar(self.app.ctx)  # type: ignore[attr-defined]
         yield Footer()
 
@@ -117,13 +131,13 @@ class DetailScreen(Screen):
             # Generic resources: flatten `payload` into one row per field,
             # skip empty values — never a raw JSON blob in the table.
             rows = detail_rows(record)
-        if self.resource == "blog":
-            import re
-
-            content = str((record.get("payload") or {}).get("content") or "")
-            content = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", "", content)
-            self.query_one("#blog-body", Markdown).update(content)
-            rows = [(key, value) for key, value in rows if key != "payload.content"]
+        markdown_panel = _markdown_panel(self.resource)
+        if markdown_panel is not None:
+            field_name, _, body_id = markdown_panel
+            content = str((record.get("payload") or {}).get(field_name) or "")
+            content = _CONTROL_CHARS_RE.sub("", content)
+            self.query_one(f"#{body_id}", Markdown).update(content)
+            rows = [(key, value) for key, value in rows if key != f"payload.{field_name}"]
         for key, value in rows:
             raw = _raw_value(record, key)
             label_text = Text(detail_field_label(key), style="bold cyan")
