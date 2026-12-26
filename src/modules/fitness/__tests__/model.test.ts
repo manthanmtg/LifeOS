@@ -74,6 +74,10 @@ describe("Fitness records", () => {
     ).toBe("report 2024.pdf");
 
     for (const unsafe of [
+      ".",
+      "..",
+      " . ",
+      " .. ",
       "../scan.pdf",
       "folder/scan.pdf",
       "folder\\scan.pdf",
