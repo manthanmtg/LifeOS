@@ -92,7 +92,7 @@ Reference implementation: `src/modules/analytics/Widget.tsx`
 2. Add Zod schema to `src/lib/schemas.ts` and register in `SchemaRegistry`
 3. Create `src/modules/[name]/AdminView.tsx` — fetch data via `/api/content?module_type=<contentType>`
 4. Create `src/modules/[name]/Widget.tsx` following the Widget Contract (see above) and add dynamic import to `src/app/admin/page.tsx`
-5. Add icon to `IconMap` in `src/components/shell/AdminSidebar.tsx`
+5. Add icon to `IconMap` in `src/components/shell/AdminSidebar.tsx`, `src/components/shell/AdminHeader.tsx`, `src/components/shell/GlobalModuleSearch.tsx`, and `src/components/ui/CommandPalette.tsx`
 6. For public modules: create `PublicView.tsx` and wire into `src/app/[module]/page.tsx`
 
 ### Module Analytics
