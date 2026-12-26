@@ -16,8 +16,8 @@ Select a random module and ensure its dashboard widget (`Widget.tsx`) is a high-
 
 ### 1. Module Selection
 
-- Pick a random module from `src/modules/` (excluding `_template`).
-- Identify its `Widget.tsx` and its main data entry/view (usually `AdminView.tsx` or similar).
+- Pick a random existing `src/modules/*/Widget.tsx`, excluding `_template`, so modules without widgets are not selected.
+- Identify its module and main data entry/view (usually `AdminView.tsx` or similar).
 
 ### 2. Synchronization & UX Audit
 
