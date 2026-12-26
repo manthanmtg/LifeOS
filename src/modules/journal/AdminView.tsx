@@ -289,8 +289,10 @@ export default function AdminView() {
             </button>
             {rows && (
               <button
+                type="button"
                 aria-label="Calendar"
                 aria-expanded={calendar}
+                aria-controls="journal-calendar-panel"
                 onClick={() => setCalendar(!calendar)}
                 className={cn(
                   tool,
@@ -339,6 +341,7 @@ export default function AdminView() {
       ) : (
         <div className="mt-5 grid items-start gap-6 @min-[50rem]:grid-cols-[minmax(0,1fr)_19rem] @min-[66rem]:grid-cols-[minmax(0,1fr)_22rem] sm:mt-7">
           <aside
+            id="journal-calendar-panel"
             className={cn(
               "space-y-4 @min-[50rem]:col-start-2 @min-[50rem]:row-start-1 @min-[50rem]:block",
               !calendar && "hidden",
@@ -375,7 +378,11 @@ export default function AdminView() {
               <Starters start={create} />
             ) : (
               <>
-                <div className="flex items-center gap-4 border-b border-zinc-800 sm:gap-6">
+                <div
+                  role="group"
+                  aria-label="Entry view"
+                  className="flex items-center gap-4 border-b border-zinc-800 sm:gap-6"
+                >
                   {[false, true].map((starred) => (
                     <button
                       key={String(starred)}
@@ -415,6 +422,7 @@ export default function AdminView() {
                 <div className="mt-4 flex items-center gap-2">
                   <label className="relative min-w-0 flex-1">
                     <Search
+                      aria-hidden="true"
                       size={17}
                       className="absolute left-3.5 top-3.5 text-zinc-400"
                     />
@@ -431,8 +439,12 @@ export default function AdminView() {
                     />
                   </label>
                   <button
-                    aria-label="Filters"
+                    type="button"
+                    aria-label={
+                      active ? `Filters (${active} active)` : "Filters"
+                    }
                     aria-expanded={more}
+                    aria-controls={more ? "journal-filters-panel" : undefined}
                     onClick={() => setMore(!more)}
                     className={cn(
                       field,
@@ -446,7 +458,10 @@ export default function AdminView() {
                   </button>
                 </div>
                 {more && (
-                  <div className="mt-3 grid grid-cols-2 items-center gap-2 @min-[57rem]:grid-cols-4">
+                  <div
+                    id="journal-filters-panel"
+                    className="mt-3 grid grid-cols-2 items-center gap-2 @min-[57rem]:grid-cols-4"
+                  >
                     {(["kind", "mood", "tag"] as const).map((key) => (
                       <select
                         key={key}
@@ -485,7 +500,7 @@ export default function AdminView() {
                 )}
                 {filtered ? (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 text-sm text-zinc-300">
-                    <span>
+                    <span role="status">
                       {filters.day && displayDate(filters.day) + " · "}
                       {matches.length}{" "}
                       {matches.length === 1 ? "entry" : "entries"}
