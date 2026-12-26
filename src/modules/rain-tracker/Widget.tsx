@@ -98,7 +98,7 @@ export default function RainTrackerWidget() {
           <WidgetHighlight
             icon={Droplets}
             text={`Latest log ${stats.latestEntryLabel}`}
-            subtext={`${stats.last30} over ${stats.rainyDaysLabel}`}
+            subtext={`${stats.last30} in 30 days • ${stats.rainyDaysLabel} total`}
             variant="accent"
           />
         ) : (

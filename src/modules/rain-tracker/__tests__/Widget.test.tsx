@@ -44,4 +44,25 @@ describe("RainTrackerWidget", () => {
       screen.queryByText("Unable to load rainfall summary"),
     ).not.toBeInTheDocument();
   });
+
+  it("clarifies 30-day rainfall and total rainy days in the populated summary", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: {
+            last7Mm: 12.5,
+            last30Mm: 40,
+            totalMm: 120,
+            rainyDays: 14,
+            latestEntryDate: "2026-12-20T12:00:00.000Z",
+          },
+        }),
+    });
+    render(<RainTrackerWidget />);
+    expect(await screen.findByText("12.5 mm")).toBeInTheDocument();
+    expect(
+      screen.getByText("40 mm in 30 days • 14 rainy days total"),
+    ).toBeInTheDocument();
+  });
 });
