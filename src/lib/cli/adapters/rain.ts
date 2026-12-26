@@ -102,7 +102,7 @@ export const RainEntryUpdateInputSchema = RainEntryCreateInputSchema.partial()
 
 export const RainAnalyticsInputSchema = z
   .object({
-    area_id: z.string().min(1),
+    area_id: RainEntrySchema.shape.area_id,
     from: RainDateInputSchema.optional(),
     to: RainDateInputSchema.optional(),
     unit: z.enum(["mm", "cm", "in", "in-cents", "cents"]).default("mm"),

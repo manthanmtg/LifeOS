@@ -1517,7 +1517,7 @@ export const HealthProfileSchema = z.object({
         title: z.string().trim().min(1).max(200),
         date: z.string().datetime().optional(),
         notes: z.string().trim().max(5000).optional(),
-        attachments: z.array(GenericAttachmentSchema).default([]),
+        attachments: z.array(GenericAttachmentSchema).max(50).default([]),
       }),
     )
     .default([]),

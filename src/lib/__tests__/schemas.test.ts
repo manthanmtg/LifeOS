@@ -1216,6 +1216,33 @@ describe("schemas", () => {
         }).success,
       ).toBe(true);
     });
+
+    it("caps health document attachments at 50 entries", () => {
+      const attachment = (i: number) => ({
+        id: `att-${i}`,
+        filename: `doc-${i}.pdf`,
+        content_type: "application/pdf",
+        data: "YQ==",
+        size: 1,
+      });
+
+      const makeProfile = (count: number) => ({
+        name: "Jane Doe",
+        documents: [
+          {
+            id: "doc-1",
+            type: "other",
+            title: "Lab bundle",
+            attachments: Array.from({ length: count }, (_, i) => attachment(i)),
+          },
+        ],
+      });
+
+      expect(HealthProfileSchema.safeParse(makeProfile(50)).success).toBe(true);
+      expect(HealthProfileSchema.safeParse(makeProfile(51)).success).toBe(
+        false,
+      );
+    });
   });
 
   describe("VehicleSchema", () => {
