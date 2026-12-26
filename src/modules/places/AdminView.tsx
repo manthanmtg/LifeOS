@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Compass,
   Heart,
@@ -49,6 +49,7 @@ function options(values: string[]) {
 }
 
 export default function PlacesAdmin() {
+  const filtersPanelId = useId();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -355,6 +356,7 @@ export default function PlacesAdmin() {
                 )}
                 aria-label="Filters"
                 aria-expanded={expanded}
+                aria-controls={filtersPanelId}
                 onClick={() => setExpanded(!expanded)}
               >
                 <SlidersHorizontal size={17} />
@@ -375,7 +377,10 @@ export default function PlacesAdmin() {
               </button>
             </div>
             {expanded && (
-              <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
+              <div
+                id={filtersPanelId}
+                className="grid grid-cols-2 gap-2 @3xl:grid-cols-4"
+              >
                 {select("category", "All categories", categories)}
                 {select(
                   "city",
