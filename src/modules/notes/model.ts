@@ -54,6 +54,10 @@ export const NoteSchema = NoteInput.extend({
           .min(1, "Filename is required")
           .max(255, "Filename is too long")
           .refine(
+            (filename) => filename !== "." && filename !== "..",
+            "Filename cannot be '.' or '..'",
+          )
+          .refine(
             (filename) => !/[\\/\u0000-\u001F\u007F]/.test(filename),
             "Filename cannot contain path separators or control characters",
           ),

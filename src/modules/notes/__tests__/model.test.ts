@@ -23,6 +23,10 @@ describe("NoteSchema", () => {
     for (const unsafe of [
       "",
       "   ",
+      ".",
+      "..",
+      " . ",
+      " .. ",
       "../secret.pdf",
       "folder/file.pdf",
       "folder\\file.pdf",
