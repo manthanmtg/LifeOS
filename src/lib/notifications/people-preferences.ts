@@ -17,7 +17,7 @@ import {
 const PEOPLE_BIRTHDAY_EVENT = "birthday";
 const PEOPLE_CONTACT_REMINDER_EVENT = "contact_reminder";
 
-export type PeopleNotificationEvent =
+type PeopleNotificationEvent =
   | typeof PEOPLE_BIRTHDAY_EVENT
   | typeof PEOPLE_CONTACT_REMINDER_EVENT;
 
