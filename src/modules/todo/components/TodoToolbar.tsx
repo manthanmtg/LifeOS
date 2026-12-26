@@ -35,7 +35,7 @@ export default function TodoToolbar({
             aria-label="Sort tasks"
             value={sortBy}
             onChange={(e) => onSortChange(e.target.value as Sort)}
-            className="min-h-11 cursor-pointer appearance-none rounded-xl bg-transparent pr-7 pl-9 text-sm font-medium outline-none"
+            className="min-h-11 cursor-pointer appearance-none rounded-xl bg-transparent pr-7 pl-9 text-base font-medium outline-none sm:text-sm"
           >
             <option value="due_date">Due date</option>
             <option value="priority">Priority</option>
