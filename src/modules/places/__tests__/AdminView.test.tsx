@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import PlacesAdmin from "../AdminView";
 import { PlaceSchema } from "../model";
@@ -28,8 +34,10 @@ it("moves a saved restaurant into visit history and favourites only after saving
   vi.stubGlobal("fetch", fetcher);
   render(<PlacesAdmin />);
   fireEvent.click(await screen.findByRole("button", { name: "Log visit" }));
+  const logDialog = screen.getByRole("dialog", { name: "Log visit" });
+  const ratingGroup = within(logDialog).getByRole("group", { name: "Rating" });
   fireEvent.click(screen.getByRole("button", { name: "Favourite" }));
-  fireEvent.click(screen.getByRole("button", { name: "5 stars" }));
+  fireEvent.click(within(ratingGroup).getByRole("button", { name: "5 stars" }));
   fireEvent.change(screen.getByLabelText("Visit note"), {
     target: { value: "Great dosa" },
   });
@@ -58,6 +66,13 @@ it("moves a saved restaurant into visit history and favourites only after saving
   expect(screen.getByText("Garden Kitchen")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: /To explore 0/ }));
   expect(screen.queryByText("Garden Kitchen")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Favourites 1/ }));
+  const filtersButton = screen.getByRole("button", { name: "Filters" });
+  const filtersPanelId = filtersButton.getAttribute("aria-controls");
+  expect(filtersPanelId).toBeTruthy();
+  fireEvent.click(filtersButton);
+  expect(filtersButton).toHaveAttribute("aria-expanded", "true");
+  expect(document.getElementById(filtersPanelId!)).toBeVisible();
 }, 20000);
 
 it("lets users retry a failed initial load and add a place in the selected category", async () => {
@@ -69,5 +84,9 @@ it("lets users retry a failed initial load and add a place in the selected categ
   render(<PlacesAdmin />);
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   fireEvent.click(await screen.findByRole("button", { name: "Outdoors" }));
+  const addDialog = screen.getByRole("dialog", { name: "Add place" });
+  expect(
+    within(addDialog).getByRole("group", { name: "Place status" }),
+  ).toBeInTheDocument();
   expect(screen.getByLabelText("Category")).toHaveValue("nature");
 }, 20000);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   Bookmark,
   CheckCheck,
@@ -54,10 +54,13 @@ function Rating({
   value: number;
   change: (n: number) => void;
 }) {
+  const labelId = useId();
   return (
     <div className="flex flex-wrap items-center justify-between gap-1">
-      <span className="text-sm font-medium">Rating</span>
-      <div className="flex">
+      <span id={labelId} className="text-sm font-medium">
+        Rating
+      </span>
+      <div role="group" aria-labelledby={labelId} className="flex">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             type="button"
@@ -67,7 +70,11 @@ function Rating({
             className={cn(iconButton, n <= value && "text-warning")}
             onClick={() => change(value === n ? 0 : n)}
           >
-            <Star size={23} fill={n <= value ? "currentColor" : "none"} />
+            <Star
+              aria-hidden="true"
+              size={23}
+              fill={n <= value ? "currentColor" : "none"}
+            />
           </button>
         ))}
       </div>
@@ -161,6 +168,7 @@ export default function PlaceDialog({
   close,
   save,
 }: Props) {
+  const titleId = useId();
   const original = panel.mode === "add" ? null : panel.entry.payload;
   const [mode, setMode] = useState<Panel["mode"] | "edit">(panel.mode);
   const [draft, setDraft] = useState<Place>(() =>
@@ -287,7 +295,7 @@ export default function PlaceDialog({
       isOpen
       onClose={cancel}
       initialFocusRef={nameRef}
-      aria-label={title}
+      aria-labelledby={titleId}
       className="max-w-xl"
     >
       <form
@@ -302,7 +310,9 @@ export default function PlaceDialog({
         className="flex max-h-[min(90dvh,56rem)] flex-col"
       >
         <header className="flex shrink-0 items-center justify-between border-b border-zinc-800 px-5 py-2">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 id={titleId} className="text-lg font-semibold">
+            {title}
+          </h2>
           <button
             type="button"
             className={iconButton}
@@ -380,7 +390,11 @@ export default function PlaceDialog({
                   </datalist>
                 </div>
                 {!original?.visits.length && (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div
+                    role="group"
+                    aria-label="Place status"
+                    className="grid grid-cols-2 gap-2"
+                  >
                     {["To explore", "Visited"].map((label, i) => (
                       <button
                         type="button"
