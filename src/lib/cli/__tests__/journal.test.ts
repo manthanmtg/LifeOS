@@ -16,6 +16,14 @@ it("exposes private, versioned journal CRUD with validated input", async () => {
     body: "Afternoon walk",
     date: "2026-12-23",
   };
+  expect(getCliAction("journal", "list")?.tableColumns).toEqual([
+    "id",
+    "payload.date",
+    "payload.kind",
+    "payload.title",
+    "payload.mood",
+    "payload.starred",
+  ]);
   expect(getCliAction("journal", "create")?.inputSchema?.required).toEqual([
     "date",
     "body",

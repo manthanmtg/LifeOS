@@ -150,7 +150,7 @@ Follow this order and nothing requires reading source code:
 - `lifeos describe RESOURCE [ACTION]`
 - `lifeos list RESOURCE [--filter KEY VALUE ...] [--limit N] [--cursor C]`
 - `lifeos get RESOURCE ID`
-- `lifeos create|update|delete RESOURCE [ID]` — typed flags for all editable LifeOS modules (`expenses`, `binge`, `fitness`, `fitness.bca`, `fitness.weigh-ins`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `ideas`, `reading`, `todo`, `people`, `blog`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`), or `--input FILE|-` with a JSON object for any resource
+- `lifeos create|update|delete RESOURCE [ID]` — typed flags for all editable LifeOS modules (`expenses`, `binge`, `fitness`, `fitness.bca`, `fitness.weigh-ins`, `wishlist`, `wishlist.items`, `rain-tracker`, `rain-tracker.entries`, `bookshelf`, `health`, `whiteboard`, `compass`, `journal`, `ideas`, `reading`, `todo`, `people`, `blog`, `maintenance`, `crop-history`, `portfolio`, `recurring-expenses`, `expense-spaces`, `expense-spaces.entries`, `emi-tracker`, `lending`, `analytics`, `shopping-list`, `ai-usage`, `vehicle`, `slides`, `bills`, `bills.folders`, `warranty`), or `--input FILE|-` with a JSON object for any resource
 - `lifeos run RESOURCE ACTION [ID]` — named actions, including eligibility reasons
 - `lifeos fuzzy` — interactive command finder (see below)
 - `lifeos tui` — interactive full-screen app (see below)
@@ -571,4 +571,16 @@ lifeos list notes --filter search plan --filter tag work --format json
 lifeos get notes "$id" --format json
 lifeos update notes "$id" --version "$version" --pinned true --dashboard true --format json
 lifeos run notes append "$id" --version "$new_version" --text "Ready for review" --format json
+```
+
+## Journal
+
+`journal` (`journal_entry`) exposes private, versioned CRUD (`list`, `get`, `create`, `update`, `delete`):
+
+- Typed flags: `--date` (`YYYY-MM-DD`), `--title`, `--body`, `--kind` (`Daily`/`Memory`/`Reflection`/`Gratitude`/`Win`/`Dream`), `--mood` (`Great`/`Good`/`Okay`/`Low`/`Rough`), `--place`, `--tag` (repeatable), `--starred` (`true`/`false`). Supply `photo` (base64 JPEG data URI) via `--input FILE|-`.
+
+```sh
+lifeos create journal --date 2026-12-23 --kind Daily --mood Good --title "Afternoon walk" --body "Quiet walk by the lake." --tag outdoors --format json
+lifeos list journal --format json
+lifeos update journal "$id" --version "$version" --starred true --format json
 ```

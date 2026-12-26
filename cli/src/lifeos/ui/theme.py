@@ -88,6 +88,14 @@ COLOR_LABEL_STYLE: dict[str, str] = {
     "none": "dim",
 }
 
+MOOD_STYLE: dict[str, str] = {
+    "great": "bold green",
+    "good": "green",
+    "okay": "cyan",
+    "low": "yellow",
+    "rough": "bold red",
+}
+
 # Semantic styles — screens never hardcode color pairs.
 DANGER_STYLE = "bold red"
 OFFLINE_BANNER_STYLE = "bold white on red"

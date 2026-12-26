@@ -342,6 +342,26 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("habit settings", "habit defaults", "habit preferences"),
     ),
     FuzzyCommand(
+        "lifeos list journal",
+        ("journal", "journal entries", "diary", "reflections", "memories"),
+    ),
+    FuzzyCommand(
+        "lifeos get journal <ID>",
+        ("read journal entry", "inspect journal", "journal details", "diary entry"),
+    ),
+    FuzzyCommand(
+        'lifeos create journal --date <YYYY-MM-DD> --body "<TEXT>" --kind <KIND> --mood <MOOD>',
+        ("new journal entry", "write diary", "add reflection", "log gratitude", "log win"),
+    ),
+    FuzzyCommand(
+        "lifeos update journal <ID> --version <VERSION> --starred true",
+        ("star journal entry", "edit journal", "update mood", "favorite memory"),
+    ),
+    FuzzyCommand(
+        "lifeos delete journal <ID> --version <VERSION> --yes",
+        ("delete journal entry", "remove diary entry"),
+    ),
+    FuzzyCommand(
         "lifeos list notes",
         ("notes", "markdown notes", "private notes", "notebooks"),
     ),

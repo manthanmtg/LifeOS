@@ -17,7 +17,7 @@ from typing import Any
 
 from rich.text import Text
 
-from ..theme import COLOR_LABEL_STYLE, DOMAIN_STATUS_STYLE, PRIORITY_STYLE
+from ..theme import COLOR_LABEL_STYLE, DOMAIN_STATUS_STYLE, MOOD_STYLE, PRIORITY_STYLE
 
 _DATE_FORMATS = (
     "%Y-%m-%dT%H:%M:%S.%fZ",
@@ -299,6 +299,9 @@ def rich_cell(
     if tail == "is_favorite" and isinstance(raw, bool):
         return Text("★ Yes", style="yellow") if raw else Text("No", style="dim")
 
+    if tail == "starred" and isinstance(raw, bool):
+        return Text("★ Yes", style="yellow") if raw else Text("No", style="dim")
+
     if tail == "archived" and isinstance(raw, bool):
         return Text("Yes", style="yellow") if raw else Text("No", style="dim")
 
@@ -329,6 +332,12 @@ def rich_cell(
 
     if tail == "activity":
         return Text(human_enum(cleaned), style="cyan")
+
+    if tail == "kind":
+        return Text(cleaned, style="cyan")
+
+    if tail == "mood":
+        return Text(cleaned, style=MOOD_STYLE.get(lowered, ""))
 
     if tail == "frequency":
         return Text(human_enum(cleaned), style="cyan")
@@ -405,6 +414,12 @@ def record_title(record: dict[str, Any]) -> str:
         if source.get("date"):
             return f"{weight_str} · {human_date(source.get('date'))}"
         return weight_str
+    if isinstance(source.get("date"), str) and source["date"].strip():
+        kind = source.get("kind")
+        date_text = human_date(source["date"])
+        if isinstance(kind, str) and kind.strip():
+            return f"{kind.strip()} · {date_text}"
+        return date_text
     return "Record"
 
 
@@ -415,6 +430,7 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
 
     hero = Text(record_title(record), style="bold")
     is_habit = resource == "habits" or record.get("module_type") == "habit"
+    is_journal = resource == "journal" or record.get("module_type") == "journal_entry"
     is_shopping = (
         resource == "shopping-list" or record.get("module_type") == "shopping_list"
     )
@@ -438,6 +454,9 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     elif is_habit and isinstance(source.get("frequency"), str) and source["frequency"].strip():
         hero.append("   ")
         hero.append(f" {human_enum(source['frequency'])} ", style="cyan")
+    elif is_journal and isinstance(source.get("kind"), str) and source["kind"].strip():
+        hero.append("   ")
+        hero.append(f" {source['kind'].strip()} ", style="cyan")
     elif completed_flag is not None:
         hero.append("   ")
         hero.append(
@@ -456,6 +475,14 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
 
     if source.get("is_favorite") is True:
         hero.append("  ★ Favorite", style="yellow")
+
+    if is_journal and source.get("starred") is True:
+        hero.append("  ★ Starred", style="yellow")
+
+    if is_journal and isinstance(source.get("mood"), str) and source["mood"].strip():
+        mood = source["mood"].strip()
+        hero.append("  ")
+        hero.append(mood, style=MOOD_STYLE.get(mood.lower(), ""))
 
     is_note = resource == "notes" or record.get("module_type") == "note"
     is_expense_space = (
@@ -649,6 +676,13 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         entry_date = source.get("date")
         if isinstance(entry_date, str) and entry_date.strip():
             meta_parts.append(human_date(entry_date))
+    if is_journal:
+        entry_date = source.get("date")
+        if isinstance(entry_date, str) and entry_date.strip():
+            meta_parts.append(human_date(entry_date))
+        place = source.get("place")
+        if isinstance(place, str) and place.strip():
+            meta_parts.append(place.strip())
     updated = record.get("updated_at") or record.get("created_at")
     if updated:
         meta_parts.append(f"Updated {human_date(updated)}")
@@ -833,6 +867,28 @@ def resource_summary(
         if dashboard_count:
             summary.append("   ·   ", style="dim")
             summary.append(f"{dashboard_count} Dashboard", style="cyan")
+
+    elif resource == "journal":
+        starred_count = sum(
+            1
+            for r in records
+            if isinstance(r.get("payload"), dict) and r["payload"].get("starred") is True
+        )
+        kind_counts: dict[str, int] = {}
+        for r in records:
+            payload = r.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            kind = payload.get("kind")
+            if isinstance(kind, str) and kind.strip():
+                key = kind.strip()
+                kind_counts[key] = kind_counts.get(key, 0) + 1
+        if starred_count:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"★ {starred_count} Starred", style="yellow")
+        for key, n in list(sorted(kind_counts.items()))[:3]:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{n} {key}", style="cyan")
 
     elif resource == "expense-spaces":
         currencies = sorted(

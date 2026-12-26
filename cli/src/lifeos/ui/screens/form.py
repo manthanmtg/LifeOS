@@ -76,6 +76,7 @@ FORM_CSS = """
 def _is_multiline_field(resource: str, field: str) -> bool:
     return (resource, field) in {
         ("blog", "content"),
+        ("journal", "body"),
         ("notes", "body"),
         ("notes", "text"),
     }
@@ -407,6 +408,13 @@ class FormScreen(Screen):
                         self.resource == "blog"
                         and self.mode == "update"
                         and field in ("excerpt", "cover_image_alt")
+                        and self._original.get(field)
+                    ):
+                        values[field] = ""
+                    if (
+                        self.resource == "journal"
+                        and self.mode == "update"
+                        and field in ("title", "place")
                         and self._original.get(field)
                     ):
                         values[field] = ""

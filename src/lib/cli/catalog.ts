@@ -2322,6 +2322,8 @@ export const cliResources: CliResourceDescriptor[] = [
               "payload.date",
               "payload.kind",
               "payload.title",
+              "payload.mood",
+              "payload.starred",
             ],
             filters: [],
           };
