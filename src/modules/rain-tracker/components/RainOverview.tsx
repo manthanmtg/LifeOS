@@ -1,11 +1,33 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { ChartNoAxesCombined, ChevronDown, CloudRain } from "lucide-react";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import type { RainAnalytics, RainChartType, RainDisplayUnit } from "../types";
 import { RainLandscape } from "./RainLandscape";
-import { RainTrendChart } from "./RainTrendChart";
 import { disclosureClass } from "./styles";
 import { rainAmountParts, formatRainDisplay } from "../utils";
+
+const RainTrendChart = dynamic(
+  () => import("./RainTrendChart").then((mod) => mod.RainTrendChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        role="status"
+        aria-label="Loading rainfall chart"
+        className="flex min-w-0 flex-col justify-between gap-4 px-4 py-5 sm:px-6"
+      >
+        <div className="space-y-2">
+          <SkeletonBlock className="h-6 w-40" />
+          <SkeletonBlock className="h-4 w-32" />
+        </div>
+        <SkeletonBlock className="h-40 w-full rounded-lg @2xl/rain-overview:h-44" />
+        <SkeletonBlock className="h-4 w-28" />
+      </div>
+    ),
+  },
+);
 
 export function RainOverview({
   analytics,
