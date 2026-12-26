@@ -191,7 +191,7 @@ noted.
 
 **File map**
 
-- `src/lib/cli/catalog.ts` — every module/action classified (`available` / `planned` / `ineligible` with reasons + waves). Registry parity with `src/registry.ts` is test-enforced in both directions.
+- `src/lib/cli/catalog.ts` (with extended resources imported from `src/lib/cli/catalog-extended.ts`) — every module/action classified (`available` / `planned` / `ineligible` with reasons + waves). Registry parity with `src/registry.ts` is test-enforced in both directions.
 - `src/lib/cli/dispatch.ts` — guarded dispatcher: feature flag → client-version check → bearer auth → catalog resolution → module enablement → token mode → handler. Emits structured rollout logs (`logCliAccess`).
 - `src/lib/cli/token.ts` — named multi-token PAT lifecycle (per-token docs in `cli_credentials`, digest-only, one-time reveal, lazy "default" migration of the legacy singleton, cap of 10, rotate/revoke/delete); Settings → CLI renders the token manager, `/admin/cli/link` approves same-machine CLI logins (loopback delivery), and `/admin/cli/device` + `src/lib/cli/device.ts` run the cross-machine device flow (userCode approval, token parked encrypted, polled once).
 - `src/lib/cli/version.ts` — version digests, keyset cursors, `stripUndefinedDeep` (BSON writes `undefined` as null; stripping keeps digests stable across round trips).
