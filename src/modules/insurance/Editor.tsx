@@ -60,7 +60,7 @@ function Input({
         type={type}
         required={required}
         placeholder={type === "number" ? "0" : placeholder}
-        defaultValue={value || ""}
+        defaultValue={value ?? ""}
         maxLength={
           type === "url"
             ? 2048

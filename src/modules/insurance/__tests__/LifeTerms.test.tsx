@@ -92,3 +92,36 @@ it("keeps nominee totals current while editing and removing fractional shares", 
   fireEvent.click(screen.getByRole("button", { name: "Remove nominee 1" }));
   expect(screen.getByRole("status")).toHaveTextContent("37.25% allocated");
 });
+
+it("shows a recorded zero amount when editing a claim", () => {
+  const item = {
+    _id: "1",
+    version: "v",
+    payload: PolicySchema.parse({
+      name: "Plan",
+      insurer: "Provider",
+      category: "Health",
+      claims: [
+        {
+          title: "Claim",
+          status: "Submitted",
+          amount: 100,
+          received: 0,
+          date: "2026-01-01",
+        },
+      ],
+    }),
+  };
+  render(
+    <Editor
+      panel={{ view: "claim", item, index: 0 }}
+      today="2026-01-01"
+      items={[item]}
+      busy={false}
+      save={vi.fn()}
+      cancel={vi.fn()}
+      dirty={vi.fn()}
+    />,
+  );
+  expect(screen.getByLabelText("Received (INR)")).toHaveValue(0);
+});
