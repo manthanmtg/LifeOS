@@ -225,6 +225,7 @@ export default function GlobalModuleSearch({
               onKeyDown={(event) => {
                 if (event.key === "Escape" && showResults) {
                   event.preventDefault();
+                  event.stopPropagation();
                   setFocused(false);
                 }
 
