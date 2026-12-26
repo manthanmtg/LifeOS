@@ -616,26 +616,30 @@ export function SpreadsheetTab({
             {/* View / Edit toggle */}
             <div className="flex items-center bg-zinc-800 rounded-lg border border-zinc-700 p-0.5">
               <button
+                type="button"
+                aria-pressed={mode === "view"}
                 onClick={() => setMode("view")}
                 className={cn(
-                  "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
+                  "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all focus-visible:outline-2 focus-visible:outline-accent",
                   mode === "view"
                     ? "bg-zinc-700 text-zinc-100 shadow-sm"
                     : "text-zinc-500 hover:text-zinc-300",
                 )}
               >
-                <Eye className="w-3.5 h-3.5" /> View
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" /> View
               </button>
               <button
+                type="button"
+                aria-pressed={mode === "edit"}
                 onClick={() => setMode("edit")}
                 className={cn(
-                  "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
+                  "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all focus-visible:outline-2 focus-visible:outline-accent",
                   mode === "edit"
                     ? "bg-zinc-700 text-zinc-100 shadow-sm"
                     : "text-zinc-500 hover:text-zinc-300",
                 )}
               >
-                <Pencil className="w-3.5 h-3.5" /> Edit
+                <Pencil className="w-3.5 h-3.5" aria-hidden="true" /> Edit
               </button>
             </div>
             {lockStatusFailed && (
@@ -652,14 +656,18 @@ export function SpreadsheetTab({
             {mode === "edit" && (
               <>
                 <button
+                  type="button"
                   onClick={handleSaveAll}
                   disabled={isSaving || !canSaveAll}
                   className="text-xs md:text-sm font-medium bg-success-muted hover:bg-success text-zinc-50 px-3 md:px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-50"
                 >
                   {isSaving && !savingPeriod ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <RefreshCw
+                      className="w-3.5 h-3.5 motion-safe:animate-spin"
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <Save className="w-3.5 h-3.5" />
+                    <Save className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                   Save All
                 </button>
@@ -667,6 +675,7 @@ export function SpreadsheetTab({
                   <div className="flex items-center gap-2 bg-zinc-800 rounded-xl px-3 py-1.5 border border-zinc-700">
                     <input
                       autoFocus
+                      aria-label="New period name"
                       value={newPeriodValue}
                       onChange={(e) => setNewPeriodValue(e.target.value)}
                       onKeyDown={(e) => {
@@ -677,24 +686,29 @@ export function SpreadsheetTab({
                       className="w-24 md:w-28 bg-transparent text-sm text-zinc-100 outline-none placeholder-zinc-500 font-mono"
                     />
                     <button
+                      type="button"
+                      aria-label="Add period"
                       onClick={handleAddPeriod}
-                      className="text-success hover:text-success p-1"
+                      className="rounded p-1 text-success hover:text-success focus-visible:outline-2 focus-visible:outline-accent"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <button
+                      type="button"
+                      aria-label="Cancel adding period"
                       onClick={() => setShowAddPeriod(false)}
-                      className="text-zinc-500 hover:text-zinc-300 p-1"
+                      className="rounded p-1 text-zinc-500 hover:text-zinc-300 focus-visible:outline-2 focus-visible:outline-accent"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                 ) : (
                   <button
+                    type="button"
                     onClick={() => setShowAddPeriod(true)}
                     className="text-xs md:text-sm font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 md:px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors border border-zinc-700"
                   >
-                    <Plus className="w-3.5 h-3.5" />{" "}
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />{" "}
                     <span className="hidden sm:inline">Add</span> Period
                   </button>
                 )}
@@ -772,24 +786,39 @@ export function SpreadsheetTab({
                       {mode === "edit" && !lockedPeriods.has(period) && (
                         <div className="flex items-center gap-1">
                           <button
+                            type="button"
+                            aria-label={`Save ${period}`}
+                            onPointerDown={(event) => event.stopPropagation()}
                             onClick={() => handleSavePeriod(period)}
                             disabled={isSaving || !drafts[period]}
-                            className="text-success hover:text-success p-1 disabled:opacity-40"
+                            className="rounded p-1 text-success hover:text-success focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                             title="Save this period"
                           >
                             {savingPeriod === period ? (
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <RefreshCw
+                                className="w-3.5 h-3.5 motion-safe:animate-spin"
+                                aria-hidden="true"
+                              />
                             ) : (
-                              <Save className="w-3.5 h-3.5" />
+                              <Save
+                                className="w-3.5 h-3.5"
+                                aria-hidden="true"
+                              />
                             )}
                           </button>
                           <button
+                            type="button"
+                            aria-label={`Delete ${period}`}
+                            onPointerDown={(event) => event.stopPropagation()}
                             disabled={isSaving}
                             onClick={() => handleDeletePeriod(period)}
-                            className="text-zinc-600 hover:text-danger p-1"
+                            className="rounded p-1 text-zinc-400 hover:text-danger focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                             title="Delete period"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2
+                              className="w-3.5 h-3.5"
+                              aria-hidden="true"
+                            />
                           </button>
                         </div>
                       )}
