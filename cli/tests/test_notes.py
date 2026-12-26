@@ -1,7 +1,13 @@
+import pytest
+from conftest import VALID_TOKEN
+from fake_server import FakeServer
 from test_render import tty_stream
 
 from lifeos import fuzzy, render
 from lifeos.commands import build_input
+from lifeos.http import CliHttpClient
+from lifeos.ui.app import LifeosApp
+from lifeos.ui.context import AppContext
 from lifeos.ui.screens.human import record_hero, resource_summary
 
 
@@ -72,3 +78,90 @@ def test_notes_fuzzy_commands():
     search_matches = fuzzy.rank_commands("search notes", fuzzy.COMMANDS)
     assert search_matches
     assert search_matches[0][1].text.startswith("lifeos list notes --filter search")
+
+
+@pytest.mark.asyncio
+async def test_notes_detail_renders_safe_markdown_body():
+    from textual.widgets import DataTable, Markdown
+
+    from lifeos.ui.screens.detail import DetailScreen
+
+    server = FakeServer()
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=server.transport())
+    app = LifeosApp(AppContext(client=client, profile="test", origin="https://life.test"))
+    async with app.run_test() as pilot:
+        screen = DetailScreen(
+            "notes",
+            {"actions": []},
+            {
+                "id": "note-1",
+                "is_public": False,
+                "payload": {
+                    "name": "Launch plan",
+                    "tags": ["work"],
+                    "pinned": True,
+                    "dashboard": False,
+                    "body": "# Plan\n\n- Step 1\x1b[31m\n- Step 2",
+                },
+            },
+        )
+        await app.push_screen(screen)
+        await pilot.pause()
+        markdown = screen.query_one("#note-body", Markdown)
+        assert markdown is not None
+        assert "\x1b" not in (markdown.source or "")
+        table = screen.query_one("#fields", DataTable)
+        labels = [str(table.get_row_at(i)[0]) for i in range(table.row_count)]
+        assert "Body" not in labels
+        assert "Name" in labels
+
+
+@pytest.mark.asyncio
+async def test_notes_form_uses_multiline_textarea_and_clears_body():
+    from textual.widgets import Input, TextArea
+
+    from lifeos.ui.screens.form import FormScreen, LocalFormError
+
+    server = FakeServer()
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=server.transport())
+    app = LifeosApp(AppContext(client=client, profile="test", origin="https://life.test"))
+    record = {
+        "id": "note-1",
+        "version": "v1",
+        "payload": {
+            "name": "Launch plan",
+            "body": "Line 1\nLine 2",
+            "tags": ["work"],
+            "pinned": False,
+            "dashboard": False,
+        },
+    }
+    update_action = {"name": "update", "verb": "update", "requiresVersion": True}
+    append_action = {"name": "append", "verb": "run", "requiresVersion": True}
+
+    async with app.run_test() as pilot:
+        update_screen = FormScreen("notes", {"actions": [update_action]}, update_action, record=record)
+        await app.push_screen(update_screen)
+        await pilot.pause()
+
+        body_area = update_screen.query_one("#field-body", TextArea)
+        assert body_area.text == "Line 1\nLine 2"
+        with pytest.raises(LocalFormError, match="No changes"):
+            update_screen._build_input()
+
+        body_area.text = "Line 1\nLine 2\nLine 3"
+        assert update_screen._build_input() == {"body": "Line 1\nLine 2\nLine 3"}
+
+        body_area.text = ""
+        assert update_screen._build_input() == {"body": ""}
+
+        update_screen.query_one("#field-name", Input).value = "Renamed plan"
+        assert update_screen._build_input() == {"name": "Renamed plan", "body": ""}
+
+        append_screen = FormScreen("notes", {"actions": [append_action]}, append_action, record=record)
+        await app.push_screen(append_screen)
+        await pilot.pause()
+
+        text_area = append_screen.query_one("#field-text", TextArea)
+        text_area.text = "First para\n\nSecond para"
+        assert append_screen._build_input() == {"text": "First para\n\nSecond para"}

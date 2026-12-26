@@ -56,6 +56,10 @@ FORM_CSS = """
 #form-json {
     height: 14;
 }
+#field-body, #field-text {
+    height: 8;
+    margin-bottom: 1;
+}
 #form-error {
     color: $error;
     margin-bottom: 1;
@@ -68,6 +72,14 @@ FORM_CSS = """
     color: $text-muted;
 }
 """
+
+def _is_multiline_field(resource: str, field: str) -> bool:
+    return (resource, field) in {
+        ("blog", "content"),
+        ("notes", "body"),
+        ("notes", "text"),
+    }
+
 
 DELETE_CSS = """
 DeleteModal {
@@ -196,7 +208,7 @@ class FormScreen(Screen):
                         elif kind == "bca-json":
                             label += " (JSON)"
                     yield Label(label, id=f"label-{field}")
-                    if self.resource == "blog" and field == "content":
+                    if _is_multiline_field(self.resource, field):
                         yield TextArea(id=f"field-{field}")
                     else:
                         yield Input(
@@ -222,7 +234,7 @@ class FormScreen(Screen):
             for _flag, (field, _kind) in self.flag_map.items():
                 if _kind in ("markdown-file", "bca-report"):
                     continue
-                if self.resource == "blog" and field == "content":
+                if _is_multiline_field(self.resource, field):
                     self.query_one(f"#field-{field}", TextArea).text = str(payload.get(field) or "")
                     continue
                 widget = self.query_one(f"#field-{field}", Input)
@@ -366,7 +378,7 @@ class FormScreen(Screen):
             for _flag, (field, kind) in self.flag_map.items():
                 if kind == "markdown-file":
                     continue
-                if self.resource == "blog" and field == "content":
+                if _is_multiline_field(self.resource, field):
                     text = self.query_one(f"#field-{field}", TextArea).text
                 else:
                     widget = self.query_one(f"#field-{field}", Input)
@@ -384,6 +396,13 @@ class FormScreen(Screen):
                             values[field] = ""
                         elif field == "channel_ids":
                             raise LocalFormError("Use JSON input to explicitly restore all permitted channels.")
+                    if (
+                        self.resource == "notes"
+                        and self.mode == "update"
+                        and field == "body"
+                        and self._original.get(field)
+                    ):
+                        values[field] = ""
                     if (
                         self.resource == "blog"
                         and self.mode == "update"
