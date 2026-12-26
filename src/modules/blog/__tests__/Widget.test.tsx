@@ -46,6 +46,8 @@ describe("BlogWidget", () => {
     expect(
       await screen.findByText("Blog summary unavailable"),
     ).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("published posts")).toBeInTheDocument();
     expect(screen.getByText("Open Blog to retry")).toBeInTheDocument();
     expect(screen.queryByText("No posts yet")).not.toBeInTheDocument();
   });
@@ -58,6 +60,8 @@ describe("BlogWidget", () => {
     expect(
       await screen.findByText("Blog summary unavailable"),
     ).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("published posts")).toBeInTheDocument();
     expect(screen.getByText("Open Blog to retry")).toBeInTheDocument();
     expect(screen.queryByText("No posts yet")).not.toBeInTheDocument();
   });
