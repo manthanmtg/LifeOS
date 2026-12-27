@@ -407,11 +407,13 @@ export default function ReadingAdminView() {
             <div
               ref={list}
               className="mt-2 divide-y divide-[var(--hairline)]"
+              role="list"
               aria-label="Saved links"
             >
               {ordered.map((item) => (
                 <div
                   key={item._id}
+                  role="listitem"
                   className={item === next ? "border-none pb-1" : undefined}
                 >
                   <ReadingItemCard
