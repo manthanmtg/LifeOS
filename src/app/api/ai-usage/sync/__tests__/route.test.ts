@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { ObjectId } from "mongodb";
 import { POST } from "../route";
 import { getDb } from "@/lib/mongodb";
 import { cookies } from "next/headers";
@@ -136,6 +137,51 @@ describe("/api/ai-usage/sync", () => {
       provider: 1,
       admin_api_key: 1,
       is_active: 1,
+    });
+  });
+
+  it("rejects invalid provider_id instead of syncing all providers", async () => {
+    for (const provider_id of ["", "not-an-id"]) {
+      const response = await POST(createRequest({ provider_id }));
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe("Validation failed");
+    }
+
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-integer or out-of-range days", async () => {
+    for (const days of [0, 7.5, 91]) {
+      const response = await POST(createRequest({ days }));
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe("Validation failed");
+    }
+
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("trims and filters by valid provider_id", async () => {
+    const providerId = "507f1f77bcf86cd799439011";
+    const project = vi.fn().mockReturnThis();
+    const toArray = vi.fn().mockResolvedValue([]);
+    const find = vi.fn().mockReturnValue({ project, toArray });
+
+    vi.mocked(getDb).mockResolvedValue({
+      collection: vi.fn().mockReturnValue({ find }),
+    } as any);
+
+    const response = await POST(
+      createRequest({ provider_id: `  ${providerId}  `, days: 7 }),
+    );
+
+    expect(response.status).toBe(404);
+    expect(find).toHaveBeenCalledWith({
+      is_active: true,
+      _id: new ObjectId(providerId),
     });
   });
 });

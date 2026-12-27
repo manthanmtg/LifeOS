@@ -2,6 +2,7 @@ import { recordMutation } from "@/lib/metrics/server";
 import { getDb } from "@/lib/mongodb";
 import { ObjectId } from "mongodb";
 import { ApiSuccess, ApiError, ApiValidationError } from "@/lib/api-response";
+import { ObjectIdStringSchema } from "@/lib/schemas";
 import { z } from "zod";
 import { ContentDocument } from "@/lib/types";
 import { cookies } from "next/headers";
@@ -373,8 +374,8 @@ export async function POST(request: Request) {
 
     const body = await request.json().catch(() => ({}));
     const schema = z.object({
-      provider_id: z.string().optional(),
-      days: z.number().min(1).max(90).optional().default(30),
+      provider_id: ObjectIdStringSchema.optional(),
+      days: z.number().int().min(1).max(90).optional().default(30),
     });
     const parsed = schema.safeParse(body);
     if (!parsed.success) return ApiValidationError(parsed.error.format());
@@ -387,7 +388,7 @@ export async function POST(request: Request) {
     const contentColl = db.collection<ContentDocument>("content");
 
     const query: Record<string, unknown> = { is_active: true };
-    if (targetId && ObjectId.isValid(targetId)) {
+    if (targetId) {
       query._id = new ObjectId(targetId);
     }
     const providers = (await providersColl
