@@ -32,7 +32,7 @@ export const CLI_TOKEN_MAX_COUNT = 10;
 const CLI_TOKEN_NAME_MAX_LENGTH = 64;
 
 export type CliCredentialMode = "read" | "write";
-export type CliCredentialState = "active" | "expired" | "revoked" | "absent";
+type CliCredentialState = "active" | "expired" | "revoked" | "absent";
 
 export interface CliCredentialMetadata {
   /** Stable per-token id (the document _id). */

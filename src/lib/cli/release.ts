@@ -71,7 +71,7 @@ export function requestOrigin(
   }
 }
 
-export interface CliReleaseInfo {
+interface CliReleaseInfo {
   version: string;
   wheelPath: string;
   sdistPath: string;

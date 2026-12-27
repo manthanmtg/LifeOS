@@ -369,7 +369,7 @@ function logCliAccess(entry: {
   console.log(JSON.stringify(line));
 }
 
-export interface DispatchOptions {
+interface DispatchOptions {
   resource: string;
   action: string;
   request: Request;
