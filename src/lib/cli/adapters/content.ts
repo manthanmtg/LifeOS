@@ -40,7 +40,7 @@ export const PROTECTED_RECORD_FIELDS = new Set([
   "_id",
 ]);
 
-export interface ContentAdapterConfig {
+interface ContentAdapterConfig {
   /** CLI resource name (used in cursors and errors). */
   resource: string;
   /** Mongo module_type discriminator. */

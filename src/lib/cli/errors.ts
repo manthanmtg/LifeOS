@@ -8,7 +8,7 @@
 
 import type { CliErrorCode, CliErrorEnvelope, CliErrorBody } from "./types";
 
-export interface CliFailure {
+interface CliFailure {
   status: number;
   code: CliErrorCode;
   /** CLI process exit code for this failure. */

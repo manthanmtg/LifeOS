@@ -1,7 +1,7 @@
 import type { Relationship } from "./types";
 import type { NotificationPreferences } from "@/lib/notifications/contracts";
 
-export interface PeopleBirthdayNotificationSettings {
+interface PeopleBirthdayNotificationSettings {
   default: NotificationPreferences;
   relationships: Partial<Record<Relationship, NotificationPreferences>>;
 }
