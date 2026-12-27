@@ -77,7 +77,7 @@ export default function Overview({
             <span className="text-base font-normal">
               {count === 1 ? "task" : "tasks"}
             </span>
-            <ArrowUpRight className="size-5 self-center text-(--ink-chart) group-hover:scale-110" />
+            <ArrowUpRight className="size-5 self-center text-(--ink-chart) transition-transform group-hover:scale-110" />
           </button>
           <p className="mb-2 text-sm font-medium text-(--ink-text)/90">
             {later} due over the next 6 days
