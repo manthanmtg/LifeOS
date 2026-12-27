@@ -53,6 +53,22 @@ describe("NotesWidget", () => {
     expect(screen.queryByText("active notes")).not.toBeInTheDocument();
   });
 
+  it("uses singular label when there is one active note", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: { total: 1, selected: ["Quick thought"] },
+        }),
+    });
+
+    render(<NotesWidget />);
+
+    expect(await screen.findByText("1")).toBeInTheDocument();
+    expect(screen.getByText("active note")).toBeInTheDocument();
+    expect(screen.queryByText("active notes")).not.toBeInTheDocument();
+  });
+
   it("shows the empty state prompt when there are no notes yet", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
