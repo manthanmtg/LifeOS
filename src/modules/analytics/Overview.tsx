@@ -20,6 +20,7 @@ import {
   ChevronDown,
   X,
 } from "lucide-react";
+import { SkeletonBlock } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/utils";
 import {
   formatMeasure,
@@ -29,15 +30,36 @@ import {
 } from "./analytics";
 import { ModuleRanking } from "./Breakdowns";
 
-const TrendChart = dynamic(() => import("./TrendChart"), {
-  ssr: false,
-  loading: () => (
+function TrendChartSkeleton() {
+  return (
     <div
       role="status"
       aria-label="Loading activity chart"
-      className="h-full animate-pulse rounded-lg bg-zinc-900/60"
-    />
-  ),
+      aria-busy="true"
+      className="flex h-full flex-col justify-between px-3 pb-3 pt-4"
+    >
+      <div className="flex flex-1 items-end gap-2 border-b border-zinc-800/80 pb-2">
+        {[42, 68, 54, 82, 60, 74, 48, 88, 64, 52].map((height, index) => (
+          <SkeletonBlock
+            key={index}
+            className="flex-1 rounded-b-none rounded-t-md"
+            style={{ height: `${height}%` }}
+          />
+        ))}
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-4">
+        <SkeletonBlock className="h-2.5 w-12" />
+        <SkeletonBlock className="h-2.5 w-12" />
+        <SkeletonBlock className="h-2.5 w-12" />
+        <SkeletonBlock className="h-2.5 w-12" />
+      </div>
+    </div>
+  );
+}
+
+const TrendChart = dynamic(() => import("./TrendChart"), {
+  ssr: false,
+  loading: () => <TrendChartSkeleton />,
 });
 
 const webMeasures = [
