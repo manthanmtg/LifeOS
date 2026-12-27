@@ -31,7 +31,7 @@ export const CLI_TOKEN_SECRET_LENGTH = 43;
 export const CLI_TOKEN_MAX_COUNT = 10;
 const CLI_TOKEN_NAME_MAX_LENGTH = 64;
 
-export type CliCredentialMode = "read" | "write";
+type CliCredentialMode = "read" | "write";
 type CliCredentialState = "active" | "expired" | "revoked" | "absent";
 
 export interface CliCredentialMetadata {

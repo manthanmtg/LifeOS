@@ -75,7 +75,7 @@ const FORBIDDEN_INPUT_FIELDS = [
   "_id",
 ];
 
-export interface ExpensesActionContext {
+interface ExpensesActionContext {
   db: Db;
   query: URLSearchParams;
   body: { input?: Record<string, unknown>; version?: string } | null;
