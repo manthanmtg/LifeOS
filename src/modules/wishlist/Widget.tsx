@@ -90,12 +90,15 @@ export default function WishlistWidget() {
       href="/admin/wishlist"
     >
       {failed || !summary ? (
-        <WidgetHighlight
-          icon={AlertTriangle}
-          text="Wishlist summary unavailable"
-          subtext="Open Wishlist to retry"
-          variant="warning"
-        />
+        <div className="space-y-3">
+          <WidgetStat value="—" label="summary unavailable" />
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Wishlist summary unavailable"
+            subtext="Open Wishlist to retry"
+            variant="warning"
+          />
+        </div>
       ) : (
         <div className="space-y-3">
           <WidgetStat

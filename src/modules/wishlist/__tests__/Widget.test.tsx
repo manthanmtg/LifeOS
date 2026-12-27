@@ -59,6 +59,8 @@ describe("WishlistWidget", () => {
     render(<WishlistWidget />);
 
     await waitFor(() => {
+      expect(screen.getByText("—")).toBeInTheDocument();
+      expect(screen.getByText("summary unavailable")).toBeInTheDocument();
       expect(
         screen.getByText("Wishlist summary unavailable"),
       ).toBeInTheDocument();
