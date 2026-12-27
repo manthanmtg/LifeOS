@@ -41,7 +41,7 @@ Check for loose validations:
 ### 4. No-Op Conditions
 
 - If the target schemas are perfectly strict with adequate bounds and enums, log "Schemas are bulletproof" and stop.
-- If tightening a schema would break a significant amount of existing un-migrated production data in MongoDB, back away and log a migration plan to `issues_to_look/`.
+- If tightening a schema could reject existing stored records during updates or imports, do not assume those records are absent. Preserve compatibility or log a migration plan to `issues_to_look/` and stop.
 
 ### 5. Verify
 
