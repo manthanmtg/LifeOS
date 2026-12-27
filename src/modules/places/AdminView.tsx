@@ -379,7 +379,7 @@ export default function PlacesAdmin() {
             {expanded && (
               <div
                 id={filtersPanelId}
-                className="grid grid-cols-2 gap-2 @3xl:grid-cols-4"
+                className="grid grid-cols-1 gap-2 @sm:grid-cols-2 @3xl:grid-cols-4"
               >
                 {select("category", "All categories", categories)}
                 {select(
