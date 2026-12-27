@@ -36,7 +36,7 @@ export default function BillsHeader({
   setGrid,
 }: Props) {
   const select =
-    "w-full appearance-none rounded-lg border border-zinc-800 h-11 @2xl:h-10 pl-9 pr-7 font-medium text-[13px] text-zinc-200 bg-(--surface) hover:border-zinc-600";
+    "w-full appearance-none rounded-lg border border-zinc-800 h-11 @2xl:h-10 pl-9 pr-7 font-medium text-[13px] text-zinc-200 bg-(--surface) transition-colors hover:border-zinc-600";
   return (
     <div className="flex items-center flex-wrap gap-2 p-3 @2xl:p-4">
       <div className="relative flex items-center w-full @2xl:flex-1 min-w-0">
@@ -46,13 +46,13 @@ export default function BillsHeader({
           placeholder="Search bills…"
           value={query}
           onChange={(e) => onSearch(e.target.value)}
-          className="w-full rounded-lg border border-zinc-800 bg-zinc-950/60 h-11 @2xl:h-10 px-9 text-base @2xl:text-sm placeholder:text-zinc-500"
+          className="w-full rounded-lg border border-zinc-800 bg-zinc-950/60 h-11 @2xl:h-10 px-9 text-base @2xl:text-sm placeholder:text-zinc-500 transition-colors hover:border-zinc-600"
         />
         {query && (
           <button
             onClick={() => onSearch("")}
             aria-label="Clear search"
-            className="absolute right-0 grid place-items-center size-10 text-zinc-400"
+            className="absolute right-0 grid place-items-center size-10 text-zinc-400 transition-colors hover:text-zinc-100"
           >
             <X size={16} />
           </button>
@@ -67,7 +67,11 @@ export default function BillsHeader({
           aria-label="Filter by month"
           value={month}
           onChange={(e) => setMonth(e.target.value)}
-          className={cn(select, "@max-[19rem]:pl-2", month && "border-accent")}
+          className={cn(
+            select,
+            "@max-[19rem]:pl-2",
+            month && "border-accent hover:border-accent",
+          )}
         >
           <option value="">All dates</option>
           {months.map((m) => (
@@ -88,7 +92,7 @@ export default function BillsHeader({
       <div className="relative flex items-center @md:flex-1 @2xl:flex-none">
         <ArrowDownWideNarrow
           size={16}
-          className="pointer-events-none absolute left-3.5 text-zinc-300"
+          className="pointer-events-none absolute left-3.5 text-zinc-400"
         />
         <select
           title={sortOptions[sort]}
@@ -119,7 +123,7 @@ export default function BillsHeader({
             aria-pressed={grid === !!i}
             onClick={() => setGrid(!!i)}
             className={cn(
-              "grid size-[38px] @2xl:size-[34px] place-items-center rounded-md",
+              "grid size-[38px] @2xl:size-[34px] place-items-center rounded-md transition-colors",
               grid === !!i
                 ? "bg-(--surface) text-accent shadow-sm ring-1 ring-zinc-800"
                 : "text-zinc-400 hover:text-zinc-100",
