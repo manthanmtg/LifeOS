@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { ObjectId } from "mongodb";
 import { GET, POST } from "../route";
 import { getDb } from "@/lib/mongodb";
 import { cookies } from "next/headers";
@@ -66,7 +67,9 @@ describe("/api/ai-usage/debug", () => {
       new Error("mongodb://user:password@internal-host"),
     );
 
-    const response = await POST(createRequest({ provider_id: "bad-id" }));
+    const response = await POST(
+      createRequest({ provider_id: "123456789012345678901234" }),
+    );
     const body = await response.json();
 
     expect(response.status).toBe(500);
@@ -75,6 +78,35 @@ describe("/api/ai-usage/debug", () => {
       "POST /api/ai-usage/debug failed:",
       expect.any(Error),
     );
+  });
+
+  it("rejects invalid provider_id before database access", async () => {
+    for (const provider_id of ["", "   ", "bad-id"]) {
+      const response = await POST(createRequest({ provider_id }));
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe("Validation failed");
+    }
+
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("trims a valid provider_id before querying", async () => {
+    const providerId = "507f1f77bcf86cd799439011";
+    const findOne = vi.fn().mockResolvedValue(null);
+    vi.mocked(getDb).mockResolvedValue({
+      collection: vi.fn().mockReturnValue({ findOne }),
+    } as any);
+
+    const response = await POST(
+      createRequest({ provider_id: `  ${providerId}  ` }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(body.error).toBe("Provider not found");
+    expect(findOne).toHaveBeenCalledWith({ _id: new ObjectId(providerId) });
   });
 
   it("rejects malformed POST payloads before database access", async () => {

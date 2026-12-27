@@ -2,10 +2,11 @@ import { getDb } from "@/lib/mongodb";
 import { ApiSuccess, ApiError, ApiValidationError } from "@/lib/api-response";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
+import { ObjectIdStringSchema } from "@/lib/schemas";
 import { z } from "zod";
 
 const DebugProviderRequestSchema = z.object({
-  provider_id: z.string().min(1),
+  provider_id: ObjectIdStringSchema,
 });
 
 /** Debug endpoint - inspects what's in DB and tests a raw provider API call */
@@ -78,10 +79,6 @@ export async function POST(request: Request) {
     const { provider_id } = parsed.data;
     const db = await getDb();
     const { ObjectId } = await import("mongodb");
-
-    if (!provider_id || !ObjectId.isValid(provider_id)) {
-      return ApiError("provider_id required", 400);
-    }
 
     const config = await db
       .collection("ai_providers")
