@@ -31,9 +31,6 @@ export async function PUT(
     if (!existing) return ApiError("Notification channel not found", 404);
     const parsed = channelUpdateSchema(existing.adapter_type).safeParse(body);
     if (!parsed.success) return ApiValidationError(parsed.error.format());
-    const systemConfig = await db
-      .collection<SystemConfig>("system")
-      .findOne({ _id: "global" });
 
     const now = new Date().toISOString();
     const updates: Parameters<typeof updateNotificationChannel>[2] = {
@@ -52,6 +49,9 @@ export async function PUT(
           : undefined;
     const newChat = "chat_id" in data ? data.chat_id : undefined;
     if (secret || newChat) {
+      const systemConfig = await db
+        .collection<SystemConfig>("system")
+        .findOne({ _id: "global" });
       if (!isNotificationEncryptionReady(systemConfig))
         return ApiError("Set up encryption first", 503);
       const chatId =
