@@ -96,18 +96,18 @@ export default memo(function HealthWidget() {
       href="/admin/health"
       footer={
         summary && (
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider">
+          <div className="flex items-center justify-between gap-2 min-w-0 text-xs font-bold uppercase tracking-wider">
             {summary.latestVisit ? (
-              <span className="flex items-center gap-1.5 text-zinc-500">
-                <Calendar className="w-3 h-3" />
-                Last: {latestVisitLabel}
+              <span className="flex items-center gap-1.5 min-w-0 text-zinc-400">
+                <Calendar aria-hidden="true" className="w-3 h-3 shrink-0" />
+                <span className="truncate">Last: {latestVisitLabel}</span>
               </span>
             ) : (
-              <span className="text-zinc-600">No visits logged</span>
+              <span className="truncate text-zinc-400">No visits logged</span>
             )}
             {summary.upcomingVacCount > 0 && (
-              <span className="flex items-center gap-1.5 text-warning/80">
-                <Syringe className="w-3 h-3" />
+              <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap text-warning">
+                <Syringe aria-hidden="true" className="w-3 h-3 shrink-0" />
                 {summary.upcomingVacCount} vac due
               </span>
             )}

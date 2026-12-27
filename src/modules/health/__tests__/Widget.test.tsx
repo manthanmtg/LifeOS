@@ -86,4 +86,38 @@ describe("HealthWidget", () => {
     expect(screen.getByText("2 alerts on this profile")).toBeInTheDocument();
     expect(screen.queryByText("4 meds · 2 conditions")).not.toBeInTheDocument();
   });
+
+  it("truncates the latest visit footer while keeping due vaccinations intact", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: {
+            total: 1,
+            alertCount: 1,
+            activeMedCount: 1,
+            activeConditionCount: 0,
+            upcomingVacCount: 2,
+            latestVisit: { date: "2026-12-10T12:00:00Z", type: "annual_check" },
+            profiles: [{ name: "Avery", type: "self", alertCount: 1 }],
+          },
+        }),
+    });
+
+    render(React.createElement(HealthWidget));
+
+    const visitLabel = await screen.findByText(/Last: annual check on/i);
+    const vacBadge = screen.getByText("2 vac due");
+    expect(visitLabel).toHaveClass("truncate");
+    expect(visitLabel.parentElement).toHaveClass("min-w-0", "text-zinc-400");
+    expect(vacBadge).toHaveClass(
+      "shrink-0",
+      "whitespace-nowrap",
+      "text-warning",
+    );
+    expect(vacBadge.querySelector("svg")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+  });
 });
