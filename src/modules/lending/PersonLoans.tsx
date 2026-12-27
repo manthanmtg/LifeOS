@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { HandCoins } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { SkeletonBlock } from "@/components/ui/Skeletons";
@@ -8,11 +9,18 @@ import { formatAmount, outstanding } from "./model";
 import { useLending } from "./useLending";
 
 export default function PersonLoans({ personId }: { personId: string }) {
+  const headingId = useId();
   const { data, error, retry } = useLending(personId);
   const loans = data?.loans;
   return (
-    <section className="rounded-2xl border border-zinc-800/40 bg-zinc-900/40 p-5">
-      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
+    <section
+      aria-labelledby={headingId}
+      className="rounded-2xl border border-zinc-800/40 bg-zinc-900/40 p-5"
+    >
+      <h3
+        id={headingId}
+        className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200"
+      >
         <HandCoins aria-hidden="true" className="size-4 text-accent" /> Lending
       </h3>
       {error ? (
@@ -25,7 +33,7 @@ export default function PersonLoans({ personId }: { personId: string }) {
           </Button>
         </div>
       ) : !loans ? (
-        <div aria-label="Loading loans" className="space-y-2">
+        <div role="status" aria-label="Loading loans" className="space-y-2">
           <SkeletonBlock className="h-5 w-32" />
           <SkeletonBlock className="h-20 w-full" />
         </div>

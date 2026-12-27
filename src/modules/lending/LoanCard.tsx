@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import {
   ArrowDownLeft,
   CalendarDays,
@@ -49,6 +50,7 @@ export default function LoanCard({
   showBorrower?: boolean;
   balance?: number;
 }) {
+  const headingId = useId();
   const loan = record.payload;
   const name = borrower ?? loan.borrower_name;
   const settled = balance === 0;
@@ -66,7 +68,10 @@ export default function LoanCard({
     <time dateTime={loan.lent_on}>Lent {formatDate(loan.lent_on)}</time>
   );
   return (
-    <article className="@container surface min-w-0 tabular-nums [overflow-wrap:anywhere]">
+    <article
+      aria-labelledby={headingId}
+      className="@container surface min-w-0 tabular-nums [overflow-wrap:anywhere]"
+    >
       <div
         className={cn(
           "grid items-center gap-x-6 gap-y-5 p-4 @[25rem]:p-6",
@@ -87,9 +92,13 @@ export default function LoanCard({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {showBorrower ? (
-                <h3 className="text-lg font-bold tracking-tight">{name}</h3>
+                <h3 id={headingId} className="text-lg font-bold tracking-tight">
+                  {name}
+                </h3>
               ) : (
-                <h4 className="text-sm font-semibold">{date}</h4>
+                <h4 id={headingId} className="text-sm font-semibold">
+                  {date}
+                </h4>
               )}
               <span
                 className={cn(
@@ -141,6 +150,8 @@ export default function LoanCard({
             className="my-2.5 h-2 overflow-hidden rounded-full bg-zinc-800/65"
             role="progressbar"
             aria-label={`Repaid by ${name}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
             aria-valuenow={percent}
             aria-valuetext={`${formatAmount(paid)} of ${formatAmount(loan.principal)} repaid`}
           >

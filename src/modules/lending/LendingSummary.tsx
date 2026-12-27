@@ -206,6 +206,8 @@ export default function LendingSummary({
             className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800/70"
             role="progressbar"
             aria-label="Total repaid"
+            aria-valuemin={0}
+            aria-valuemax={100}
             aria-valuenow={percent}
             aria-valuetext={`${progressLabel} repaid`}
           >
