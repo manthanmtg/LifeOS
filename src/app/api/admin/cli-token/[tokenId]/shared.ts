@@ -14,7 +14,7 @@ export interface TokenRouteContext {
   params: Promise<{ tokenId: string }>;
 }
 
-export type TokenContext =
+type TokenContext =
   | { ok: true; requestId: string; tokenId: string }
   | { ok: false; response: NextResponse };
 

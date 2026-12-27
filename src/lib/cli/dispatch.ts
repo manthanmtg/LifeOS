@@ -246,7 +246,7 @@ export function extractCliAuthorization(request: Request): string | null {
   return token;
 }
 
-export interface ParsedCliBody {
+interface ParsedCliBody {
   confirmed?: boolean;
   input?: Record<string, unknown>;
   version?: string;
@@ -334,7 +334,7 @@ async function assertModulesEnabled(
 /* Dispatch                                                           */
 /* ------------------------------------------------------------------ */
 
-export interface CliDispatchResult {
+interface CliDispatchResult {
   status: number;
   body: Record<string, unknown>;
   requestId: string;
