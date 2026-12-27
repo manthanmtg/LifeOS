@@ -115,7 +115,9 @@ function WishlistListModalContent({
         </div>
 
         <fieldset>
-          <legend className="text-xs text-zinc-400">Folder icon</legend>
+          <legend className="mb-1 text-xs font-medium text-zinc-400">
+            Folder icon
+          </legend>
           <div className="flex flex-wrap gap-1">
             {FOLDER_ICONS.map((name) => {
               const Icon = folderIcons[name];
@@ -135,7 +137,9 @@ function WishlistListModalContent({
           </div>
         </fieldset>
         <fieldset>
-          <legend className="text-xs text-zinc-400">Folder color</legend>
+          <legend className="mb-1 text-xs font-medium text-zinc-400">
+            Folder color
+          </legend>
           <div className="flex gap-2">
             {FOLDER_COLORS.map((name) => (
               <button
