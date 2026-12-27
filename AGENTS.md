@@ -125,6 +125,8 @@ Follow [the analytics contract](src/modules/analytics/README.md#module-analytics
 
 Before `DEV_BYPASS_AUTH` cookie synthesis, `/api/cli/v1` and its descendants exit early (bearer PAT auth only, no browser CSRF check), while `/api/backups` (exact path), `/api/admin/cli-token` and `/api/admin/cli-device` and their descendants, `/api/crop-history/shares`, and `/api/notes/shares` require a real signed admin session (`sub === "admin"` on shares). The middleware also adds private no-store, no-index, no-referrer, and nosniff headers on `/shared/crop-history/*`, `/shared/notes/*`, and `/shared/expense-space/*`, rejects methods other than GET and HEAD on shared crop-history and notes pages with HTTP 405, redirects authenticated users from `/` to `/admin` unless `?public=1` is present, redirects authenticated `/admin/login` visits to `/admin`, and requires an `Origin` or `Referer` header whose host matches the request host on non-GET/non-HEAD `/api/*` requests as CSRF protection.
 
+Shared crop-history and note readers also receive `x-lifeos-crop-reader` or `x-lifeos-note-reader` request headers from the proxy. `src/app/layout.tsx` uses these to render a minimal reader layout and generic metadata without loading site branding or the analytics tracker.
+
 ### Key Files
 
 - `src/lib/mongodb.ts` — Cached MongoClient singleton (global in dev for HMR)
