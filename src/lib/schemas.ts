@@ -39,7 +39,7 @@ const CurrencyCodeSchema = z
   .trim()
   .regex(/^[A-Z]{3}$/, "Currency must be a 3-letter ISO code");
 
-const ObjectIdStringSchema = z
+export const ObjectIdStringSchema = z
   .string()
   .trim()
   .regex(/^[a-f\d]{24}$/i, "Must be a valid ObjectId");
