@@ -164,7 +164,7 @@ export const CliErrors = {
   ) => new CliApiError(cliFailure("INTERNAL_ERROR", message, options)),
 };
 
-export interface CliMeta {
+interface CliMeta {
   apiVersion: 1;
   requestId: string;
   nextCursor?: string | null;

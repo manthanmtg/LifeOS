@@ -322,7 +322,7 @@ export interface ModuleDestinations {
   >;
 }
 
-export interface InboxItem {
+interface InboxItem {
   id: string;
   title: string;
   body: string;
