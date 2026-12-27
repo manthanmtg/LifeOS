@@ -84,10 +84,7 @@ export function selectTasks(
           p.description,
           ...p.category_tags,
           ...p.checklist.map((c) => c.text),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(term)
+        ].some((value) => value?.toLowerCase().includes(term))
       )
         return false;
       const state = signals(task, today);
