@@ -112,7 +112,7 @@ Follow [the analytics contract](src/modules/analytics/README.md#module-analytics
 - `/api/metrics` — GET / POST analytics events
 - `/api/db-stats` — GET database collection stats for admin diagnostics
 - `/api/export` / `/api/import` — Backup and restore
-- `/api/notifications/*` — Notification settings, Telegram channels, deliveries, and manual dispatch
+- `/api/notifications/*` — Notification settings, channels (Telegram, Slack, Discord), deliveries, manual dispatch, encryption key, inbox, overview, and preview
 - `/api/bills/*` — Bill, folder, move, and attachment operations backed by `content`
 - `/api/ai-usage/*` — Provider, sync, limits, and debug operations backed by `ai_providers` and `content`
 - Maintenance task CRUD uses `/api/content?module_type=maintenance_task`; there are currently no dedicated `/api/maintenance/*` route files.
