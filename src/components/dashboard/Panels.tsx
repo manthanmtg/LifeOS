@@ -1,6 +1,6 @@
 "use client";
 import Link from "@/components/shell/AdminNavigation";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   CalendarClock,
@@ -43,10 +43,16 @@ export function Panel({
   children: ReactNode;
   extra?: ReactNode;
 }) {
+  const headingId = useId();
   return (
-    <section className="surface h-full p-5 sm:p-6 min-w-0">
+    <section
+      aria-labelledby={headingId}
+      className="surface h-full p-5 sm:p-6 min-w-0"
+    >
       <div className="flex justify-between items-center gap-2 flex-wrap mb-2 min-h-8">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <h2 id={headingId} className="text-lg font-semibold tracking-tight">
+          {title}
+        </h2>
         {extra}
       </div>
       {children}
@@ -488,6 +494,7 @@ export function Spend({
   const entry =
     data.currencies.find((c) => c.currency === code) || data.currencies[0];
   const [details, show] = useState(false);
+  const categoriesId = useId();
   const more = (
     <Link
       href="/admin/expenses"
@@ -630,7 +637,15 @@ export function Spend({
             {percent}% of monthly budget · {money(Math.abs(budget - total))}{" "}
             {total > budget ? "over" : "left"}
           </p>
-          <div className="h-1.5 rounded bg-zinc-800">
+          <div
+            role="progressbar"
+            aria-label="Monthly budget used"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.max(0, Math.min(percent, 100))}
+            aria-valuetext={`${percent}% of monthly budget used`}
+            className="h-1.5 rounded bg-zinc-800"
+          >
             <div
               className={cn(
                 "h-full rounded",
@@ -647,21 +662,29 @@ export function Spend({
             className="text-xs font-medium mt-2 py-2 text-accent"
             onClick={() => show(!details)}
             aria-expanded={details}
+            aria-controls={categoriesId}
           >
             {details ? "Hide" : "Show"} top categories
           </button>
-          {details && forecast !== null && (
-            <p className={quiet}>
-              At this daily average, the month would end at {money(forecast)}.
-            </p>
+          {details && (
+            <div id={categoriesId}>
+              {forecast !== null && (
+                <p className={quiet}>
+                  At this daily average, the month would end at{" "}
+                  {money(forecast)}.
+                </p>
+              )}
+              {categories.map(([cat, n]) => (
+                <p
+                  key={cat}
+                  className="flex text-sm justify-between gap-2 py-1"
+                >
+                  <span className="truncate">{cat}</span>
+                  {money(n)}
+                </p>
+              ))}
+            </div>
           )}
-          {details &&
-            categories.map(([cat, n]) => (
-              <p key={cat} className="flex text-sm justify-between gap-2 py-1">
-                <span className="truncate">{cat}</span>
-                {money(n)}
-              </p>
-            ))}
         </>
       )}
     </Panel>
