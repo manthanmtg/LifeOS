@@ -358,7 +358,7 @@ export default function EmiTrackerAdminView() {
       <button
         type="button"
         aria-expanded={showClosedLoans}
-        aria-controls="closed-loans-panel"
+        aria-controls={showClosedLoans ? "closed-loans-panel" : undefined}
         aria-label={`Closed loans ${closedLoanCards.length}`}
         onClick={() => setClosedLoansExpanded(!showClosedLoans)}
         className={cn(

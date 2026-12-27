@@ -196,6 +196,7 @@ describe("EmiTrackerAdminView", () => {
     });
 
     expect(closedLoansToggle).toHaveAttribute("aria-expanded", "false");
+    expect(closedLoansToggle).not.toHaveAttribute("aria-controls");
     expect(
       screen.queryByRole("button", { name: /car loan/i }),
     ).not.toBeInTheDocument();
@@ -203,6 +204,11 @@ describe("EmiTrackerAdminView", () => {
     fireEvent.click(closedLoansToggle);
 
     expect(screen.getByRole("button", { name: /car loan/i })).toBeVisible();
+    expect(closedLoansToggle).toHaveAttribute(
+      "aria-controls",
+      "closed-loans-panel",
+    );
+    expect(document.getElementById("closed-loans-panel")).toBeInTheDocument();
   }, 15000);
 
   it("lets a search surface closed loans without a false empty state and respects collapsing them", async () => {
