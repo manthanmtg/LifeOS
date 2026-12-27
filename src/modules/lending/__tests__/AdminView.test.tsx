@@ -50,13 +50,21 @@ describe("Lending portfolio", () => {
     expect(summary.getByText(/1 borrower/)).toBeVisible();
     expect(summary.getByText("₹2,000.00")).toBeVisible();
     expect(summary.getByText("₹1,382.75")).toBeVisible();
+    const summaryBar = summary.getByRole("progressbar", {
+      name: "Total repaid",
+    });
+    expect(summaryBar).toHaveAttribute("aria-valuemin", "0");
+    expect(summaryBar).toHaveAttribute("aria-valuemax", "100");
     expect(screen.getByText("Overdue")).toBeVisible();
     expect(screen.getByText("Repaid in full")).toBeVisible();
     const search = screen.getByRole("searchbox");
     fireEvent.change(search, { target: { value: "BOOKS" } });
+    expect(screen.getByRole("status")).toHaveTextContent("1 loan found");
     expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByRole("article", { name: "Asha" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Asha" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Open 1" }));
+    expect(screen.getByRole("status")).toHaveTextContent("0 loans found");
     expect(screen.getByText("No matching loans")).toBeVisible();
     expect(summary.getByText("₹617.25")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
@@ -151,6 +159,8 @@ describe("Lending portfolio", () => {
   it("keeps People profiles read-only and shows payment notes in history", async () => {
     vi.mocked(getLending).mockResolvedValue({ borrowers: [], loans: [open] });
     render(<PersonLoans personId={borrower._id} />);
+    expect(screen.getByRole("region", { name: "Lending" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading loans" })).toBeVisible();
     fireEvent.click(await screen.findByText(/Repayment history/));
     expect(screen.getByText("UPI")).toBeVisible();
     expect(

@@ -244,6 +244,18 @@ export default function LendingAdminView() {
               />
             </label>
           </div>
+          {(search || status !== "All") && (
+            <p
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className="sr-only"
+            >
+              {visible.length === 1
+                ? "1 loan found"
+                : `${visible.length} loans found`}
+            </p>
+          )}
           {visible.map(({ record, name, remaining }) => (
             <LoanCard
               key={record._id}
