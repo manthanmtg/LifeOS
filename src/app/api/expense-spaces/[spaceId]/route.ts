@@ -236,17 +236,19 @@ async function handleDelete(request: Request, { params }: Params) {
       return ApiError("Confirmation must exactly match the space name", 400);
     }
 
-    const children = await content.deleteMany({
-      module_type: "expense_space_entry",
-      "payload.space_key": payload.space_key,
-    });
-    const documents = await content.deleteMany({
-      module_type: "expense_space_document",
-      "payload.space_key": payload.space_key,
-    });
-    // Remove the share before deleting the parent so a later restore cannot
-    // accidentally reactivate a link that belonged to the deleted space.
-    await db.collection("expense_space_shares").deleteOne({ _id: objectId });
+    // Remove the share and child records before deleting the parent so a later
+    // restore cannot accidentally reactivate a link from the deleted space.
+    const [children, documents] = await Promise.all([
+      content.deleteMany({
+        module_type: "expense_space_entry",
+        "payload.space_key": payload.space_key,
+      }),
+      content.deleteMany({
+        module_type: "expense_space_document",
+        "payload.space_key": payload.space_key,
+      }),
+      db.collection("expense_space_shares").deleteOne({ _id: objectId }),
+    ]);
     const parent = await content.deleteOne({
       _id: objectId,
       module_type: "expense_space",
