@@ -195,7 +195,7 @@ noted.
 - `src/lib/cli/dispatch.ts` — guarded dispatcher: feature flag → client-version check → bearer auth → catalog resolution → module enablement → token mode → handler. Emits structured rollout logs (`logCliAccess`).
 - `src/lib/cli/token.ts` — named multi-token PAT lifecycle (per-token docs in `cli_credentials`, digest-only, one-time reveal, lazy "default" migration of the legacy singleton, cap of 10, rotate/revoke/delete); Settings → CLI renders the token manager, `/admin/cli/link` approves same-machine CLI logins (loopback delivery), and `/admin/cli/device` + `src/lib/cli/device.ts` run the cross-machine device flow (userCode approval, token parked encrypted, polled once).
 - `src/lib/cli/version.ts` — version digests, keyset cursors, `stripUndefinedDeep` (BSON writes `undefined` as null; stripping keeps digests stable across round trips).
-- `src/lib/cli/adapters/expenses.ts` / `adapters/content.ts` — wave-A expenses actions and generic wave-B content CRUD.
+- `src/lib/cli/adapters/` — wave-A `expenses.ts`, generic wave-B `content.ts` CRUD, and dedicated per-module adapters.
 - `src/app/api/cli/v1/*`, `src/app/api/admin/cli-token/*`, `src/app/api/admin/cli-device/*`, `src/app/api/cli/{wheel,install-info}/route.ts` — routes; `src/proxy.ts` routes `/api/cli/v1/*` before dev-bypass/CSRF handling and `/api/admin/cli-{token,device}/*` before dev-bypass (keeping CSRF checks on mutations).
 - `src/components/settings/CliAccessSettings.tsx` — Settings → CLI panel (token lifecycle + install/update help modal); hidden when the feature is disabled.
 - `public/cli/` — committed wheel + sdist served by the app; `cli/` — the Python client (`auth`, `commands`, `config`, `errors`, `fuzzy`, `http`, `output`, `update`).
