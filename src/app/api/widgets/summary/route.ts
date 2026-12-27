@@ -816,21 +816,60 @@ async function handleSummaryQuery(
         "payload.fuel_logs.cost": 1,
         "payload.fuel_logs.currency": 1,
       },
-      // Attachment metadata only — never project the base64 `data` blobs.
-      bill: {
-        "payload.name": 1,
-        "payload.bill_date": 1,
-        "payload.amount": 1,
-        "payload.currency": 1,
-        "payload.attachments.id": 1,
-        "payload.attachments.filename": 1,
-        "payload.attachments.size": 1,
-        "payload.attachments.content_type": 1,
-        "payload.attachments.uploaded_at": 1,
-        created_at: 1,
-        updated_at: 1,
-      },
     };
+
+    if (module_type === "bill") {
+      // Attachment metadata only — never project the base64 `data` blobs.
+      const [billDocs, folderCount] = await Promise.all([
+        contentColl
+          .find(
+            { module_type },
+            {
+              projection: {
+                "payload.name": 1,
+                "payload.bill_date": 1,
+                "payload.amount": 1,
+                "payload.currency": 1,
+                "payload.attachments.id": 1,
+                "payload.attachments.filename": 1,
+                "payload.attachments.size": 1,
+                "payload.attachments.content_type": 1,
+                "payload.attachments.uploaded_at": 1,
+                created_at: 1,
+                updated_at: 1,
+              },
+            },
+          )
+          .toArray() as Promise<ContentDocument<BillPayload>[]>,
+        contentColl.countDocuments({
+          module_type: "bill_folder",
+        }),
+      ]);
+
+      let totalAttachments = 0;
+      let recentBill: ContentDocument<BillPayload> | null = null;
+
+      for (const s of billDocs) {
+        const payload = s.payload;
+        totalAttachments += payload.attachments?.length || 0;
+
+        if (!recentBill) {
+          recentBill = s;
+        } else if (
+          new Date(s.created_at).getTime() >
+          new Date(recentBill.created_at).getTime()
+        ) {
+          recentBill = s;
+        }
+      }
+
+      return ApiSuccess({
+        total: billDocs.length,
+        folderCount,
+        totalAttachments,
+        recentBill,
+      });
+    }
 
     if (module_type === LENDING_TYPE) {
       const records = await db
@@ -1203,37 +1242,6 @@ async function handleSummaryQuery(
           activeCount: stats.activeCount,
           outstandingByCurrency: stats.outstandingByCurrency,
           nearest,
-        };
-        break;
-      }
-
-      case "bill": {
-        let totalAttachments = 0;
-        let recentBill: ContentDocument<BillPayload> | null = null;
-
-        for (const s of docs) {
-          const payload = s.payload;
-          totalAttachments += payload.attachments?.length || 0;
-
-          if (!recentBill) {
-            recentBill = s;
-          } else if (
-            new Date(s.created_at).getTime() >
-            new Date(recentBill.created_at).getTime()
-          ) {
-            recentBill = s;
-          }
-        }
-
-        const folderCount = await contentColl.countDocuments({
-          module_type: "bill_folder",
-        });
-
-        summary = {
-          total: docs.length,
-          folderCount,
-          totalAttachments,
-          recentBill,
         };
         break;
       }
