@@ -872,8 +872,18 @@ describe("GET /api/widgets/summary", () => {
       },
     ];
 
-    mockCollection().toArray.mockResolvedValueOnce(mockBills);
-    mockCountDocuments.mockResolvedValueOnce(1);
+    let resolveBills!: (value: typeof mockBills) => void;
+    mockCollection().toArray.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveBills = resolve;
+        }),
+    );
+    mockCountDocuments.mockImplementationOnce(async () => {
+      // Folder count should start before the bills query finishes.
+      resolveBills(mockBills);
+      return 1;
+    });
 
     const request = createRequest(
       "http://localhost/api/widgets/summary?module_type=bill",
