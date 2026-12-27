@@ -143,6 +143,16 @@ export default function PortfolioAdminView() {
     setProfile((current) => ({ ...current, ...patch }));
   }, []);
 
+  const sectionsValue = useMemo<Extras>(
+    () => ({
+      photo: profile.photo,
+      projects: profile.projects,
+      experience: profile.experience,
+      highlights: profile.highlights,
+    }),
+    [profile.photo, profile.projects, profile.experience, profile.highlights],
+  );
+
   const validSocialLinks = useMemo(
     () =>
       profile.social_links.filter(
@@ -659,7 +669,7 @@ export default function PortfolioAdminView() {
           </div>
 
           <ProfileSections
-            value={profile}
+            value={sectionsValue}
             saving={saving}
             update={updateSections}
           />
