@@ -25,6 +25,13 @@ const ZenModeController = memo(function ZenModeController({
   const [zen, setZen] = useState(false);
 
   const toggle = useCallback((e: KeyboardEvent) => {
+    const target = e.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest("input, textarea, select"))
+    ) {
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "z") {
       e.preventDefault();
       setZen((prev) => !prev);

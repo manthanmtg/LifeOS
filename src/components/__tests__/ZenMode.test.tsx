@@ -37,6 +37,26 @@ describe("ZenModeProvider", () => {
     expect(screen.queryByText(/Zen Mode/)).not.toBeInTheDocument();
   });
 
+  it("does not intercept the redo shortcut in an input", () => {
+    render(
+      <ZenModeProvider>
+        <input aria-label="Notes" />
+      </ZenModeProvider>,
+    );
+
+    const event = new KeyboardEvent("keydown", {
+      key: "Z",
+      ctrlKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    fireEvent(screen.getByRole("textbox", { name: "Notes" }), event);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("keeps the zen mode indicator constrained on mobile screens", () => {
     render(
       <ZenModeProvider>
