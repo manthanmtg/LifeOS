@@ -184,6 +184,11 @@ describe("AnalyticsAdminView", () => {
     expect(
       screen.getByRole("button", { name: /Filter by Blog, 1,/ }),
     ).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole("region", { name: "Activity overview" }),
+      ).getByText(/· 1 event$/),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear day" }));
     expect(
       screen.getByRole("button", { name: /Filter by Blog, 2,/ }),
@@ -311,6 +316,12 @@ describe("AnalyticsAdminView", () => {
     const recentSection = recentHeading.closest("section")!;
     const peakReadout = screen.getByText(/Peak · .* · 1 event$/);
     expect(peakReadout).toHaveAttribute("aria-live", "polite");
+    expect(
+      screen.getByRole("button", { name: /1 CLI call · 0 failed/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "Breakdown ranking view" }),
+    ).toBeInTheDocument();
     expect(within(recentSection).getByText("CLI")).toBeInTheDocument();
     expect(within(recentSection).getByText("—")).toBeInTheDocument();
     expect(within(recentSection).queryByText(/undefined/i)).toBeNull();

@@ -586,15 +586,22 @@ export function Breakdowns({
     <>
       {!cli && (report.commands.length > 0 || report.writes.length > 0) && (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-1 text-[13px] text-zinc-400">
-          <span>{report.browser.length.toLocaleString()} browser events</span>
-          <span>{report.writes.length.toLocaleString()} admin writes</span>
+          <span>
+            {report.browser.length.toLocaleString()} browser event
+            {report.browser.length === 1 ? "" : "s"}
+          </span>
+          <span>
+            {report.writes.length.toLocaleString()} admin write
+            {report.writes.length === 1 ? "" : "s"}
+          </span>
           {report.commands.length > 0 && (
             <button
               type="button"
               onClick={onCli}
               className="inline-flex min-h-8 items-center gap-1 font-medium text-zinc-100 hover:underline"
             >
-              {report.commands.length.toLocaleString()} CLI calls ·{" "}
+              {report.commands.length.toLocaleString()} CLI call
+              {report.commands.length === 1 ? "" : "s"} ·{" "}
               {report.summary.failures} failed <ChevronRight size={15} />
             </button>
           )}
@@ -632,7 +639,11 @@ export function Breakdowns({
           <>
             <Devices report={report} />
             <section className={panel}>
-              <div className="mb-2 flex gap-5 border-b border-zinc-800">
+              <div
+                role="group"
+                aria-label="Breakdown ranking view"
+                className="mb-2 flex gap-5 border-b border-zinc-800"
+              >
                 <button
                   type="button"
                   className={tab}

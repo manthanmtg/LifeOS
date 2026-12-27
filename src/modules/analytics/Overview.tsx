@@ -229,7 +229,7 @@ export default function Overview({
     actions: "Excludes visits",
     cliWrites:
       ((100 * summary.cliWrites) / summary.events).toFixed(1) + "% of calls",
-    sessions: report.visits.length.toLocaleString() + " visits",
+    sessions: `${report.visits.length.toLocaleString()} ${report.visits.length === 1 ? "visit" : "visits"}`,
     duration: summary.duration === null ? "No samples" : "From browser exits",
     modules: daysActive + " active " + (daysActive === 1 ? "day" : "days"),
     failures:
@@ -427,7 +427,8 @@ export default function Overview({
               <>
                 <strong className="font-semibold text-zinc-100">
                   {dayLabel} · {detail.summary.events.toLocaleString()}{" "}
-                  {cli ? "calls" : "events"}
+                  {cli ? "call" : "event"}
+                  {detail.summary.events === 1 ? "" : "s"}
                 </strong>
                 <button
                   type="button"

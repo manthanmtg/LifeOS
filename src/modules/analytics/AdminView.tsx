@@ -295,7 +295,7 @@ export default function AnalyticsAdminView() {
               onClick={fetchMetrics}
               className={cn(
                 control,
-                "justify-center px-3 text-zinc-300 hover:bg-zinc-900 @3xl:px-2.5",
+                "justify-center px-3 text-zinc-300 hover:bg-zinc-900 disabled:opacity-40 @3xl:px-2.5",
               )}
             >
               <RefreshCw
