@@ -60,7 +60,10 @@ export default function NotesWidget() {
         />
       ) : (
         <div className="space-y-3">
-          <WidgetStat value={summary.total} label="active notes" />
+          <WidgetStat
+            value={summary.total}
+            label={summary.total === 1 ? "active note" : "active notes"}
+          />
           <WidgetList
             items={
               summary.selected.length
