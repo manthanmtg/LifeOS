@@ -22,7 +22,7 @@ Widgets are dashboard tiles—not mini-applications. `WidgetCard` grows with enl
 
 - Select a random module's `Widget.tsx` (e.g., `src/modules/expenses/Widget.tsx`).
 
-### 2. Audit (Pick 1–3 Issues)
+### 2. Audit
 
 Evaluate the widget code against the Widget Contract rules:
 
@@ -34,9 +34,10 @@ Evaluate the widget code against the Widget Contract rules:
 
 ### 3. Fix (Small Scope)
 
+- Choose one contract issue and make only the smallest reviewable fix. If it requires a broad rewrite, log it to `issues_to_look/` and stop.
 - Refactor data fetching to use `fetchWidgetSummary` with the lightweight `/api/widgets/summary` endpoint, as required by the Widget Contract.
 - Remove internal buttons or forms only after confirming their actions remain accessible in the linked module. If an action would be lost or its destination is unclear, document the issue in `issues_to_look/` and stop instead.
-- Rewrite the JSX to use the predefined `Widget*` primitives exclusively.
+- Where the selected issue concerns layout, use the predefined `Widget*` primitives.
 
 ### 4. No-Op Conditions
 
