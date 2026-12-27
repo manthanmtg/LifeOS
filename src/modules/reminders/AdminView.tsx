@@ -248,9 +248,9 @@ export default function AdminView() {
       </header>
       <div className="grid gap-6 xl:gap-9 md:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
         <section className="min-w-0">
-          <div className="flex items-center justify-between border-b border-zinc-800 mb-5">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-x-1 border-b border-zinc-800">
             <div
-              className="flex gap-3 sm:gap-5"
+              className="flex gap-2.5 sm:gap-5"
               role="group"
               aria-label="Filter reminders"
             >
@@ -263,7 +263,7 @@ export default function AdminView() {
                     onClick={() => changeTab(key)}
                     aria-pressed={selected}
                     className={cn(
-                      "inline-flex items-center gap-1.5 min-h-12 border-b-2 text-xs sm:text-sm font-medium transition-colors",
+                      "inline-flex min-h-12 items-center gap-1.5 whitespace-nowrap border-b-2 text-xs font-medium transition-colors sm:text-sm",
                       selected
                         ? "text-accent border-accent"
                         : "border-transparent text-zinc-400 hover:text-zinc-100",
@@ -275,11 +275,11 @@ export default function AdminView() {
                 );
               })}
             </div>
-            <div className="flex">
+            <div className="ml-auto flex shrink-0">
               <button
                 aria-label="Search reminders"
                 aria-expanded={searchOpen}
-                className={cn(iconButton, "w-9 sm:w-11")}
+                className={iconButton}
                 onClick={() => {
                   if (linkedId) changeTab("All");
                   setSearchOpen(!searchOpen);
@@ -289,7 +289,7 @@ export default function AdminView() {
                 <Search size={18} />
               </button>
               <button
-                className={cn(iconButton, "md:hidden w-9")}
+                className={cn(iconButton, "md:hidden")}
                 aria-label="Show calendar"
                 aria-expanded={calendarOpen}
                 onClick={() => setCalendarOpen(!calendarOpen)}
@@ -345,7 +345,7 @@ export default function AdminView() {
           {day && !linkedId && (
             <button
               onClick={() => changeTab("All")}
-              className="mb-4 inline-flex items-center gap-2 text-sm rounded-full bg-accent/10 text-accent px-4 py-2"
+              className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-accent/10 px-4 text-sm text-accent"
             >
               {dayLabel(day, today)}
               <X size={15} />
