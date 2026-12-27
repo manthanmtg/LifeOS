@@ -209,6 +209,36 @@ describe("SettingsPage", () => {
     }
   });
 
+  it("shows a structured loading skeleton in the Modules tab until system config resolves", async () => {
+    navigationState.searchParams = new URLSearchParams("tab=modules");
+    let resolveSystem!: (value: Response) => void;
+    vi.mocked(global.fetch).mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveSystem = resolve;
+        }),
+    );
+
+    render(<SettingsPage />);
+
+    const status = screen.getByRole("status", { name: "Loading modules" });
+    expect(status).toBeInTheDocument();
+    expect(status).toHaveClass("motion-safe:animate-pulse");
+
+    resolveSystem(
+      response({
+        data: { ...systemConfig, orderingStrategy: "alphabetical" },
+      }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Disable Expenses module" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("status", { name: "Loading modules" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("keeps database statistics isolated to the Data tab", async () => {
     const { rerender } = render(<SettingsPage />);
 

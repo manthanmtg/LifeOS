@@ -884,12 +884,26 @@ export default function SettingsPage() {
                 />
               </label>
               {!config ? (
-                <div className="space-y-3">
+                <div
+                  role="status"
+                  aria-label="Loading modules"
+                  className="space-y-3 motion-safe:animate-pulse"
+                >
                   {[1, 2, 3, 4].map((i) => (
                     <div
                       key={i}
-                      className="h-20 bg-zinc-900/40 rounded-2xl animate-pulse border border-zinc-800/50"
-                    />
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/80 p-3"
+                    >
+                      <SkeletonBlock className="h-5 w-5 shrink-0 rounded" />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <SkeletonBlock className="h-4 w-32 max-w-full" />
+                        <SkeletonBlock className="h-3 w-48 max-w-full" />
+                      </div>
+                      <div className="grid w-full shrink-0 grid-cols-2 gap-4 sm:flex sm:w-auto">
+                        <SkeletonBlock className="h-11 w-full rounded-xl sm:w-24" />
+                        <SkeletonBlock className="h-11 w-full rounded-xl sm:w-24" />
+                      </div>
+                    </div>
                   ))}
                 </div>
               ) : !matchingModules.length ? (
