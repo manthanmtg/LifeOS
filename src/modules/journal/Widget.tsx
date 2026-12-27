@@ -1,11 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
-import { BookHeart, CalendarDays } from "lucide-react";
+import {
+  AlertTriangle,
+  BookHeart,
+  CalendarDays,
+  CheckCircle2,
+} from "lucide-react";
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetStat,
-  WidgetList,
+  WidgetHighlight,
 } from "@/components/dashboard/widget-primitives";
 
 export default function JournalWidget() {
@@ -16,11 +21,14 @@ export default function JournalWidget() {
     fetchWidgetSummary("/api/widgets/summary?module_type=journal_entry", {
       signal: controller.signal,
     })
-      .then((res) => res.json())
-      .then(({ data }) => {
+      .then(async (res) => {
+        if (!res.ok) return;
+        const { data } = await res.json();
         if (!controller.signal.aborted) setSummary(data);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!controller.signal.aborted) setSummary(undefined);
+      })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
@@ -36,20 +44,43 @@ export default function JournalWidget() {
       <div className="space-y-3">
         <WidgetStat
           value={summary?.total ?? "—"}
-          label={summary?.total === 1 ? "entry" : "entries"}
+          label={
+            !summary
+              ? "journal summary unavailable"
+              : summary.total === 1
+                ? "entry"
+                : "entries"
+          }
         />
-        <WidgetList
-          items={[
-            {
-              icon: CalendarDays,
-              label: !summary
-                ? "Journal unavailable"
-                : summary.today
-                  ? `${summary.today} today`
-                  : "Write about today",
-            },
-          ]}
-        />
+        {!summary ? (
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Unable to load journal summary"
+            subtext="Open Journal to retry"
+            variant="warning"
+          />
+        ) : summary.today > 0 ? (
+          <WidgetHighlight
+            icon={CheckCircle2}
+            text={`${summary.today} ${summary.today === 1 ? "entry" : "entries"} today`}
+            subtext="Today's reflection logged"
+            variant="success"
+          />
+        ) : summary.total === 0 ? (
+          <WidgetHighlight
+            icon={CalendarDays}
+            text="No entries yet"
+            subtext="Open Journal to write your first entry"
+            variant="accent"
+          />
+        ) : (
+          <WidgetHighlight
+            icon={CalendarDays}
+            text="Write about today"
+            subtext="Open Journal to log a reflection"
+            variant="accent"
+          />
+        )}
       </div>
     </WidgetCard>
   );

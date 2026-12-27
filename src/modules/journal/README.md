@@ -49,7 +49,7 @@ Exported types in [`model.ts`](model.ts): `Entry`, `JournalRecord` (includes `_i
 - **Timeline projection**: `GET /api/content?module_type=journal_entry&view=timeline` omits `payload.photo` and returns `hasPhoto` so photo bytes are only fetched when opening an entry.
 - **Optimistic concurrency**: `GET /api/content/[id]` returns `{ ...record, version }`. Both `PUT` and `DELETE` require `If-Match: <version>` (returning `409` on mismatch or missing header), and `PUT` responds with the new `version`.
 - **PATCH disabled**: `PATCH /api/content/[id]` returns `400` (`Use a versioned PUT to update Journal entries.`).
-- **Widget summary**: [`Widget.tsx`](Widget.tsx) fetches `GET /api/widgets/summary?module_type=journal_entry`, which returns `{ total, today }` computed with `localDay()` in [`summary/route.ts`](../../app/api/widgets/summary/route.ts), and renders `WidgetStat` + `WidgetList` inside `WidgetCard` linking to `/admin/journal`.
+- **Widget summary**: [`Widget.tsx`](Widget.tsx) fetches `GET /api/widgets/summary?module_type=journal_entry`, which returns `{ total, today }` computed with `localDay()` in [`summary/route.ts`](../../app/api/widgets/summary/route.ts), and renders `WidgetStat` + `WidgetHighlight` inside `WidgetCard` linking to `/admin/journal`.
 - **CLI access**: Registered as the `journal` resource in [`src/lib/cli/catalog.ts`](../../lib/cli/catalog.ts) and wired to the generic content adapter in [`src/lib/cli/dispatch.ts`](../../lib/cli/dispatch.ts), exposing `list`, `get`, `create`, `update`, and `delete` with `JournalSchema` / `JournalSchema.partial()`.
 
 ## Examples
