@@ -98,4 +98,15 @@ describe("Compass board", () => {
       ),
     ).toEqual([]);
   });
+  it("does not match search text across separate fields", () => {
+    const row = task("Plan", {
+      description: "garden",
+      category_tags: ["home"],
+    });
+    const search = (query: string) =>
+      selectTasks([row], "all", { ...initialFilters, query }, today);
+    expect(search("plan garden")).toEqual([]);
+    expect(search("garden home")).toEqual([]);
+    expect(search("GARDEN")).toEqual([row]);
+  });
 });
