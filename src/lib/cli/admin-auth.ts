@@ -15,7 +15,7 @@ import { CliErrors, cliErrorBody } from "@/lib/cli/errors";
  * helper. Responses are always private and no-store.
  */
 
-export interface AdminAuthCheck {
+interface AdminAuthCheck {
   ok: boolean;
   requestId: string;
 }

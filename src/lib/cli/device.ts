@@ -31,7 +31,7 @@ const DEVICE_LOGIN_TTL_MS = 10 * 60 * 1000;
 /** XXX-XXX over an unambiguous alphabet. */
 const USER_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-export type DeviceLoginState = "pending" | "approved" | "denied" | "consumed";
+type DeviceLoginState = "pending" | "approved" | "denied" | "consumed";
 
 export interface DeviceLoginMetadata {
   state: DeviceLoginState;
