@@ -150,3 +150,16 @@ it("preserves drafts and ignores an older poll after saving an event", async () 
   await tick(0);
   expect(schedule().getByText("Trip")).toBeVisible();
 });
+
+it("shows a retryable alert when the initial calendar load fails", async () => {
+  readEvents.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  render(<AdminView />);
+  await tick(0);
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    /couldn’t load your calendar/i,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+  await tick(0);
+  expect(schedule().getByText("Train")).toBeVisible();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});

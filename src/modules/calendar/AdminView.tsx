@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -156,10 +157,14 @@ export default function AdminView() {
 
   if (failed && !data)
     return (
-      <div role="alert" className="py-20 text-center">
-        Couldn’t load your calendar.{" "}
+      <div
+        role="alert"
+        className="flex flex-col items-center gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-16 text-center"
+      >
+        <AlertTriangle size={22} className="text-warning" aria-hidden="true" />
+        <p className="text-sm text-zinc-200">Couldn’t load your calendar.</p>
         <button
-          className="underline"
+          className={primary}
           disabled={refreshing}
           onClick={() => void refresh("manual")}
         >
@@ -270,9 +275,19 @@ export default function AdminView() {
       </div>
 
       {failed && (
-        <p role="alert" className="text-sm text-zinc-300">
-          Couldn’t refresh the calendar. Showing the last schedule and retrying
-          automatically.
+        <p
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-warning/25 bg-warning/10 px-3.5 py-2.5 text-sm text-zinc-200"
+        >
+          <AlertTriangle
+            size={16}
+            className="shrink-0 text-warning"
+            aria-hidden="true"
+          />
+          <span>
+            Couldn’t refresh the calendar. Showing the last schedule and
+            retrying automatically.
+          </span>
         </p>
       )}
 
