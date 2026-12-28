@@ -35,9 +35,9 @@ A specific rainfall measurement for an area.
 - **Analytics & Trends**:
   - Last 7 days and Last 30 days trends.
   - Identification of the "Wettest Day", "Wettest Month", and "Average Rainy Day".
-  - Dry spell tracking and rainy day counts.
+  - Days since the latest reading and counts of distinct logged dates, including zero-rain entries.
 - **Visualization Settings**: Configure default display units and toggle between Bar and Area charts in the settings.
-- **Dashboard Widget**: See the 7-day and 30-day precipitation summary at a glance, highlighting the most recent logged entry.
+- **Dashboard Widget**: See the 7-day rainfall total and latest log, with the 30-day total and all-time count of distinct logged dates.
 
 ## Example Usage
 
@@ -76,5 +76,5 @@ created area's ID:
 ### Tips for Best Use
 
 - **Consistency**: Measure at the same time each day for manual gauges.
-- **Zero-Rain Days**: Log zero-rainfall days during wet seasons if you want highly accurate dry-spell calculations.
+- **Zero-Rain Days**: Zero-rain entries count as logged dates in the rainy-day metrics. The “Dry spell” indicator measures time since the latest reading, not time since measurable rain.
 - **Cross-Referencing**: Pair rainfall data with the Crop History module to analyze crop yield against seasonal precipitation.
