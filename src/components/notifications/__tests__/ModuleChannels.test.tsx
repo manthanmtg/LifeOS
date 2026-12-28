@@ -54,3 +54,35 @@ it("only loads destinations on demand and requires an explicit action to return 
   fireEvent.click(screen.getByText("Use all module channels"));
   expect(change).toHaveBeenLastCalledWith([]);
 });
+it("renders motion-safe shimmer loading states while channels load", async () => {
+  let resolveFetch!: (value: Response) => void;
+  const get = vi.fn().mockImplementation(
+    () =>
+      new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      }),
+  );
+  vi.stubGlobal("fetch", get);
+  render(<ModuleChannels source="reminder" showSummary />);
+  const summaryLoader = screen.getByLabelText("Loading channels");
+  expect(summaryLoader.tagName).toBe("SPAN");
+  expect(summaryLoader).toHaveClass(
+    "motion-safe:animate-pulse",
+    "overflow-hidden",
+  );
+  expect(summaryLoader.querySelector('[aria-hidden="true"]')).toHaveClass(
+    "motion-safe:animate-[shimmer_1.5s_infinite]",
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Delivery channels/ }));
+  const expandedLoader = screen.getByLabelText("Loading channels");
+  expect(expandedLoader.tagName).toBe("DIV");
+  expect(expandedLoader).toHaveClass("motion-safe:animate-pulse");
+  resolveFetch(
+    Response.json({
+      data: { global_enabled: true, module_enabled: true, channels: [] },
+    }),
+  );
+  expect(
+    await screen.findByText(/No active destination matches/i),
+  ).toBeVisible();
+});

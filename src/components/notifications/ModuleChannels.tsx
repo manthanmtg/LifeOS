@@ -103,9 +103,14 @@ export function ModuleChannels({
               </span>
             ) : (
               <span
-                className="mt-1 block h-3 w-32 animate-pulse rounded bg-zinc-800"
                 aria-label="Loading channels"
-              />
+                className="relative mt-1 block h-3 w-32 overflow-hidden rounded bg-zinc-800/50 motion-safe:animate-pulse"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-zinc-700/10 to-transparent motion-safe:animate-[shimmer_1.5s_infinite]"
+                />
+              </span>
             ))}
         </span>
         <ChevronDown
@@ -129,7 +134,10 @@ export function ModuleChannels({
               Could not load channels. Retry
             </button>
           ) : !data ? (
-            <div className="animate-pulse space-y-2">
+            <div
+              aria-label="Loading channels"
+              className="space-y-2 motion-safe:animate-pulse"
+            >
               <SkeletonBlock className="h-4 w-2/3" />
               <SkeletonBlock className="h-10 w-full" />
             </div>
