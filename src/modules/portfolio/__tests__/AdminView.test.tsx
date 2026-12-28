@@ -58,4 +58,53 @@ describe("PortfolioAdminView", () => {
 
     expect(screen.getByText(/Portfolio Editor/i)).toBeDefined();
   });
+
+  it("exposes accessible labels and invalid state for studio tabs, bio, and social links", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: [
+            {
+              _id: "1",
+              payload: {
+                full_name: "Riley",
+                hero_title: "Writing software",
+                bio: "a".repeat(1001),
+                skills: [],
+                social_links: [
+                  { platform: "GitHub", url: "not-a-url" },
+                  { platform: "", url: "https://example.com" },
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    render(<PortfolioAdminView />);
+
+    const group = await screen.findByRole("group", {
+      name: "Portfolio Studio sections",
+    });
+    expect(group).toBeInTheDocument();
+
+    const bio = screen.getByLabelText("Bio");
+    expect(bio).toHaveAttribute("aria-describedby", "profile-bio-count");
+    expect(bio).toHaveAttribute("aria-invalid", "true");
+
+    expect(screen.getByLabelText("Social link 1 platform")).toBeInTheDocument();
+    expect(screen.getByLabelText("Social link 1 URL")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(
+      screen.getByRole("button", { name: "Remove GitHub" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Social link 2 URL")).not.toHaveAttribute(
+      "aria-invalid",
+    );
+    expect(
+      screen.getByRole("button", { name: "Remove social link 2" }),
+    ).toBeInTheDocument();
+  });
 });

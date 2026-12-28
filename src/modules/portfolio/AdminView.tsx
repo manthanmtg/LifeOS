@@ -327,16 +327,23 @@ export default function PortfolioAdminView() {
       <strong className="mr-auto text-xl tracking-tight">
         Portfolio Studio
       </strong>
-      {["Profile", "Themes"].map((label, i) => (
-        <button
-          key={label}
-          aria-pressed={themes === Boolean(i)}
-          className="rounded-xl border border-zinc-700 px-4 py-2 text-sm aria-pressed:bg-zinc-100 aria-pressed:text-zinc-950"
-          onClick={() => setThemes(Boolean(i))}
-        >
-          {label}
-        </button>
-      ))}
+      <div
+        role="group"
+        aria-label="Portfolio Studio sections"
+        className="flex flex-wrap items-center gap-3"
+      >
+        {["Profile", "Themes"].map((label, i) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={themes === Boolean(i)}
+            className="rounded-xl border border-zinc-700 px-4 py-2 text-sm aria-pressed:bg-zinc-100 aria-pressed:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            onClick={() => setThemes(Boolean(i))}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
   if (themes)
@@ -485,6 +492,7 @@ export default function PortfolioAdminView() {
                 Narrative & Availability
               </h3>
               <span
+                id="profile-bio-count"
                 className={cn(
                   "text-xs",
                   profile.bio.length > 1000 ? "text-danger" : "text-zinc-500",
@@ -503,6 +511,8 @@ export default function PortfolioAdminView() {
               rows={6}
               placeholder="Share your philosophy, wins, and what you care about building."
               disabled={saving}
+              aria-describedby="profile-bio-count"
+              aria-invalid={profile.bio.length > 1000 || undefined}
               className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-3 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
             />
             <label className="inline-flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
@@ -617,7 +627,7 @@ export default function PortfolioAdminView() {
                         htmlFor={`social-platform-${i}`}
                         className="sr-only"
                       >
-                        Platform
+                        Social link {i + 1} platform
                       </label>
                       <input
                         id={`social-platform-${i}`}
@@ -632,7 +642,7 @@ export default function PortfolioAdminView() {
                         className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40"
                       />
                       <label htmlFor={`social-url-${i}`} className="sr-only">
-                        URL
+                        Social link {i + 1} URL
                       </label>
                       <input
                         id={`social-url-${i}`}
@@ -643,16 +653,18 @@ export default function PortfolioAdminView() {
                         }
                         placeholder="https://..."
                         disabled={saving}
+                        aria-invalid={!urlOk || undefined}
                         className={cn(
                           "w-full bg-zinc-800 border rounded-lg px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/40",
                           urlOk ? "border-zinc-700" : "border-danger/50",
                         )}
                       />
                       <button
+                        type="button"
                         onClick={() => removeSocialLink(i)}
                         disabled={saving}
                         className="p-2 text-zinc-500 hover:text-danger transition-colors disabled:opacity-50"
-                        aria-label="Remove social link"
+                        aria-label={`Remove ${link.platform.trim() || `social link ${i + 1}`}`}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
