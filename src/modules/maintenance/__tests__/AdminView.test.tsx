@@ -112,6 +112,47 @@ describe("MaintenanceAdminView", () => {
     expect(screen.getByPlaceholderText("Search tasks...")).toHaveValue("");
   });
 
+  it("shows active category and priority filter counts on the filters toggle", async () => {
+    vi.mocked(global.fetch).mockImplementation((url) => {
+      if (String(url).includes("/api/content")) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: [sampleTask] }),
+        } as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ data: {} }),
+      } as Response);
+    });
+
+    render(React.createElement(MaintenanceAdminView));
+    expect(await screen.findByText("Replace AC filter")).toBeInTheDocument();
+
+    const filtersButton = screen.getByRole("button", { name: /^Filters$/ });
+    fireEvent.click(filtersButton);
+
+    fireEvent.change(screen.getByLabelText("Filter category"), {
+      target: { value: "hvac" },
+    });
+    expect(
+      screen.getByRole("button", { name: "Filters · 1" }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Filter priority"), {
+      target: { value: "medium" },
+    });
+    const updatedButton = screen.getByRole("button", { name: "Filters · 2" });
+    expect(updatedButton).toBeInTheDocument();
+    expect(
+      updatedButton.querySelector('span[aria-hidden="true"]'),
+    ).toHaveTextContent("2");
+
+    fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
+    const resetButton = screen.getByRole("button", { name: /^Filters$/ });
+    expect(resetButton.querySelector('span[aria-hidden="true"]')).toBeNull();
+  });
+
   it("shows a retryable error instead of an empty state when loading fails", async () => {
     let attempts = 0;
     vi.mocked(global.fetch).mockImplementation((url) => {
