@@ -79,7 +79,7 @@ Encourage these mobile layout and interaction patterns across all LifeOS modules
 Pick one target to audit at mobile and desktop widths:
 
 ```bash
-{ find src/modules -name "Widget.tsx"; find src/modules -name "AdminView.tsx"; find src/modules -path "*/components/Shared*.tsx"; find src/components -name "*.tsx"; find src/app/shared -name "*.tsx"; find src/app/shared -name "*.css"; find src/app -name "loading.tsx"; } | sort -R | head -n 1
+{ find src/modules \( -name "_template" -o -name "__tests__" \) -prune -o \( -name "Widget.tsx" -o -name "AdminView.tsx" -o -path "*/components/Shared*.tsx" \) -print; find src/components src/app/shared -name "__tests__" -prune -o -name "*.tsx" ! -name "*.test.tsx" ! -name "*.spec.tsx" -print; find src/app/shared -name "*.css"; find src/app -name "loading.tsx"; } | sort -u | sort -R | head -n 1
 ```
 
 Review the target through code inspection, existing responsive classes, and nearby layout patterns. Prefer fixes where the issue is visible from the markup or styles.
