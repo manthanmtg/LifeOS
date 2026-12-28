@@ -463,3 +463,22 @@ as input, adding a blank line after existing content. Both edits require the
 record ID and observed version. A stale version or duplicate name (including
 trash) returns 409 CONFLICT. File management, history and trash are available
 in the browser at `/admin/notes`.
+
+## Journal
+
+`journal` (`journal_entry`) exposes private, versioned CRUD (`list`, `get`,
+`create`, `update`, and `delete`) backed by the generic content adapter and
+`JournalSchema`.
+
+- Required create fields: `date` (`YYYY-MM-DD`) and `body` (1–50,000 trimmed
+  characters).
+- Optional fields: `title` (max 160 chars), `kind` (`Daily`, `Memory`,
+  `Reflection`, `Gratitude`, `Win`, `Dream`), nullable `mood` (`Great`, `Good`,
+  `Okay`, `Low`, `Rough`), `place` (max 120 chars), `tags` (up to 12 strings),
+  `starred` (boolean), and nullable `photo` (JPEG data URL, max 1,500,000
+  chars).
+- `list` currently exposes no server-side filters and projects `id`,
+  `payload.date`, `payload.kind`, `payload.title`, `payload.mood`, and
+  `payload.starred`.
+- Updates and deletes require the observed `version`; stale versions return
+  `409 CONFLICT`.

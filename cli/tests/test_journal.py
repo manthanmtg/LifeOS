@@ -143,7 +143,29 @@ async def test_journal_form_uses_multiline_body_and_clears_optional_fields() -> 
         screen = FormScreen(
             "journal",
             {"name": "journal", "actions": [{"name": "update", "state": "available"}]},
-            {"name": "update", "state": "available", "requiresVersion": True},
+            {
+                "name": "update",
+                "state": "available",
+                "requiresVersion": True,
+                "inputSchema": {
+                    "properties": {
+                        "kind": {
+                            "type": "string",
+                            "enum": ["Daily", "Memory", "Reflection", "Gratitude", "Win", "Dream"],
+                        },
+                        "mood": {
+                            "default": None,
+                            "anyOf": [
+                                {
+                                    "type": "string",
+                                    "enum": ["Great", "Good", "Okay", "Low", "Rough"],
+                                },
+                                {"type": "null"},
+                            ],
+                        },
+                    }
+                },
+            },
             record={
                 "id": "j1",
                 "version": "v1",
@@ -164,7 +186,9 @@ async def test_journal_form_uses_multiline_body_and_clears_optional_fields() -> 
 
         body_widget = screen.query_one("#field-body", TextArea)
         assert body_widget.text == "Line 1\nLine 2"
+        assert "Great|Good|Okay|Low|Rough" in screen.query_one("#field-mood", Input).placeholder
 
         screen.query_one("#field-title", Input).value = ""
         screen.query_one("#field-place", Input).value = ""
-        assert screen._build_input() == {"title": "", "place": ""}
+        screen.query_one("#field-mood", Input).value = ""
+        assert screen._build_input() == {"title": "", "place": "", "mood": None}
