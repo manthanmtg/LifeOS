@@ -65,7 +65,9 @@ Before making changes, ask:
 2. Would my change touch more than ~100 lines of diff?
 3. Am I unsure whether this change is safe?
 
-If yes to any of these, **do NOT change code.** Instead, log what you found and what you'd recommend in `issues_to_look/YYYY-MM-DD_<module-slug>.md` and stop.
+If yes to question 1, **do NOT change code** — stop without creating an `issues_to_look/` file.
+
+If yes to question 2 or 3, **do NOT change code.** Instead, log what you found and what you'd recommend in `issues_to_look/YYYY-MM-DD_<module-slug>.md` (unless already tracked) and stop.
 
 ## Principles
 
