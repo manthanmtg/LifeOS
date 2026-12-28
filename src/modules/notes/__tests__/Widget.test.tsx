@@ -38,6 +38,8 @@ describe("NotesWidget", () => {
     render(<NotesWidget />);
 
     expect(await screen.findByText("Notes unavailable")).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("notes summary unavailable")).toBeInTheDocument();
     expect(screen.getByText("Open Notes to retry")).toBeInTheDocument();
     expect(screen.queryByText("active notes")).not.toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", "/admin/notes");
@@ -49,6 +51,8 @@ describe("NotesWidget", () => {
     render(<NotesWidget />);
 
     expect(await screen.findByText("Notes unavailable")).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("notes summary unavailable")).toBeInTheDocument();
     expect(screen.getByText("Open Notes to retry")).toBeInTheDocument();
     expect(screen.queryByText("active notes")).not.toBeInTheDocument();
   });

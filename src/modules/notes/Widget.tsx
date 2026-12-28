@@ -52,12 +52,15 @@ export default function NotesWidget() {
       }
     >
       {failed || !summary ? (
-        <WidgetHighlight
-          icon={AlertTriangle}
-          text="Notes unavailable"
-          subtext="Open Notes to retry"
-          variant="warning"
-        />
+        <div className="space-y-3">
+          <WidgetStat value="—" label="notes summary unavailable" />
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Notes unavailable"
+            subtext="Open Notes to retry"
+            variant="warning"
+          />
+        </div>
       ) : (
         <div className="space-y-3">
           <WidgetStat
