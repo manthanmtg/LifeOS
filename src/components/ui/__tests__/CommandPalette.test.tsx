@@ -107,6 +107,36 @@ describe("CommandPalette", () => {
     expect(input).not.toHaveAttribute("aria-activedescendant");
   });
 
+  it("keeps keyboard-selected commands in view, including when wrapping", async () => {
+    vi.mocked(global.fetch).mockReturnValueOnce(new Promise(() => {}));
+    render(<CommandPalette />);
+    openPalette();
+
+    const input = await screen.findByRole("combobox", {
+      name: "Search commands",
+    });
+    const options = screen.getAllByRole("option");
+    const last = options.at(-1)!;
+    const scrollLast = vi.fn();
+    const scrollFirst = vi.fn();
+    last.scrollIntoView = scrollLast;
+
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(screen.getByRole("option", { selected: true })).toHaveAttribute(
+      "id",
+      last.id,
+    );
+    expect(scrollLast).toHaveBeenCalledWith({ block: "nearest" });
+
+    screen.getAllByRole("option")[0].scrollIntoView = scrollFirst;
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    expect(screen.getByRole("option", { selected: true })).toHaveAttribute(
+      "id",
+      options[0].id,
+    );
+    expect(scrollFirst).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
   it("does not rebuild module commands while navigating the current list", async () => {
     const orderingSpy = vi.mocked(adminModules.getOrderedAdminModules);
     orderingSpy.mockClear();
