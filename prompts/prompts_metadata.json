@@ -388,15 +388,15 @@
       "category": "verification",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 103,
-      "totalCompleted": 82,
+      "totalSelected": 104,
+      "totalCompleted": 83,
       "totalNoop": 17,
       "totalFailed": 5,
-      "lastCompletedAt": "2026-12-28T13:21:28.619Z",
-      "lastOutcome": "noop",
-      "lastSelectedAt": "2026-12-28T13:21:06.323Z",
-      "updatedAt": "2026-12-28T13:21:28.619Z"
+      "lastCompletedAt": "2026-12-28T16:02:08.887Z",
+      "lastOutcome": "completed",
+      "lastSelectedAt": "2026-12-28T16:00:27.849Z",
+      "updatedAt": "2026-12-28T16:02:08.887Z"
     }
   },
-  "updatedAt": "2026-12-28T15:37:01.551Z"
+  "updatedAt": "2026-12-28T16:02:08.887Z"
 }
