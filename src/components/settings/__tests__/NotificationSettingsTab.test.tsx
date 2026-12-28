@@ -38,6 +38,30 @@ describe("NotificationSettingsTab", () => {
     global.fetch = vi.fn().mockResolvedValue(response({ data: overview }));
   });
 
+  it("shows a motion-safe loading skeleton while fetching settings", async () => {
+    let resolveOverview!: (value: Response) => void;
+    vi.mocked(global.fetch).mockImplementationOnce(
+      () => new Promise<Response>((resolve) => (resolveOverview = resolve)),
+    );
+
+    render(<NotificationSettingsTab />);
+
+    const skeleton = screen.getByRole("status", {
+      name: "Loading notification settings",
+    });
+    expect(skeleton).toBeVisible();
+    expect(skeleton).toHaveClass("motion-safe:animate-pulse");
+    expect(skeleton).not.toHaveClass("animate-pulse");
+
+    resolveOverview(response({ data: overview }));
+    expect(
+      await screen.findByText(/NOTIFICATION_ENCRYPTION_KEY/i),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("status", { name: "Loading notification settings" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("saves minute precision, the catch-up limit and overnight quiet hours together", async () => {
     render(<NotificationSettingsTab />);
     fireEvent.click(

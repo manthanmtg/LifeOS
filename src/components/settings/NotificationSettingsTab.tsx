@@ -359,7 +359,11 @@ export function NotificationSettingsTab() {
         </button>
       </div>
     ) : (
-      <div className="animate-pulse space-y-5">
+      <div
+        role="status"
+        aria-label="Loading notification settings"
+        className="motion-safe:animate-pulse space-y-5"
+      >
         <SkeletonBlock className="h-40 w-full rounded-2xl" />
         <div className="grid gap-5 lg:grid-cols-2">
           <SkeletonBlock className="h-96 rounded-2xl" />
