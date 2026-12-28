@@ -35,6 +35,8 @@ stored in the shared MongoDB `content` collection with
 | `category`          | `string`                                                      | Required category such as `Streaming` or `Utilities`.         |
 | `url`               | URL                                                           | Optional service or billing link.                             |
 | `is_active`         | `boolean`                                                     | Defaults to `true`; inactive records are paused.              |
+| `auto_post`         | `boolean`                                                     | Defaults to `false`; automatic posting flag.                  |
+| `last_auto_post`    | `{ period_key: string; posted_at: ISO datetime }`             | Optional record of the last automatic posting.                |
 | `enable_reminders`  | `boolean`                                                     | Compatibility flag synchronized with `notifications.enabled`. |
 | `notifications`     | `NotificationPreferences`                                     | Optional nested renewal notification rules.                   |
 | `notes`             | `string`                                                      | Optional notes, trimmed and capped at 2,000 chars.            |
