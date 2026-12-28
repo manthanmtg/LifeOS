@@ -85,10 +85,22 @@ export default function Calendar({
         </div>
       </div>
       <div className="grid grid-cols-7 text-center text-sm tabular-nums">
-        {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
-          <span className="py-2 text-xs text-zinc-400" key={d}>
-            {d}
-          </span>
+        {[
+          ["Mo", "Monday"],
+          ["Tu", "Tuesday"],
+          ["We", "Wednesday"],
+          ["Th", "Thursday"],
+          ["Fr", "Friday"],
+          ["Sa", "Saturday"],
+          ["Su", "Sunday"],
+        ].map(([short, full]) => (
+          <abbr
+            className="py-2 text-xs text-zinc-400 no-underline"
+            title={full}
+            key={full}
+          >
+            {short}
+          </abbr>
         ))}
         {Array.from({ length: dateAt(1, 0).getDate() }, (_, i) => {
           const date = localDate(dateAt(0, i + 1));
