@@ -390,9 +390,10 @@ export default function PeopleAdminView() {
                 )}
                 <button
                   type="button"
+                  aria-label="Compact inner circle cards"
                   aria-pressed={compactCircle}
                   onClick={() => setCompactCircle(!compactCircle)}
-                  className="ml-auto min-h-11 rounded-xl px-2 text-sm text-zinc-300 aria-pressed:bg-accent/10 aria-pressed:text-accent sm:hidden"
+                  className="ml-auto min-h-11 rounded-xl px-2 text-sm text-zinc-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:bg-accent/10 aria-pressed:text-accent sm:hidden"
                 >
                   Compact
                 </button>
