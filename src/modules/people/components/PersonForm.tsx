@@ -556,7 +556,7 @@ export default function PersonForm({
           )}
 
           <fieldset className="space-y-3">
-            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-900 w-full">
+            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-800/60 w-full">
               <Star className="w-3.5 h-3.5 text-accent" /> Basic Info
             </legend>
 
@@ -623,7 +623,7 @@ export default function PersonForm({
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-900 w-full">
+            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-800/60 w-full">
               <Building2 className="w-3.5 h-3.5" /> Contact Details
             </legend>
 
@@ -701,7 +701,7 @@ export default function PersonForm({
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-900 w-full">
+            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-800/60 w-full">
               <Cake className="w-3 h-3" /> Birthday reminders
             </legend>
 
@@ -809,7 +809,7 @@ export default function PersonForm({
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-900 w-full">
+            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-800/60 w-full">
               <Clock className="w-3 h-3" /> Contact reminders
             </legend>
 
@@ -908,7 +908,7 @@ export default function PersonForm({
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-900 w-full">
+            <legend className="flex items-center gap-2 text-xs font-bold text-zinc-500 uppercase tracking-wider pb-2 border-b border-zinc-800/60 w-full">
               <Zap className="w-3.5 h-3.5 text-warning" /> More
             </legend>
 
