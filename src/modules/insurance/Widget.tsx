@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Umbrella, CalendarDays } from "lucide-react";
+import { AlertTriangle, CalendarDays, Umbrella } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetHighlight,
@@ -57,11 +57,15 @@ export default function InsuranceWidget() {
           />
         </div>
       ) : (
-        <WidgetHighlight
-          icon={Umbrella}
-          text="Summary unavailable"
-          subtext="Open Insurance to retry"
-        />
+        <div className="space-y-3">
+          <WidgetStat value="—" label="summary unavailable" />
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Insurance summary unavailable"
+            subtext="Open Insurance to retry"
+            variant="warning"
+          />
+        </div>
       )}
     </WidgetCard>
   );
