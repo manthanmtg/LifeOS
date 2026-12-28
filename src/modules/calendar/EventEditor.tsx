@@ -176,7 +176,7 @@ export default function EventEditor({ day, record, close, onChange }: Props) {
               </label>
               {!allDay && (
                 <>
-                  <label>
+                  <label className="min-w-0">
                     Start time
                     <input
                       type="time"
@@ -186,7 +186,7 @@ export default function EventEditor({ day, record, close, onChange }: Props) {
                       onChange={(e) => setStart(e.target.value)}
                     />
                   </label>
-                  <label>
+                  <label className="min-w-0">
                     End time
                     <input
                       type="time"
