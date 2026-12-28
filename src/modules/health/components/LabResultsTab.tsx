@@ -175,7 +175,7 @@ export default function LabResultsTab({
                             type="button"
                             onClick={() => onDelete(r.id)}
                             aria-label={`Delete ${testName} result from ${formatDate(r.date)}`}
-                            className="p-1 rounded hover:bg-danger/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-danger/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-900"
+                            className="p-1 rounded transition-colors hover:bg-danger/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-danger/70 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-900"
                           >
                             <Trash2 className="w-3 h-3 text-danger" />
                           </button>

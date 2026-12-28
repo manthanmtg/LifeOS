@@ -73,7 +73,7 @@ export default function ConditionsPanel({
                   <button
                     aria-label={`Delete ${condition.name}`}
                     onClick={() => onDeleteCondition(condition.id)}
-                    className="grid size-10 place-items-center rounded-lg hover:bg-danger/50"
+                    className="grid size-10 place-items-center rounded-lg transition-colors hover:bg-danger/10"
                   >
                     <Trash2 className="size-4 text-danger" />
                   </button>

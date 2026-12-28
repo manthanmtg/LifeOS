@@ -126,7 +126,7 @@ export default function MedicationsTab({
                       </button>
                       <button
                         onClick={() => onDelete(med.id)}
-                        className="p-1.5 rounded-lg hover:bg-danger/50"
+                        className="p-1.5 rounded-lg transition-colors hover:bg-danger/10"
                       >
                         <Trash2 className="w-3.5 h-3.5 text-danger" />
                       </button>
