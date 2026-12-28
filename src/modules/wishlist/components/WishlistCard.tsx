@@ -111,8 +111,8 @@ export default function WishlistCard({
               <Bell aria-label="Reminder" className="size-4 text-accent" />
             )}
             {deal && (
-              <span className="inline-flex items-center rounded-md bg-success/10 p-1 text-xs font-medium text-success">
-                <Check className="size-3" />
+              <span className="inline-flex items-center gap-1 rounded-md bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
+                <Check className="size-3 shrink-0" aria-hidden="true" />
                 Target met
               </span>
             )}
