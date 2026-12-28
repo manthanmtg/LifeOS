@@ -359,7 +359,7 @@ export default function ReadingAdminView() {
           )}
         >
           {(!loadError || items.length > 0) && (
-            <div className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-20 rounded-t-xl border-b border-zinc-800 bg-[var(--surface)] px-2 py-3 lg:top-0">
+            <div className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-20 rounded-t-xl border-b border-[var(--hairline)] bg-[var(--surface)] px-2 py-3 lg:top-0">
               <ReadingFilters
                 filters={filters}
                 onChange={changeFilters}
