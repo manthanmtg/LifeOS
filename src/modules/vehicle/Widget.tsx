@@ -67,12 +67,15 @@ export default function VehicleWidget() {
       {loading ? (
         <WidgetSkeleton />
       ) : hasError || !summary ? (
-        <WidgetHighlight
-          icon={AlertTriangle}
-          text="Unable to load vehicle summary"
-          subtext="Please refresh to retry"
-          variant="warning"
-        />
+        <div className="space-y-3">
+          <WidgetStat value="—" label="vehicle summary unavailable" />
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Unable to load vehicle summary"
+            subtext="Please refresh to retry"
+            variant="warning"
+          />
+        </div>
       ) : (
         <motion.div
           initial={{ opacity: 0, y: 8 }}
