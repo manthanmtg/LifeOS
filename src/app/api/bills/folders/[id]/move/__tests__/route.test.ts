@@ -161,18 +161,52 @@ describe("PUT /api/bills/folders/[id]/move", () => {
 
     expect(response.status).toBe(400);
     expect(body.error).toBe("Cannot move folder into its own descendant");
-    expect(mockFind).toHaveBeenCalledWith({ module_type: "bill_folder" });
+    expect(mockFind).toHaveBeenCalledWith(
+      { module_type: "bill_folder" },
+      { projection: { _id: 1, "payload.parent_id": 1 } },
+    );
+    expect(mockFindOne).toHaveBeenCalledTimes(1);
+    expect(mockUpdateOne).not.toHaveBeenCalled();
+  });
+
+  it("prevents moving a folder into a deeply nested descendant", async () => {
+    const grandChildId = "507f1f77bcf86cd799439014";
+    mockAdminCookie();
+    mockFindOne.mockResolvedValueOnce({
+      _id: new ObjectId(folderId),
+      module_type: "bill_folder",
+    });
+    mockToArray.mockResolvedValue([
+      {
+        _id: new ObjectId(childId),
+        module_type: "bill_folder",
+        payload: { parent_id: folderId },
+      },
+      {
+        _id: new ObjectId(grandChildId),
+        module_type: "bill_folder",
+        payload: { parent_id: childId },
+      },
+    ]);
+
+    const response = await PUT(
+      createMoveRequest({ parent_id: grandChildId }),
+      params,
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.error).toBe("Cannot move folder into its own descendant");
     expect(mockUpdateOne).not.toHaveBeenCalled();
   });
 
   it("returns 404 when the target parent folder does not exist", async () => {
     mockAdminCookie();
-    mockFindOne
-      .mockResolvedValueOnce({
-        _id: new ObjectId(folderId),
-        module_type: "bill_folder",
-      })
-      .mockResolvedValueOnce(null);
+    mockFindOne.mockResolvedValueOnce({
+      _id: new ObjectId(folderId),
+      module_type: "bill_folder",
+    });
+    mockToArray.mockResolvedValue([]);
 
     const response = await PUT(
       createMoveRequest({ parent_id: parentId }),
@@ -182,24 +216,27 @@ describe("PUT /api/bills/folders/[id]/move", () => {
 
     expect(response.status).toBe(404);
     expect(body.error).toBe("Target parent folder not found");
-    expect(mockFindOne).toHaveBeenLastCalledWith({
-      _id: expect.any(ObjectId),
-      module_type: "bill_folder",
-    });
+    expect(mockFind).toHaveBeenCalledWith(
+      { module_type: "bill_folder" },
+      { projection: { _id: 1, "payload.parent_id": 1 } },
+    );
+    expect(mockFindOne).toHaveBeenCalledTimes(1);
     expect(mockUpdateOne).not.toHaveBeenCalled();
   });
 
   it("moves a folder into an existing parent folder", async () => {
     mockAdminCookie();
-    mockFindOne
-      .mockResolvedValueOnce({
-        _id: new ObjectId(folderId),
-        module_type: "bill_folder",
-      })
-      .mockResolvedValueOnce({
+    mockFindOne.mockResolvedValueOnce({
+      _id: new ObjectId(folderId),
+      module_type: "bill_folder",
+    });
+    mockToArray.mockResolvedValue([
+      {
         _id: new ObjectId(parentId),
         module_type: "bill_folder",
-      });
+        payload: {},
+      },
+    ]);
 
     const response = await PUT(
       createMoveRequest({ parent_id: parentId }),
@@ -209,6 +246,7 @@ describe("PUT /api/bills/folders/[id]/move", () => {
 
     expect(response.status).toBe(200);
     expect(body.data).toEqual({ success: true });
+    expect(mockFindOne).toHaveBeenCalledTimes(1);
     expect(mockUpdateOne).toHaveBeenCalledWith(
       { _id: expect.any(ObjectId) },
       {
@@ -218,6 +256,37 @@ describe("PUT /api/bills/folders/[id]/move", () => {
         },
       },
     );
+  });
+
+  it("handles an unrelated cycle in existing folders without looping", async () => {
+    const otherId = "507f1f77bcf86cd799439015";
+    mockAdminCookie();
+    mockFindOne.mockResolvedValueOnce({
+      _id: new ObjectId(folderId),
+      module_type: "bill_folder",
+    });
+    mockToArray.mockResolvedValue([
+      {
+        _id: new ObjectId(parentId),
+        module_type: "bill_folder",
+        payload: { parent_id: otherId },
+      },
+      {
+        _id: new ObjectId(otherId),
+        module_type: "bill_folder",
+        payload: { parent_id: parentId },
+      },
+    ]);
+
+    const response = await PUT(
+      createMoveRequest({ parent_id: parentId }),
+      params,
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.data).toEqual({ success: true });
+    expect(mockUpdateOne).toHaveBeenCalledTimes(1);
   });
 
   it("moves a folder back to the root when parent_id is null", async () => {
