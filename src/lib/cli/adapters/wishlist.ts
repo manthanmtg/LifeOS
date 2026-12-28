@@ -1,6 +1,10 @@
 import { ObjectId, type Db } from "mongodb";
 import { z } from "zod";
-import { WishlistItemSchema, WishlistListSchema } from "@/lib/schemas";
+import {
+  ObjectIdStringSchema,
+  WishlistItemSchema,
+  WishlistListSchema,
+} from "@/lib/schemas";
 import {
   computeWishlistMetrics,
   isActiveStatus,
@@ -62,37 +66,20 @@ export const WishlistItemUpdateInputSchema = WishlistItemSchema.extend({
 
 export const WishlistSummaryInputSchema = z
   .object({
-    list_id: z
-      .string()
-      .trim()
-      .regex(/^[a-f\d]{24}$/i, "Must be a valid ObjectId")
-      .optional(),
+    list_id: ObjectIdStringSchema.optional(),
   })
   .strict();
 
 export const WishlistMarkPurchasedInputSchema = z
   .object({
-    purchased_price: z
-      .number()
-      .nonnegative("Purchased price cannot be negative")
-      .optional(),
-    purchased_at: z
-      .union([
-        z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-        z.string().datetime("Must be a valid ISO date-time"),
-      ])
-      .optional(),
+    purchased_price: WishlistItemSchema.shape.purchased_price,
+    purchased_at: WishlistItemSchema.shape.purchased_at,
   })
   .strict();
 
 export const WishlistMoveInputSchema = z
   .object({
-    list_id: z
-      .string()
-      .trim()
-      .regex(/^[a-f\d]{24}$/i, "Must be a valid ObjectId")
-      .nullable()
-      .optional(),
+    list_id: ObjectIdStringSchema.nullable().optional(),
     list_name: z.string().trim().min(1).max(120).optional(),
     create_list_if_missing: z.boolean().optional(),
   })

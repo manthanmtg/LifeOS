@@ -401,4 +401,48 @@ describe("wishlist cli adapters", () => {
       remaining: 1440,
     });
   });
+
+  it("rejects impossible calendar dates when marking an item purchased", async () => {
+    const item = await itemAdapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          title: "Headphones",
+          price: 199,
+          currency: "USD",
+        },
+      },
+    });
+
+    for (const invalidDate of ["2026-02-31", "2026-13-01"]) {
+      await expect(
+        itemAdapter["mark-purchased"]({
+          db,
+          query: new URLSearchParams(),
+          id: item.data.id,
+          body: {
+            version: item.data.version,
+            input: { purchased_at: invalidDate },
+          },
+        }),
+      ).rejects.toMatchObject({
+        failure: {
+          code: "VALIDATION_FAILED",
+          details: [expect.objectContaining({ path: "purchased_at" })],
+        },
+      });
+    }
+
+    const purchased = await itemAdapter["mark-purchased"]({
+      db,
+      query: new URLSearchParams(),
+      id: item.data.id,
+      body: {
+        version: item.data.version,
+        input: { purchased_at: "2026-12-06" },
+      },
+    });
+    expect((purchased.data.payload as any).purchased_at).toBe("2026-12-06");
+  });
 });
