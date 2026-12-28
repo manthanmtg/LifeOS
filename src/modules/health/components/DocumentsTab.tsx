@@ -136,7 +136,7 @@ export default function DocumentsTab({
                       </button>
                       <button
                         onClick={() => onDelete(doc.id)}
-                        className="p-1.5 rounded-lg hover:bg-danger/50 text-danger transition-colors"
+                        className="p-1.5 rounded-lg hover:bg-danger/10 text-danger transition-colors"
                         title="Delete"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
