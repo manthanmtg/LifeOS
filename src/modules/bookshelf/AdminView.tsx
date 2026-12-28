@@ -400,9 +400,9 @@ export default function BookshelfAdminView() {
         aria-labelledby="bookshelf-insights-title"
         containerClassName="items-end p-0 md:items-center md:justify-center md:p-4"
         backdropClassName="bg-zinc-950/80 backdrop-blur-md"
-        className="w-full max-h-[85vh] overflow-y-auto rounded-b-none rounded-t-3xl border-zinc-800/60 bg-zinc-950/95 backdrop-blur-2xl md:max-w-3xl md:rounded-3xl"
+        className="flex w-full max-h-[85dvh] flex-col rounded-b-none rounded-t-3xl border-zinc-800/60 bg-zinc-950/95 backdrop-blur-2xl md:max-w-3xl md:rounded-3xl"
       >
-        <div className="flex items-center justify-between border-b border-zinc-800/60 px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800/60 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
               <ChartColumn className="h-5 w-5" />
@@ -423,12 +423,12 @@ export default function BookshelfAdminView() {
             type="button"
             onClick={() => setShowInsights(false)}
             aria-label="Close insights"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100 transition-colors"
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100 transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-4 sm:p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">
           <BookshelfMetrics books={books} stats={stats} />
         </div>
       </Dialog>

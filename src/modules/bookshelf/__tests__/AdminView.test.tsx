@@ -134,12 +134,26 @@ describe("BookshelfAdminView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Insights" }));
 
-    expect(
-      await screen.findByRole("dialog", { name: /reading insights/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("bookshelf-metrics")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", {
+      name: /reading insights/i,
+    });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveClass("flex", "flex-col", "max-h-[85dvh]");
 
-    fireEvent.click(screen.getByRole("button", { name: "Close insights" }));
+    const metrics = screen.getByTestId("bookshelf-metrics");
+    expect(metrics).toBeInTheDocument();
+    expect(metrics.parentElement).toHaveClass(
+      "min-h-0",
+      "flex-1",
+      "overflow-y-auto",
+      "overscroll-contain",
+      "pb-[max(1rem,env(safe-area-inset-bottom))]",
+    );
+
+    const closeButton = screen.getByRole("button", { name: "Close insights" });
+    expect(closeButton).toHaveClass("min-h-[44px]", "min-w-[44px]");
+
+    fireEvent.click(closeButton);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
