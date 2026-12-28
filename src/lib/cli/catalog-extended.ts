@@ -1082,6 +1082,13 @@ export const slidesResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(SlidesLinkInputSchema),
+      examples: [
+        {
+          title: "Link an external deck with typed flags",
+          command:
+            'lifeos run slides link "$id" --version "$version" --deck-url https://example.com/deck --deck-format url',
+        },
+      ],
     },
     {
       name: "upload",
@@ -1113,6 +1120,13 @@ export const slidesResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(SlidesVisibilityInputSchema),
+      examples: [
+        {
+          title: "Change deck visibility",
+          command:
+            'lifeos run slides set-visibility "$id" --version "$version" --visibility public',
+        },
+      ],
     },
   ],
 };

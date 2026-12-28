@@ -379,12 +379,22 @@ VEHICLE_FLAGS: dict[str, tuple[str, str]] = {
 SLIDES_FLAGS: dict[str, tuple[str, str]] = {
     "--title": ("title", "string"),
     "--description": ("description", "string"),
-    "--format": ("format", "string"),
+    "--deck-format": ("format", "string"),
     "--visibility": ("visibility", "string"),
     "--author": ("author", "string"),
     "--topic": ("topic", "string"),
     "--deck-url": ("deck_url", "string"),
     "--tag": ("tags", "repeat-string"),
+}
+
+SLIDES_LINK_FLAGS: dict[str, tuple[str, str]] = {
+    "--deck-url": ("deck_url", "string"),
+    "--deck-format": ("format", "string"),
+    "--embed-enabled": ("embed_enabled", "boolean"),
+}
+
+SLIDES_VISIBILITY_FLAGS: dict[str, tuple[str, str]] = {
+    "--visibility": ("visibility", "string"),
 }
 
 BILLS_FLAGS: dict[str, tuple[str, str]] = {
@@ -644,6 +654,8 @@ RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
     ("crop-history", "lock-period"): CROP_HISTORY_PERIOD_FLAGS,
     ("crop-history", "unlock-period"): CROP_HISTORY_PERIOD_FLAGS,
     ("crop-history", "rename-crop"): CROP_HISTORY_RENAME_FLAGS,
+    ("slides", "link"): SLIDES_LINK_FLAGS,
+    ("slides", "set-visibility"): SLIDES_VISIBILITY_FLAGS,
 }
 
 

@@ -161,6 +161,8 @@ Updates and deletes use the observed `version` token. Interactive sessions fetch
 
 Use `lifeos create slides --input deck.json --format json` with a JSON object such as `{"title":"Hello","format":"marp","deck_url":"data:text/markdown;base64,IyBIZWxsbw=="}`. Encode the UTF-8 Markdown as base64. The existing upload action also recognizes Markdown filenames. Public decks expose the original Markdown and any speaker notes.
 
+For typed CLI flags on `slides` (`create`, `update`, and `run slides link`), use `--deck-format` instead of `--format` so it does not collide with the global `--format table|json` output option. `run slides link` accepts `--deck-url`, `--deck-format`, and `--embed-enabled`, and `run slides set-visibility` accepts `--visibility` (`public`, `private`, or `link_only`).
+
 ### Health profiles
 
 `lifeos list health` lists private profile summaries (filterable by `type` in `self`/`family`/`pet` and `search`); `lifeos get health ID --format json` retrieves the full profile. Create or update scalar fields with typed flags (`--name`, `--type`, `--relation`, `--date-of-birth`, `--blood-group`, `--gender`, `--emergency-contact`, `--insurance-info`, `--allergy`, `--notes`, `--tag`) or `--input profile.json` (`date_of_birth` accepts `YYYY-MM-DD` or ISO datetimes). The profile schema includes conditions, medications, vaccinations, visits, lab results, measurements, documents, and photos. To edit a nested record, get the profile and supply the complete updated array in `--input`; other top-level fields are preserved. Embedded files are represented by the schema's attachment objects, and health request bodies are limited to 15 MiB. `lifeos describe health create` shows the full schema.
