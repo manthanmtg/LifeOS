@@ -68,10 +68,10 @@ Evaluate how the module looks and behaves for a human user in `lifeos` and `life
 
 - Pick the **highest-impact, self-contained improvement(s)** found in Steps 2–3 for this module (do not rewrite unrelated modules).
 - Keep business rules and persistence on the TypeScript server; keep presentation helpers in `cli/src/lifeos/` without altering JSON envelopes or piped plain-text output.
-- **Version & wheel lockstep**: Whenever any file under `cli/` changes (grammar, flags, TUI, `fuzzy.py`, etc.), bump the version together in `cli/pyproject.toml`, `cli/src/lifeos/__init__.py`, and `src/lib/cli/release.ts`, update `cli/README.md` / `docs/cli-api.md` if behavior changed, and rebuild `public/cli/`:
+- **Version & wheel lockstep**: Whenever any file under `cli/` changes (grammar, flags, TUI, `fuzzy.py`, etc.), bump the version together in `cli/pyproject.toml`, `cli/src/lifeos/__init__.py`, and `src/lib/cli/release.ts`, update `cli/README.md` / `docs/cli-api.md` if behavior changed, and rebuild `public/cli/` (use `.venv/bin/python` if a local `cli/.venv` exists; if `build`, `pytest`, or `ruff` is unavailable, leave `cli/` and `public/cli/` untouched and log deferred Python follow-ups in `issues_to_look/`):
 
 ```bash
-cd cli && rm -rf dist && .venv/bin/python -m build && rm -f ../public/cli/lifeos-* && cp dist/* ../public/cli/
+cd cli && rm -rf dist && python -m build && rm -f ../public/cli/lifeos-* && cp dist/* ../public/cli/
 ```
 
 ## No-Op Protocol
@@ -88,8 +88,8 @@ If yes, **do not force unnecessary edits**. Log any non-trivial findings in `iss
 1. **Server CLI & full CI tests**:
    - Run `NODE_ENV=test pnpm vitest run src/lib/cli`
    - Format the files you edited (e.g., `npx prettier --write <edited-files>`) instead of full-repo `pnpm format`, then run `pnpm check` (`lint`, `typecheck`, `build`, `test`)
-2. **Python CLI & TUI tests** (whenever `cli/` or `public/cli/` was modified):
-   - Run `cd cli && TERM=xterm-256color .venv/bin/python -m pytest --cov=lifeos --cov-fail-under=90 && .venv/bin/python -m ruff check .`
+2. **Python CLI & TUI tests** (whenever `cli/` or `public/cli/` was modified; use `.venv/bin/python` if `cli/.venv` exists):
+   - Run `cd cli && TERM=xterm-256color python -m pytest --cov=lifeos --cov-fail-under=90 && python -m ruff check .`
 3. **Add/update tests**:
    - Cover any new adapter behavior, filters, typed flags, fuzzy entries, or TUI screens in `src/lib/cli/__tests__/` and `cli/tests/`.
 
