@@ -48,7 +48,7 @@ export const labels = {
 };
 export type Section = keyof typeof labels;
 export const sections = Object.keys(labels) as Section[];
-export function clean(value: unknown) {
+function clean(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 export function link(value: unknown) {
