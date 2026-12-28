@@ -3,13 +3,14 @@ import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 import { useDashboardItem } from "@/hooks/useDashboardItem";
+import { cn } from "@/lib/utils";
 import { AdminModuleSkeleton } from "@/components/ui/Skeletons";
 import Toast from "@/components/ui/Toast";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { type Board, summary, type Changes, type Details } from "./library";
 import { createBoard, fetchBoard, patchBoard } from "./api";
 import type { ContentDoc } from "./utils";
-import { primary } from "./ui";
+import { panel, primary } from "./ui";
 import type { Actions } from "./WhiteboardCard";
 import Gallery from "./Gallery";
 import BoardDialog from "./BoardDialog";
@@ -137,7 +138,7 @@ export default function WhiteboardAdminView() {
   if (loading) return <AdminModuleSkeleton />;
   if (error)
     return (
-      <div className="space-y-4 p-10 text-center" role="alert">
+      <div className={cn(panel, "space-y-4 p-10 text-center")} role="alert">
         <p>Couldn’t load your whiteboards.</p>
         <button
           className={primary}
