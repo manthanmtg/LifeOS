@@ -48,32 +48,36 @@ async function handlePut(
       if (parent_id === id)
         return ApiError("Cannot move folder into itself", 400);
 
-      // Check that parent_id is not a descendant of this folder
+      // Build a parent lookup once to validate target existence and prevent cycles
       const allFolders = await contentColl
-        .find({ module_type: "bill_folder" })
+        .find(
+          { module_type: "bill_folder" },
+          { projection: { _id: 1, "payload.parent_id": 1 } },
+        )
         .toArray();
 
-      const isDescendant = (folderId: string, targetId: string): boolean => {
-        const children = allFolders.filter(
-          (f) => (f.payload as { parent_id?: string }).parent_id === folderId,
-        );
-        for (const child of children) {
-          const childId = child._id!.toString();
-          if (childId === targetId) return true;
-          if (isDescendant(childId, targetId)) return true;
-        }
-        return false;
-      };
-
-      if (isDescendant(id, parent_id)) {
-        return ApiError("Cannot move folder into its own descendant", 400);
+      const parentById = new Map<string, string | undefined>();
+      for (const folder of allFolders) {
+        if (!folder._id) continue;
+        const folderParentId = (
+          folder.payload as { parent_id?: string } | undefined
+        )?.parent_id;
+        parentById.set(folder._id.toString(), folderParentId);
       }
 
-      const parentFolder = await contentColl.findOne({
-        _id: new ObjectId(parent_id),
-        module_type: "bill_folder",
-      });
-      if (!parentFolder) return ApiError("Target parent folder not found", 404);
+      if (!parentById.has(parent_id)) {
+        return ApiError("Target parent folder not found", 404);
+      }
+
+      const visited = new Set<string>([parent_id]);
+      let currentParentId = parentById.get(parent_id);
+      while (currentParentId && !visited.has(currentParentId)) {
+        if (currentParentId === id) {
+          return ApiError("Cannot move folder into its own descendant", 400);
+        }
+        visited.add(currentParentId);
+        currentParentId = parentById.get(currentParentId);
+      }
     }
 
     const updateFields: Record<string, unknown> = {
