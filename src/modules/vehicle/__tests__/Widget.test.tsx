@@ -44,4 +44,21 @@ describe("VehicleWidget", () => {
 
     expect(await screen.findByText("vehicles tracked")).toBeInTheDocument();
   });
+
+  it("shows a fallback stat when summary fails to load", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({}),
+    });
+
+    render(<VehicleWidget />);
+
+    expect(
+      await screen.findByText("vehicle summary unavailable"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(
+      screen.getByText("Unable to load vehicle summary"),
+    ).toBeInTheDocument();
+  });
 });
