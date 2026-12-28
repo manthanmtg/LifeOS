@@ -123,3 +123,77 @@ describe("resolveBuildInfo", () => {
     expect(info.deployId).toBeNull();
   });
 });
+
+describe("resolveBuildInfo boundaries", () => {
+  const base = { now: fixedNow, readGit: () => null, version: "1.0" };
+
+  it.each(["abcdef0", "a".repeat(64)])(
+    "accepts a SHA at a supported length",
+    (sha) => {
+      expect(
+        resolveBuildInfo({ ...base, env: { LIFEOS_COMMIT_SHA: sha } })
+          .commitSha,
+      ).toBe(sha);
+    },
+  );
+
+  it.each(["abcdef", "a".repeat(65), "123456g"])(
+    "rejects an invalid SHA",
+    (sha) => {
+      expect(
+        resolveBuildInfo({ ...base, env: { LIFEOS_COMMIT_SHA: sha } })
+          .commitSha,
+      ).toBeNull();
+    },
+  );
+
+  it("normalizes explicit provider and SHA values", () => {
+    const info = resolveBuildInfo({
+      ...base,
+      env: {
+        LIFEOS_DEPLOY_PROVIDER: " GITHUB-ACTIONS ",
+        LIFEOS_COMMIT_SHA: " ABCDEF0 ",
+      },
+    });
+    expect(info.provider).toBe("github-actions");
+    expect(info.commitSha).toBe("abcdef0");
+  });
+
+  it("falls back from an invalid provider and SHA to platform metadata", () => {
+    const info = resolveBuildInfo({
+      ...base,
+      env: {
+        LIFEOS_DEPLOY_PROVIDER: "invalid",
+        LIFEOS_COMMIT_SHA: "invalid",
+        VERCEL: "1",
+        VERCEL_GIT_COMMIT_SHA: "1234567",
+      },
+    });
+    expect(info.provider).toBe("vercel");
+    expect(info.commitSha).toBe("1234567");
+  });
+
+  it("uses the epoch when both the deployment date and clock are invalid", () => {
+    const info = resolveBuildInfo({
+      ...base,
+      env: { LIFEOS_DEPLOYED_AT: "invalid" },
+      now: () => new Date(NaN),
+    });
+    expect(info.deployedAt).toBe("1970-01-01T00:00:00.000Z");
+  });
+
+  it("uses trimmed fallbacks for blank values", () => {
+    const info = resolveBuildInfo({
+      ...base,
+      version: "  ",
+      env: {
+        LIFEOS_DEPLOY_CONTEXT: " ",
+        NODE_ENV: " production ",
+        LIFEOS_BRANCH: " ",
+      },
+    });
+    expect(info.version).toBe("0.0.0");
+    expect(info.context).toBe("production");
+    expect(info.branch).toBeNull();
+  });
+});
