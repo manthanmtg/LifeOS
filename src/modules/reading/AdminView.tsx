@@ -79,6 +79,14 @@ export default function ReadingAdminView() {
     return configured.length > 0 ? configured : READING_DEFAULTS.types;
   }, [settings.types]);
 
+  const filterTypes = useMemo(() => {
+    const types = new Set(allTypes);
+    for (const item of items) {
+      types.add(item.payload.type);
+    }
+    return Array.from(types);
+  }, [allTypes, items]);
+
   const allUniqueTags = useMemo(() => {
     const tags = new Set<string>();
     items.forEach((item) => {
@@ -364,9 +372,7 @@ export default function ReadingAdminView() {
                 filters={filters}
                 onChange={changeFilters}
                 counts={counts}
-                allTypes={Array.from(
-                  new Set([...allTypes, ...items.map((i) => i.payload.type)]),
-                )}
+                allTypes={filterTypes}
                 allUniqueTags={allUniqueTags}
               />
             </div>
