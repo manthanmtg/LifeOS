@@ -31,7 +31,7 @@ Check for these common gaps:
 - **Missing Next.js Loaders**: Missing `loading.tsx` in a route group that incurs server-side fetching latency. Public blog navigation is an intentional exception: `BlogLink.tsx` supplies delayed navigation skeletons and `src/app/blog/[slug]/reader-skeleton.tsx` supplies the post-loading shell; do not add `src/app/blog/loading.tsx` just to satisfy this check.
 - **Basic Spinners/Text**: Components that conditionally render `<div>Loading...</div>` or `<Spinner />` instead of a skeleton primitive.
 - **Dynamic Import Violations**: `next/dynamic` imports lacking the `{ loading: () => <Skeleton /> }` _object literal_ as the secondary argument.
-- **Widget States**: Widgets that fail to track `loading` state to `false` in a `.finally()` block, or fail to render an `animate-pulse` visual.
+- **Widget States**: Widgets that fail to pass a `loading` prop to `WidgetCard` (which renders the built-in `animate-pulse` skeleton in `src/components/dashboard/WidgetCard.tsx`) or fail to clear `loading` in a `.finally()` / `finally` block (or hook state such as `loaded`).
 
 ### 3. Fix (Small Scope)
 
@@ -41,7 +41,7 @@ Check for these common gaps:
 
 ### 4. No-Op Conditions
 
-- If the selected file already perfectly leverages `Skeletons.tsx` or utilizes native `loading.tsx` cleanly, log "Loading states look polished" and stop.
+- If the selected file already leverages `Skeletons.tsx`, passes `loading` to `WidgetCard`, or utilizes native `loading.tsx` cleanly, log "Loading states look polished" and stop.
 - If identifying the right loading primitive requires designing new complex shapes, document the need in `issues_to_look/`.
 
 ### 5. Verify
