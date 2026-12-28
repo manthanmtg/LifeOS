@@ -344,6 +344,7 @@ export default function AiUsageAdminView() {
   });
   const [savingProvider, setSavingProvider] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const [providerError, setProviderError] = useState<string | null>(null);
 
   // Sync
   const [syncing, setSyncing] = useState(false);
@@ -448,6 +449,7 @@ export default function AiUsageAdminView() {
     setShowAddProvider(false);
     setEditingProvider(null);
     setShowKey(false);
+    setProviderError(null);
   };
 
   const handleSaveProvider = async () => {
@@ -455,9 +457,11 @@ export default function AiUsageAdminView() {
       !providerForm.name.trim() ||
       (!editingProvider && !providerForm.admin_api_key.trim())
     ) {
-      return alert("Name and API key are required");
+      setProviderError("Name and API key are required");
+      return;
     }
     setSavingProvider(true);
+    setProviderError(null);
     try {
       const payload: Record<string, unknown> = {
         name: providerForm.name,
@@ -469,24 +473,25 @@ export default function AiUsageAdminView() {
       if (providerForm.admin_api_key.trim())
         payload.admin_api_key = providerForm.admin_api_key;
 
-      if (editingProvider) {
-        await fetch(`/api/ai-usage/providers/${editingProvider}`, {
-          method: "PUT",
+      const r = await fetch(
+        editingProvider
+          ? `/api/ai-usage/providers/${editingProvider}`
+          : "/api/ai-usage/providers",
+        {
+          method: editingProvider ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-        });
-      } else {
-        payload.admin_api_key = providerForm.admin_api_key;
-        await fetch("/api/ai-usage/providers", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
+        },
+      );
+      const d = await r.json().catch(() => null);
+      if (!r.ok || d?.success === false) {
+        setProviderError(d?.error || "Failed to save provider");
+        return;
       }
       resetProviderForm();
       await fetchProviders();
     } catch {
-      alert("Failed to save provider");
+      setProviderError("Failed to save provider");
     } finally {
       setSavingProvider(false);
     }
@@ -494,24 +499,38 @@ export default function AiUsageAdminView() {
 
   const handleDeleteProvider = async (id: string) => {
     if (!confirm("Delete this provider and all its synced usage data?")) return;
+    setProviderError(null);
     try {
-      await fetch(`/api/ai-usage/providers/${id}`, { method: "DELETE" });
+      const r = await fetch(`/api/ai-usage/providers/${id}`, {
+        method: "DELETE",
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok || d?.success === false) {
+        setProviderError(d?.error || "Failed to delete provider");
+        return;
+      }
       await Promise.all([fetchProviders(), fetchEntries()]);
     } catch {
-      alert("Failed to delete");
+      setProviderError("Failed to delete provider");
     }
   };
 
   const handleToggleProvider = async (id: string, active: boolean) => {
+    setProviderError(null);
     try {
-      await fetch(`/api/ai-usage/providers/${id}`, {
+      const r = await fetch(`/api/ai-usage/providers/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_active: !active }),
       });
+      const d = await r.json().catch(() => null);
+      if (!r.ok || d?.success === false) {
+        setProviderError(d?.error || "Failed to update provider");
+        return;
+      }
       await fetchProviders();
     } catch {
-      alert("Failed to update");
+      setProviderError("Failed to update provider");
     }
   };
 
@@ -1389,6 +1408,26 @@ export default function AiUsageAdminView() {
               </div>
             </div>
 
+            {providerError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl border border-danger/30 bg-danger/10 text-danger text-sm flex items-start justify-between gap-3"
+              >
+                <span className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  {providerError}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Dismiss provider error"
+                  onClick={() => setProviderError(null)}
+                  className="p-1 rounded-md hover:bg-danger/10 transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* Sync Controls */}
             {providers.length > 0 && (
               <div className="flex items-center gap-3 flex-wrap">
@@ -1536,6 +1575,7 @@ export default function AiUsageAdminView() {
                           <button
                             onClick={() => {
                               setEditingProvider(p._id);
+                              setProviderError(null);
                               setProviderForm({
                                 name: p.name,
                                 provider: p.provider,
@@ -1570,6 +1610,7 @@ export default function AiUsageAdminView() {
                 onClick={() => {
                   setShowAddProvider(true);
                   setEditingProvider(null);
+                  setProviderError(null);
                   setProviderForm({
                     name: "",
                     provider: "openai",
