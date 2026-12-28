@@ -717,6 +717,26 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("presentations", "decks", "talks", "slides"),
     ),
     FuzzyCommand(
+        "lifeos list slides --filter format <FORMAT>",
+        ("marp slides", "pdf decks", "pptx slides", "filter slides by format"),
+    ),
+    FuzzyCommand(
+        "lifeos list slides --filter visibility <VISIBILITY>",
+        ("public decks", "private slides", "link only decks", "filter slides by visibility"),
+    ),
+    FuzzyCommand(
+        "lifeos run slides link <ID> --version <VERSION> --deck-url <URL>",
+        ("link deck", "attach deck url", "slides link"),
+    ),
+    FuzzyCommand(
+        "lifeos run slides download <ID>",
+        ("download deck", "export marp", "save slides"),
+    ),
+    FuzzyCommand(
+        "lifeos run slides set-visibility <ID> --version <VERSION> --visibility <VISIBILITY>",
+        ("deck visibility", "make slides public", "make deck private"),
+    ),
+    FuzzyCommand(
         "lifeos list bills",
         ("receipts", "invoices", "bills"),
     ),
