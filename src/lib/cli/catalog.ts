@@ -2833,7 +2833,12 @@ export const cliResources: CliResourceDescriptor[] = [
         inputSchema: toJsonSchemaSafe(HabitSettingsSchema),
         examples: [
           {
-            title: "Update habit defaults",
+            title: "Update habit defaults with typed flags",
+            command:
+              'lifeos run habits settings-update --version "$version" --default-frequency daily --default-target 2 --heatmap-months 6',
+          },
+          {
+            title: "Update habit defaults from JSON",
             command:
               'lifeos run habits settings-update --version "$version" --input settings.json',
           },

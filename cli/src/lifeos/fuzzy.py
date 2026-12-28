@@ -342,6 +342,10 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("habit settings", "habit defaults", "habit preferences"),
     ),
     FuzzyCommand(
+        "lifeos run habits settings-update --version <VERSION> --default-frequency <FREQUENCY> --default-target <INT>",
+        ("update habit settings", "change habit defaults", "edit habit preferences"),
+    ),
+    FuzzyCommand(
         "lifeos list journal",
         ("journal", "journal entries", "diary", "reflections", "memories"),
     ),
