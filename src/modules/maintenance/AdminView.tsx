@@ -148,7 +148,11 @@ export default function MaintenanceAdminView() {
           <Overview data={data} today={today} day={day} show={show} />
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex gap-1 rounded-xl bg-zinc-800/60 p-1">
+              <div
+                role="group"
+                aria-label="Maintenance view"
+                className="flex gap-1 rounded-xl bg-zinc-800/60 p-1"
+              >
                 {(
                   [
                     ["Tasks", ListChecks, false],
@@ -157,6 +161,7 @@ export default function MaintenanceAdminView() {
                 ).map(([name, Icon, log]) => (
                   <button
                     key={name}
+                    type="button"
                     aria-pressed={log === history}
                     onClick={() =>
                       setFilters({ ...defaultFilters, history: log })
@@ -180,7 +185,10 @@ export default function MaintenanceAdminView() {
               </div>
               <div className="flex w-full flex-wrap items-center gap-2 @4xl:w-auto">
                 <label className="relative min-w-0 flex-1 @4xl:w-52 @4xl:flex-none">
-                  <Search className="absolute top-3.5 left-3 size-4 text-zinc-400 max-[360px]:hidden" />
+                  <Search
+                    aria-hidden="true"
+                    className="absolute top-3.5 left-3 size-4 text-zinc-400 max-[360px]:hidden"
+                  />
                   <input
                     type="search"
                     aria-label={history ? "Search service log" : "Search tasks"}
@@ -212,6 +220,7 @@ export default function MaintenanceAdminView() {
                   </select>
                 )}
                 <button
+                  type="button"
                   className={cn(
                     button,
                     "relative border border-zinc-800 bg-(--surface) max-sm:size-11 max-sm:p-0",
@@ -219,9 +228,10 @@ export default function MaintenanceAdminView() {
                       "border-accent/40 bg-accent/10",
                   )}
                   aria-expanded={more}
+                  aria-controls={more ? "maintenance-filters-panel" : undefined}
                   onClick={() => toggle(!more)}
                 >
-                  <SlidersHorizontal className="size-4" />
+                  <SlidersHorizontal aria-hidden="true" className="size-4" />
                   <span className="max-sm:sr-only">
                     Filters
                     {extraFilterCount > 0 && ` · ${extraFilterCount}`}
@@ -238,7 +248,10 @@ export default function MaintenanceAdminView() {
               </div>
             </div>
             {more && (
-              <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+              <div
+                id="maintenance-filters-panel"
+                className="grid grid-cols-2 gap-2 sm:max-w-md"
+              >
                 <select
                   className={field}
                   aria-label="Filter category"
@@ -269,7 +282,7 @@ export default function MaintenanceAdminView() {
             )}
             {(filtered || history) && (
               <div className="flex flex-wrap items-center justify-between gap-1 text-sm text-zinc-300">
-                <span>
+                <span role="status" aria-live="polite" aria-atomic="true">
                   {history
                     ? data.monthCount +
                       (data.monthCount === 1 ? " service" : " services") +

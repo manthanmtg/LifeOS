@@ -244,4 +244,54 @@ describe("MaintenanceAdminView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Service log" }));
     expect(screen.getAllByText("Northwind")).toHaveLength(1);
   });
+
+  it("groups view toggles, links the filter panel, and announces result counts", async () => {
+    vi.mocked(global.fetch).mockImplementation((url) => {
+      if (String(url).includes("/api/content")) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: [sampleTask] }),
+        } as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ data: {} }),
+      } as Response);
+    });
+
+    render(<MaintenanceAdminView />);
+    expect(await screen.findByText("Replace AC filter")).toBeInTheDocument();
+
+    const viewGroup = screen.getByRole("group", { name: "Maintenance view" });
+    expect(
+      viewGroup.querySelector('button[aria-pressed="true"]'),
+    ).toHaveTextContent(/Tasks/);
+
+    const filtersButton = screen.getByRole("button", { name: /^Filters$/ });
+    expect(filtersButton).toHaveAttribute("aria-expanded", "false");
+    expect(filtersButton).not.toHaveAttribute("aria-controls");
+
+    fireEvent.click(filtersButton);
+    expect(filtersButton).toHaveAttribute("aria-expanded", "true");
+    expect(filtersButton).toHaveAttribute(
+      "aria-controls",
+      "maintenance-filters-panel",
+    );
+    expect(
+      document.getElementById("maintenance-filters-panel"),
+    ).toContainElement(screen.getByLabelText("Filter category"));
+
+    fireEvent.change(screen.getByLabelText("Search tasks"), {
+      target: { value: "water heater" },
+    });
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("0 matching tasks");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("aria-atomic", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Service log" }));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "0 services logged this month",
+    );
+  });
 });
