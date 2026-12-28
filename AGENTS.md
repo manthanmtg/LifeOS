@@ -136,6 +136,7 @@ Shared crop-history and note readers also receive `x-lifeos-crop-reader` or `x-l
 - `src/components/ui/CommandPalette.tsx` — Global command palette (Cmd+K)
 - `src/components/ZenMode.tsx` — Zen mode provider and toggle
 - `src/components/shell/GlobalModuleSearch.tsx` — Sidebar module search
+- `src/components/shell/README.md` — Admin and public shell navigation, accessibility, and data-flow contracts
 - `src/lib/auth.ts` — JWT sign/verify with jose
 - `src/lib/api-response.ts` — `ApiSuccess`, `ApiError`, `ApiValidationError` helpers
 - `src/lib/utils.ts` — `cn()` class merge utility
