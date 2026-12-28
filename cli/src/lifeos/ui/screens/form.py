@@ -73,6 +73,24 @@ FORM_CSS = """
 }
 """
 
+def _enum_values(prop: Any) -> list[Any] | None:
+    if not isinstance(prop, dict):
+        return None
+    enum_vals = prop.get("enum")
+    if isinstance(enum_vals, list) and enum_vals:
+        return enum_vals
+    any_of = prop.get("anyOf")
+    if isinstance(any_of, list):
+        candidates = [
+            branch.get("enum")
+            for branch in any_of
+            if isinstance(branch, dict) and isinstance(branch.get("enum"), list) and branch["enum"]
+        ]
+        if len(candidates) == 1:
+            return candidates[0]
+    return None
+
+
 def _is_multiline_field(resource: str, field: str) -> bool:
     return (resource, field) in {
         ("blog", "content"),
@@ -154,8 +172,8 @@ class FormScreen(Screen):
                     if kind == "markdown-file":
                         continue
                     prop = schema_props.get(field) if isinstance(schema_props, dict) else None
-                    enum_vals = prop.get("enum") if isinstance(prop, dict) else None
-                    if isinstance(enum_vals, list) and enum_vals:
+                    enum_vals = _enum_values(prop)
+                    if enum_vals:
                         hint = f"({'|'.join(str(v) for v in enum_vals)})"
                     elif kind == "bca-report":
                         hint = "(PDF, JPEG, PNG or WebP path, up to 5 MiB)"
@@ -414,10 +432,12 @@ class FormScreen(Screen):
                     if (
                         self.resource == "journal"
                         and self.mode == "update"
-                        and field in ("title", "place")
                         and self._original.get(field)
                     ):
-                        values[field] = ""
+                        if field in ("title", "place"):
+                            values[field] = ""
+                        elif field == "mood":
+                            values[field] = None
                     continue
                 if self.resource == "fitness.bca":
                     value = parse_bca_field(field, kind, text)
