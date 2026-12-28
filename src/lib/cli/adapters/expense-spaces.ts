@@ -6,11 +6,13 @@ import { randomUUID } from "node:crypto";
 import { ObjectId, type Db } from "mongodb";
 import { z } from "zod";
 import {
+  CalendarDateSchema,
   ExpenseSpaceCreateInputSchema,
   ExpenseSpaceEntryInputSchema,
   ExpenseSpaceEntrySchema,
   ExpenseSpaceSchema,
   ExpenseSpaceUpdateInputSchema,
+  ObjectIdStringSchema,
 } from "@/lib/schemas";
 import { calculateExpenseSpaceAnalytics } from "@/lib/expense-spaces/analytics";
 import {
@@ -88,24 +90,21 @@ export const CliExpenseSpaceUpdateInputSchema = z
 
 export const CliExpenseSpaceAnalyticsInputSchema = z
   .object({
-    date_from: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
-      .optional(),
-    date_to: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
-      .optional(),
+    date_from: CalendarDateSchema.optional(),
+    date_to: CalendarDateSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to,
+    {
+      path: ["date_to"],
+      message: "date_to must not be before date_from",
+    },
+  );
 
 export const CliExpenseSpaceEntryCreateInputSchema =
   ExpenseSpaceEntryInputSchema.extend({
-    space_id: z
-      .string()
-      .trim()
-      .regex(/^[a-f\d]{24}$/i, "Must be a valid 24-hex ObjectId")
-      .optional(),
+    space_id: ObjectIdStringSchema.optional(),
   }).strict();
 
 export const CliExpenseSpaceEntryUpdateInputSchema =
@@ -566,11 +565,15 @@ export function createExpenseSpaceEntriesAdapter() {
         filters.payment_method,
         PAYMENT_METHODS,
       );
-      if (filters.from && !/^\d{4}-\d{2}-\d{2}$/.test(filters.from)) {
-        throw CliErrors.invalidInput("from must be YYYY-MM-DD.");
+      if (filters.from && !CalendarDateSchema.safeParse(filters.from).success) {
+        throw CliErrors.invalidInput(
+          "from must be a valid YYYY-MM-DD calendar date.",
+        );
       }
-      if (filters.to && !/^\d{4}-\d{2}-\d{2}$/.test(filters.to)) {
-        throw CliErrors.invalidInput("to must be YYYY-MM-DD.");
+      if (filters.to && !CalendarDateSchema.safeParse(filters.to).success) {
+        throw CliErrors.invalidInput(
+          "to must be a valid YYYY-MM-DD calendar date.",
+        );
       }
       if (filters.from && filters.to && filters.from > filters.to) {
         throw CliErrors.invalidInput("from must not be after to.");

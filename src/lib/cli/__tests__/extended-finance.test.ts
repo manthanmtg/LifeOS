@@ -9,6 +9,8 @@ import {
   EmiPrepaymentInputSchema,
 } from "../adapters/emi-tracker";
 import {
+  CliExpenseSpaceAnalyticsInputSchema,
+  CliExpenseSpaceEntryCreateInputSchema,
   createExpenseSpaceEntriesAdapter,
   createExpenseSpacesAdapter,
 } from "../adapters/expense-spaces";
@@ -184,6 +186,26 @@ describe("extended CLI finance adapters", () => {
       }),
     ).rejects.toThrow();
 
+    await expect(
+      entries.list({
+        db,
+        query: new URLSearchParams({ from: "2026-02-31" }),
+        body: null,
+      }),
+    ).rejects.toMatchObject({
+      failure: { code: "INVALID_INPUT" },
+    });
+
+    await expect(
+      entries.list({
+        db,
+        query: new URLSearchParams({ to: "2026-13-01" }),
+        body: null,
+      }),
+    ).rejects.toMatchObject({
+      failure: { code: "INVALID_INPUT" },
+    });
+
     await spaces.delete({
       db,
       id: space.data.id,
@@ -196,6 +218,50 @@ describe("extended CLI finance adapters", () => {
       body: null,
     });
     expect(remainingEntries.data).toHaveLength(0);
+  });
+
+  it("validates expense-spaces CLI calendar dates, ranges, and ObjectIds", () => {
+    expect(
+      CliExpenseSpaceAnalyticsInputSchema.safeParse({
+        date_from: "2026-01-01",
+        date_to: "2026-01-31",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CliExpenseSpaceAnalyticsInputSchema.safeParse({
+        date_from: "2026-02-30",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CliExpenseSpaceAnalyticsInputSchema.safeParse({
+        date_from: "2026-05-10",
+        date_to: "2026-05-01",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CliExpenseSpaceEntryCreateInputSchema.safeParse({
+        amount: 100,
+        description: "Coffee",
+        paid_to: "Cafe",
+        category_id: "11111111-1111-4111-8111-111111111111",
+        date: "2026-02-15",
+        space_id: ` ${new ObjectId().toHexString()} `,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CliExpenseSpaceEntryCreateInputSchema.safeParse({
+        amount: 100,
+        description: "Coffee",
+        paid_to: "Cafe",
+        category_id: "11111111-1111-4111-8111-111111111111",
+        date: "2026-02-15",
+        space_id: "not-an-object-id",
+      }).success,
+    ).toBe(false);
   });
 
   it("manages emi-tracker schedule, simulation, payments, floating rate changes, and CSV export", async () => {
