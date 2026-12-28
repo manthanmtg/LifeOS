@@ -23,7 +23,7 @@ Performance is invisible when it's good and infuriating when it's bad. Each run 
 Select one area to investigate:
 
 ```bash
-{ find src/modules -name "AdminView.tsx"; find src/modules -name "Widget.tsx"; find src/components -name "*.tsx"; find src/app/api -name "route.ts"; } | sort -R | head -n 1
+{ find src/modules \( -name "_template" -o -name "__tests__" \) -prune -o \( -name "AdminView.tsx" -o -name "Widget.tsx" \) -print; find src/components -name "__tests__" -prune -o -name "*.tsx" ! -name "*.test.tsx" ! -name "*.spec.tsx" -print; find src/app/api -name "__tests__" -prune -o -name "route.ts" -print; } | sort -R | head -n 1
 ```
 
 - A module's `AdminView.tsx` (look for re-render issues)
