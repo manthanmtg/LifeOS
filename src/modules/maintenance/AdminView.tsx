@@ -40,6 +40,8 @@ export default function MaintenanceAdminView() {
   const [today, refresh] = useState(todayKey);
   const [notice, notify] = useState("");
   const { history, status, query, category, priority, day } = filters;
+  const extraFilterCount =
+    Number(Boolean(category)) + Number(Boolean(priority));
   const filtered = !!(query || category || priority || day || status !== "all");
   const data = useMemo(() => schedule(tasks ?? [], today), [tasks, today]);
   const rows = useMemo(() => filterTasks(data.rows, filters), [data, filters]);
@@ -212,8 +214,8 @@ export default function MaintenanceAdminView() {
                 <button
                   className={cn(
                     button,
-                    "border border-zinc-800 bg-(--surface) max-sm:size-11 max-sm:p-0",
-                    (more || category || priority) &&
+                    "relative border border-zinc-800 bg-(--surface) max-sm:size-11 max-sm:p-0",
+                    (more || extraFilterCount > 0) &&
                       "border-accent/40 bg-accent/10",
                   )}
                   aria-expanded={more}
@@ -222,9 +224,16 @@ export default function MaintenanceAdminView() {
                   <SlidersHorizontal className="size-4" />
                   <span className="max-sm:sr-only">
                     Filters
-                    {(priority || category) &&
-                      " · " + (Number(!!priority) + Number(!!category))}
+                    {extraFilterCount > 0 && ` · ${extraFilterCount}`}
                   </span>
+                  {extraFilterCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-zinc-50 text-[10px] font-semibold leading-none text-zinc-950 ring-2 ring-(--surface) tabular-nums sm:hidden"
+                    >
+                      {extraFilterCount}
+                    </span>
+                  )}
                 </button>
               </div>
             </div>
