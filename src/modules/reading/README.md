@@ -10,17 +10,17 @@ In an age of information overload, the Reading module acts as a "buffer" for you
 
 The module uses the `ReadingItemSchema` defined in `src/lib/schemas.ts`:
 
-| Field           | Type       | Description                                                      |
-| :-------------- | :--------- | :--------------------------------------------------------------- |
-| `url`           | `string`   | Valid URL of the content (Required).                             |
-| `title`         | `string`   | Descriptive title (1-500 chars, Required).                       |
-| `source_domain` | `string`   | Automatically extracted domain (Optional).                       |
-| `priority`      | `enum`     | `high`, `medium`, `low` (Default: `medium`).                     |
-| `type`          | `string`   | Content format e.g., article, video, paper (Default: `article`). |
-| `is_read`       | `boolean`  | Completion status (Default: `false`).                            |
-| `read_at`       | `datetime` | ISO timestamp of when the item was marked read.                  |
-| `notes`         | `string`   | Personal takeaways or summaries (Max 5000 chars).                |
-| `tags`          | `string[]` | Array of labels for categorization (Max 20 tags).                |
+| Field           | Type       | Description                                                           |
+| :-------------- | :--------- | :-------------------------------------------------------------------- |
+| `url`           | `string`   | HTTP or HTTPS URL, up to 2048 characters (required).                  |
+| `title`         | `string`   | Descriptive title (1-500 chars, Required).                            |
+| `source_domain` | `string`   | Automatically extracted domain (Optional).                            |
+| `priority`      | `enum`     | `high`, `medium`, `low` (Default: `medium`).                          |
+| `type`          | `string`   | Lowercase slug, up to 50 characters (default: `article`).             |
+| `is_read`       | `boolean`  | Completion status (Default: `false`).                                 |
+| `read_at`       | `datetime` | ISO timestamp of when the item was marked read.                       |
+| `notes`         | `string`   | Personal takeaways or summaries (Max 5000 chars).                     |
+| `tags`          | `string[]` | Up to 20 nonempty labels, each at most 50 characters (default: `[]`). |
 
 ## Features
 
@@ -28,9 +28,8 @@ The module uses the `ReadingItemSchema` defined in `src/lib/schemas.ts`:
 
 The Reading widget provides an at-a-glance view of your queue:
 
-- **Queue Stats**: Total unread items and high-priority count.
-- **Up Next**: Highlights the most important unread item.
-- **Absorbed Count**: Shows total items completed.
+- **Queue Stats**: Shows the unread count.
+- **High Priority**: Highlights a high-priority item and the high-priority count when available.
 
 ### Queue Management
 
@@ -47,6 +46,17 @@ The Reading widget provides an at-a-glance view of your queue:
 ### Components
 
 - `AdminView.tsx`: Full management interface for adding and editing items.
-- `PublicView.tsx`: (Internal) Read-only view of the queue.
+- `PublicView.tsx`: Filterable view of shared reading items.
 - `Widget.tsx`: Dashboard summary component.
 - `utils.ts`: Contains domain extraction logic and priority styling maps.
+
+### API example
+
+Fetch reading records using the content API:
+
+```bash
+curl 'http://localhost:3091/api/content?module_type=reading_item'
+```
+
+Unauthenticated requests return public records only. An authenticated admin can add
+`&is_public=true` to restrict the results to public records.
