@@ -50,7 +50,7 @@ export function CropShareButton(props: Props) {
     </>
   );
 }
-export function CropShareDialog({
+function CropShareDialog({
   crops,
   blocked,
   hasRecords,

@@ -21,7 +21,7 @@ export const prompts = [
   { kind: "Dream", text: "If you had a free year, where would you start?" },
 ] as const;
 
-export const pad = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n).padStart(2, "0");
 export function localDate(d: Date) {
   return `${String(d.getFullYear()).padStart(4, "0")}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
