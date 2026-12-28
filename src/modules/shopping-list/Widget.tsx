@@ -13,6 +13,7 @@ import {
 
 interface ShoppingListWidgetSummary {
   total: number;
+  openCount?: number;
   remaining?: number;
 }
 
@@ -47,6 +48,54 @@ export default function ShoppingListWidget() {
   }, []);
 
   const totalLists = summary?.total ?? 0;
+  const openCount = summary?.openCount;
+  const remaining = summary?.remaining;
+  const activeListLabel =
+    openCount === 1 ? "1 active list" : `${openCount} active lists`;
+
+  const highlight: {
+    text: string;
+    subtext: string;
+    variant: "default" | "accent" | "success";
+  } =
+    totalLists === 0
+      ? {
+          text: "No lists yet",
+          subtext: "Create one before your next shop",
+          variant: "default",
+        }
+      : openCount === 0
+        ? {
+            text: "All lists completed",
+            subtext: "Open to start or review lists",
+            variant: "success",
+          }
+        : remaining === 0
+          ? {
+              text: "Nothing left to buy",
+              subtext:
+                openCount !== undefined
+                  ? activeListLabel
+                  : "Open to add items or mark purchases",
+              variant: "success",
+            }
+          : remaining !== undefined
+            ? {
+                text: `${remaining} ${remaining === 1 ? "item" : "items"} left to buy`,
+                subtext:
+                  openCount !== undefined
+                    ? `Across ${activeListLabel}`
+                    : "Open to add items or mark purchases",
+                variant: "accent",
+              }
+            : {
+                text: "Ready for the next trip",
+                subtext:
+                  openCount !== undefined
+                    ? activeListLabel
+                    : "Open to add items or mark purchases",
+                variant: "accent",
+              };
 
   return (
     <WidgetCard
@@ -79,21 +128,9 @@ export default function ShoppingListWidget() {
             />
             <WidgetHighlight
               icon={ListChecks}
-              text={
-                !totalLists
-                  ? "No lists yet"
-                  : summary?.remaining === undefined
-                    ? "Ready for the next trip"
-                    : summary.remaining === 0
-                      ? "Nothing left to buy"
-                      : summary.remaining + " left to buy"
-              }
-              subtext={
-                totalLists > 0
-                  ? "Open to add items or mark purchases"
-                  : "Create one before your next shop"
-              }
-              variant={totalLists > 0 ? "accent" : "default"}
+              text={highlight.text}
+              subtext={highlight.subtext}
+              variant={highlight.variant}
             />
           </>
         )}
