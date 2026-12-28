@@ -95,7 +95,7 @@ If the answer to **any** of these is "no", **do NOT make the change.** Instead:
 
 **Also no-op if:**
 
-- The area the prompt targets is already in great shape (e.g., security is tight, lint is clean, tests pass, widget looks polished).
+- The area the prompt targets is already in great shape (e.g., security is tight, lint is clean, tests pass, widget looks polished) — record `noop` and stop **without** creating an `issues_to_look/` file.
 - The `issues_to_look/` folder already has an entry for the same issue — just skip entirely.
 
 ### 4. Verify
