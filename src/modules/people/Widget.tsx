@@ -74,7 +74,11 @@ export default function PeopleWidget() {
       <div className="space-y-3">
         <WidgetStat
           value={loadError ? "—" : summary.total}
-          label="people you know"
+          label={
+            !loadError && summary.total === 1
+              ? "person you know"
+              : "people you know"
+          }
         />
         {loadError ? (
           <WidgetHighlight
@@ -96,10 +100,7 @@ export default function PeopleWidget() {
             text={`${summary.staleCount} to catch up with`}
             subtext={
               summary.stalestPerson
-                ? summary.stalestPerson.name +
-                  " · " +
-                  summary.stalestPerson.daysSince +
-                  " days since contact"
+                ? `${summary.stalestPerson.name} · ${summary.stalestPerson.daysSince} ${summary.stalestPerson.daysSince === 1 ? "day" : "days"} since contact`
                 : "Open People to plan the next check-in"
             }
             variant="warning"
@@ -111,7 +112,9 @@ export default function PeopleWidget() {
             subtext={
               summary.nextBirthday.daysUntil === 0
                 ? "Today"
-                : "In " + summary.nextBirthday.daysUntil + " days"
+                : summary.nextBirthday.daysUntil === 1
+                  ? "Tomorrow"
+                  : `In ${summary.nextBirthday.daysUntil} days`
             }
             variant="accent"
           />

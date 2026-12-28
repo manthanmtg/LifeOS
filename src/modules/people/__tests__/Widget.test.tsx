@@ -34,6 +34,51 @@ describe("PeopleWidget", () => {
     });
   });
 
+  it("uses singular labels and tomorrow copy for single-unit counts", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: {
+            total: 1,
+            favorites: 0,
+            staleCount: 1,
+            recentlyContactedCount: 0,
+            upcomingBirthdaysCount: 0,
+            healthScore: 0,
+            stalestPerson: { name: "Alex", daysSince: 1 },
+          },
+        }),
+    });
+
+    const { unmount } = render(React.createElement(PeopleWidget));
+
+    expect(await screen.findByText("person you know")).toBeInTheDocument();
+    expect(screen.getByText("Alex · 1 day since contact")).toBeInTheDocument();
+    unmount();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: {
+            total: 1,
+            favorites: 0,
+            staleCount: 0,
+            recentlyContactedCount: 1,
+            upcomingBirthdaysCount: 1,
+            healthScore: 100,
+            nextBirthday: { name: "Sam", daysUntil: 1 },
+          },
+        }),
+    });
+
+    render(React.createElement(PeopleWidget));
+
+    expect(await screen.findByText("Sam’s birthday")).toBeInTheDocument();
+    expect(screen.getByText("Tomorrow")).toBeInTheDocument();
+  });
+
   it("skips summary parsing when the tile unmounts before the fetch resolves", async () => {
     let resolveFetch: (response: { json: () => Promise<unknown> }) => void;
     const json = vi.fn().mockResolvedValue({
