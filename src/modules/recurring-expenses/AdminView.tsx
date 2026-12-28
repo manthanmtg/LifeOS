@@ -696,6 +696,7 @@ export default function RecurringExpensesAdminView() {
               </label>
               <input
                 id="settings-warning-days"
+                aria-describedby="settings-warning-days-help"
                 type="number"
                 min={1}
                 max={30}
@@ -710,7 +711,10 @@ export default function RecurringExpensesAdminView() {
                 }
                 className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-zinc-50 focus:outline-none focus:ring-2 focus:ring-accent/40"
               />
-              <p className="text-xs text-zinc-500 mt-1">
+              <p
+                id="settings-warning-days-help"
+                className="text-xs text-zinc-500 mt-1"
+              >
                 Show warning when renewal is within this many days
               </p>
             </div>
