@@ -49,11 +49,35 @@ def test_habits_typed_flags() -> None:
             "date": "2026-12-21"
         }
 
+    assert commands.build_input(
+        "habits",
+        "settings-update",
+        {
+            "--default-frequency": ["weekly"],
+            "--default-target": ["3"],
+            "--week-start-mon": ["false"],
+            "--heatmap-months": ["12"],
+        },
+        None,
+    ) == {
+        "defaultFrequency": "weekly",
+        "defaultTarget": 3,
+        "weekStartMon": False,
+        "heatmapMonths": 12,
+    }
+
+    with pytest.raises(LocalError, match="Unknown option"):
+        commands.build_input("habits", "settings-update", {"--bad": ["x"]}, None)
+
 
 def test_fuzzy_includes_habits_commands() -> None:
     ranked = fuzzy.rank_commands("habit check in")
     texts = [cmd.text for _score, cmd in ranked]
     assert any("habits check-in" in text for text in texts)
+
+    settings_ranked = fuzzy.rank_commands("update habit settings")
+    settings_texts = [cmd.text for _score, cmd in settings_ranked]
+    assert any("habits settings-update" in text for text in settings_texts)
 
 
 def test_habits_human_presentation() -> None:

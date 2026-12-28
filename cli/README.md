@@ -402,7 +402,7 @@ Human-readable tables go to a terminal; JSON goes to stdout when piped or when `
 
 ### Habits
 
-Habits supports `list`, `get`, `create`, `update`, and `delete` for habit records with typed flags (`--name`, `--description`, `--frequency`, `--target-count`, `--color`) or `--input FILE|-`, including completion history. Use `lifeos run habits check-in <ID> --version <VERSION> --date YYYY-MM-DD` (or `--input`) to increment that day's count up to the target. `undo-check-in` removes the day's completion with the same flags. `metrics` returns dashboard statistics for `--date YYYY-MM-DD` (or `--input`). `settings-get` and `settings-update` manage habit defaults and display preferences with a settings version. Discover input schemas with `lifeos describe habits ACTION`.
+Habits supports `list`, `get`, `create`, `update`, and `delete` for habit records with typed flags (`--name`, `--description`, `--frequency`, `--target-count`, `--color`) or `--input FILE|-`, including completion history. Use `lifeos run habits check-in <ID> --version <VERSION> --date YYYY-MM-DD` (or `--input`) to increment that day's count up to the target. `undo-check-in` removes the day's completion with the same flags. `metrics` returns dashboard statistics for `--date YYYY-MM-DD` (or `--input`). `settings-get` and `settings-update` manage habit defaults and display preferences with a settings version (`settings-update` accepts typed flags `--default-frequency`, `--default-target`, `--week-start-mon`, `--heatmap-months` or `--input FILE|-`). Discover input schemas with `lifeos describe habits ACTION`.
 
 ### Blog
 

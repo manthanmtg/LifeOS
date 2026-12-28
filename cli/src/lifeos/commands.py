@@ -182,6 +182,13 @@ HABIT_DATE_FLAGS: dict[str, tuple[str, str]] = {
     "--date": ("date", "string"),
 }
 
+HABIT_SETTINGS_FLAGS: dict[str, tuple[str, str]] = {
+    "--default-frequency": ("defaultFrequency", "string"),
+    "--default-target": ("defaultTarget", "pos-int"),
+    "--week-start-mon": ("weekStartMon", "boolean"),
+    "--heatmap-months": ("heatmapMonths", "pos-int"),
+}
+
 JOURNAL_FLAGS: dict[str, tuple[str, str]] = {
     "--date": ("date", "string"),
     "--title": ("title", "string"),
@@ -631,6 +638,7 @@ RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
     ("habits", "check-in"): HABIT_DATE_FLAGS,
     ("habits", "undo-check-in"): HABIT_DATE_FLAGS,
     ("habits", "metrics"): HABIT_DATE_FLAGS,
+    ("habits", "settings-update"): HABIT_SETTINGS_FLAGS,
     ("notes", "append"): {"--text": ("text", "string")},
     ("blog", "set-visibility"): BLOG_VISIBILITY_FLAGS,
     ("crop-history", "lock-period"): CROP_HISTORY_PERIOD_FLAGS,
