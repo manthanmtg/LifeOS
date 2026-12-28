@@ -111,6 +111,7 @@ Follow [the analytics contract](src/modules/analytics/README.md#module-analytics
 - `/api/portfolio/resume` — GET public resume PDF content from portfolio data
 - `/api/metrics` — GET / POST analytics events
 - `/api/db-stats` — GET database collection stats for admin diagnostics
+- `/api/backups` — GET / PUT / POST scheduled and manual backup overview, schedule settings, and dispatch
 - `/api/export` / `/api/import` — Backup and restore
 - `/api/notifications/*` — Notification settings, channels (Telegram, Slack, Discord), deliveries, manual dispatch, encryption key, inbox, overview, and preview
 - `/api/bills/*` — Bill, folder, move, and attachment operations backed by `content`
