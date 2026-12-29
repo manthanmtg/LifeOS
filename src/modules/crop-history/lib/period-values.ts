@@ -10,12 +10,16 @@ function getFormulaContext(
   areaIds: string[],
   periodData?: PeriodData,
 ): FormulaContext {
+  const constants: Record<string, number> = Object.create(null);
+  for (const c of activeCrop.constants ?? []) constants[c.id] = c.value;
+
   if (!periodData)
     return {
       areaValues: {},
       summaryValues: {},
       calculatedValues: {},
       areaIds,
+      constants,
     };
 
   // Build areaValues with numeric coercion
@@ -33,14 +37,6 @@ function getFormulaContext(
   const summaryValues: Record<string, number> = Object.create(null);
   for (const f of activeCrop.summaryFields) {
     summaryValues[f.id] = Number(periodData.summary_data?.[f.id]) || 0;
-  }
-
-  // Build constants map from crop config
-  const constants: Record<string, number> = Object.create(null);
-  if (activeCrop.constants) {
-    for (const c of activeCrop.constants) {
-      constants[c.id] = c.value;
-    }
   }
 
   return {
