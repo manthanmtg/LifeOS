@@ -894,6 +894,47 @@ describe("schemas", () => {
       expect(uploaded.success).toBe(true);
     });
 
+    it("rejects unsupported deck URL schemes while allowing HTTP(S) and data URLs", () => {
+      const base = { title: "Quarterly planning" };
+
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          deck_url: "javascript:alert(1)",
+        }).success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          deck_url: "ftp://example.com/deck.pdf",
+        }).success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          deck_url: "file:///etc/passwd",
+        }).success,
+      ).toBe(false);
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          deck_url: "https://example.com/deck",
+        }).success,
+      ).toBe(true);
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          deck_url: "http://example.com/deck",
+        }).success,
+      ).toBe(true);
+      expect(
+        DeckSchema.safeParse({
+          ...base,
+          deck_url: "data:text/html;base64,PGgxPkhlbGxvPC9oMT4=",
+        }).success,
+      ).toBe(true);
+    });
+
     it("rejects loose deck text and thumbnail fields", () => {
       const deck = {
         title: "x".repeat(201),

@@ -1540,6 +1540,10 @@ export const DeckFields = z.object({
     .trim()
     .url()
     .max(DeckUrlMaxLength, "Deck URL or upload data is too large")
+    .refine(
+      (url) => /^(?:https?:\/\/|data:)/i.test(url),
+      "Must use HTTP, HTTPS, or a data URL",
+    )
     .optional(),
   file_name: SafeFilenameSchema.optional(),
   file_size: z.number().int().min(0).optional(),
