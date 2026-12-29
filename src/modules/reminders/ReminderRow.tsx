@@ -111,9 +111,12 @@ export default function ReminderRow({
             )}
           >
             {p.original_due_at ? (
-              <AlarmClock size={14} aria-label="Snoozed" />
+              <>
+                <AlarmClock size={14} aria-hidden="true" />
+                <span className="sr-only">Snoozed, </span>
+              </>
             ) : (
-              <Clock size={13} />
+              <Clock size={13} aria-hidden="true" />
             )}
             {(overdue || done) &&
               dayLabel(localDay(due), localDay(now)) + " · "}
@@ -127,11 +130,8 @@ export default function ReminderRow({
           )}
           {p.notify && !done && (
             <span className="inline-flex items-center gap-1.5">
-              <Send
-                className="shrink-0"
-                size={13}
-                aria-label="Reminder alert"
-              />
+              <Send className="shrink-0" size={13} aria-hidden="true" />
+              <span className="sr-only">Alert: </span>
               {alertSummary(p)}
             </span>
           )}

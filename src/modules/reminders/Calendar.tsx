@@ -58,7 +58,11 @@ export default function Calendar({
       </div>
       <div className="grid grid-cols-7 text-center text-sm">
         {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
-          <span key={d} className="text-zinc-400 text-xs mb-2">
+          <span
+            key={d}
+            aria-hidden="true"
+            className="text-zinc-400 text-xs mb-2"
+          >
             {d}
           </span>
         ))}
@@ -98,6 +102,7 @@ export default function Calendar({
                 {i + 1}
                 {count > 0 && (
                   <span
+                    aria-hidden="true"
                     className={cn(
                       "absolute bottom-0.5 size-1 rounded-full",
                       selected === key ? "bg-zinc-950" : "bg-accent",
