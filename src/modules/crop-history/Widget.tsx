@@ -17,12 +17,13 @@ import {
 } from "@/components/dashboard/widget-primitives";
 import type { CropHistorySummary } from "./insights";
 
-const formatINR = (val: number) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(val);
+const INR_FORMATTER = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
+const formatINR = (val: number) => INR_FORMATTER.format(val);
 
 export default function CropHistoryWidget() {
   const [summary, setSummary] = useState<CropHistorySummary | null>(null);
