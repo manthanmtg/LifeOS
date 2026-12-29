@@ -47,9 +47,12 @@ describe("TodoHeader", () => {
     expect(onAddTodo).toHaveBeenCalledTimes(1);
   });
 
-  it("gives the add task button an explicit accessible name", () => {
+  it("gives the view mode toggle group and add button explicit accessible names", () => {
     renderHeader();
 
+    expect(
+      screen.getByRole("group", { name: /task view/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /new task/i })).toHaveAttribute(
       "aria-label",
       "New task",

@@ -33,7 +33,10 @@ export default function TodoHeader({
         >
           <Home className="size-4" />
         </Link>
-        <ChevronRight className="hidden size-4 text-zinc-400 @xl:block" />
+        <ChevronRight
+          aria-hidden="true"
+          className="hidden size-4 text-zinc-400 @xl:block"
+        />
         <h1 className="text-2xl font-bold tracking-tight @xl:text-3xl">
           Tasks
         </h1>
@@ -49,7 +52,11 @@ export default function TodoHeader({
           <ChartColumn className="size-4" />
           <span className="hidden @xl:block">Insights</span>
         </button>
-        <div className="flex rounded-xl border border-zinc-800 bg-(--surface) p-0.5">
+        <div
+          role="group"
+          aria-label="Task view"
+          className="flex rounded-xl border border-zinc-800 bg-(--surface) p-0.5"
+        >
           {(["list", "grid"] as const).map((mode) => {
             const Icon = mode === "list" ? List : LayoutGrid;
             return (

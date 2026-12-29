@@ -145,7 +145,9 @@ describe("TodoAdminView", () => {
     vi.stubGlobal("fetch", fetcher);
     render(<TodoAdminView />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Mark as complete" }),
+      await screen.findByRole("button", {
+        name: "Mark " + mockTodo.payload.title + " as complete",
+      }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t update",

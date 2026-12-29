@@ -110,7 +110,7 @@ export default function QuickAddTodo({ onAdd, isSaving, loading }: Props) {
           </div>
           <button
             type="submit"
-            aria-label="Add task"
+            aria-label={isSaving ? "Adding task" : "Add task"}
             disabled={loading || isSaving || !title.trim()}
             className="col-start-2 row-start-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-(--ink-chart) px-3 text-sm font-semibold text-(--ink-panel) transition-opacity hover:opacity-90 disabled:opacity-60 sm:px-4"
           >
