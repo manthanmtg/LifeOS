@@ -50,7 +50,7 @@ Common performance problems:
 
 ### 4. No-Op Protocol
 
-- If the component is already highly performant (e.g., no heavy renders, proper memoization, lightweight imports), pick another. If 3 checks come back clean, log "performance is solid" and **stop**.
+- If the component is already highly performant (e.g., no heavy renders, proper memoization, lightweight imports), pick another. If 3 checks come back clean, report "performance is solid" in the run summary and **stop** without creating an `issues_to_look/` file.
 - Do NOT add `useMemo` or `useCallback` blindly if the work being memoized is trivial; this adds overhead rather than saving it.
 
 ### 5. Verify
