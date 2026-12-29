@@ -29,7 +29,12 @@ export default memo(function CompassWidget() {
     fetchWidgetSummary("/api/widgets/summary?module_type=compass_task", {
       signal: ac.signal,
     })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) {
+          throw new Error("Compass summary unavailable");
+        }
+        return r.json();
+      })
       .then((d) => {
         if (!ac.signal.aborted) setSummary(d.data || null);
       })
@@ -66,6 +71,7 @@ export default memo(function CompassWidget() {
           transition={{ duration: 0.2 }}
           className="space-y-3"
         >
+          <WidgetStat value="—" label="compass summary unavailable" />
           <WidgetHighlight
             icon={AlertCircle}
             text="Unable to load compass summary"
