@@ -206,7 +206,7 @@ export default function HabitsAdminView() {
             aria-controls={showSettings ? "habit-settings-panel" : undefined}
             title="Habit settings"
             className={cn(
-              "px-3 py-2.5 rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              "inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center px-3 py-2.5 rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               showSettings
                 ? "bg-accent/15 text-accent"
                 : "bg-zinc-800 text-zinc-400 hover:text-zinc-300",
@@ -222,7 +222,7 @@ export default function HabitsAdminView() {
             aria-label="Add new habit"
             aria-expanded={showForm}
             aria-controls={showForm ? "habit-form-panel" : undefined}
-            className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2.5 rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="flex min-h-11 sm:min-h-0 items-center justify-center gap-2 bg-accent hover:bg-accent-hover text-zinc-50 font-medium px-4 py-2.5 rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
           >

@@ -389,6 +389,16 @@ describe("HabitsAdminView", () => {
     expect(
       screen.getByRole("button", { name: "Habit settings" }),
     ).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Habit settings" })).toHaveClass(
+      "min-h-11",
+      "min-w-11",
+      "sm:min-h-0",
+      "sm:min-w-0",
+    );
+    expect(screen.getByRole("button", { name: "Add new habit" })).toHaveClass(
+      "min-h-11",
+      "sm:min-h-0",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Habit settings" }));
     expect(
       screen.getByRole("button", { name: "Habit settings" }),
