@@ -45,18 +45,27 @@ import { cn } from "@/lib/utils";
 import { moduleRegistry } from "@/registry";
 import { motion, AnimatePresence, Reorder } from "framer-motion";
 
+function ModuleInfoSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading module information"
+      aria-busy="true"
+      className="space-y-4"
+    >
+      <SkeletonBlock className="h-6 w-1/3 rounded" />
+      <SkeletonBlock className="h-4 w-full rounded" />
+      <SkeletonBlock className="h-4 w-2/3 rounded" />
+      <SkeletonBlock className="h-4 w-full rounded" />
+      <SkeletonBlock className="h-4 w-1/2 rounded" />
+    </div>
+  );
+}
+
 const MarkdownRenderer = dynamic(
   () => import("@/components/MarkdownRenderer"),
   {
-    loading: () => (
-      <div className="space-y-4 animate-pulse">
-        <SkeletonBlock className="h-6 w-1/3 rounded" />
-        <SkeletonBlock className="h-4 w-full rounded" />
-        <SkeletonBlock className="h-4 w-2/3 rounded" />
-        <SkeletonBlock className="h-4 w-full rounded" />
-        <SkeletonBlock className="h-4 w-1/2 rounded" />
-      </div>
-    ),
+    loading: () => <ModuleInfoSkeleton />,
   },
 );
 
@@ -1948,13 +1957,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="p-6 overflow-y-auto flex-1">
                   {infoLoading ? (
-                    <div className="space-y-4 animate-pulse">
-                      <SkeletonBlock className="h-6 w-1/3 rounded" />
-                      <SkeletonBlock className="h-4 w-full rounded" />
-                      <SkeletonBlock className="h-4 w-2/3 rounded" />
-                      <SkeletonBlock className="h-4 w-full rounded" />
-                      <SkeletonBlock className="h-4 w-1/2 rounded" />
-                    </div>
+                    <ModuleInfoSkeleton />
                   ) : (
                     <MarkdownRenderer content={infoContent} />
                   )}
