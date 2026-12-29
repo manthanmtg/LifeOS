@@ -10,16 +10,16 @@
 export type CliActionState = "available" | "planned" | "ineligible";
 
 /** Token access mode. `write` also implies read access. */
-export type CliTokenMode = "read" | "write";
+type CliTokenMode = "read" | "write";
 
 /** HTTP method used by an action. */
-export type CliActionMethod = "GET" | "POST";
+type CliActionMethod = "GET" | "POST";
 
 /** Kind of data an action returns. */
-export type CliOutputKind = "list" | "record" | "value" | "file" | "none";
+type CliOutputKind = "list" | "record" | "value" | "file" | "none";
 
 /** Grammar family the client uses to invoke the action. */
-export type CliVerb = "list" | "get" | "create" | "update" | "delete" | "run";
+type CliVerb = "list" | "get" | "create" | "update" | "delete" | "run";
 
 /** A declared list filter (query parameter) accepted by an action. */
 export interface CliFilterDescriptor {
@@ -34,7 +34,7 @@ export interface CliFilterDescriptor {
 }
 
 /** A single example request/response pair shown by `describe`. */
-export interface CliExample {
+interface CliExample {
   title: string;
   /** CLI grammar form, e.g. `lifeos list expenses --from 2026-12-01`. */
   command: string;
