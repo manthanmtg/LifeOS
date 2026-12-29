@@ -336,7 +336,8 @@ export default function PlacesAdmin() {
               <div className="relative min-w-0 flex-1">
                 <Search
                   size={18}
-                  className="absolute top-3.5 left-3.5 text-zinc-400"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-zinc-400"
                 />
                 <input
                   aria-label="Search places"
