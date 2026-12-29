@@ -31,7 +31,9 @@ Discriminator Pattern with `module_type: "emi_loan"` and validated by
   across currencies. Interest-saved context lives in selected-loan simulation
   and insights.
 - Search plus `Active`, `Closed`, and `All` local filters are shared by
-  portfolio mode and the wide selected-loan navigator.
+  portfolio mode and the wide selected-loan navigator. While loading, the
+  loan list announces its status and uses four portfolio skeleton cards or
+  three navigator skeleton cards, matching the corresponding grid layout.
 - When viewing `Active` or `All` and closed loans exist, `AdminView` renders a
   collapsible `Closed loans` history panel (`aria-expanded`, with
   `aria-controls="closed-loans-panel"` only while expanded). It auto-expands
@@ -64,7 +66,7 @@ Discriminator Pattern with `module_type: "emi_loan"` and validated by
 
 | Field                                                                        | Constraints / Notes                                                                                                                                            |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`, `lender_name`, `category`, `currency`                               | Loan identity and grouping (`title`/`lender_name` max 200, `category` max 100 default `"Loan"`, `currency` defaults to `"INR"`).                               |
+| `title`, `lender_name`, `category`, `currency`                               | Loan identity and grouping (`title` max 200, optional `lender_name` max 200, `category` max 100 default `"Loan"`, `currency` defaults to `"INR"`).             |
 | `principal`, `tenure_months`, `monthly_emi`                                  | Core positive schedule inputs (`tenure_months` is an integer). `monthly_emi` is authoritative.                                                                 |
 | `interest_type`, `annual_interest_rate`, `rate_adjustments`                  | `"fixed"` (default) or `"floating"`, rate `>= 0`; adjustments store `effective_date`, rate, optional `note` (max 2000).                                        |
 | `processing_fee_amount`, `processing_fee_percent`, `processing_fee_financed` | Optional fee handling (`amount >= 0`, `percent` `0..100`, `financed` defaults to `false`).                                                                     |
