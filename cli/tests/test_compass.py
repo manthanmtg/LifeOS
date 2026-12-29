@@ -121,6 +121,88 @@ async def test_tui_form_renders_typed_fields_for_compass() -> None:
         assert body["input"] == {"priority": "p2"}
 
 
+def test_compass_move_typed_flag_and_fuzzy_entry() -> None:
+    move_input = commands.build_input("compass", "move", {"--status": ["done"]}, None)
+    assert move_input == {"status": "done"}
+
+    with pytest.raises(LocalError, match="Unknown option"):
+        commands.build_input("compass", "move", {"--priority": ["p1"]}, None)
+
+    missing = commands.missing_input_error(
+        "move",
+        "compass",
+        {
+            "inputSchema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                    "status": {"enum": ["backlog", "in_progress", "review", "done"]},
+                },
+            },
+            "examples": [
+                {
+                    "title": "Move a task across board columns",
+                    "command": 'lifeos run compass move "$task_id" --version "$version" --status done',
+                }
+            ],
+        },
+    )
+    assert "--status" in str(missing)
+    assert "backlog|in_progress|review|done" in str(missing)
+
+    ranked = fuzzy.rank_commands("move kanban card")
+    texts = [cmd.text for _score, cmd in ranked]
+    assert "lifeos run compass move <ID> --version <VERSION> --status <STATUS>" in texts
+
+
+@pytest.mark.asyncio
+async def test_tui_form_renders_typed_status_for_compass_move() -> None:
+    server = FakeServer()
+    client = CliHttpClient("https://life.test", VALID_TOKEN, transport=server.transport())
+    app = LifeosApp(AppContext(client=client, profile="test", origin="https://life.test"))
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        entry = {
+            "name": "compass",
+            "owner": "compass",
+            "actions": [
+                {
+                    "name": "move",
+                    "verb": "run",
+                    "method": "POST",
+                    "requiresId": True,
+                    "requiresVersion": True,
+                    "inputSchema": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                            "status": {"enum": ["backlog", "in_progress", "review", "done"]},
+                        },
+                    },
+                    "state": "available",
+                }
+            ],
+        }
+        record = {
+            "id": "6933a2f4c1b2e8f9a0b3c4d5",
+            "version": "v1-" + "a" * 32,
+            "payload": {"title": "Ship v2 API", "status": "in_progress"},
+        }
+        screen = FormScreen("compass", entry, entry["actions"][0], record=record)
+        await app.push_screen(screen)
+        await pilot.pause()
+
+        status_input = screen.query_one("#field-status")
+        assert "backlog|in_progress|review|done" in status_input.placeholder
+        status_input.value = "done"
+        body = screen._build_body()
+        assert body == {
+            "id": "6933a2f4c1b2e8f9a0b3c4d5",
+            "version": "v1-" + "a" * 32,
+            "input": {"status": "done"},
+        }
+
+
 def test_compass_human_labels_hero_and_nested_entries() -> None:
     assert table_header_label("payload.category_tags") == "Tags"
 
