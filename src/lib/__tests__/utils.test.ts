@@ -21,3 +21,26 @@ describe("utils", () => {
     });
   });
 });
+
+describe("cn edge cases", () => {
+  it("returns an empty string when no classes are supplied", () => {
+    expect(cn()).toBe("");
+  });
+
+  it("ignores nullish and false values", () => {
+    expect(cn(null, undefined, false, "block")).toBe("block");
+  });
+
+  it("resolves conflicts within the same responsive variant", () => {
+    expect(cn("p-2", "md:p-2", "md:p-4")).toBe("p-2 md:p-4");
+  });
+
+  it("keeps independent responsive and hover variants", () => {
+    expect(cn("p-2", "md:p-4", "hover:p-6")).toBe("p-2 md:p-4 hover:p-6");
+  });
+
+  it("preserves a preceding shorthand when a later axis overrides it", () => {
+    expect(cn("p-2", "px-4")).toBe("p-2 px-4");
+    expect(cn("px-4", "p-2")).toBe("p-2");
+  });
+});
