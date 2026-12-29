@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -31,6 +32,8 @@ export default function MonthNavigator({
   variant = "pill",
   className,
 }: MonthNavigatorProps) {
+  const monthId = useId();
+  const yearId = useId();
   const go = (delta: number) => {
     const month = period.month + delta;
     if (month < 0) onChange({ year: period.year - 1, month: 11 });
@@ -88,11 +91,11 @@ export default function MonthNavigator({
             )}
             aria-hidden="true"
           />
-          <label className="sr-only" htmlFor="ledger-month-select">
+          <label className="sr-only" htmlFor={monthId}>
             Month
           </label>
           <select
-            id="ledger-month-select"
+            id={monthId}
             value={period.month}
             onChange={(e) =>
               onChange({ ...period, month: Number(e.target.value) })
@@ -110,11 +113,11 @@ export default function MonthNavigator({
               </option>
             ))}
           </select>
-          <label className="sr-only" htmlFor="ledger-year-select">
+          <label className="sr-only" htmlFor={yearId}>
             Year
           </label>
           <select
-            id="ledger-year-select"
+            id={yearId}
             value={period.year}
             onChange={(e) =>
               onChange({ ...period, year: Number(e.target.value) })
