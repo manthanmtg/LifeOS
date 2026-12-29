@@ -202,7 +202,7 @@ export const ResumeManager = memo(function ResumeManager({
       ) : resumes.length === 0 ? (
         <div className="py-8 text-center border-2 border-dashed border-zinc-800 rounded-xl">
           <FileStack className="w-8 h-8 text-zinc-700 mx-auto mb-2" />
-          <p className="text-xs text-zinc-500">
+          <p className="text-sm text-zinc-400">
             No resumes uploaded yet. (PDF only)
           </p>
         </div>
