@@ -27,7 +27,7 @@ Pick one random component or module and make **one targeted visual improvement**
 
 ## No-Op Protocol
 
-- If the target component already looks premium (good animations, proper colors, nice shadows), **stop** — try one more random component. If 3 are all polished, log "visual polish is solid" and no-op.
+- If the target component already looks polished, check up to 2 more random components. If all 3 are already polished, report "visual polish is solid" in the run summary and **stop** without creating an `issues_to_look/` file.
 - If a visual improvement requires restructuring the component's layout or HTML, log it to `issues_to_look/` instead.
 
 ## Workflow
