@@ -41,7 +41,7 @@ Check for these common gaps:
 
 ### 4. No-Op Conditions
 
-- If the selected file already leverages `Skeletons.tsx`, passes `loading` to `WidgetCard`, or utilizes native `loading.tsx` cleanly, log "Loading states look polished" and stop.
+- If every applicable loading state in the selected target is already handled cleanly, log "Loading states look polished" and stop. Check that loading is cleared on both success and failure; the presence of a skeleton or `loading` prop alone does not establish that the state works correctly.
 - If identifying the right loading primitive requires designing new complex shapes, document the need in `issues_to_look/`.
 
 ### 5. Verify
