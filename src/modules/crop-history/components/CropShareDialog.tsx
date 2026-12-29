@@ -156,7 +156,7 @@ function CropShareDialog({
           <h2 className="text-xl font-semibold text-zinc-50">{title}</h2>
           <button
             aria-label="Close sharing"
-            className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-zinc-800"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             onClick={closeDialog}
           >
             <X size={20} />
