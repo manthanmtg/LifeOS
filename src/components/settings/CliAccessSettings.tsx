@@ -807,7 +807,7 @@ function TokenRow({
               }}
               disabled={busy}
               className={cn(
-                "flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all",
+                "flex min-h-11 items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all",
                 "bg-danger/15 border-danger/30 text-danger hover:bg-danger/25",
                 busy && "opacity-60 cursor-not-allowed",
               )}
@@ -823,7 +823,7 @@ function TokenRow({
               type="button"
               onClick={() => onPending(null)}
               disabled={busy}
-              className="px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-zinc-200"
+              className="min-h-11 px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-zinc-200"
             >
               Cancel
             </button>
