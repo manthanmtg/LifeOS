@@ -47,16 +47,19 @@ The calculator tool definitions are static in `src/modules/calculators/catalog.t
   - Toggle each category and each calculator independently.
   - Open Visibility to filter or toggle tools. Bulk actions are available when the filters are clear.
   - Review the effective visible count, then use Save changes to apply the draft or Cancel to discard it.
-  - The admin catalog doubles as the public preview.
+  - The admin catalog doubles as the public preview and retains the last confirmed settings if a save fails. The dialog stays open so the save can be retried.
+  - If settings cannot be loaded, the page offers a reload instead of showing an unconfirmed catalog.
 - **Widget behavior**:
   - Dashboard card reads the same settings via `useModuleSettings`.
   - Shows enabled calculator count and mini-stats by category (Investing, Debt, Tax).
   - Deep-link target is `/admin/calculators`.
 - **Public behavior**:
+  - The server reads `calculatorsSettings` and passes only known, visible calculator IDs to the public view; visitors do not need access to `/api/system`.
   - Search and category filtering over all enabled calculators.
   - A focused calculator dialog computes and renders results client-side.
   - Results expose primary value, optional secondary value, and a concise breakdown.
   - URL is `/calculators`, no extra query parameters required for baseline navigation.
+  - Disabling a category hides its calculators without overwriting their individual visibility choices.
 
 ## Data Flow
 
