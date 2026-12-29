@@ -41,7 +41,7 @@ function CustomTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-950/95 p-3">
+    <div className="rounded-lg border border-zinc-800 bg-zinc-950/95 p-3 shadow-lg backdrop-blur">
       <p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-zinc-400">
         Payment {label}
       </p>
