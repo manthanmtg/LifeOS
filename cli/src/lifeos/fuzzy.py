@@ -314,7 +314,7 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("edit compass task", "reprioritize task", "change target date"),
     ),
     FuzzyCommand(
-        "lifeos run compass move <ID> --version <VERSION> --input <FILE>",
+        "lifeos run compass move <ID> --version <VERSION> --status <STATUS>",
         ("move kanban card", "move task column", "mark task done"),
     ),
     FuzzyCommand(

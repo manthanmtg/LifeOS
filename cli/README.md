@@ -435,7 +435,7 @@ Whiteboard supports `list` (filters: `favorite`, `color`, `tag`, `public`, `sear
 
 ### Compass
 
-`compass` exposes task `list` (filters: `status`, `priority`, `tag`, `search`), `get`, `create`, `update`, and `delete` with typed flags (`--title`, `--status`, `--priority`, `--target-date`, `--description`, `--tag`) or `--input FILE|-` (`target_date` accepts `YYYY-MM-DD` or ISO datetimes). The task payload includes status, description, priority, target date, tags, links, comments and checklist items; update replaces any supplied array, so retrieve the task first to preserve existing entries. Use `lifeos run compass move <ID> --version <version> --input move.json` with `{"status":"done"}` and the observed version to move a task between `backlog`, `in_progress`, `review`, and `done`. Writes use the same validation and optimistic concurrency protections as other content resources.
+`compass` exposes task `list` (filters: `status`, `priority`, `tag`, `search`), `get`, `create`, `update`, and `delete` with typed flags (`--title`, `--status`, `--priority`, `--target-date`, `--description`, `--tag`) or `--input FILE|-` (`target_date` accepts `YYYY-MM-DD` or ISO datetimes). The task payload includes status, description, priority, target date, tags, links, comments and checklist items; update replaces any supplied array, so retrieve the task first to preserve existing entries. Use `lifeos run compass move <ID> --version <version> --status <status>` (or `--input move.json` with `{"status":"done"}`) and the observed version to move a task between `backlog`, `in_progress`, `review`, and `done`. Writes use the same validation and optimistic concurrency protections as other content resources.
 
 ### Wishlist
 

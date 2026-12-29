@@ -138,6 +138,10 @@ COMPASS_FLAGS: dict[str, tuple[str, str]] = {
     "--tag": ("category_tags", "repeat-string"),
 }
 
+COMPASS_MOVE_FLAGS: dict[str, tuple[str, str]] = {
+    "--status": ("status", "string"),
+}
+
 IDEAS_FLAGS: dict[str, tuple[str, str]] = {
     "--title": ("title", "string"),
     "--description": ("description", "string"),
@@ -649,6 +653,7 @@ RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
     ("habits", "undo-check-in"): HABIT_DATE_FLAGS,
     ("habits", "metrics"): HABIT_DATE_FLAGS,
     ("habits", "settings-update"): HABIT_SETTINGS_FLAGS,
+    ("compass", "move"): COMPASS_MOVE_FLAGS,
     ("notes", "append"): {"--text": ("text", "string")},
     ("blog", "set-visibility"): BLOG_VISIBILITY_FLAGS,
     ("crop-history", "lock-period"): CROP_HISTORY_PERIOD_FLAGS,

@@ -2981,7 +2981,7 @@ export const cliResources: CliResourceDescriptor[] = [
           {
             title: "Move a task across board columns",
             command:
-              'lifeos run compass move "$task_id" --version "$version" --input \'{"status":"done"}\'',
+              'lifeos run compass move "$task_id" --version "$version" --status done',
           },
         ],
       },
