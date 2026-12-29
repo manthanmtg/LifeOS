@@ -62,4 +62,46 @@ describe("Inbox", () => {
       screen.queryByRole("status", { name: "Loading notifications" }),
     ).not.toBeInTheDocument();
   });
+
+  it("keeps inbox header actions and filter tabs at 44px mobile touch targets", async () => {
+    const fetchMock = vi.fn().mockImplementation((input: string | URL) => {
+      const url = String(input);
+      if (url.includes("view=count")) {
+        return Promise.resolve(Response.json({ data: { unread: 0 } }));
+      }
+      return Promise.resolve(
+        Response.json({ data: { items: [], unread: 0, next_cursor: null } }),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <InboxProvider>
+        <InboxButton />
+      </InboxProvider>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Notifications inbox" }),
+    );
+
+    expect(
+      await screen.findByText("Your notifications will appear here."),
+    ).toBeVisible();
+
+    for (const name of ["Refresh inbox", "Close inbox"]) {
+      expect(screen.getByRole("button", { name })).toHaveClass(
+        "min-h-11",
+        "min-w-11",
+      );
+    }
+
+    for (const name of ["All", "Unread"]) {
+      expect(screen.getByRole("button", { name })).toHaveClass(
+        "min-h-11",
+        "min-w-11",
+        "sm:min-w-0",
+      );
+    }
+  });
 });
