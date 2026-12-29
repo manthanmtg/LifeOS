@@ -605,6 +605,18 @@ export default function AiUsageAdminView() {
       dailyCosts[day] = (dailyCosts[day] || 0) + e.payload.cost;
     }
 
+    const sortedProviders = Object.entries(byProvider).sort(
+      (a, b) => b[1].cost - a[1].cost,
+    );
+    const topModels = Object.entries(byModel)
+      .sort((a, b) => b[1].cost - a[1].cost)
+      .slice(0, 7);
+    const allDailyCosts = Object.entries(dailyCosts).sort((a, b) =>
+      a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+    );
+    const recentDailyCosts = allDailyCosts.slice(-30);
+    const maxDailyCost = Math.max(...recentDailyCosts.map(([, v]) => v), 0.01);
+
     return {
       totalCost,
       totalIn,
@@ -612,9 +624,13 @@ export default function AiUsageAdminView() {
       totalCacheR,
       totalCacheW,
       totalReq,
-      byProvider,
-      byModel,
-      dailyCosts,
+      sortedProviders,
+      topModels,
+      dailyCount: allDailyCosts.length,
+      recentDailyCosts,
+      maxDailyCost,
+      firstDay: allDailyCosts[0]?.[0],
+      lastDay: allDailyCosts[allDailyCosts.length - 1]?.[0],
     };
   }, [dateFilteredEntries]);
 
@@ -1162,7 +1178,7 @@ export default function AiUsageAdminView() {
                   <StatCard
                     label="API Requests"
                     value={stats.totalReq.toLocaleString()}
-                    sub={`across ${Object.keys(stats.byProvider).length} providers`}
+                    sub={`across ${stats.sortedProviders.length} providers`}
                     icon={Zap}
                     accent="text-accent"
                     accentBg="bg-accent/10"
@@ -1200,64 +1216,59 @@ export default function AiUsageAdminView() {
                     <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-widest flex items-center gap-2">
                       <Coins className="w-4 h-4 text-accent" /> Cost by Provider
                     </h3>
-                    {Object.entries(stats.byProvider)
-                      .sort((a, b) => b[1].cost - a[1].cost)
-                      .map(([prov, data]) => {
-                        const m = PROVIDER_META[prov as SupportedProvider] || {
-                          name: prov,
-                          color: "text-zinc-400",
-                          colorHex: "#a1a1aa",
-                          bg: "bg-zinc-500/10",
-                        };
-                        const pct =
-                          stats.totalCost > 0
-                            ? (data.cost / stats.totalCost) * 100
-                            : 0;
-                        return (
-                          <div key={prov} className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <div
-                                  className="w-2.5 h-2.5 rounded-full"
-                                  style={{ backgroundColor: m.colorHex }}
-                                />
-                                <span
-                                  className={cn(
-                                    "text-sm font-semibold",
-                                    m.color,
-                                  )}
-                                >
-                                  {m.name}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-3 text-xs">
-                                <span className="text-zinc-500">
-                                  {data.calls.toLocaleString()} req
-                                </span>
-                                <span className="text-zinc-200 font-bold">
-                                  {fmtCost(data.cost)}
-                                </span>
-                              </div>
-                            </div>
-                            <div className="h-2 bg-zinc-800/80 rounded-full overflow-hidden">
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${pct}%` }}
-                                transition={{
-                                  duration: 0.8,
-                                  ease: "easeOut",
-                                }}
-                                className="h-full rounded-full"
-                                style={{
-                                  backgroundColor: m.colorHex,
-                                  opacity: 0.7,
-                                }}
+                    {stats.sortedProviders.map(([prov, data]) => {
+                      const m = PROVIDER_META[prov as SupportedProvider] || {
+                        name: prov,
+                        color: "text-zinc-400",
+                        colorHex: "#a1a1aa",
+                        bg: "bg-zinc-500/10",
+                      };
+                      const pct =
+                        stats.totalCost > 0
+                          ? (data.cost / stats.totalCost) * 100
+                          : 0;
+                      return (
+                        <div key={prov} className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div
+                                className="w-2.5 h-2.5 rounded-full"
+                                style={{ backgroundColor: m.colorHex }}
                               />
+                              <span
+                                className={cn("text-sm font-semibold", m.color)}
+                              >
+                                {m.name}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3 text-xs">
+                              <span className="text-zinc-500">
+                                {data.calls.toLocaleString()} req
+                              </span>
+                              <span className="text-zinc-200 font-bold">
+                                {fmtCost(data.cost)}
+                              </span>
                             </div>
                           </div>
-                        );
-                      })}
-                    {Object.keys(stats.byProvider).length === 0 && (
+                          <div className="h-2 bg-zinc-800/80 rounded-full overflow-hidden">
+                            <motion.div
+                              initial={{ width: 0 }}
+                              animate={{ width: `${pct}%` }}
+                              transition={{
+                                duration: 0.8,
+                                ease: "easeOut",
+                              }}
+                              className="h-full rounded-full"
+                              style={{
+                                backgroundColor: m.colorHex,
+                                opacity: 0.7,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {stats.sortedProviders.length === 0 && (
                       <EmptyChart text="No usage data yet. Hit 'Sync All' to fetch." />
                     )}
                   </div>
@@ -1267,55 +1278,52 @@ export default function AiUsageAdminView() {
                     <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-widest flex items-center gap-2">
                       <BarChart3 className="w-4 h-4 text-accent" /> Top Models
                     </h3>
-                    {Object.entries(stats.byModel)
-                      .sort((a, b) => b[1].cost - a[1].cost)
-                      .slice(0, 7)
-                      .map(([model, data], i) => {
-                        const m = PROVIDER_META[
-                          data.provider as SupportedProvider
-                        ] || {
-                          name: data.provider,
-                          color: "text-zinc-400",
-                          colorHex: "#a1a1aa",
-                        };
-                        return (
+                    {stats.topModels.map(([model, data], i) => {
+                      const m = PROVIDER_META[
+                        data.provider as SupportedProvider
+                      ] || {
+                        name: data.provider,
+                        color: "text-zinc-400",
+                        colorHex: "#a1a1aa",
+                      };
+                      return (
+                        <div
+                          key={model}
+                          className="flex items-center gap-3 py-1.5"
+                        >
+                          <span className="text-xs font-bold text-zinc-700 w-4 text-right">
+                            {i + 1}
+                          </span>
                           <div
-                            key={model}
-                            className="flex items-center gap-3 py-1.5"
-                          >
-                            <span className="text-xs font-bold text-zinc-700 w-4 text-right">
-                              {i + 1}
-                            </span>
-                            <div
-                              className="w-1 h-8 rounded-full"
-                              style={{
-                                backgroundColor: m.colorHex,
-                                opacity: 0.5,
-                              }}
-                            />
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm text-zinc-200 font-medium truncate">
-                                {model}
-                              </p>
-                              <p className="text-xs text-zinc-600 uppercase tracking-wider">
-                                {m.name} · {data.calls.toLocaleString()} req ·{" "}
-                                {fmtTokens(data.tokens)} tok
-                              </p>
-                            </div>
-                            <p className="text-sm font-bold text-zinc-300 flex-shrink-0">
-                              {fmtCost(data.cost)}
+                            className="w-1 h-8 rounded-full"
+                            style={{
+                              backgroundColor: m.colorHex,
+                              opacity: 0.5,
+                            }}
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-zinc-200 font-medium truncate">
+                              {model}
+                            </p>
+                            <p className="text-xs text-zinc-600 uppercase tracking-wider">
+                              {m.name} · {data.calls.toLocaleString()} req ·{" "}
+                              {fmtTokens(data.tokens)} tok
                             </p>
                           </div>
-                        );
-                      })}
-                    {Object.keys(stats.byModel).length === 0 && (
+                          <p className="text-sm font-bold text-zinc-300 flex-shrink-0">
+                            {fmtCost(data.cost)}
+                          </p>
+                        </div>
+                      );
+                    })}
+                    {stats.topModels.length === 0 && (
                       <EmptyChart text="No model data yet." />
                     )}
                   </div>
                 </div>
 
                 {/* Daily Spend */}
-                {Object.keys(stats.dailyCosts).length > 1 && (
+                {stats.dailyCount > 1 && (
                   <div className="p-5 rounded-2xl border border-zinc-800/50 bg-zinc-900/30 space-y-4">
                     <div className="flex items-center justify-between">
                       <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-widest flex items-center gap-2">
@@ -1325,53 +1333,44 @@ export default function AiUsageAdminView() {
                       <p className="text-xs text-zinc-600 font-bold">
                         Avg:{" "}
                         {fmtCost(
-                          stats.totalCost /
-                            Math.max(Object.keys(stats.dailyCosts).length, 1),
+                          stats.totalCost / Math.max(stats.dailyCount, 1),
                         )}
                         /day
                       </p>
                     </div>
                     <div className="flex items-end gap-[3px] h-28">
-                      {(() => {
-                        const sorted = Object.entries(stats.dailyCosts)
-                          .sort((a, b) => a[0].localeCompare(b[0]))
-                          .slice(-30);
-                        const max = Math.max(...sorted.map(([, v]) => v), 0.01);
-                        return sorted.map(([day, val]) => {
-                          const hPct = (val / max) * 100;
-                          return (
-                            <div
-                              key={day}
-                              className="flex-1 flex flex-col items-center group relative min-w-0"
-                            >
-                              <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-zinc-800 text-zinc-200 text-xs px-2 py-1 rounded-md whitespace-nowrap z-10 pointer-events-none border border-zinc-700">
-                                {new Date(day).toLocaleDateString(undefined, {
-                                  weekday: "short",
-                                  month: "short",
-                                  day: "numeric",
-                                })}
-                                : <strong>{fmtCost(val)}</strong>
-                              </div>
-                              <motion.div
-                                initial={{ height: 0 }}
-                                animate={{ height: `${hPct}%` }}
-                                transition={{
-                                  duration: 0.5,
-                                  ease: "easeOut",
-                                  delay: 0.01,
-                                }}
-                                className="w-full bg-accent/30 hover:bg-accent/60 rounded-t transition-colors min-h-[2px]"
-                              />
+                      {stats.recentDailyCosts.map(([day, val]) => {
+                        const hPct = (val / stats.maxDailyCost) * 100;
+                        return (
+                          <div
+                            key={day}
+                            className="flex-1 flex flex-col items-center group relative min-w-0"
+                          >
+                            <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-zinc-800 text-zinc-200 text-xs px-2 py-1 rounded-md whitespace-nowrap z-10 pointer-events-none border border-zinc-700">
+                              {new Date(day).toLocaleDateString(undefined, {
+                                weekday: "short",
+                                month: "short",
+                                day: "numeric",
+                              })}
+                              : <strong>{fmtCost(val)}</strong>
                             </div>
-                          );
-                        });
-                      })()}
+                            <motion.div
+                              initial={{ height: 0 }}
+                              animate={{ height: `${hPct}%` }}
+                              transition={{
+                                duration: 0.5,
+                                ease: "easeOut",
+                                delay: 0.01,
+                              }}
+                              className="w-full bg-accent/30 hover:bg-accent/60 rounded-t transition-colors min-h-[2px]"
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
                     <div className="flex justify-between text-xs text-zinc-600 font-mono">
-                      <span>{Object.keys(stats.dailyCosts).sort()[0]}</span>
-                      <span>
-                        {Object.keys(stats.dailyCosts).sort().slice(-1)[0]}
-                      </span>
+                      <span>{stats.firstDay}</span>
+                      <span>{stats.lastDay}</span>
                     </div>
                   </div>
                 )}
