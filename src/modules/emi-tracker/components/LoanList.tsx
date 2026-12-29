@@ -42,11 +42,21 @@ export default function LoanList({
   onEmptyAction,
 }: LoanListProps) {
   if (loading) {
+    const skeletonCount = variant === "portfolio" ? 4 : 3;
     return (
-      <div className="space-y-3" aria-label="Loading loans">
-        {[1, 2, 3].map((i) => (
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Loading loans"
+        className={cn(
+          "grid gap-4 motion-safe:animate-pulse",
+          variant === "portfolio" ? "@min-[42rem]:grid-cols-2" : "grid-cols-1",
+        )}
+      >
+        {Array.from({ length: skeletonCount }, (_, i) => (
           <div
             key={i}
+            aria-hidden="true"
             className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 p-4"
           >
             <div className="flex items-start justify-between gap-4">
