@@ -3,6 +3,21 @@ import { describe, expect, it, vi } from "vitest";
 import MonthNavigator from "../MonthNavigator";
 
 describe("MonthNavigator", () => {
+  it("associates each picker with its own labels when rendered twice", () => {
+    render(
+      <>
+        <MonthNavigator period={{ year: 2025, month: 0 }} onChange={vi.fn()} />
+        <MonthNavigator period={{ year: 2026, month: 1 }} onChange={vi.fn()} />
+      </>,
+    );
+
+    for (const label of ["Month", "Year"]) {
+      const controls = screen.getAllByLabelText(label);
+      expect(controls).toHaveLength(2);
+      expect(controls[0].id).not.toBe(controls[1].id);
+    }
+  });
+
   it("omits the refresh button when onRefresh is not provided", () => {
     render(
       <MonthNavigator period={{ year: 2026, month: 10 }} onChange={vi.fn()} />,
