@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   NotebookPen,
@@ -150,22 +150,36 @@ export default function NotesAdmin() {
     };
   }, [save]);
 
-  const group = rows.filter(({ payload: p }) =>
-    view === "Trash"
-      ? p.trashed
-      : !p.trashed && (view === "All" || p.dashboard),
+  const group = useMemo(
+    () =>
+      rows.filter(({ payload: p }) =>
+        view === "Trash"
+          ? p.trashed
+          : !p.trashed && (view === "All" || p.dashboard),
+      ),
+    [rows, view],
   );
-  const tags = [...new Set(group.flatMap((r) => r.payload.tags))].sort();
-  const visible = group
-    .filter(
-      ({ payload: p }) =>
-        (!tag || p.tags.includes(tag)) &&
-        [p.name, p.body, ...p.tags].some((text) =>
-          text.toLowerCase().includes(query.trim().toLowerCase()),
-        ),
-    )
-    .sort((a, b) => Number(b.payload.pinned) - Number(a.payload.pinned));
-  const current = rows.find((row) => row.id === selected);
+  const tags = useMemo(
+    () => [...new Set(group.flatMap((r) => r.payload.tags))].sort(),
+    [group],
+  );
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return group
+      .filter(
+        ({ payload: p }) =>
+          (!tag || p.tags.includes(tag)) &&
+          (!needle ||
+            [p.name, p.body, ...p.tags].some((text) =>
+              text.toLowerCase().includes(needle),
+            )),
+      )
+      .sort((a, b) => Number(b.payload.pinned) - Number(a.payload.pinned));
+  }, [group, tag, query]);
+  const current = useMemo(
+    () => rows.find((row) => row.id === selected),
+    [rows, selected],
+  );
   async function open(row?: NoteRecord, nextView: View = view) {
     if (handle.current && !(await handle.current.flush())) return;
     if (nextView !== view) {
