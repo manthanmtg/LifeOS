@@ -46,14 +46,16 @@ export default function InsuranceWidget() {
             label={data.active === 1 ? "active policy" : "active policies"}
           />
           <WidgetHighlight
-            icon={CalendarDays}
+            icon={data.overdue ? AlertTriangle : CalendarDays}
             text={
               data.next
                 ? data.next.kind + " · " + data.next.date
                 : "No upcoming dates"
             }
             subtext={data.overdue ? "Overdue" : undefined}
-            variant={data.overdue ? "warning" : "accent"}
+            variant={
+              data.overdue ? "warning" : data.next ? "accent" : "default"
+            }
           />
         </div>
       ) : (
