@@ -50,6 +50,7 @@ export default function ActionMenu({
     >
       <button
         ref={trigger}
+        type="button"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={label}
@@ -62,9 +63,10 @@ export default function ActionMenu({
           setOpen(!open);
         }}
         className={cn(
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
           showLabel
             ? "inline-flex min-h-11 items-center gap-2 rounded-xl bg-zinc-50 px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
-            : "grid size-11 place-items-center rounded-xl hover:bg-zinc-800 focus-visible:outline-accent",
+            : "grid size-11 place-items-center rounded-xl hover:bg-zinc-800",
           !showLabel && (active ? "bg-accent/15 text-accent" : "text-zinc-400"),
         )}
       >
