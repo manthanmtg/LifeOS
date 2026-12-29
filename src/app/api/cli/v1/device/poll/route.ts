@@ -6,12 +6,7 @@ import {
   isCliEnabled,
 } from "@/lib/cli/dispatch";
 import { pollDeviceLogin, DeviceLoginError } from "@/lib/cli/device";
-import {
-  CliApiError,
-  CliErrors,
-  cliErrorBody,
-  cliSuccessBody,
-} from "@/lib/cli/errors";
+import { CliApiError, CliErrors, cliErrorBody } from "@/lib/cli/errors";
 
 /**
  * POST /api/cli/v1/device/poll — one poll by the private deviceCode.

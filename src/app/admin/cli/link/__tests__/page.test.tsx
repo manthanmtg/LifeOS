@@ -3,8 +3,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import CliLinkPage from "../page";
-
 const LOOPBACK = "http://127.0.0.1:49152/one-time-secret";
 const REMOTE = "http://evil.example/steal";
 
