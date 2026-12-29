@@ -273,7 +273,11 @@ function InboxPanel({
           aria-busy={busy}
         >
           {!page && !error && (
-            <div className="animate-pulse space-y-4 p-4">
+            <div
+              role="status"
+              aria-label="Loading notifications"
+              className="motion-safe:animate-pulse space-y-4 p-4"
+            >
               <SkeletonBlock className="h-20 w-full" />
               <SkeletonBlock className="h-20 w-full" />
             </div>
