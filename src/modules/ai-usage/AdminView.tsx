@@ -1480,20 +1480,20 @@ export default function AiUsageAdminView() {
                           meta.gradient,
                         )}
                       />
-                      <div className="relative p-4 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
+                      <div className="relative p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div className="flex items-start sm:items-center gap-3 min-w-0">
                           <div
                             className={cn(
-                              "w-10 h-10 rounded-xl flex items-center justify-center border",
+                              "w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border",
                               meta.bg,
                               meta.border,
                             )}
                           >
                             <Bot className={cn("w-5 h-5", meta.color)} />
                           </div>
-                          <div>
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <p className="text-sm font-bold text-zinc-200">
+                              <p className="text-sm font-bold text-zinc-200 break-words">
                                 {p.name}
                               </p>
                               <span
@@ -1520,8 +1520,8 @@ export default function AiUsageAdminView() {
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-3 mt-1 text-xs text-zinc-500">
-                              <span className="font-mono text-zinc-600">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-zinc-500">
+                              <span className="font-mono text-zinc-600 break-all sm:break-normal">
                                 {p.admin_api_key}
                               </span>
                               {p.last_synced_at && (
@@ -1531,7 +1531,7 @@ export default function AiUsageAdminView() {
                                 </span>
                               )}
                               {p.organization_name && (
-                                <span className="text-zinc-600">
+                                <span className="text-zinc-600 break-words">
                                   · {p.organization_name}
                                 </span>
                               )}
@@ -1543,12 +1543,13 @@ export default function AiUsageAdminView() {
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center justify-end gap-1 shrink-0 border-t border-zinc-800/50 pt-2 sm:border-t-0 sm:pt-0">
                           <button
                             onClick={() => handleSync(p._id)}
                             disabled={syncing || !p.is_active}
                             title="Sync"
-                            className="p-2 rounded-lg hover:bg-zinc-800/80 text-zinc-600 hover:text-zinc-300 transition-colors disabled:opacity-30"
+                            aria-label={`Sync ${p.name}`}
+                            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 p-2 rounded-lg flex items-center justify-center hover:bg-zinc-800/80 text-zinc-600 hover:text-zinc-300 transition-colors disabled:opacity-30"
                           >
                             <RefreshCw
                               className={cn(
@@ -1564,7 +1565,8 @@ export default function AiUsageAdminView() {
                               handleToggleProvider(p._id, p.is_active)
                             }
                             title={p.is_active ? "Pause" : "Activate"}
-                            className="p-2 rounded-lg hover:bg-zinc-800/80 text-zinc-600 hover:text-zinc-300 transition-colors"
+                            aria-label={`${p.is_active ? "Pause" : "Activate"} ${p.name}`}
+                            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 p-2 rounded-lg flex items-center justify-center hover:bg-zinc-800/80 text-zinc-600 hover:text-zinc-300 transition-colors"
                           >
                             {p.is_active ? (
                               <PowerOff className="w-4 h-4" />
@@ -1586,13 +1588,15 @@ export default function AiUsageAdminView() {
                               });
                               setShowAddProvider(true);
                             }}
-                            className="p-2 rounded-lg hover:bg-zinc-800/80 text-zinc-600 hover:text-zinc-300 transition-colors"
+                            aria-label={`Edit ${p.name}`}
+                            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 p-2 rounded-lg flex items-center justify-center hover:bg-zinc-800/80 text-zinc-600 hover:text-zinc-300 transition-colors"
                           >
                             <Edit3 className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDeleteProvider(p._id)}
-                            className="p-2 rounded-lg hover:bg-danger/10 text-zinc-600 hover:text-danger transition-colors"
+                            aria-label={`Delete ${p.name}`}
+                            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 p-2 rounded-lg flex items-center justify-center hover:bg-danger/10 text-zinc-600 hover:text-danger transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
