@@ -24,7 +24,7 @@ A premium user experience masks latency with beautiful, contextual loading indic
 - Select a module's `AdminView.tsx` or `Widget.tsx` that fetches client-side data.
 - Check a `next/dynamic` import statement.
 
-### 2. Audit (Pick 1–3 Issues)
+### 2. Audit the Selected Target
 
 Check for these common gaps:
 
