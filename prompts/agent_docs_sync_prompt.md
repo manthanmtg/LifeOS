@@ -51,7 +51,7 @@ Check one small area per run:
 ### 5. Verify
 
 - Format the files you edited (e.g., `npx prettier --write AGENTS.md`). Do not run the full-repo `pnpm format:check` to avoid failing on unrelated baseline drift.
-- If any code-adjacent examples changed, run `pnpm check`.
+- Run `pnpm check` per the shared prompt run contract, including for documentation-only changes.
 - Confirm all links and referenced file paths exist.
 
 ### 6. Commit
