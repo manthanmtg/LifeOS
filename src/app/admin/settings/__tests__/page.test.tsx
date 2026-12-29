@@ -239,6 +239,52 @@ describe("SettingsPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows an accessible shimmer skeleton in the module info modal and clears it on failure", async () => {
+    navigationState.searchParams = new URLSearchParams("tab=modules");
+    let rejectInfo!: (reason?: unknown) => void;
+    vi.mocked(global.fetch).mockImplementation((input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (url === "/api/system") {
+        return Promise.resolve(
+          response({
+            data: { ...systemConfig, orderingStrategy: "alphabetical" },
+          }),
+        );
+      }
+      if (url === "/api/module-info/expenses") {
+        return new Promise<Response>((_resolve, reject) => {
+          rejectInfo = reject;
+        });
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+
+    render(<SettingsPage />);
+
+    const infoTrigger = await screen.findByRole("button", {
+      name: /^Expenses/i,
+    });
+    fireEvent.click(infoTrigger);
+
+    const status = screen.getByRole("status", {
+      name: "Loading module information",
+    });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(status).not.toHaveClass("animate-pulse");
+    expect(
+      status.querySelector(
+        ".motion-safe\\:animate-\\[shimmer_1\\.5s_infinite\\]",
+      ),
+    ).not.toBeNull();
+
+    rejectInfo(new Error("network down"));
+
+    expect(await screen.findByText(/Failed to load module info/)).toBeVisible();
+    expect(
+      screen.queryByRole("status", { name: "Loading module information" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("keeps database statistics isolated to the Data tab", async () => {
     const { rerender } = render(<SettingsPage />);
 
