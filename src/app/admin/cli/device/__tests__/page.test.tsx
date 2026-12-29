@@ -3,8 +3,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import CliDevicePage from "../page";
-
 describe("CLI device login page", () => {
   let calls: { url: string; method?: string; body?: any }[];
 

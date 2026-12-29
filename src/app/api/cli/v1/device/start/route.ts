@@ -6,12 +6,7 @@ import {
   isCliEnabled,
 } from "@/lib/cli/dispatch";
 import { startDeviceLogin, DeviceLoginError } from "@/lib/cli/device";
-import {
-  CliApiError,
-  CliErrors,
-  cliErrorBody,
-  cliSuccessBody,
-} from "@/lib/cli/errors";
+import { CliApiError, CliErrors, cliErrorBody } from "@/lib/cli/errors";
 import { secretBoxReady } from "@/lib/secret-box";
 
 /**
