@@ -213,14 +213,18 @@ function InboxPanel({
         <Inbox className="text-accent" size={22} />
         <h2 className="flex-1 text-lg font-semibold">Inbox</h2>
         <button
-          className={btn}
+          className={cn(btn, "min-w-11")}
           aria-label="Refresh inbox"
           disabled={busy}
           onClick={() => load()}
         >
           <RefreshCw size={16} />
         </button>
-        <button className={btn} aria-label="Close inbox" onClick={close}>
+        <button
+          className={cn(btn, "min-w-11")}
+          aria-label="Close inbox"
+          onClick={close}
+        >
           <X size={18} />
         </button>
       </div>
@@ -232,7 +236,7 @@ function InboxPanel({
               aria-pressed={tab === view}
               className={cn(
                 linkBtn,
-                "border-b-2",
+                "min-w-11 border-b-2 sm:min-w-0",
                 view === tab
                   ? "border-accent text-accent"
                   : "border-transparent",
