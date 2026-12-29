@@ -72,11 +72,16 @@ export function getAllDescendantFolderIds(
   parentId: string,
 ): string[] {
   const ids: string[] = [];
-  const children = folders.filter((f) => f.payload.parent_id === parentId);
-  for (const child of children) {
-    ids.push(child._id);
-    ids.push(...getAllDescendantFolderIds(folders, child._id));
+  const seen = new Set([parentId]);
+  function visit(id: string) {
+    for (const child of folders) {
+      if (child.payload.parent_id !== id || seen.has(child._id)) continue;
+      seen.add(child._id);
+      ids.push(child._id);
+      visit(child._id);
+    }
   }
+  visit(parentId);
   return ids;
 }
 
