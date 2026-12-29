@@ -277,8 +277,12 @@ export default function AdminView() {
             </div>
             <div className="ml-auto flex shrink-0">
               <button
+                type="button"
                 aria-label="Search reminders"
                 aria-expanded={searchOpen}
+                aria-controls={
+                  searchOpen ? "reminders-search-panel" : undefined
+                }
                 className={iconButton}
                 onClick={() => {
                   if (linkedId) changeTab("All");
@@ -286,15 +290,19 @@ export default function AdminView() {
                   setSearch("");
                 }}
               >
-                <Search size={18} />
+                <Search size={18} aria-hidden="true" />
               </button>
               <button
+                type="button"
                 className={cn(iconButton, "md:hidden")}
                 aria-label="Show calendar"
                 aria-expanded={calendarOpen}
+                aria-controls={
+                  calendarOpen ? "reminders-mobile-calendar" : undefined
+                }
                 onClick={() => setCalendarOpen(!calendarOpen)}
               >
-                <CalendarDays size={18} />
+                <CalendarDays size={18} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -308,7 +316,10 @@ export default function AdminView() {
             </button>
           )}
           {!linkedId && searchOpen && (
-            <div className="flex items-center border border-zinc-700 rounded-xl pl-3 mb-5 focus-within:border-accent">
+            <div
+              id="reminders-search-panel"
+              className="flex items-center border border-zinc-700 rounded-xl pl-3 mb-5 focus-within:border-accent"
+            >
               <input
                 autoFocus
                 aria-label="Search titles and notes"
@@ -330,7 +341,7 @@ export default function AdminView() {
             </div>
           )}
           {calendarOpen && (
-            <div className="md:hidden mb-4">
+            <div id="reminders-mobile-calendar" className="md:hidden mb-4">
               <Calendar
                 today={today}
                 selected={day}
@@ -355,33 +366,37 @@ export default function AdminView() {
             disabled={busy}
             className="space-y-6 min-w-0 disabled:opacity-60"
           >
-            {Array.from(groups, ([label, rows]) => (
-              <section key={label}>
-                <h2
-                  className={cn(
-                    "font-semibold mb-2.5 flex items-center gap-2",
-                    label === "Overdue" && "text-danger",
-                  )}
-                >
-                  {label}
-                  <span className="text-xs rounded-full bg-zinc-800/70 text-zinc-300 px-2 py-0.5">
-                    {rows.length}
-                  </span>
-                </h2>
-                <ul className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900/40">
-                  {rows.map((item) => (
-                    <ReminderRow
-                      key={item._id}
-                      now={now}
-                      item={item}
-                      edit={() => edit(item)}
-                      remove={() => setDeleting(item)}
-                      update={(p, msg) => save(item, p, msg)}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
+            {Array.from(groups, ([label, rows]) => {
+              const headingId = `reminders-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+              return (
+                <section key={label} aria-labelledby={headingId}>
+                  <h2
+                    id={headingId}
+                    className={cn(
+                      "font-semibold mb-2.5 flex items-center gap-2",
+                      label === "Overdue" && "text-danger",
+                    )}
+                  >
+                    {label}
+                    <span className="text-xs rounded-full bg-zinc-800/70 text-zinc-300 px-2 py-0.5">
+                      {rows.length}
+                    </span>
+                  </h2>
+                  <ul className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900/40">
+                    {rows.map((item) => (
+                      <ReminderRow
+                        key={item._id}
+                        now={now}
+                        item={item}
+                        edit={() => edit(item)}
+                        remove={() => setDeleting(item)}
+                        update={(p, msg) => save(item, p, msg)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
           </fieldset>
           {linkedId && !groups.size && (
             <p role="status" className="py-8 text-center text-zinc-400">
@@ -390,7 +405,10 @@ export default function AdminView() {
           )}
           {!linkedId && !groups.size && (
             <div className="text-center py-16 sm:py-20">
-              <div className="relative mx-auto mb-7 grid size-20 place-items-center rounded-full text-accent bg-accent/10 ring-1 ring-accent/20 outline outline-offset-8 outline-accent/10">
+              <div
+                aria-hidden="true"
+                className="relative mx-auto mb-7 grid size-20 place-items-center rounded-full text-accent bg-accent/10 ring-1 ring-accent/20 outline outline-offset-8 outline-accent/10"
+              >
                 <Bell
                   size={39}
                   strokeWidth={1.5}
