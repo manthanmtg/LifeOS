@@ -44,10 +44,14 @@ export function WeightTrend({
 }) {
   const [range, setRange] = useState<keyof typeof ranges>("All");
   const gradient = useId();
-  const chart = weightSeries(readings, localFitnessDate(), ranges[range]);
+  const today = localFitnessDate();
+  const chart = weightSeries(readings, today, ranges[range]);
   const stats = weightStats(chart);
   const first = chart[0];
   const last = chart.at(-1);
+  const canShowMore =
+    range !== "All" &&
+    (last ? weightSeries(readings, today).length > 1 : readings.length > 0);
   const delta = last ? Number((last.kg - first.kg).toFixed(2)) : 0;
   const Trend = delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : MoveRight;
   const sameYear =
@@ -79,7 +83,7 @@ export function WeightTrend({
               aria-pressed={range === key}
               onClick={() => setRange(key)}
               className={cn(
-                "min-h-9 min-w-11 grow rounded-full px-2 text-xs font-semibold transition-colors",
+                "min-h-11 min-w-11 grow rounded-full px-2 text-xs font-semibold transition-colors @md:min-h-9",
                 range === key
                   ? "bg-(--ink-chart) text-(--ink-panel) shadow-sm"
                   : "text-(--axis) hover:bg-current/10 hover:text-(--ink-text)",
@@ -258,7 +262,7 @@ export function WeightTrend({
             : readings.length
               ? "No readings in this period."
               : "Log your first weight to start tracking changes."}
-          {readings.length > 0 && range !== "All" ? (
+          {canShowMore ? (
             <button
               className="min-h-11 font-semibold text-(--ink-chart)"
               onClick={() => setRange("All")}
