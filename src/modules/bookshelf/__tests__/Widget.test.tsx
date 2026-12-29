@@ -70,4 +70,39 @@ describe("BookshelfWidget", () => {
       screen.getByText("Add your first book to begin"),
     ).toBeInTheDocument();
   });
+
+  it("shows the unavailable stat and warning highlight when the summary request fails", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+    });
+
+    render(<BookshelfWidget />);
+
+    expect(
+      await screen.findByText("Unable to load bookshelf summary"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(
+      screen.getByText("bookshelf summary unavailable"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Open Library to retry")).toBeInTheDocument();
+    expect(screen.queryByText("No books yet")).not.toBeInTheDocument();
+  });
+
+  it("shows the error state when the summary payload omits data", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    });
+
+    render(<BookshelfWidget />);
+
+    expect(
+      await screen.findByText("Unable to load bookshelf summary"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("bookshelf summary unavailable"),
+    ).toBeInTheDocument();
+  });
 });

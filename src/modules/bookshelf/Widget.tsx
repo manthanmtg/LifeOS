@@ -3,7 +3,7 @@
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useState, useEffect } from "react";
-import { Library, BookOpen } from "lucide-react";
+import { AlertTriangle, Library, BookOpen } from "lucide-react";
 import { motion } from "framer-motion";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
@@ -51,12 +51,22 @@ export default function BookshelfWidget() {
     fetchWidgetSummary("/api/widgets/summary?module_type=book", {
       signal: ac.signal,
     })
-      .then((r) => r.json())
-      .then((data) => setSummary(data.data ?? null))
-      .catch((error) => {
-        if ((error as Error).name !== "AbortError") {
-          setHasError(true);
+      .then((r) => {
+        if (!r.ok) {
+          throw new Error(`Summary request failed: ${r.status}`);
         }
+        return r.json();
+      })
+      .then((data) => {
+        if (ac.signal.aborted) return;
+        setSummary(data.data ?? null);
+        setHasError(false);
+      })
+      .catch((error) => {
+        if (ac.signal.aborted || (error as Error).name === "AbortError") {
+          return;
+        }
+        setHasError(true);
       })
       .finally(() => {
         if (!ac.signal.aborted) setLoading(false);
@@ -75,14 +85,16 @@ export default function BookshelfWidget() {
     >
       {loading ? null : hasError || !summary ? (
         <motion.div
+          className="space-y-3"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: "easeOut" }}
         >
+          <WidgetStat value="—" label="bookshelf summary unavailable" />
           <WidgetHighlight
-            icon={Library}
+            icon={AlertTriangle}
             text="Unable to load bookshelf summary"
-            subtext="Check your connection and refresh"
+            subtext="Open Library to retry"
             variant="warning"
           />
         </motion.div>
