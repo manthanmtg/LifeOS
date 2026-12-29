@@ -44,4 +44,16 @@ describe("CompassWidget", () => {
     expect(await screen.findByText("in progress")).toBeTruthy();
     expect(screen.queryByText("Unable to load compass summary")).toBeNull();
   });
+
+  it("shows a fallback stat when summary fails to load", async () => {
+    vi.mocked(fetchWidgetSummary).mockResolvedValue(
+      new Response(JSON.stringify({}), { status: 500 }),
+    );
+
+    render(<CompassWidget />);
+
+    expect(await screen.findByText("compass summary unavailable")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getByText("Unable to load compass summary")).toBeTruthy();
+  });
 });
