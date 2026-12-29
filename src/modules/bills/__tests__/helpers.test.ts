@@ -146,4 +146,16 @@ describe("bill helpers", () => {
       "child-b",
     ]);
   });
+
+  it("stops at folder cycles without including the starting folder", () => {
+    const folders = [
+      folder("root", "Root", "child"),
+      folder("child", "Child", "root"),
+      folder("other", "Other", "child"),
+    ];
+    expect(getAllDescendantFolderIds(folders, "root")).toEqual([
+      "child",
+      "other",
+    ]);
+  });
 });
