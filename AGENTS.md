@@ -313,5 +313,10 @@ After making UI changes, use the **Playwright MCP** to visually verify that noth
 
 Required in `.env.local`: `MONGODB_URI`, `ADMIN_PASSWORD`, `JWT_SECRET`
 
-Required for notification channels and dispatch: `NOTIFICATION_ENCRYPTION_KEY`
-(base64 32-byte key; generate with `openssl rand -base64 32`).
+Optional for notification channels and dispatch: `NOTIFICATION_ENCRYPTION_KEY`
+(base64 32-byte key; generate with `openssl rand -base64 32`). If omitted,
+admin Settings → Notifications can generate and store
+`notificationEncryptionKey` in MongoDB (`system`). For shared secret-box
+encryption (such as CLI device-login tokens), `src/lib/secret-box.ts` checks
+`LIFEOS_SECRET_KEY`, then `NOTIFICATION_ENCRYPTION_KEY`, then
+`system.notificationEncryptionKey`.
