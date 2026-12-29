@@ -50,7 +50,7 @@ Module content records generally live in the MongoDB `content` collection using 
 - `is_public` — controls public visibility
 - Timestamps (`created_at`, `updated_at`) are ISO strings managed by the API
 
-Core workflows use these MongoDB collections: `system` (global config), `content` (module content records), `metrics` (analytics events), `ai_providers` (AI provider configuration and sync metadata), `notification_channels` (encrypted notification adapter connections), `notification_deliveries` (90-day delivery ledger), and `notification_inbox` (in-app notices). See `src/lib/types.ts` for `SystemConfig` and `ContentDocument` interfaces.
+Core workflows use these MongoDB collections: `system` (global config), `content` (module content records), `metrics` (analytics events), `ai_providers` (AI provider configuration and sync metadata), `notification_channels` (encrypted notification adapter connections), `notification_deliveries` (90-day delivery ledger), `notification_inbox` (in-app notices), `backup_schedules` (scheduled backup config and lease state), and `backup_runs` (90-day backup execution ledger). See `src/lib/types.ts` for `SystemConfig` and `ContentDocument` interfaces.
 
 ### Module System
 
