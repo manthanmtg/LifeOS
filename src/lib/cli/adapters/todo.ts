@@ -1,4 +1,5 @@
 import { TodoSchema } from "@/lib/schemas";
+import { CliErrors } from "../errors";
 import {
   decodeCursor,
   fetchContentPage,
@@ -19,13 +20,12 @@ import {
   type ContentActionContext,
 } from "./content";
 
-// Keep the existing CLI input contract independent of the web priority control.
-export const TodoCreateInputSchema = TodoSchema.omit({ priority: true })
-  .extend({
-    due_date: CliDateInputSchema.optional(),
-    completed_at: CliDateInputSchema.optional(),
-  })
-  .strict();
+const TODO_PRIORITIES = ["high", "medium", "low"] as const;
+
+export const TodoCreateInputSchema = TodoSchema.extend({
+  due_date: CliDateInputSchema.optional(),
+  completed_at: CliDateInputSchema.optional(),
+}).strict();
 
 export const TodoUpdateInputSchema = TodoCreateInputSchema.partial()
   .strict()
@@ -60,11 +60,22 @@ export function createTodoAdapter() {
       const limit = parseLimit(ctx.query.get("limit"));
       const filters = parseDeclaredFilters(ctx.query, [
         "completed",
+        "priority",
         "from",
         "to",
         "search",
       ]);
       const completed = parseBooleanFilter("completed", filters.completed);
+      if (
+        filters.priority &&
+        !TODO_PRIORITIES.includes(
+          filters.priority as (typeof TODO_PRIORITIES)[number],
+        )
+      ) {
+        throw CliErrors.invalidInput(
+          `priority must be one of: ${TODO_PRIORITIES.join(", ")}.`,
+        );
+      }
       const fromBound = filters.from
         ? normalizeCliDate(filters.from, "start")
         : undefined;
@@ -79,6 +90,7 @@ export function createTodoAdapter() {
 
       const extraFilter: Record<string, unknown> = {};
       if (completed !== undefined) extraFilter["payload.completed"] = completed;
+      if (filters.priority) extraFilter["payload.priority"] = filters.priority;
 
       if (!fromBound && !toBound && !filters.search) {
         const { records, nextCursor } = await fetchContentPage(ctx.db, {

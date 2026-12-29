@@ -327,6 +327,7 @@ describe("cli catalog", () => {
     expect(todoList?.tableColumns).toEqual([
       "id",
       "payload.title",
+      "payload.priority",
       "payload.completed",
       "payload.due_date",
       "payload.completed_at",
@@ -334,6 +335,7 @@ describe("cli catalog", () => {
     ]);
     expect(todoList?.filters?.map((f) => f.name)).toEqual([
       "completed",
+      "priority",
       "from",
       "to",
       "search",

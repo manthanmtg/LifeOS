@@ -438,6 +438,10 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("open todos", "pending tasks", "incomplete todos"),
     ),
     FuzzyCommand(
+        "lifeos list todo --filter priority high",
+        ("high priority todos", "urgent tasks", "important todos"),
+    ),
+    FuzzyCommand(
         'lifeos list todo --filter search "<TEXT>"',
         ("search todos", "find task", "find todo"),
     ),

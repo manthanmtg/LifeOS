@@ -364,11 +364,13 @@ All three POST actions require `id` and the observed `version` alongside `input`
 ### Todo
 
 `todo` (`todo`) exposes guarded CRUD (`list`, `get`, `create`, `update`,
-`delete`) with `list` filters `completed` (`true`/`false`), `from`/`to`
-(inclusive `due_date` bounds), and `search` (case-insensitive substring across
-`title` and `notes`). `due_date` and `completed_at` accept `YYYY-MM-DD` or ISO
-datetimes, and setting `completed: true` without `completed_at` records the
-current UTC timestamp automatically.
+`delete`) with `list` filters `completed` (`true`/`false`), `priority`
+(`high`/`medium`/`low`), `from`/`to` (inclusive `due_date` bounds), and `search`
+(case-insensitive substring across `title` and `notes`). Create and update
+accept optional `priority` (`low`, `medium`, or `high`). `due_date` and
+`completed_at` accept `YYYY-MM-DD` or ISO datetimes, and setting
+`completed: true` without `completed_at` records the current UTC timestamp
+automatically.
 
 ### Crop History
 

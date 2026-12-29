@@ -168,6 +168,7 @@ READING_FLAGS: dict[str, tuple[str, str]] = {
 TODO_FLAGS: dict[str, tuple[str, str]] = {
     "--title": ("title", "string"),
     "--notes": ("notes", "string"),
+    "--priority": ("priority", "string"),
     "--due-date": ("due_date", "string"),
     "--completed": ("completed", "boolean"),
     "--completed-at": ("completed_at", "string"),

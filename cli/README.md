@@ -498,9 +498,10 @@ List filters accept `completed`, `flagged`, `notify`, `repeat`, `search` (title 
 
 ### Todo
 
-`todo` (`todo`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--title`, `--notes`, `--due-date`, `--completed`, `--completed-at`, `--order`) or `--input FILE|-`:
+`todo` (`todo`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--title`, `--notes`, `--priority`, `--due-date`, `--completed`, `--completed-at`, `--order`) or `--input FILE|-`:
 
-- `list` filters: `completed` (`true`/`false`), `from` / `to` (inclusive `due_date` bounds in `YYYY-MM-DD` or ISO datetime), and `search` (case-insensitive substring across title and notes).
+- `list` filters: `completed` (`true`/`false`), `priority` (`high`/`medium`/`low`), `from` / `to` (inclusive `due_date` bounds in `YYYY-MM-DD` or ISO datetime), and `search` (case-insensitive substring across title and notes).
+- `priority` is optional (`low`, `medium`, `high`).
 - `due_date` and `completed_at` accept `YYYY-MM-DD` or ISO datetimes, and setting `--completed true` without `completed_at` records `completed_at` automatically.
 
 ### Crop History
