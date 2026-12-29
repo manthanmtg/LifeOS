@@ -41,7 +41,7 @@ Pick one category per run:
 
 ### 4. No-Op Conditions
 
-- If you scan the codebase and find no dead code in the selected category, log "no dead code found in [category]" and stop.
+- If you scan the codebase and find no dead code in the selected category, report "no dead code found in [category]" in the run summary and stop without creating an `issues_to_look/` file.
 - If the only dead code found is deliberately kept for future reference (e.g., explicitly marked WIP comments) or ambiguous, no-op.
 
 ### 5. Verify
