@@ -88,7 +88,7 @@ export default function RecurringExpensesWidget() {
     ? {
         icon: AlertTriangle,
         text: "Summary unavailable",
-        subtext: "Please retry from dashboard",
+        subtext: "Open Recurring Expenses to retry",
         variant: "danger" as const,
       }
     : overdueCount > 0
