@@ -929,6 +929,12 @@ export const aiUsageResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(AiProviderSummariesInputSchema),
+      examples: [
+        {
+          title: "List active provider summaries",
+          command: `printf '{"active_only":true}' | lifeos run ai-usage provider-summaries --input -`,
+        },
+      ],
     },
     {
       name: "limits",
@@ -938,6 +944,12 @@ export const aiUsageResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(AiLimitsInputSchema),
+      examples: [
+        {
+          title: "Check provider limits",
+          command: "lifeos run ai-usage limits",
+        },
+      ],
     },
     {
       name: "sync",
@@ -947,6 +959,12 @@ export const aiUsageResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(AiSyncInputSchema),
+      examples: [
+        {
+          title: "Sync the last seven days of usage",
+          command: `printf '{"days":7}' | lifeos run ai-usage sync --input -`,
+        },
+      ],
     },
   ],
 };
