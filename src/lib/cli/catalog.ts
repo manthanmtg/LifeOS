@@ -1523,6 +1523,7 @@ const todoResource: CliResourceDescriptor = {
       tableColumns: [
         "id",
         "payload.title",
+        "payload.priority",
         "payload.completed",
         "payload.due_date",
         "payload.completed_at",
@@ -1534,6 +1535,12 @@ const todoResource: CliResourceDescriptor = {
           description: "Filter by completion status",
           type: "enum",
           values: ["true", "false"],
+        },
+        {
+          name: "priority",
+          description: "Filter by task priority",
+          type: "enum",
+          values: ["high", "medium", "low"],
         },
         {
           name: "from",

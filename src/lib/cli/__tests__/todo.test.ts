@@ -29,6 +29,7 @@ describe("todo adapter", () => {
         input: {
           title: "Renew passport",
           notes: "Check photo specs",
+          priority: "high",
           due_date: "2026-12-20",
         },
       },
@@ -37,6 +38,7 @@ describe("todo adapter", () => {
     expect((task.data.payload as any).due_date).toBe(
       "2026-12-20T00:00:00.000Z",
     );
+    expect((task.data.payload as any).priority).toBe("high");
 
     await adapter.create({
       db,
@@ -44,9 +46,28 @@ describe("todo adapter", () => {
       body: {
         input: {
           title: "Buy stamps",
+          priority: "low",
           completed: true,
         },
       },
+    });
+
+    const highPriority = await adapter.list({
+      db,
+      query: new URLSearchParams({ priority: "high" }),
+      body: null,
+    });
+    expect(highPriority.data).toHaveLength(1);
+    expect((highPriority.data[0].payload as any).title).toBe("Renew passport");
+
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams({ priority: "urgent" }),
+        body: null,
+      }),
+    ).rejects.toMatchObject({
+      failure: { status: 400, code: "INVALID_INPUT" },
     });
 
     const openTasks = await adapter.list({
@@ -74,10 +95,11 @@ describe("todo adapter", () => {
       query: new URLSearchParams(),
       body: {
         version: task.data.version,
-        input: { completed: true },
+        input: { completed: true, priority: "medium" },
       },
     });
     expect((completed.data.payload as any).completed).toBe(true);
+    expect((completed.data.payload as any).priority).toBe("medium");
     expect(typeof (completed.data.payload as any).completed_at).toBe("string");
 
     await expect(
