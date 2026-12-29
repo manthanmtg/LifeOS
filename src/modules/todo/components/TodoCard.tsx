@@ -43,7 +43,10 @@ function TodoCard({
       )}
     >
       <button
-        aria-label={done ? "Reopen task" : "Mark as complete"}
+        aria-label={
+          done ? "Reopen " + p.title : "Mark " + p.title + " as complete"
+        }
+        aria-pressed={done}
         title={done ? "Reopen task" : "Mark as complete"}
         className="grid size-11 place-items-center rounded-xl"
         disabled={busy}

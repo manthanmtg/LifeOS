@@ -36,4 +36,12 @@ describe("QuickAddTodo", () => {
       screen.getByRole("group", { name: /set task priority/i }),
     ).toHaveClass("col-span-2", "w-full");
   });
+
+  it("announces the saving state on the submit button", () => {
+    render(
+      React.createElement(QuickAddTodo, { onAdd: vi.fn(), isSaving: true }),
+    );
+
+    expect(screen.getByRole("button", { name: "Adding task" })).toBeDisabled();
+  });
 });

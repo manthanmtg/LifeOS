@@ -34,6 +34,9 @@ describe("TodoCard", () => {
         />,
       );
 
+      const toggleBtn = screen.getByRole("button", {
+        name: "Mark Ship mobile fix as complete",
+      });
       const editBtn = screen.getByRole("button", {
         name: "Edit Ship mobile fix",
       });
@@ -41,15 +44,18 @@ describe("TodoCard", () => {
         name: "Delete Ship mobile fix",
       });
 
+      expect(toggleBtn).toHaveAttribute("aria-pressed", "false");
       for (const btn of [editBtn, deleteBtn]) {
         expect(btn).toHaveClass("opacity-100", "min-h-11", "min-w-11");
         expect(btn).toHaveClass("sm:opacity-0", "sm:group-hover:opacity-100");
         expect(btn).not.toHaveClass("opacity-0");
       }
 
+      fireEvent.click(toggleBtn);
       fireEvent.click(editBtn);
       fireEvent.click(deleteBtn);
 
+      expect(onToggle).toHaveBeenCalledWith(sampleTodo);
       expect(onEdit).toHaveBeenCalledWith(sampleTodo);
       expect(onDelete).toHaveBeenCalledWith("todo-1");
     },
