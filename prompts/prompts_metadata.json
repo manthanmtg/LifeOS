@@ -16,14 +16,14 @@
       "category": "ui-quality",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 107,
+      "totalSelected": 108,
       "totalCompleted": 103,
-      "totalNoop": 2,
+      "totalNoop": 3,
       "totalFailed": 2,
-      "lastOutcome": "completed",
-      "lastSelectedAt": "2026-12-29T08:00:40.008Z",
-      "lastCompletedAt": "2026-12-29T08:01:39.469Z",
-      "updatedAt": "2026-12-29T08:35:47.000Z"
+      "lastOutcome": "noop",
+      "lastSelectedAt": "2026-12-29T11:20:35.228Z",
+      "lastCompletedAt": "2026-12-29T11:21:06.914Z",
+      "updatedAt": "2026-12-29T11:21:06.914Z"
     },
     "agent_docs_sync_prompt.md": {
       "id": "agent-docs-sync-prompt",
@@ -388,15 +388,15 @@
       "category": "verification",
       "enabled": true,
       "autonomousSafe": true,
-      "totalSelected": 105,
+      "totalSelected": 106,
       "totalCompleted": 83,
-      "totalNoop": 18,
+      "totalNoop": 19,
       "totalFailed": 5,
-      "lastCompletedAt": "2026-12-28T18:36:41.993Z",
+      "lastCompletedAt": "2026-12-29T11:21:20.652Z",
       "lastOutcome": "noop",
-      "lastSelectedAt": "2026-12-28T18:36:24.965Z",
-      "updatedAt": "2026-12-28T18:36:41.993Z"
+      "lastSelectedAt": "2026-12-29T11:21:06.973Z",
+      "updatedAt": "2026-12-29T11:21:20.652Z"
     }
   },
-  "updatedAt": "2026-12-29T10:42:17.813Z"
+  "updatedAt": "2026-12-29T11:21:20.652Z"
 }
