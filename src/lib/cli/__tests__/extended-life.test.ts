@@ -539,6 +539,8 @@ describe("extended CLI life & media adapters", () => {
     });
 
     const adapter = createWarrantyAdapter();
+    const coverageId = "11111111-1111-4111-8111-111111111111";
+    const serviceId = "22222222-2222-4222-8222-222222222222";
     const item = await adapter.create({
       db,
       query: new URLSearchParams(),
@@ -547,6 +549,12 @@ describe("extended CLI life & media adapters", () => {
           name: "MacBook Pro",
           brand: "Apple",
           category: "computer",
+          currency: "USD",
+          ownership_status: "sold",
+          coverages: [{ id: coverageId, label: "AppleCare+" }],
+          service_history: [
+            { id: serviceId, date: "2026-10-01", description: "Battery check" },
+          ],
           linked_bill_ids: [bill.data.id],
         },
       },
@@ -556,21 +564,45 @@ describe("extended CLI life & media adapters", () => {
       "MacBook Invoice",
     );
 
+    await expect(
+      adapter.update({
+        db,
+        id: item.data.id,
+        query: new URLSearchParams(),
+        body: { version: item.data.version, input: {} },
+      }),
+    ).rejects.toThrow(/validation/i);
+
+    const updated = await adapter.update({
+      db,
+      id: item.data.id,
+      query: new URLSearchParams(),
+      body: { version: item.data.version, input: { location: "Office" } },
+    });
+    expect((updated.data.payload as any).location).toBe("Office");
+    expect((updated.data.payload as any).category).toBe("computer");
+    expect((updated.data.payload as any).currency).toBe("USD");
+    expect((updated.data.payload as any).ownership_status).toBe("sold");
+    expect((updated.data.payload as any).coverages).toHaveLength(1);
+    expect((updated.data.payload as any).service_history).toHaveLength(1);
+    expect((updated.data.payload as any).linked_bills).toHaveLength(1);
+    expect((updated.data.payload as any).revision).toBe(2);
+
     const archived = await adapter.archive({
       db,
       id: item.data.id,
       query: new URLSearchParams(),
-      body: { version: item.data.version },
+      body: { version: updated.data.version },
     });
     expect((archived.data.payload as any).archived).toBe(true);
-    expect((archived.data.payload as any).revision).toBe(2);
+    expect((archived.data.payload as any).revision).toBe(3);
 
     await expect(
       adapter.update({
         db,
         id: item.data.id,
         query: new URLSearchParams(),
-        body: { version: archived.data.version, input: { location: "Office" } },
+        body: { version: archived.data.version, input: { location: "Home" } },
       }),
     ).rejects.toThrow(/Restore/i);
 
@@ -581,6 +613,6 @@ describe("extended CLI life & media adapters", () => {
       body: { version: archived.data.version },
     });
     expect((restored.data.payload as any).archived).toBe(false);
-    expect((restored.data.payload as any).revision).toBe(3);
+    expect((restored.data.payload as any).revision).toBe(4);
   });
 });
