@@ -45,7 +45,7 @@ interface CliExample {
 }
 
 /** A JSON Schema document. */
-export type CliJsonSchema = Record<string, unknown>;
+type CliJsonSchema = Record<string, unknown>;
 
 /** Descriptor for one action exposed by a resource. */
 export interface CliActionDescriptor {
