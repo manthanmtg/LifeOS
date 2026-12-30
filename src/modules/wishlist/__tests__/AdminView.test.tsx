@@ -212,8 +212,30 @@ describe("WishlistAdminView", () => {
       ),
     );
     await screen.findByText("Reminder saved");
-    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    const notificationsButton = screen.getByRole("button", {
+      name: "Notifications",
+    });
+    expect(notificationsButton).toHaveAccessibleDescription(
+      "Active reminders set",
+    );
+    fireEvent.click(notificationsButton);
     expect(screen.getByText("2099-04-18")).toBeInTheDocument();
+  });
+
+  it("names home sections and labels the insights dialog from its heading", async () => {
+    render(<WishlistAdminView />);
+
+    await screen.findByRole("region", { name: "My lists" });
+    expect(
+      screen.getByRole("region", { name: "Quick access" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Wishlist options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Insights" }));
+
+    expect(
+      await screen.findByRole("dialog", { name: "Insights · Wishlist" }),
+    ).toBeInTheDocument();
   });
   it("remembers row view and preselects the open list for new wishes", async () => {
     render(<WishlistAdminView />);
