@@ -33,9 +33,9 @@ const audiences = [
   ["cli", "CLI"],
 ] as const;
 const control =
-  "flex min-h-10 items-center rounded-lg border border-zinc-800 bg-[var(--surface)] text-[13px] font-medium @3xl:min-h-9";
+  "flex min-h-11 items-center rounded-lg border border-zinc-800 bg-[var(--surface)] text-[13px] font-medium @3xl:min-h-9";
 const choice =
-  "min-h-9 rounded-md px-2 text-zinc-400 hover:text-zinc-50 aria-pressed:bg-zinc-800/70 aria-pressed:text-zinc-50 @3xl:min-h-7";
+  "min-h-11 rounded-md px-2 text-zinc-400 hover:text-zinc-50 aria-pressed:bg-zinc-800/70 aria-pressed:text-zinc-50 @3xl:min-h-7";
 
 export default function AnalyticsAdminView() {
   const [metrics, setMetrics] = useState<MetricEvent[] | null>(null);
@@ -263,7 +263,7 @@ export default function AnalyticsAdminView() {
               disabled={loading || !!error || !report.events.length}
               className={cn(
                 control,
-                "justify-center px-3 text-zinc-300 hover:bg-zinc-900 disabled:opacity-40 @3xl:px-2.5",
+                "min-w-11 justify-center px-3 text-zinc-300 hover:bg-zinc-900 disabled:opacity-40 @3xl:min-w-0 @3xl:px-2.5",
               )}
               onClick={() => {
                 const url = URL.createObjectURL(
@@ -295,7 +295,7 @@ export default function AnalyticsAdminView() {
               onClick={fetchMetrics}
               className={cn(
                 control,
-                "justify-center px-3 text-zinc-300 hover:bg-zinc-900 disabled:opacity-40 @3xl:px-2.5",
+                "min-w-11 justify-center px-3 text-zinc-300 hover:bg-zinc-900 disabled:opacity-40 @3xl:min-w-0 @3xl:px-2.5",
               )}
             >
               <RefreshCw
@@ -310,7 +310,7 @@ export default function AnalyticsAdminView() {
       {filtered && (
         <button
           type="button"
-          className="flex min-h-8 max-w-full items-center gap-2 text-sm text-zinc-300 hover:text-zinc-50"
+          className="flex min-h-11 max-w-full items-center @3xl:min-h-8 gap-2 text-sm text-zinc-300 hover:text-zinc-50"
           onClick={clearFilters}
         >
           <X size={15} aria-hidden />
@@ -329,7 +329,7 @@ export default function AnalyticsAdminView() {
           {error}{" "}
           <button
             type="button"
-            className="ml-2 underline"
+            className="ml-2 min-h-11 underline @3xl:min-h-0"
             onClick={fetchMetrics}
           >
             Retry
@@ -394,7 +394,7 @@ export default function AnalyticsAdminView() {
                 {filtered && (
                   <button
                     type="button"
-                    className="mt-3 text-sm underline"
+                    className="mt-3 min-h-11 text-sm underline @3xl:min-h-0"
                     onClick={clearFilters}
                   >
                     Show all traffic
