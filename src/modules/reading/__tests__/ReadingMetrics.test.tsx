@@ -39,4 +39,18 @@ describe("ReadingMetrics", () => {
     expect(screen.getAllByText("1").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Completed")).toBeDefined();
   });
+
+  it("renders an accessible reduced-motion-safe skeleton while loading", () => {
+    render(React.createElement(ReadingMetrics, { items: [], loading: true }));
+
+    const status = screen.getByRole("status", {
+      name: "Loading reading metrics",
+    });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(
+      status.querySelectorAll(".motion-safe\\:animate-pulse"),
+    ).toHaveLength(5);
+    expect(status.querySelectorAll(".animate-pulse")).toHaveLength(0);
+    expect(screen.queryByText("Total")).not.toBeInTheDocument();
+  });
 });
