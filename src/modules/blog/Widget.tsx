@@ -49,12 +49,15 @@ export default function BlogWidget() {
       href="/admin/blog"
     >
       {failed || !summary ? (
-        <WidgetHighlight
-          icon={AlertTriangle}
-          text="Blog summary unavailable"
-          subtext="Open Blog to retry"
-          variant="warning"
-        />
+        <div className="space-y-3">
+          <WidgetStat value="—" label="summary unavailable" />
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Blog summary unavailable"
+            subtext="Open Blog to retry"
+            variant="warning"
+          />
+        </div>
       ) : (
         <div className="space-y-3">
           <WidgetStat value={summary.published} label="published" />
