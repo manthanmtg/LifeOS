@@ -76,3 +76,26 @@ it("warns to check delivery on a gateway timeout instead of showing a JSON error
   );
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+it("renders an accessible loading skeleton while initial backup settings load", async () => {
+  let resolveFetch!: (value: Response) => void;
+  const fetch = vi.fn().mockReturnValueOnce(
+    new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(<ScheduledBackups />);
+  const status = screen.getByRole("status", {
+    name: "Loading scheduled backups",
+  });
+  expect(status).toHaveAttribute("aria-busy", "true");
+  expect(status.querySelectorAll("[class*='shimmer']").length).toBeGreaterThan(
+    0,
+  );
+  await act(async () => {
+    resolveFetch(response(overview));
+  });
+  expect(
+    screen.queryByRole("status", { name: "Loading scheduled backups" }),
+  ).not.toBeInTheDocument();
+});
