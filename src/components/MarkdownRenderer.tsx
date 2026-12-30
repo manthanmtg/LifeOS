@@ -31,7 +31,7 @@ export default memo(function MarkdownRenderer({ content, className }: Props) {
   return (
     <div
       className={cn(
-        "prose prose-invert prose-sm max-w-none",
+        "prose prose-invert prose-sm max-w-none break-words sm:break-normal",
         "prose-headings:text-zinc-50 prose-headings:font-bold",
         "prose-p:text-zinc-300 prose-p:leading-relaxed",
         "prose-strong:text-zinc-50 prose-strong:font-semibold",
