@@ -697,6 +697,14 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("money lent", "borrowers", "lending loans"),
     ),
     FuzzyCommand(
+        "lifeos run lending borrowers",
+        ("list borrowers", "lending contacts", "people borrowers"),
+    ),
+    FuzzyCommand(
+        "lifeos run lending repay <ID>",
+        ("record repayment", "repay loan", "log loan repayment"),
+    ),
+    FuzzyCommand(
         "lifeos list calculators",
         ("sip", "emi calculator", "tax", "converters"),
     ),

@@ -32,11 +32,13 @@ STATUS_WORDS: dict[str, str] = {
 DOMAIN_STATUS_STYLE: dict[str, str] = {
     "done": "bold green",
     "completed": "bold green",
+    "settled": "bold green",
     "published": "bold green",
     "available": "bold green",
     "active": "green",
     "resolved": "green",
     "normal": "green",
+    "open": "bold yellow",
     "in_progress": "bold yellow",
     "review": "bold cyan",
     "reading": "bold cyan",
