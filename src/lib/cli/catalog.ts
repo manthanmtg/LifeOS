@@ -2722,10 +2722,29 @@ export const cliResources: CliResourceDescriptor[] = [
               "payload.target_count",
               "updated_at",
             ],
+            filters: [
+              {
+                name: "frequency",
+                description: "Habit frequency",
+                type: "enum" as const,
+                values: ["daily", "weekly"],
+              },
+              {
+                name: "search",
+                description:
+                  "Case-insensitive match on habit name or description",
+                type: "string" as const,
+              },
+            ],
             examples: [
               {
                 title: "List all habits",
                 command: "lifeos list habits --format json",
+              },
+              {
+                title: "Filter daily habits by keyword",
+                command:
+                  "lifeos list habits --filter frequency daily --filter search water --format json",
               },
             ],
           };

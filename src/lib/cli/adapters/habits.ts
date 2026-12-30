@@ -6,15 +6,34 @@ import {
   type Habit,
 } from "@/modules/habits/components/types";
 import { CliErrors, zodDetails } from "../errors";
-import { subdocumentVersion, versionFormatValid } from "../version";
-import { createContentAdapter, type ContentActionContext } from "./content";
+import {
+  decodeCursor,
+  fetchContentPage,
+  filterFingerprint,
+  parseLimit,
+  projectRecord,
+  subdocumentVersion,
+  versionFormatValid,
+  type ContentRecord,
+} from "../version";
+import {
+  createContentAdapter,
+  matchesSearchFields,
+  paginateFilteredRecords,
+  parseDeclaredFilters,
+  parseEnumFilter,
+  withNormalizedId,
+  type ContentActionContext,
+} from "./content";
+
+const HABIT_FREQUENCIES = ["daily", "weekly"] as const;
 
 export const HabitCheckInSchema = z
   .object({ date: CalendarDateSchema })
   .strict();
 export const HabitSettingsSchema = z
   .object({
-    defaultFrequency: z.enum(["daily", "weekly"]).optional(),
+    defaultFrequency: z.enum(HABIT_FREQUENCIES).optional(),
     defaultTarget: z.number().int().positive().optional(),
     weekStartMon: z.boolean().optional(),
     heatmapMonths: z
@@ -62,6 +81,57 @@ export function createHabitsAdapter() {
   }
   return {
     ...crud,
+    async list(ctx: ContentActionContext) {
+      const limit = parseLimit(ctx.query.get("limit"));
+      const filters = parseDeclaredFilters(ctx.query, ["frequency", "search"]);
+      const frequency = parseEnumFilter(
+        "frequency",
+        filters.frequency,
+        HABIT_FREQUENCIES,
+      );
+      const fingerprint = filterFingerprint(filters);
+      const cursor = ctx.query.get("cursor")
+        ? decodeCursor(ctx.query.get("cursor") as string, "habits", fingerprint)
+        : undefined;
+
+      const extraFilter: Record<string, unknown> = {};
+      if (frequency) extraFilter["payload.frequency"] = frequency;
+
+      if (!filters.search) {
+        const { records, nextCursor } = await fetchContentPage(ctx.db, {
+          resource: "habits",
+          moduleType: "habit",
+          limit,
+          cursor,
+          fingerprint,
+          extraFilter,
+        });
+        return {
+          data: records.map((record) =>
+            projectRecord(withNormalizedId(record)),
+          ),
+          nextCursor,
+        };
+      }
+
+      const all = (await ctx.db
+        .collection<ContentRecord>("content")
+        .find({ module_type: "habit", ...extraFilter })
+        .toArray()) as ContentRecord[];
+      const matched = all.filter((record) => {
+        const payload = (record.payload ?? {}) as Record<string, unknown>;
+        return matchesSearchFields(
+          [payload.name, payload.description],
+          filters.search,
+        );
+      });
+      return paginateFilteredRecords(matched, {
+        resource: "habits",
+        limit,
+        cursor,
+        fingerprint,
+      });
+    },
     async metrics(ctx: ContentActionContext) {
       const parsed = HabitCheckInSchema.safeParse(ctx.body?.input);
       if (!parsed.success)

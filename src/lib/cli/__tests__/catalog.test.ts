@@ -526,7 +526,12 @@ describe("cli catalog", () => {
       "payload.target_count",
       "updated_at",
     ]);
-    expect(list?.examples?.length).toBeGreaterThan(0);
+    expect(list?.filters?.map((f) => f.name)).toEqual(["frequency", "search"]);
+    expect(list?.filters?.find((f) => f.name === "frequency")?.values).toEqual([
+      "daily",
+      "weekly",
+    ]);
+    expect(list?.examples?.length).toBeGreaterThanOrEqual(2);
 
     for (const name of [
       "get",
