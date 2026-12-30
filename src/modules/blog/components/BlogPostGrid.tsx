@@ -56,17 +56,35 @@ function BlogPostGrid({
   }, [actionsId]);
   if (loading) {
     return (
-      <div className="animate-pulse grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div
+        aria-hidden="true"
+        className="divide-y divide-zinc-800 motion-safe:animate-pulse"
+      >
         {Array.from({ length: 4 }).map((_, index) => (
           <div
             key={index}
-            className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4"
+            className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-5 lg:flex-nowrap"
           >
-            <SkeletonBlock className="h-4 w-2/3 rounded" />
-            <SkeletonBlock className="mt-3 h-3 w-1/2 rounded" />
-            <div className="mt-4 flex gap-2">
-              <SkeletonBlock className="h-5 w-12 rounded-full" />
-              <SkeletonBlock className="h-5 w-16 rounded-full" />
+            <div className="flex w-full min-w-0 items-center gap-4 lg:flex-1">
+              <SkeletonBlock className="h-14 w-20 shrink-0 rounded-lg sm:h-16 sm:w-24" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <SkeletonBlock className="h-4 w-2/3 rounded" />
+                <SkeletonBlock className="h-3 w-1/3 rounded" />
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-1 items-center gap-x-4 lg:flex-none">
+              <div className="lg:w-24">
+                <SkeletonBlock className="h-6 w-20 rounded-full" />
+              </div>
+              <div className="hidden space-y-2 sm:block lg:w-40">
+                <SkeletonBlock className="h-3 w-28 rounded" />
+                <SkeletonBlock className="h-3 w-16 rounded" />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-1 lg:w-40">
+              <SkeletonBlock className="size-11 rounded-lg lg:size-10" />
+              <SkeletonBlock className="size-11 rounded-lg lg:size-10" />
+              <SkeletonBlock className="size-11 rounded-lg lg:size-10" />
             </div>
           </div>
         ))}
