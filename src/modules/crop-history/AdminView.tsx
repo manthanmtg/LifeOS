@@ -371,9 +371,9 @@ export default function CropHistoryAdminView({
               onClick={() => expand(!expanded)}
             >
               {expanded ? (
-                <Minimize className="size-4" />
+                <Minimize className="size-4" aria-hidden="true" />
               ) : (
-                <Maximize className="size-4" />
+                <Maximize className="size-4" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -383,14 +383,38 @@ export default function CropHistoryAdminView({
           role="tablist"
           aria-label="Crop history sections"
         >
-          {tabs.map(({ id, label, icon: Icon }) => (
+          {tabs.map(({ id, label, icon: Icon }, index) => (
             <button
               key={id}
+              id={`crop-history-${id}-tab`}
               type="button"
               role="tab"
               aria-selected={activeTab === id}
               aria-controls={`crop-history-${id}-panel`}
+              tabIndex={activeTab === id ? 0 : -1}
               onClick={() => selectTab(id)}
+              onKeyDown={(event) => {
+                let nextIndex: number | null = null;
+                if (event.key === "ArrowRight") {
+                  nextIndex = (index + 1) % tabs.length;
+                } else if (event.key === "ArrowLeft") {
+                  nextIndex = (index - 1 + tabs.length) % tabs.length;
+                } else if (event.key === "Home") {
+                  nextIndex = 0;
+                } else if (event.key === "End") {
+                  nextIndex = tabs.length - 1;
+                }
+                if (nextIndex === null) return;
+                event.preventDefault();
+                const nextTab = tabs[nextIndex].id;
+                const nextButton =
+                  event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+                    `#crop-history-${nextTab}-tab`,
+                  );
+                if (selectTab(nextTab)) {
+                  nextButton?.focus();
+                }
+              }}
               className={cn(
                 "flex min-h-12 items-center gap-2 whitespace-nowrap rounded-t-lg border-b-2 px-4 py-2 transition-colors hover:bg-zinc-800/50 focus-visible:outline-2 focus-visible:outline-accent",
                 activeTab === id
@@ -447,7 +471,11 @@ export default function CropHistoryAdminView({
         transition={{ duration: reducedMotion ? 0 : 0.15 }}
       >
         {activeTab === "spreadsheet" && (
-          <div id="crop-history-spreadsheet-panel" role="tabpanel">
+          <div
+            id="crop-history-spreadsheet-panel"
+            role="tabpanel"
+            aria-labelledby="crop-history-spreadsheet-tab"
+          >
             {recordsError && (
               <div
                 role="alert"
@@ -501,7 +529,7 @@ export default function CropHistoryAdminView({
           <div
             id="crop-history-analytics-panel"
             role="tabpanel"
-            aria-label="Analytics"
+            aria-labelledby="crop-history-analytics-tab"
           >
             <AnalyticsTab
               initialSeason={season}
@@ -522,7 +550,11 @@ export default function CropHistoryAdminView({
         )}
 
         {activeTab === "settings" && (
-          <div id="crop-history-settings-panel" role="tabpanel">
+          <div
+            id="crop-history-settings-panel"
+            role="tabpanel"
+            aria-labelledby="crop-history-settings-tab"
+          >
             <SettingsTab
               initialEditor={
                 editor === "edit"
@@ -539,7 +571,11 @@ export default function CropHistoryAdminView({
         )}
 
         {activeTab === "docs" && (
-          <div id="crop-history-docs-panel" role="tabpanel">
+          <div
+            id="crop-history-docs-panel"
+            role="tabpanel"
+            aria-labelledby="crop-history-docs-tab"
+          >
             <DocsTab onNavigate={selectTab} />
           </div>
         )}
