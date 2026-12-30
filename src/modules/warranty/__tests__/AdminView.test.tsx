@@ -179,7 +179,25 @@ describe("WarrantyAdminView", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<WarrantyAdminView />);
-    fireEvent.click((await screen.findByText("Dishwasher")).closest("button")!);
+    await screen.findByText("Dishwasher");
+    expect(
+      screen.getByRole("region", { name: "Items covered" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Upcoming expiries" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Inventory" }),
+    ).toBeInTheDocument();
+    const filtersToggle = screen.getByRole("button", { name: "Filters" });
+    expect(filtersToggle).toHaveAttribute(
+      "aria-controls",
+      "warranty-inventory-filters",
+    );
+    expect(
+      document.getElementById("warranty-inventory-filters"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Dishwasher").closest("button")!);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
     expect(screen.getByText("Expires in 15 days")).toBeInTheDocument();
@@ -187,6 +205,9 @@ describe("WarrantyAdminView", () => {
     expect(screen.getByText("No expiry date")).toBeInTheDocument();
     expect(
       screen.getByRole("region", { name: "Coverage" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Documents" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("region", { name: "Service history" }),

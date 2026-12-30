@@ -192,10 +192,16 @@ export default function Documents({ selected }: { selected: Item }) {
     }
   }
   return (
-    <section className={cn(panel, "space-y-3 p-4 sm:p-5")}>
+    <section
+      aria-labelledby="warranty-documents-heading"
+      className={cn(panel, "space-y-3 p-4 sm:p-5")}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className={cn(heading, "flex items-center gap-2")}>
-          <FileText className="size-5 text-accent" />
+        <h3
+          id="warranty-documents-heading"
+          className={cn(heading, "flex items-center gap-2")}
+        >
+          <FileText className="size-5 text-accent" aria-hidden="true" />
           Documents
         </h3>
         <select
@@ -228,7 +234,11 @@ export default function Documents({ selected }: { selected: Item }) {
       ) : failed ? (
         <div role="alert" className="text-sm">
           Couldn’t load documents.{" "}
-          <button className={button} onClick={() => setRetry((n) => n + 1)}>
+          <button
+            type="button"
+            className={button}
+            onClick={() => setRetry((n) => n + 1)}
+          >
             Retry
           </button>
         </div>
@@ -301,6 +311,7 @@ export default function Documents({ selected }: { selected: Item }) {
                   <>
                     <div className="min-w-0 flex-1">
                       <button
+                        type="button"
                         className="block min-h-7 max-w-full truncate text-left text-sm font-semibold enabled:hover:underline"
                         title={filename}
                         disabled={!previewable}
@@ -315,11 +326,12 @@ export default function Documents({ selected }: { selected: Item }) {
                       </div>
                     </div>
                     <button
+                      type="button"
                       aria-label={"Rename " + filename}
                       onClick={() => beginRenameDocument(document)}
                       className={button}
                     >
-                      <Pencil className="size-4" />
+                      <Pencil className="size-4" aria-hidden="true" />
                     </button>
                     <a
                       href={path + "/" + document._id}
@@ -327,14 +339,15 @@ export default function Documents({ selected }: { selected: Item }) {
                       aria-label={"Download " + filename}
                       className={button}
                     >
-                      <Download className="size-4" />
+                      <Download className="size-4" aria-hidden="true" />
                     </a>
                     <button
+                      type="button"
                       aria-label={"Delete " + filename}
                       onClick={() => remove(document)}
                       className={cn(button, "hover:text-danger")}
                     >
-                      <Trash2 className="size-4" />
+                      <Trash2 className="size-4" aria-hidden="true" />
                     </button>
                   </>
                 )}
