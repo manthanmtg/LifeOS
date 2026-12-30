@@ -107,6 +107,99 @@ describe("habits cli adapter", () => {
     expect(listed.data).toHaveLength(1);
   });
 
+  it("filters habits by frequency and search with cursor pagination", async () => {
+    const dailyWater = await createHabit({
+      name: "Drink water",
+      description: "Stay hydrated",
+      frequency: "daily",
+      target_count: 8,
+    });
+    const dailyWalk = await createHabit({
+      name: "Morning walk",
+      description: "Walk around the park and drink water after",
+      frequency: "daily",
+      target_count: 1,
+    });
+    await createHabit({
+      name: "Water plants",
+      description: "Balcony pots",
+      frequency: "weekly",
+      target_count: 1,
+    });
+
+    const daily = await adapter.list({
+      db,
+      query: new URLSearchParams("frequency=daily"),
+      body: null,
+    });
+    expect(daily.data).toHaveLength(2);
+    expect(daily.data.map((r) => r.id).sort()).toEqual(
+      [dailyWater.data.id, dailyWalk.data.id].sort(),
+    );
+
+    const searchOnly = await adapter.list({
+      db,
+      query: new URLSearchParams("search=WATER"),
+      body: null,
+    });
+    expect(searchOnly.data).toHaveLength(3);
+
+    const combinedPage1 = await adapter.list({
+      db,
+      query: new URLSearchParams("frequency=daily&search=water&limit=1"),
+      body: null,
+    });
+    expect(combinedPage1.data).toHaveLength(1);
+    expect(combinedPage1.nextCursor).toBeTruthy();
+
+    const combinedPage2 = await adapter.list({
+      db,
+      query: new URLSearchParams(
+        `frequency=daily&search=water&limit=1&cursor=${encodeURIComponent(
+          combinedPage1.nextCursor as string,
+        )}`,
+      ),
+      body: null,
+    });
+    expect(combinedPage2.data).toHaveLength(1);
+    expect(combinedPage2.nextCursor).toBeNull();
+    expect(combinedPage2.data[0].id).not.toBe(combinedPage1.data[0].id);
+
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams(
+          `frequency=weekly&cursor=${encodeURIComponent(
+            combinedPage1.nextCursor as string,
+          )}`,
+        ),
+        body: null,
+      }),
+    ).rejects.toMatchObject({
+      failure: { status: 400, code: "INVALID_INPUT" },
+    });
+
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams("frequency=monthly"),
+        body: null,
+      }),
+    ).rejects.toMatchObject({
+      failure: { status: 400, code: "INVALID_INPUT" },
+    });
+
+    await expect(
+      adapter.list({
+        db,
+        query: new URLSearchParams("unknown=1"),
+        body: null,
+      }),
+    ).rejects.toMatchObject({
+      failure: { status: 400, code: "INVALID_INPUT" },
+    });
+  });
+
   it("adds a completion entry on check-in for a new date", async () => {
     const created = await createHabit({ name: "Drink water", target_count: 3 });
 
