@@ -4,11 +4,16 @@ import { SkeletonBlock } from "@/components/ui/Skeletons";
 
 export default function BookSkeleton() {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    <div
+      role="status"
+      aria-label="Loading library"
+      aria-busy="true"
+      className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+    >
       {Array.from({ length: 6 }).map((_, index) => (
         <div
           key={index}
-          className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 animate-pulse space-y-4"
+          className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-4"
         >
           <div className="flex gap-4">
             <SkeletonBlock className="w-[22%] min-w-14 max-w-[5.5rem] aspect-[2/3] rounded-lg shrink-0" />
