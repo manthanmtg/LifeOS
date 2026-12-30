@@ -10,7 +10,6 @@ import {
   WidgetStat,
   WidgetHighlight,
 } from "@/components/dashboard/widget-primitives";
-import { WidgetSkeleton } from "@/components/ui/Skeletons";
 
 interface VehicleSummary {
   total: number;
@@ -34,16 +33,25 @@ export default function VehicleWidget() {
             signal: controller.signal,
           },
         );
-        const data = await response.json();
-        setSummary(response.ok === false ? null : data.data || null);
-        if (response.ok === false) {
-          setHasError(true);
+        if (!response.ok) {
+          throw new Error(`Summary request failed: ${response.status}`);
         }
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        setSummary(data.data ?? null);
       } catch (error) {
-        if ((error as { name?: string } | null)?.name === "AbortError") return;
+        if (
+          controller.signal.aborted ||
+          (error as { name?: string } | null)?.name === "AbortError"
+        ) {
+          return;
+        }
+        setSummary(null);
         setHasError(true);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
@@ -64,9 +72,7 @@ export default function VehicleWidget() {
       loading={loading}
       href="/admin/vehicle"
     >
-      {loading ? (
-        <WidgetSkeleton />
-      ) : hasError || !summary ? (
+      {hasError || !summary ? (
         <div className="space-y-3">
           <WidgetStat value="—" label="vehicle summary unavailable" />
           <WidgetHighlight
@@ -98,6 +104,7 @@ export default function VehicleWidget() {
             <WidgetHighlight
               icon={AlertTriangle}
               text={`${summary.alertCount} expiry/service alert${summary.alertCount !== 1 ? "s" : ""}`}
+              subtext="Open Vehicles to review due items"
               variant="warning"
             />
           ) : (

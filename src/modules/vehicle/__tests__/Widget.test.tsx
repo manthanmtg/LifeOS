@@ -9,6 +9,7 @@ describe("VehicleWidget", () => {
 
   it("shows a compact status for an up-to-date vehicle", async () => {
     global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({
         data: {
           total: 1,
@@ -30,6 +31,7 @@ describe("VehicleWidget", () => {
 
   it("uses plural label when multiple vehicles are tracked", async () => {
     global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({
         data: {
           total: 2,
@@ -45,10 +47,33 @@ describe("VehicleWidget", () => {
     expect(await screen.findByText("vehicles tracked")).toBeInTheDocument();
   });
 
-  it("shows a fallback stat when summary fails to load", async () => {
+  it("shows an actionable hint when expiry or service alerts are due", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: {
+          total: 2,
+          alertCount: 2,
+        },
+      }),
+    });
+
+    render(<VehicleWidget />);
+
+    expect(
+      await screen.findByText("2 expiry/service alerts"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Open Vehicles to review due items"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a fallback stat without parsing non-ok responses", async () => {
+    const json = vi.fn().mockRejectedValue(new Error("Unexpected HTML"));
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,
-      json: async () => ({}),
+      status: 500,
+      json,
     });
 
     render(<VehicleWidget />);
@@ -60,5 +85,6 @@ describe("VehicleWidget", () => {
     expect(
       screen.getByText("Unable to load vehicle summary"),
     ).toBeInTheDocument();
+    expect(json).not.toHaveBeenCalled();
   });
 });
