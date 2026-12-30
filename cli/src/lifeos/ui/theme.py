@@ -54,6 +54,7 @@ DOMAIN_STATUS_STYLE: dict[str, str] = {
     "backlog": "dim",
     "raw": "dim",
     "draft": "yellow",
+    "closed": "dim",
     "archived": "dim",
     "want_to_read": "dim",
     "to_watch": "dim",

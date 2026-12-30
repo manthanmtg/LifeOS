@@ -673,6 +673,26 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("amortization", "emi schedule", "loan payoff"),
     ),
     FuzzyCommand(
+        "lifeos run emi-tracker simulate <ID>",
+        ("simulate loan", "extra payment", "prepayment calculator", "what if emi"),
+    ),
+    FuzzyCommand(
+        "lifeos run emi-tracker record-payment <ID>",
+        ("log emi payment", "pay emi", "mark loan payment"),
+    ),
+    FuzzyCommand(
+        "lifeos run emi-tracker record-prepayment <ID>",
+        ("loan prepayment", "part payment", "extra principal payment"),
+    ),
+    FuzzyCommand(
+        "lifeos run emi-tracker record-rate-change <ID>",
+        ("floating rate change", "interest rate update", "loan rate reset"),
+    ),
+    FuzzyCommand(
+        "lifeos run emi-tracker export-schedule <ID>",
+        ("export emi csv", "download loan schedule", "amortization csv"),
+    ),
+    FuzzyCommand(
         "lifeos list lending",
         ("money lent", "borrowers", "lending loans"),
     ),
