@@ -426,6 +426,9 @@ describe("cli catalog", () => {
       "ownership",
       "search",
     ]);
+    expect(
+      warrantyList?.filters?.find((f) => f.name === "search")?.description,
+    ).toContain("notes");
     const warrantyCreateProps = (
       getCliAction("warranty", "create")?.inputSchema as
         | { properties?: Record<string, unknown> }
