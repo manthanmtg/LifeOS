@@ -35,19 +35,25 @@ function CalculatorField({
   input,
   value,
   onChange,
+  invalid,
+  errorId,
 }: {
   input: Field;
   value: string;
   onChange: (value: string) => void;
+  invalid: boolean;
+  errorId: string;
 }) {
   const id = useId();
   const props = {
     id,
     value,
+    "aria-invalid": invalid || undefined,
     "aria-describedby":
       [
         input.kind === "number" && input.unit && id + "-unit",
         input.helper && id + "-hint",
+        invalid && errorId,
       ]
         .filter(Boolean)
         .join(" ") || undefined,
@@ -144,6 +150,7 @@ function CalculatorBody({
       ),
     [definition],
   );
+  const errorId = useId();
   const [isExpanded, setExpanded] = useState(startExpanded);
   const [values, setValues] = useState<Record<string, string>>(defaults);
 
@@ -232,6 +239,8 @@ function CalculatorBody({
                   key={input.key}
                   input={input}
                   value={values[input.key] ?? ""}
+                  invalid={invalid?.key === input.key}
+                  errorId={errorId}
                   onChange={(value) =>
                     setValues((current) => ({ ...current, [input.key]: value }))
                   }
@@ -241,6 +250,7 @@ function CalculatorBody({
           )}
           <div className="contents md:sticky md:top-6 md:block md:min-w-0 md:space-y-4">
             <div
+              id={errorId}
               role="status"
               aria-atomic="true"
               className="order-first overflow-hidden rounded-2xl bg-[var(--ink-panel)] bg-[radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--series-primary)_55%,transparent),transparent_80%)] p-5 text-[var(--ink-text)]"
