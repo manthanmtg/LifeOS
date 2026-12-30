@@ -126,6 +126,33 @@ describe("expenses adapter", () => {
       ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
     });
 
+    it("rejects impossible calendar dates in from and to filters", async () => {
+      for (const query of [
+        "from=2026-02-31",
+        "from=2026-13-01",
+        "to=2026-02-31",
+        "to=2026-04-31",
+        "from=not-a-date",
+        "to=2026/04/01",
+      ]) {
+        await expect(
+          adapter.list({
+            db,
+            query: new URLSearchParams(query),
+            body: null,
+          }),
+        ).rejects.toMatchObject({ failure: { code: "INVALID_INPUT" } });
+      }
+
+      // Valid leap day remains accepted.
+      const leapDay = await adapter.list({
+        db,
+        query: new URLSearchParams("from=2024-02-29&to=2024-03-01"),
+        body: null,
+      });
+      expect(leapDay.data).toHaveLength(0);
+    });
+
     it("returns distinct entries for an income and expense in different currencies", async () => {
       const income = seedExpense({
         type: "income",

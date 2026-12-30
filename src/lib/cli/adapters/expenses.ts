@@ -10,7 +10,11 @@
 
 import type { Db, WithId, Document } from "mongodb";
 import { ObjectId } from "mongodb";
-import { ExpenseSchema, ExpenseScheduleInputSchema } from "@/lib/schemas";
+import {
+  CalendarDateSchema,
+  ExpenseSchema,
+  ExpenseScheduleInputSchema,
+} from "@/lib/schemas";
 import {
   createExpenseSchedule,
   deleteExpenseSchedule,
@@ -100,14 +104,9 @@ async function readExpenseSettings(db: Db): Promise<{
 
 /** Convert a CLI date (YYYY-MM-DD or ISO datetime) to a stored ISO instant. */
 export function normalizeExpenseDate(value: string): string {
-  const calendar = /^\d{4}-\d{2}-\d{2}$/.exec(value);
-  if (calendar) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     // Reject impossible dates before parsing.
-    const probe = new Date(`${value}T00:00:00.000Z`);
-    if (
-      Number.isNaN(probe.getTime()) ||
-      probe.toISOString().slice(0, 10) !== value
-    ) {
+    if (!CalendarDateSchema.safeParse(value).success) {
       throw CliErrors.invalidInput(`"${value}" is not a real calendar date.`);
     }
     // Midnight UTC, exactly as the web form stores it.
@@ -287,11 +286,15 @@ function parseExpenseFilters(query: URLSearchParams): {
       `account must be one of: ${EXPENSE_ACCOUNTS.join(", ")}.`,
     );
   }
-  if (filters.from && !/^\d{4}-\d{2}-\d{2}$/.test(filters.from)) {
-    throw CliErrors.invalidInput("from must be YYYY-MM-DD.");
+  if (filters.from && !CalendarDateSchema.safeParse(filters.from).success) {
+    throw CliErrors.invalidInput(
+      "from must be a valid YYYY-MM-DD calendar date.",
+    );
   }
-  if (filters.to && !/^\d{4}-\d{2}-\d{2}$/.test(filters.to)) {
-    throw CliErrors.invalidInput("to must be YYYY-MM-DD.");
+  if (filters.to && !CalendarDateSchema.safeParse(filters.to).success) {
+    throw CliErrors.invalidInput(
+      "to must be a valid YYYY-MM-DD calendar date.",
+    );
   }
   if (filters.from && filters.to && filters.from >= filters.to) {
     throw CliErrors.invalidInput(
