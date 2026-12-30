@@ -433,7 +433,15 @@ describe("cli catalog", () => {
     )?.properties;
     expect(warrantyCreateProps?.name).toBeTruthy();
     expect(warrantyCreateProps?.ownership_status).toBeTruthy();
-    expect(getCliAction("warranty", "update")?.inputSchema).toBeTruthy();
+    const warrantyUpdateProps = (
+      getCliAction("warranty", "update")?.inputSchema as
+        | { properties?: Record<string, { default?: unknown }> }
+        | undefined
+    )?.properties;
+    expect(warrantyUpdateProps?.category?.default).toBeUndefined();
+    expect(warrantyUpdateProps?.ownership_status?.default).toBeUndefined();
+    expect(warrantyUpdateProps?.coverages?.default).toBeUndefined();
+    expect(warrantyUpdateProps?.service_history?.default).toBeUndefined();
     expect(
       getCliAction("warranty", "archive")?.examples?.[0]?.command,
     ).toContain("lifeos run warranty archive");

@@ -45,9 +45,24 @@ const OWNERSHIP_STATUSES = ["owned", "sold", "retired"] as const;
 
 export const WarrantyCreateInputSchema = WarrantyItemInputSchema;
 
+// Unwrap ZodDefault before marking fields optional so Zod v4 does not
+// inject defaults (like `coverages: []` or `category: "other"`) for omitted
+// keys during partial updates.
+const WarrantyUpdateShape = Object.fromEntries(
+  Object.entries(WarrantyItemInputSchema.shape).map(([key, schema]) => [
+    key,
+    (schema instanceof z.ZodDefault ? schema.unwrap() : schema).optional(),
+  ]),
+) as {
+  [K in keyof typeof WarrantyItemInputSchema.shape]: z.ZodOptional<
+    (typeof WarrantyItemInputSchema.shape)[K] extends z.ZodDefault<infer Inner>
+      ? Inner
+      : (typeof WarrantyItemInputSchema.shape)[K]
+  >;
+};
+
 export const WarrantyUpdateInputSchema = z
-  .object(WarrantyItemInputSchema.shape)
-  .partial()
+  .object(WarrantyUpdateShape)
   .strict()
   .refine(
     (value) => Object.keys(value).length > 0,
