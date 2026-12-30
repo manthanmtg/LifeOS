@@ -186,7 +186,21 @@ export function ScheduledBackups() {
           </button>
         )}
       </div>
-      {!data && !error && <SkeletonBlock className="h-16 w-full" />}
+      {!data && !error && (
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label="Loading scheduled backups"
+          className="space-y-3 motion-safe:animate-pulse"
+        >
+          <SkeletonBlock className="h-10 w-full rounded-xl" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SkeletonBlock className="h-10 w-full rounded-xl" />
+            <SkeletonBlock className="h-10 w-full rounded-xl" />
+          </div>
+          <SkeletonBlock className="h-9 w-36 rounded-xl" />
+        </div>
+      )}
       {data && form && (
         <>
           {form.enabled && (
