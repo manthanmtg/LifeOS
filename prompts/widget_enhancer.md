@@ -39,7 +39,7 @@ Select a random module and ensure its dashboard widget (`Widget.tsx`) is a high-
 
 ### 4. No-Op Protocol
 
-- If the widget already follows the Widget Contract, has proper loading states, uses semantic colors, and shows useful data — **stop** without creating an `issues_to_look/` file.
+- If all widgets checked follow the Widget Contract, have proper loading states, use semantic colors, and show useful data — **stop** without creating an `issues_to_look/` file.
 - If improving the widget would require changing the API, backend summary shape, or a broad contract refactor, log it to `issues_to_look/` instead of making the change.
 
 ### 5. Verify & Commit
