@@ -94,6 +94,8 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "monthly_emi": "Monthly EMI",
     "annual_interest_rate": "Rate (%)",
     "interest_type": "Rate type",
+    "tenure_months": "Tenure (mo)",
+    "due_day_of_month": "Due day",
     "borrower_name": "Borrower",
     "lent_on": "Lent on",
     "due_on": "Due on",
@@ -511,6 +513,7 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         resource == "expense-spaces.entries"
         or record.get("module_type") == "expense_space_entry"
     )
+    is_emi_loan = resource == "emi-tracker" or record.get("module_type") == "emi_loan"
     if is_ai_usage and isinstance(source.get("synced"), bool):
         hero.append("   ")
         hero.append(
@@ -733,6 +736,36 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         entry_date = source.get("date")
         if isinstance(entry_date, str) and entry_date.strip():
             meta_parts.append(human_date(entry_date))
+    if is_emi_loan:
+        lender = source.get("lender_name")
+        if isinstance(lender, str) and lender.strip():
+            meta_parts.append(lender.strip())
+        currency = str(source.get("currency") or "").strip().upper()
+        prefix = f"{currency} " if currency else ""
+        principal = source.get("principal")
+        if isinstance(principal, (int, float)) and not isinstance(principal, bool):
+            principal_dec = Decimal(str(principal))
+            if principal_dec.is_finite():
+                meta_parts.append(f"{prefix}{principal_dec:,.2f}")
+        monthly_emi = source.get("monthly_emi")
+        if isinstance(monthly_emi, (int, float)) and not isinstance(monthly_emi, bool):
+            emi_dec = Decimal(str(monthly_emi))
+            if emi_dec.is_finite():
+                meta_parts.append(f"EMI {prefix}{emi_dec:,.2f}/mo")
+        rate = source.get("annual_interest_rate")
+        if isinstance(rate, (int, float)) and not isinstance(rate, bool):
+            rate_type = str(source.get("interest_type") or "").strip().lower()
+            rate_suffix = f" {rate_type}" if rate_type in {"fixed", "floating"} else ""
+            meta_parts.append(f"{float(rate):g}%{rate_suffix}")
+        tenure = source.get("tenure_months")
+        if isinstance(tenure, int) and not isinstance(tenure, bool) and tenure > 0:
+            meta_parts.append(f"{tenure} mo")
+        payments = source.get("payments")
+        if isinstance(payments, list) and payments:
+            n_payments = len(payments)
+            meta_parts.append(
+                f"{n_payments} {'payment' if n_payments == 1 else 'payments'}"
+            )
     if is_journal:
         entry_date = source.get("date")
         if isinstance(entry_date, str) and entry_date.strip():
@@ -1000,6 +1033,32 @@ def resource_summary(
             n_payees = len(payees)
             summary.append("   ·   ", style="dim")
             summary.append(f"{n_payees} {'payee' if n_payees == 1 else 'payees'}")
+
+    elif resource == "emi-tracker":
+        monthly_by_currency: dict[str, Decimal] = {}
+        for r in records:
+            payload = r.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            status = str(payload.get("status") or "active").strip().lower()
+            if status != "active":
+                continue
+            raw_emi = payload.get("monthly_emi")
+            if isinstance(raw_emi, bool) or raw_emi is None:
+                continue
+            try:
+                emi = Decimal(str(raw_emi))
+                if not emi.is_finite():
+                    continue
+            except (InvalidOperation, ValueError):
+                continue
+            currency = str(payload.get("currency") or "INR").strip().upper()
+            monthly_by_currency[currency] = (
+                monthly_by_currency.get(currency, Decimal(0)) + emi
+            )
+        for currency, amount in sorted(monthly_by_currency.items()):
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{currency} {amount:,.2f}/mo", style="cyan")
 
     elif resource == "ai-usage":
         totals: dict[str, Decimal] = {}

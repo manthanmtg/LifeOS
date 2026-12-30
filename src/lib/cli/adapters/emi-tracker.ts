@@ -43,7 +43,24 @@ export const EmiCreateInputSchema = EmiLoanSchema.extend({
   closed_at: CliDateInputSchema.optional(),
 }).strict();
 
-export const EmiUpdateInputSchema = EmiCreateInputSchema.partial()
+// Unwrap ZodDefault before marking fields optional so Zod v4 does not
+// inject defaults (like `payments: []`, `rate_adjustments: []`, or
+// `status: "active"`) for omitted keys during partial updates.
+const EmiUpdateShape = Object.fromEntries(
+  Object.entries(EmiCreateInputSchema.shape).map(([key, schema]) => [
+    key,
+    (schema instanceof z.ZodDefault ? schema.unwrap() : schema).optional(),
+  ]),
+) as {
+  [K in keyof typeof EmiCreateInputSchema.shape]: z.ZodOptional<
+    (typeof EmiCreateInputSchema.shape)[K] extends z.ZodDefault<infer Inner>
+      ? Inner
+      : (typeof EmiCreateInputSchema.shape)[K]
+  >;
+};
+
+export const EmiUpdateInputSchema = z
+  .object(EmiUpdateShape)
   .strict()
   .refine(
     (value) => Object.keys(value).length > 0,

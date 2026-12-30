@@ -327,6 +327,61 @@ describe("extended CLI finance adapters", () => {
     });
     expect((rateAdjusted.data.payload as any).rate_adjustments).toHaveLength(1);
 
+    const renamed = await adapter.update({
+      db,
+      id: loan.data.id,
+      query: new URLSearchParams(),
+      body: {
+        version: rateAdjusted.data.version,
+        input: { title: "Primary Home Loan" },
+      },
+    });
+    const renamedPayload = renamed.data.payload as any;
+    expect(renamedPayload.title).toBe("Primary Home Loan");
+    expect(renamedPayload.interest_type).toBe("floating");
+    expect(renamedPayload.payments).toHaveLength(2);
+    expect(renamedPayload.rate_adjustments).toHaveLength(1);
+
+    const customLoan = await adapter.create({
+      db,
+      query: new URLSearchParams(),
+      body: {
+        input: {
+          title: "Car Loan",
+          category: "Auto",
+          currency: "USD",
+          principal: 25000,
+          tenure_months: 60,
+          interest_type: "floating",
+          annual_interest_rate: 6.2,
+          monthly_emi: 486,
+          processing_fee_financed: true,
+          due_day_of_month: 15,
+          recast_strategy: "keep_emi_adjust_tenure",
+          start_date: "2026-01-15",
+          status: "closed",
+        },
+      },
+    });
+    const updatedCustom = await adapter.update({
+      db,
+      id: customLoan.data.id,
+      query: new URLSearchParams(),
+      body: {
+        version: customLoan.data.version,
+        input: { lender_name: "Credit Union" },
+      },
+    });
+    const customPayload = updatedCustom.data.payload as any;
+    expect(customPayload.lender_name).toBe("Credit Union");
+    expect(customPayload.category).toBe("Auto");
+    expect(customPayload.currency).toBe("USD");
+    expect(customPayload.interest_type).toBe("floating");
+    expect(customPayload.processing_fee_financed).toBe(true);
+    expect(customPayload.due_day_of_month).toBe(15);
+    expect(customPayload.recast_strategy).toBe("keep_emi_adjust_tenure");
+    expect(customPayload.status).toBe("closed");
+
     const csvRes = await adapter["export-schedule"]({
       db,
       id: loan.data.id,

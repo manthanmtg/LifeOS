@@ -448,6 +448,7 @@ export const emiTrackerResource: CliResourceDescriptor = {
         "id",
         "payload.title",
         "payload.lender_name",
+        "payload.currency",
         "payload.principal",
         "payload.monthly_emi",
         "payload.annual_interest_rate",
@@ -486,6 +487,12 @@ export const emiTrackerResource: CliResourceDescriptor = {
       requiresId: true,
       outputKind: "record",
       state: "available",
+      examples: [
+        {
+          title: "Compute amortization schedule",
+          command: 'lifeos run emi-tracker schedule "$loan_id" --format json',
+        },
+      ],
     },
     {
       name: "simulate",
@@ -496,6 +503,13 @@ export const emiTrackerResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(EmiSimulateInputSchema),
+      examples: [
+        {
+          title: "Simulate extra monthly payment",
+          command:
+            'printf \'{"extra_monthly":5000}\' | lifeos run emi-tracker simulate "$loan_id" --input -',
+        },
+      ],
     },
     {
       name: "record-payment",
@@ -507,6 +521,13 @@ export const emiTrackerResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(EmiPaymentInputSchema),
+      examples: [
+        {
+          title: "Record a scheduled EMI payment",
+          command:
+            'printf \'{"date":"2026-12-05"}\' | lifeos run emi-tracker record-payment "$loan_id" --version "$version" --input -',
+        },
+      ],
     },
     {
       name: "record-prepayment",
@@ -518,6 +539,13 @@ export const emiTrackerResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(EmiPrepaymentInputSchema),
+      examples: [
+        {
+          title: "Record a loan prepayment",
+          command:
+            'printf \'{"amount":50000,"date":"2026-12-10"}\' | lifeos run emi-tracker record-prepayment "$loan_id" --version "$version" --input -',
+        },
+      ],
     },
     {
       name: "record-rate-change",
@@ -529,6 +557,13 @@ export const emiTrackerResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(EmiRateChangeInputSchema),
+      examples: [
+        {
+          title: "Record a floating interest rate change",
+          command:
+            'printf \'{"effective_date":"2026-12-01","annual_interest_rate":8.25}\' | lifeos run emi-tracker record-rate-change "$loan_id" --version "$version" --input -',
+        },
+      ],
     },
     {
       name: "export-schedule",
@@ -538,6 +573,13 @@ export const emiTrackerResource: CliResourceDescriptor = {
       requiresId: true,
       outputKind: "record",
       state: "available",
+      examples: [
+        {
+          title: "Export loan schedule as CSV",
+          command:
+            'lifeos run emi-tracker export-schedule "$loan_id" --format json',
+        },
+      ],
     },
   ],
 };
