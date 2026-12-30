@@ -422,7 +422,7 @@ export default function AdminSidebar() {
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="lg:hidden fixed left-0 top-0 h-dvh w-[85vw] max-w-[280px] bg-[var(--surface)] border-r border-zinc-800/80 flex flex-col text-sm text-zinc-400 z-[70] shadow-lg shadow-zinc-950/40 [padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)] focus:outline-none"
+              className="lg:hidden fixed left-0 top-0 h-dvh w-[85vw] max-w-[280px] bg-[var(--surface)] border-r border-zinc-800/80 flex flex-col overflow-y-auto text-sm text-zinc-400 z-[70] shadow-lg shadow-zinc-950/40 [padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)] focus:outline-none"
             >
               <div className="flex items-center justify-between p-6">
                 <div className="flex items-center gap-3 min-w-0">
@@ -470,7 +470,7 @@ export default function AdminSidebar() {
                   onSelect={() => setMobileOpen(false)}
                 />
               </div>
-              <div className="flex-1 px-4 space-y-1 overflow-y-auto min-h-0">
+              <div className="flex-1 px-4 space-y-1">
                 {renderNavLinks(
                   links.slice(1, -1),
                   pathname,
