@@ -361,14 +361,14 @@ export default function PersonProfile({
         {/* About */}
         <div className="lg:col-span-1 space-y-4">
           <div className="bg-zinc-900/40 border border-zinc-800/40 rounded-2xl p-5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-600 mb-4 flex items-center gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-4 flex items-center gap-2">
               <AlignLeft className="w-3.5 h-3.5" /> About
             </h3>
 
             <div className="space-y-5">
               {notes && (
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-600 mb-2 block">
+                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2 block">
                     Notes
                   </span>
                   <p className="text-xs text-zinc-300 leading-relaxed bg-zinc-950/30 p-3 rounded-xl border border-zinc-800/40">
@@ -379,7 +379,7 @@ export default function PersonProfile({
 
               {(interests || []).length > 0 && (
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-600 mb-2 block flex items-center gap-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2 block flex items-center gap-1.5">
                     <Zap className="w-3 h-3" /> Interests
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -397,7 +397,7 @@ export default function PersonProfile({
 
               {(tags || []).length > 0 && (
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-600 mb-2 block flex items-center gap-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2 block flex items-center gap-1.5">
                     <TagIcon className="w-3 h-3" /> Tags
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -414,7 +414,7 @@ export default function PersonProfile({
               )}
 
               {!notes && !(interests || []).length && !(tags || []).length && (
-                <p className="text-xs text-zinc-600 py-6 text-center">
+                <p className="text-xs text-zinc-400 py-6 text-center">
                   No details added yet
                 </p>
               )}
@@ -431,10 +431,10 @@ export default function PersonProfile({
           <div className="bg-zinc-900/40 border border-zinc-800/40 rounded-2xl p-5">
             <div className="flex items-center justify-between mb-5">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-600">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                   Moments Together
                 </h3>
-                <span className="text-xs font-medium text-zinc-700">
+                <span className="text-xs font-medium text-zinc-500">
                   {sortedInteractions.length} logged
                 </span>
               </div>
@@ -472,7 +472,7 @@ export default function PersonProfile({
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">
+                      <label className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                         Type
                       </label>
                       <select
@@ -490,7 +490,7 @@ export default function PersonProfile({
                       </select>
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">
+                      <label className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                         Date
                       </label>
                       <input
@@ -502,7 +502,7 @@ export default function PersonProfile({
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">
+                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                       Note
                     </label>
                     <textarea
@@ -581,7 +581,7 @@ export default function PersonProfile({
                               </button>
                             </div>
                           </div>
-                          <span className="text-xs font-medium text-zinc-600">
+                          <span className="text-xs font-medium text-zinc-400">
                             {it.formattedDate}
                           </span>
                         </div>
@@ -594,11 +594,11 @@ export default function PersonProfile({
                 })
               ) : (
                 <div className="py-12 flex flex-col items-center text-center">
-                  <Clock className="w-10 h-10 text-zinc-700 mb-3" />
-                  <span className="text-sm text-zinc-600 font-medium">
+                  <Clock className="w-10 h-10 text-zinc-500 mb-3" />
+                  <span className="text-sm text-zinc-400 font-medium">
                     No moments yet
                   </span>
-                  <span className="text-xs text-zinc-700 mt-1">
+                  <span className="text-xs text-zinc-500 mt-1">
                     Log a call, message, or meeting to get started
                   </span>
                 </div>
