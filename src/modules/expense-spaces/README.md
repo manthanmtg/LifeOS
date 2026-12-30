@@ -180,6 +180,18 @@ Archived spaces show their historical ledger, documents, and analytics in
 read-only mode. Initial module, ledger, analytics, chart, tab, and widget loads
 use rich skeletons.
 
+## Bulk editing expenses
+
+In an active space, **Bulk edit** loads the entire ledger independently of the
+current filters and page. Users can edit rows, expand additional fields and
+receipts, review edited rows, and undo individual drafts. Saving includes edited
+rows hidden by search. Referenced new categories are saved before entry updates.
+
+Each entry is saved separately with its original `updated_at` as a concurrency
+token. Successful rows remain saved if other rows fail; failed drafts remain open
+for review. If a row changed in another session, copy any needed edits before
+reopening Bulk edit to load the latest version. Archived spaces cannot be edited.
+
 ## Analytics rules
 
 Analytics are computed on the server from narrow parent and entry projections.
