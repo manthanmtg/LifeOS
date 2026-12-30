@@ -22,18 +22,20 @@ Exported types in [`model.ts`](model.ts): `Entry`, `JournalRecord` (includes `_i
 
 ## Module files
 
-| File                                 | Role                                                                                   |
-| ------------------------------------ | -------------------------------------------------------------------------------------- |
-| [`AdminView.tsx`](AdminView.tsx)     | Timeline view, themed lakeshore header, starter/daily prompts, search, filters, paging |
-| [`Calendar.tsx`](Calendar.tsx)       | Monthly calendar with entry dots, month selector, previous/next controls, and Today    |
-| [`EntryDialog.tsx`](EntryDialog.tsx) | Native `<dialog>` reader/editor with client-side photo resizing, star toggle, confirm  |
-| [`Landscape.tsx`](Landscape.tsx)     | Theme-aware inline SVG lakeshore banner (adapts to light and dark themes)              |
-| [`Widget.tsx`](Widget.tsx)           | Bento Grid widget displaying total entries and today's count                           |
-| [`library.ts`](library.ts)           | 12 built-in prompts, local date helpers, `parseTags`, `filterEntries`, API `request()` |
-| [`model.ts`](model.ts)               | `kinds`, `moods`, `JournalSchema`, and TypeScript record/preview types                 |
-| [`presentation.ts`](presentation.ts) | Shared button/field class tokens and Lucide `moodIcons` map                            |
-| [`library.test.ts`](library.test.ts) | Focused Vitest unit tests for date/schema validation, tag parsing, and filtering       |
-| [`info.md`](info.md)                 | In-app user guidance served via `/api/module-info/journal`                             |
+| File                                                     | Role                                                                                            |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [`AdminView.tsx`](AdminView.tsx)                         | Timeline view, themed lakeshore header, starter/daily prompts, search, filters, paging          |
+| [`AdminView.test.tsx`](AdminView.test.tsx)               | Vitest/RTL tests for panel associations, active filter counts, and result count announcements   |
+| [`Calendar.tsx`](Calendar.tsx)                           | Monthly calendar with `<abbr>` weekday labels, entry dots, month selector, prev/next, and Today |
+| [`EntryDialog.tsx`](EntryDialog.tsx)                     | Native `<dialog>` reader/editor with client-side photo resizing, star toggle, confirm           |
+| [`Landscape.tsx`](Landscape.tsx)                         | Theme-aware inline SVG lakeshore banner (adapts to light and dark themes)                       |
+| [`Widget.tsx`](Widget.tsx)                               | Bento Grid widget displaying total entries and today's count with error-state fallback          |
+| [`__tests__/Widget.test.tsx`](__tests__/Widget.test.tsx) | Vitest/RTL tests for summary failure, empty, prompt, and logged-today widget states             |
+| [`library.ts`](library.ts)                               | 12 built-in prompts, local date helpers, `parseTags`, `filterEntries`, API `request()`          |
+| [`model.ts`](model.ts)                                   | `kinds`, `moods`, `JournalSchema`, and TypeScript record/preview types                          |
+| [`presentation.ts`](presentation.ts)                     | Shared button/field class tokens and Lucide `moodIcons` map                                     |
+| [`library.test.ts`](library.test.ts)                     | Focused Vitest unit tests for date/schema validation, tag parsing, and filtering                |
+| [`info.md`](info.md)                                     | In-app user guidance served via `/api/module-info/journal`                                      |
 
 ## Key features
 
@@ -42,6 +44,7 @@ Exported types in [`model.ts`](model.ts): `Entry`, `JournalRecord` (includes `_i
 - **Search & filters**: Combines multi-word search (across title, body, place, kind, mood, date, and `#tag`) with day selection, starred toggle, kind, mood, tag, and photo-only filters.
 - **Client-side photo handling**: Accepts JPEG, PNG, or WebP files up to 20 MB, resizes to fit within 1440 px via `<canvas>`, and encodes as JPEG (quality `0.82`, falling back to `0.58` if over 1,500,000 chars).
 - **Safe editing**: Supports `Cmd/Ctrl + Enter` to save, `beforeunload` warnings for unsaved edits, and inline confirmation banners before discarding drafts or permanently deleting entries.
+- **Accessibility**: Groups view toggles under `role="group"` (`Entry view`), wires Calendar and Filters toggles to `#journal-calendar-panel` and `#journal-filters-panel` via `aria-controls`/`aria-expanded`, labels active filter counts (`Filters (N active)`), announces filtered totals with `role="status"`, and renders calendar weekday headers as `<abbr>` elements (`Monday`–`Sunday`) alongside `aria-current="date"` and `aria-pressed` day buttons.
 
 ## Privacy, API & concurrency contract
 
@@ -49,7 +52,7 @@ Exported types in [`model.ts`](model.ts): `Entry`, `JournalRecord` (includes `_i
 - **Timeline projection**: `GET /api/content?module_type=journal_entry&view=timeline` omits `payload.photo` and returns `hasPhoto` so photo bytes are only fetched when opening an entry.
 - **Optimistic concurrency**: `GET /api/content/[id]` returns `{ ...record, version }`. Both `PUT` and `DELETE` require `If-Match: <version>` (returning `409` on mismatch or missing header), and `PUT` responds with the new `version`.
 - **PATCH disabled**: `PATCH /api/content/[id]` returns `400` (`Use a versioned PUT to update Journal entries.`).
-- **Widget summary**: [`Widget.tsx`](Widget.tsx) fetches `GET /api/widgets/summary?module_type=journal_entry`, which returns `{ total, today }` computed with `localDay()` in [`summary/route.ts`](../../app/api/widgets/summary/route.ts), and renders `WidgetStat` + `WidgetHighlight` inside `WidgetCard` linking to `/admin/journal`.
+- **Widget summary**: [`Widget.tsx`](Widget.tsx) fetches `GET /api/widgets/summary?module_type=journal_entry`, which returns `{ total, today }` computed with `localDay()` in [`summary/route.ts`](../../app/api/widgets/summary/route.ts), and renders `WidgetStat` + `WidgetHighlight` inside `WidgetCard` linking to `/admin/journal`. It distinguishes a failed fetch (`warning` highlight with `Unable to load journal summary`) from an empty journal (`No entries yet`), a day without entries (`Write about today`), and entries logged today (`success` highlight).
 - **CLI access**: Registered as the `journal` resource in [`src/lib/cli/catalog.ts`](../../lib/cli/catalog.ts) and wired to the generic content adapter in [`src/lib/cli/dispatch.ts`](../../lib/cli/dispatch.ts), exposing `list`, `get`, `create`, `update`, and `delete` with `JournalSchema` / `JournalSchema.partial()`.
 
 ## Examples
