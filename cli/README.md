@@ -463,7 +463,7 @@ Named actions:
 
 ### Ideas
 
-`ideas` (`idea`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--title`, `--description`, `--notes`, `--category`, `--status`, `--priority`, `--promoted`, `--tag`) or `--input FILE|-`:
+`ideas` (`idea`) exposes guarded CRUD (`list`, `get`, `create`, `update`, `delete`) with typed flags (`--title`, `--description`, `--notes`, `--category`, `--status`, `--priority`, `--promoted`, `--promoted-at`, `--tag`) or `--input FILE|-`:
 
 - `list` filters: `status` (`raw`/`exploring`/`archived`), `priority` (`high`/`medium`/`low`), `category`, `tag` (case-insensitive exact match), `promoted` (`true`/`false`), and `search` (case-insensitive substring across title, description, notes, category, and tags).
 - Setting `--promoted true` (or `promoted_to_portfolio: true`) without `promoted_at` records `promoted_at` automatically.
