@@ -41,12 +41,10 @@
   --danger-muted: #dc2626;
 
   --glass-bg: rgba(9, 9, 11, 0.55);
-  --glass-border: rgba(255, 255, 255, 0.08);
 }
 
 html.light {
   --glass-bg: rgba(255, 255, 255, 0.65);
-  --glass-border: rgba(0, 0, 0, 0.08);
 }
 
 @theme inline {
@@ -673,7 +671,6 @@ html.light[data-theme="nordic-light"] {
   --danger: #dc2626;
   --danger-muted: #b91c1c;
   --glass-bg: rgba(255, 255, 255, 0.65);
-  --glass-border: rgba(0, 0, 0, 0.08);
 }
 
 /* ─── NORDIC LIGHT (always-light theme) ─── */
@@ -700,7 +697,6 @@ html.light[data-theme="nordic-light"] {
   --danger: #bf616a;
   --danger-muted: #a54e56;
   --glass-bg: rgba(255, 255, 255, 0.65);
-  --glass-border: rgba(0, 0, 0, 0.08);
 }
 
 /* ========================================================================
