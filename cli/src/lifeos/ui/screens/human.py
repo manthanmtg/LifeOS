@@ -484,6 +484,7 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         hero.append("  ")
         hero.append(mood, style=MOOD_STYLE.get(mood.lower(), ""))
 
+    is_idea = resource == "ideas" or record.get("module_type") == "idea"
     is_note = resource == "notes" or record.get("module_type") == "note"
     is_expense_space = (
         resource == "expense-spaces" or record.get("module_type") == "expense_space"
@@ -492,6 +493,8 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         resource == "expense-spaces.entries"
         or record.get("module_type") == "expense_space_entry"
     )
+    if is_idea and source.get("promoted_to_portfolio") is True:
+        hero.append("  Promoted", style="green")
     if is_note and source.get("pinned") is True:
         hero.append("  Pinned", style="yellow")
     if is_note and source.get("dashboard") is True:
@@ -637,6 +640,10 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         if isinstance(completions, list):
             n_checkins = len(completions)
             meta_parts.append(f"{n_checkins} {'check-in' if n_checkins == 1 else 'check-ins'}")
+    if is_idea and source.get("promoted_to_portfolio") is True:
+        promoted_at = source.get("promoted_at")
+        if isinstance(promoted_at, str) and promoted_at.strip():
+            meta_parts.append(f"Promoted {human_date(promoted_at)}")
     if is_note:
         files = source.get("files")
         if isinstance(files, list) and files:
@@ -849,6 +856,17 @@ def resource_summary(
         if public_count:
             summary.append("   ·   ", style="dim")
             summary.append(f"{public_count} Public", style="green")
+
+    elif resource == "ideas":
+        promoted_count = sum(
+            1
+            for r in records
+            if isinstance(r.get("payload"), dict)
+            and r["payload"].get("promoted_to_portfolio") is True
+        )
+        if promoted_count:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{promoted_count} Promoted", style="green")
 
     elif resource == "notes":
         pinned_count = sum(

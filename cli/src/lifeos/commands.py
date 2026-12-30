@@ -150,6 +150,7 @@ IDEAS_FLAGS: dict[str, tuple[str, str]] = {
     "--status": ("status", "string"),
     "--priority": ("priority", "string"),
     "--promoted": ("promoted_to_portfolio", "boolean"),
+    "--promoted-at": ("promoted_at", "string"),
     "--tag": ("tags", "repeat-string"),
 }
 

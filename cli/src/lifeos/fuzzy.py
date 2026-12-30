@@ -406,12 +406,24 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("exploring ideas", "active ideas"),
     ),
     FuzzyCommand(
+        "lifeos list ideas --filter status archived",
+        ("archived ideas",),
+    ),
+    FuzzyCommand(
+        "lifeos list ideas --filter promoted true",
+        ("promoted ideas", "portfolio ideas"),
+    ),
+    FuzzyCommand(
         'lifeos create ideas --title "<TEXT>" --category <CATEGORY> --priority <PRIORITY>',
         ("new idea", "capture idea", "add concept"),
     ),
     FuzzyCommand(
         "lifeos update ideas <ID> --version <VERSION> --status <STATUS>",
-        ("edit idea", "archive idea", "promote idea"),
+        ("edit idea", "archive idea"),
+    ),
+    FuzzyCommand(
+        "lifeos update ideas <ID> --version <VERSION> --promoted true",
+        ("promote idea", "mark idea for portfolio"),
     ),
     FuzzyCommand(
         "lifeos list reading",

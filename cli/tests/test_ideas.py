@@ -12,6 +12,7 @@ from lifeos.http import CliHttpClient
 from lifeos.ui.app import LifeosApp
 from lifeos.ui.context import AppContext
 from lifeos.ui.screens.form import FormScreen
+from lifeos.ui.screens.human import record_hero, resource_summary
 from lifeos.ui.screens.records import _generic_cells
 
 
@@ -26,6 +27,7 @@ def test_ideas_typed_flags() -> None:
             "--status": ["exploring"],
             "--priority": ["high"],
             "--promoted": ["true"],
+            "--promoted-at": ["2026-12-05"],
             "--tag": ["sync", "perf"],
         },
         None,
@@ -37,6 +39,7 @@ def test_ideas_typed_flags() -> None:
         "status": "exploring",
         "priority": "high",
         "promoted_to_portfolio": True,
+        "promoted_at": "2026-12-05",
         "tags": ["sync", "perf"],
     }
 
@@ -54,6 +57,62 @@ def test_fuzzy_ranks_raw_ideas_to_raw_status_filter() -> None:
     ranked = fuzzy.rank_commands("raw ideas")
     assert ranked
     assert ranked[0][1].text == "lifeos list ideas --filter status raw"
+
+
+def test_fuzzy_ranks_promote_archived_and_promoted_ideas() -> None:
+    promote = fuzzy.rank_commands("promote idea")
+    promote_texts = [cmd.text for _score, cmd in promote[:2]]
+    assert "lifeos update ideas <ID> --version <VERSION> --promoted true" in promote_texts
+
+    mark = fuzzy.rank_commands("mark idea for portfolio")
+    assert mark
+    assert mark[0][1].text == "lifeos update ideas <ID> --version <VERSION> --promoted true"
+
+    archived = fuzzy.rank_commands("archived ideas")
+    assert archived
+    assert archived[0][1].text == "lifeos list ideas --filter status archived"
+
+    promoted = fuzzy.rank_commands("promoted ideas")
+    assert promoted
+    assert promoted[0][1].text == "lifeos list ideas --filter promoted true"
+
+
+def test_ideas_hero_and_resource_summary_show_promoted_state() -> None:
+    promoted_idea = {
+        "module_type": "idea",
+        "is_public": False,
+        "updated_at": "2026-12-05T10:15:00.000Z",
+        "payload": {
+            "title": "Offline Sync",
+            "status": "exploring",
+            "priority": "high",
+            "category": "Architecture",
+            "promoted_to_portfolio": True,
+            "promoted_at": "2026-12-04T00:00:00.000Z",
+        },
+    }
+    hero = record_hero("ideas", promoted_idea).plain
+    assert "Offline Sync" in hero
+    assert "Promoted" in hero
+    assert "Promoted 4 Dec 2026" in hero
+
+    raw_idea = {
+        "module_type": "idea",
+        "is_public": False,
+        "payload": {
+            "title": "Quick note",
+            "status": "raw",
+            "priority": "low",
+            "promoted_to_portfolio": False,
+        },
+    }
+    assert "Promoted" not in record_hero("ideas", raw_idea).plain
+
+    summary = resource_summary("ideas", [promoted_idea, raw_idea], {}).plain
+    assert "2 items" in summary
+    assert "1 Exploring" in summary
+    assert "1 Raw" in summary
+    assert "1 Promoted" in summary
 
 
 def test_ideas_generic_cells_render_boolean_and_dates() -> None:
