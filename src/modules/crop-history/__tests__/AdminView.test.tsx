@@ -141,4 +141,54 @@ describe("CropHistoryAdminView", () => {
     syncUrl();
     expect(await screen.findByText(/Areca Records/)).toBeDefined();
   });
+
+  it("wires accessible tab/tabpanel relationships and roving arrow-key focus", async () => {
+    const { rerender } = render(<CropHistoryAdminView />);
+    const syncUrl = () => {
+      navigationState.searchParams = new URLSearchParams(
+        window.location.search,
+      );
+      rerender(<CropHistoryAdminView />);
+    };
+
+    const spreadsheetTab = await screen.findByRole("tab", {
+      name: "Spreadsheet",
+    });
+    const analyticsTab = screen.getByRole("tab", { name: "Analytics" });
+    const docsTab = screen.getByRole("tab", { name: "Docs" });
+
+    expect(spreadsheetTab).toHaveAttribute(
+      "id",
+      "crop-history-spreadsheet-tab",
+    );
+    expect(spreadsheetTab).toHaveAttribute("tabindex", "0");
+    expect(analyticsTab).toHaveAttribute("tabindex", "-1");
+    expect(
+      screen.getByRole("tabpanel", { name: "Spreadsheet" }),
+    ).toHaveAttribute("aria-labelledby", "crop-history-spreadsheet-tab");
+
+    spreadsheetTab.focus();
+    fireEvent.keyDown(spreadsheetTab, { key: "ArrowRight" });
+    syncUrl();
+    expect(analyticsTab).toHaveFocus();
+    expect(analyticsTab).toHaveAttribute("aria-selected", "true");
+    expect(analyticsTab).toHaveAttribute("tabindex", "0");
+    expect(spreadsheetTab).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("tabpanel", { name: "Analytics" })).toHaveAttribute(
+      "aria-labelledby",
+      "crop-history-analytics-tab",
+    );
+
+    fireEvent.keyDown(analyticsTab, { key: "End" });
+    syncUrl();
+    expect(docsTab).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: "Docs" })).toHaveAttribute(
+      "aria-labelledby",
+      "crop-history-docs-tab",
+    );
+
+    fireEvent.keyDown(docsTab, { key: "Home" });
+    syncUrl();
+    expect(spreadsheetTab).toHaveFocus();
+  });
 });
