@@ -79,9 +79,15 @@ export function Summary({
   const share = owned ? (100 * covered) / owned : 0;
   return (
     <div className="grid gap-4 @4xl:grid-cols-[1fr_1.1fr]">
-      <section className="grid min-h-48 grid-cols-[1.5fr_1fr] items-center gap-2 rounded-2xl bg-(--ink-panel) p-5 text-(--ink-text) sm:p-6">
+      <section
+        aria-labelledby="warranty-summary-covered-heading"
+        className="grid min-h-48 grid-cols-[1.5fr_1fr] items-center gap-2 rounded-2xl bg-(--ink-panel) p-5 text-(--ink-text) sm:p-6"
+      >
         <div className="space-y-3">
-          <h2 className="text-sm font-medium text-(--ink-text)/80">
+          <h2
+            id="warranty-summary-covered-heading"
+            className="text-sm font-medium text-(--ink-text)/80"
+          >
             Items covered
           </h2>
           <p className="flex items-baseline gap-2 text-4xl font-bold tracking-tight tabular-nums">
@@ -134,23 +140,31 @@ export function Summary({
             />
           </svg>
           <div className="flex flex-col items-center gap-1">
-            <ShieldCheck className="size-6 text-(--ink-chart) sm:size-8" />
+            <ShieldCheck
+              className="size-6 text-(--ink-chart) sm:size-8"
+              aria-hidden="true"
+            />
             <span className="text-base font-semibold tabular-nums sm:text-xl">
               {owned ? Math.round(share) + "%" : "—"}
             </span>
           </div>
         </div>
       </section>
-      <section className={cn(panel, "px-4 py-3 sm:px-5")}>
+      <section
+        aria-labelledby="warranty-summary-expiries-heading"
+        className={cn(panel, "px-4 py-3 sm:px-5")}
+      >
         <div className="flex flex-wrap items-center justify-between gap-x-2 pb-2">
-          <h2 className={heading}>Upcoming expiries</h2>
+          <h2 id="warranty-summary-expiries-heading" className={heading}>
+            Upcoming expiries
+          </h2>
           <span className="text-xs text-zinc-400">
             Next 30 days · {expiries.filter((e) => e.remaining <= 30).length}
           </span>
         </div>
         {!expiries.length ? (
           <p className="flex min-h-28 items-center justify-center gap-2 text-sm text-zinc-400">
-            <CalendarDays className="size-4" />
+            <CalendarDays className="size-4" aria-hidden="true" />
             No upcoming reminders
           </p>
         ) : (
@@ -163,6 +177,7 @@ export function Summary({
                 );
                 return (
                   <button
+                    type="button"
                     key={item._id + coverage.id}
                     onClick={() => select(item)}
                     className="flex min-h-14 w-full items-center gap-3 rounded-lg py-2 text-left hover:bg-zinc-800/40"
@@ -189,7 +204,10 @@ export function Summary({
                     >
                       {remaining ? days(remaining) : "Today"}
                     </span>
-                    <ChevronRight className="hidden size-4 shrink-0 text-zinc-400 sm:block" />
+                    <ChevronRight
+                      className="hidden size-4 shrink-0 text-zinc-400 sm:block"
+                      aria-hidden="true"
+                    />
                   </button>
                 );
               })}
@@ -197,6 +215,7 @@ export function Summary({
         )}
         {expiries.length > 3 && (
           <button
+            type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
             className={cn(button, "w-full")}
@@ -239,7 +258,10 @@ export function Collection({
   const filter =
     "min-h-11 min-w-0 rounded-xl border border-zinc-800 bg-(--surface) px-2 text-sm font-medium text-zinc-200";
   return (
-    <div className="min-w-0 space-y-3">
+    <section
+      aria-labelledby="warranty-inventory-heading"
+      className="min-w-0 space-y-3"
+    >
       <div
         className={cn(
           "grid grid-cols-2 items-center gap-2 max-sm:grid-cols-[minmax(0,1fr)_auto]",
@@ -253,7 +275,7 @@ export function Collection({
             !selected && "@3xl:col-span-1",
           )}
         >
-          Inventory{" "}
+          <span id="warranty-inventory-heading">Inventory</span>{" "}
           <span className="ml-1 rounded-lg bg-zinc-800 px-2 py-1 text-xs">
             {rows.length}
           </span>
@@ -264,7 +286,10 @@ export function Collection({
             !selected && "@3xl:col-span-1",
           )}
         >
-          <Search className="absolute top-3.5 left-3 size-4 text-zinc-400" />
+          <Search
+            className="absolute top-3.5 left-3 size-4 text-zinc-400"
+            aria-hidden="true"
+          />
           <input
             value={search}
             onChange={(e) => change({ ...filters, search: e.target.value })}
@@ -280,6 +305,7 @@ export function Collection({
         <button
           type="button"
           aria-expanded={showFilters}
+          aria-controls="warranty-inventory-filters"
           className={cn(
             filter,
             "flex items-center gap-1.5 sm:hidden",
@@ -287,10 +313,11 @@ export function Collection({
           )}
           onClick={() => setShowFilters(!showFilters)}
         >
-          <SlidersHorizontal className="size-4" />
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
           Filters{selectedCount ? ` (${selectedCount})` : ""}
         </button>
         <div
+          id="warranty-inventory-filters"
           className={cn(
             "col-span-full grid grid-cols-2 gap-2 sm:contents",
             !showFilters && "max-sm:hidden",
@@ -328,7 +355,11 @@ export function Collection({
         {!rows.length ? (
           <div className="p-6 text-center text-sm text-zinc-400">
             No matching items{" "}
-            <button className={button} onClick={() => change(reset)}>
+            <button
+              type="button"
+              className={button}
+              onClick={() => change(reset)}
+            >
               Clear filters
             </button>
           </div>
@@ -393,7 +424,10 @@ export function Collection({
                       )}
                       <Badge status={status} />
                       {!selected && (
-                        <ChevronRight className="hidden size-4 text-zinc-400 @3xl:block" />
+                        <ChevronRight
+                          className="hidden size-4 text-zinc-400 @3xl:block"
+                          aria-hidden="true"
+                        />
                       )}
                     </button>
                   </li>
@@ -403,6 +437,6 @@ export function Collection({
           </>
         )}
       </div>
-    </div>
+    </section>
   );
 }
