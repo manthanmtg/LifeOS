@@ -113,6 +113,7 @@ function Schedule({
             onChange={(e) => setZone(e.target.value)}
             required
             aria-invalid={!valid}
+            aria-describedby={!valid ? "notification-zone-error" : undefined}
           />
         </label>
         <datalist id="notification-zones">
@@ -220,7 +221,7 @@ function Schedule({
         </button>
       </div>
       {!valid && (
-        <p className="mt-2 text-danger">
+        <p id="notification-zone-error" className="mt-2 text-danger">
           Enter a time zone such as Asia/Kolkata.
         </p>
       )}
