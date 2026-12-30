@@ -32,7 +32,15 @@ const labels: Record<string, string> = {
 };
 const check =
   "flex min-h-11 items-center gap-2 text-sm [&_input]:size-4 [&_input]:shrink-0 [&_input]:accent-accent";
-const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dayNames = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
 function toggle<T>(values: T[], key: T) {
   return values.includes(key)
     ? values.filter((v) => v !== key)
@@ -127,6 +135,8 @@ export function Timing({
             {dayNames.map((label, n) => (
               <button
                 key={n}
+                type="button"
+                aria-label={label}
                 aria-pressed={weekdays.includes(n)}
                 className={cn(
                   "min-h-11 min-w-11 rounded-lg border text-xs",
@@ -139,7 +149,7 @@ export function Timing({
                   change({ ...route, weekdays: toggle(weekdays, n) })
                 }
               >
-                {label}
+                {label.slice(0, 3)}
               </button>
             ))}
           </div>
