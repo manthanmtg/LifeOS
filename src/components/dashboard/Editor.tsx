@@ -18,7 +18,7 @@ import { defaults, ordered, panels, label, view, size, spans } from "./views";
 export const control =
   "inline-flex items-center justify-center min-h-10 gap-2 rounded-xl border border-zinc-800 bg-[var(--surface)] px-3 text-sm font-medium text-zinc-200 hover:border-accent/60 disabled:opacity-40";
 const icon =
-  "inline-grid place-items-center size-10 hover:bg-zinc-800 rounded-lg disabled:opacity-30";
+  "inline-grid place-items-center size-11 sm:size-10 hover:bg-zinc-800 rounded-lg disabled:opacity-30";
 export type Visibility = Record<string, boolean>;
 
 export function Editor({
