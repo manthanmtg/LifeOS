@@ -72,7 +72,7 @@ export interface ExpenseSpaceReport {
   monthlyBreakdown: ReportBreakdown[];
 }
 
-export interface ExpenseSpaceReportInput {
+interface ExpenseSpaceReportInput {
   space: ReportSpace;
   entries: ReportEntry[];
   generatedAt: Date;

@@ -26,7 +26,7 @@ type PeopleBirthdayPreferenceOrigin =
   | { kind: "relationship"; relationship: Relationship }
   | { kind: "default" };
 
-export interface ResolvedPeopleBirthdayPreferences {
+interface ResolvedPeopleBirthdayPreferences {
   preferences: NotificationPreferences;
   origin: PeopleBirthdayPreferenceOrigin;
 }

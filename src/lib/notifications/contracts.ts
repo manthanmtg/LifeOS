@@ -155,7 +155,7 @@ export interface EncryptedCredential {
   ciphertext: string;
 }
 
-export interface TelegramChannelConfig {
+interface TelegramChannelConfig {
   chat_id: string;
   bot_username: string;
   destination_label: string;
