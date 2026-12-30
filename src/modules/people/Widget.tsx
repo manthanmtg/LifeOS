@@ -94,7 +94,7 @@ export default function PeopleWidget() {
             subtext="Add a person to begin building your network"
             variant="accent"
           />
-        ) : summary.staleCount > 0 ? (
+        ) : summary.staleCount > 0 && summary.nextBirthday?.daysUntil !== 0 ? (
           <WidgetHighlight
             icon={Clock}
             text={`${summary.staleCount} to catch up with`}
