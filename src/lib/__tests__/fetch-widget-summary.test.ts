@@ -120,3 +120,47 @@ describe("fetchWidgetSummary edge cases", () => {
     );
   });
 });
+
+describe("fetchWidgetSummary time zones", () => {
+  it.each(["trip", "health_profile", "recurring_expense"])(
+    "adds the local time zone for %s summaries",
+    async (moduleType) => {
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response("ok"));
+      const request = fetchWidgetSummary(`/summary?module_type=${moduleType}`);
+      await request;
+      const url = new URL(
+        String(fetchSpy.mock.calls[0][0]),
+        "http://localhost",
+      );
+      expect(url.searchParams.get("zone")).toBe(
+        Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      );
+    },
+  );
+
+  it("preserves an explicitly supplied time zone", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("ok"));
+    await fetchWidgetSummary(
+      "/summary?module_type=trip&zone=Pacific%2FAuckland",
+    );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/summary?module_type=trip&zone=Pacific%2FAuckland",
+      undefined,
+    );
+  });
+
+  it("does not add a time zone to unrelated module types", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("ok"));
+    await fetchWidgetSummary("/summary?module_type=todo");
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/summary?module_type=todo",
+      undefined,
+    );
+  });
+});
