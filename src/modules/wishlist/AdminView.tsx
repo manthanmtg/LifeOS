@@ -511,12 +511,20 @@ export default function WishlistAdminView() {
       style: "bg-success/10 text-success",
     },
   ];
+  const hasReminders = useMemo(
+    () =>
+      items.some(
+        (i) => i.payload.status === "wanted" && i.payload.reminder_date,
+      ),
+    [items],
+  );
   const newList = (
     <button
+      type="button"
       onClick={() => openList(null)}
       className="flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-accent hover:text-accent-hover"
     >
-      <FolderPlus className="size-4" />
+      <FolderPlus className="size-4" aria-hidden="true" />
       New list
     </button>
   );
@@ -585,16 +593,26 @@ export default function WishlistAdminView() {
               </p>
             </div>
             <button
+              type="button"
               aria-label="Notifications"
+              aria-describedby={
+                hasReminders ? "wishlist-notifications-hint" : undefined
+              }
               title="Notifications"
               onClick={() => setReminder(null)}
               className="relative grid size-11 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-900 hover:text-accent"
             >
-              <Bell className="size-5" />
-              {items.some(
-                (i) => i.payload.status === "wanted" && i.payload.reminder_date,
-              ) && (
-                <span className="absolute top-2 right-2 size-2 rounded-full bg-accent" />
+              <Bell className="size-5" aria-hidden="true" />
+              {hasReminders && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-2 right-2 size-2 rounded-full bg-accent"
+                  />
+                  <span id="wishlist-notifications-hint" className="sr-only">
+                    Active reminders set
+                  </span>
+                </>
               )}
             </button>
             <button
@@ -710,9 +728,15 @@ export default function WishlistAdminView() {
               {home && (
                 <>
                   {(!searching || folders.length > 0) && (
-                    <section className="space-y-2">
+                    <section
+                      aria-labelledby="wishlist-lists-heading"
+                      className="space-y-2"
+                    >
                       <div className="flex items-center justify-between">
-                        <h2 className="text-lg font-bold tracking-tight">
+                        <h2
+                          id="wishlist-lists-heading"
+                          className="text-lg font-bold tracking-tight"
+                        >
                           My lists
                         </h2>
                         {newList}
@@ -755,8 +779,14 @@ export default function WishlistAdminView() {
                   {searching ? (
                     <h2 className="text-lg font-bold">Matching wishes</h2>
                   ) : (
-                    <section className="space-y-3 pt-2">
-                      <h2 className="text-lg font-bold tracking-tight">
+                    <section
+                      aria-labelledby="wishlist-quick-access-heading"
+                      className="space-y-3 pt-2"
+                    >
+                      <h2
+                        id="wishlist-quick-access-heading"
+                        className="text-lg font-bold tracking-tight"
+                      >
                         Quick access
                       </h2>
                       <div className="grid divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-sm @xl:grid-cols-3 @xl:divide-y-0 @xl:gap-1">
@@ -846,12 +876,15 @@ export default function WishlistAdminView() {
       <Dialog
         isOpen={showInsights}
         onClose={() => setShowInsights(false)}
-        aria-label="Wishlist insights"
+        aria-labelledby="wishlist-insights-heading"
         className="max-h-[90dvh] max-w-3xl space-y-4 overflow-y-auto p-5"
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-bold">Insights · {title}</h2>
+          <h2 id="wishlist-insights-heading" className="font-bold">
+            Insights · {title}
+          </h2>
           <button
+            type="button"
             onClick={() => setShowInsights(false)}
             className="min-h-11 text-accent"
           >
