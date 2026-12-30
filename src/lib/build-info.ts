@@ -1,10 +1,6 @@
 export const UNAVAILABLE = "Unavailable";
 
-export type BuildInfoProvider =
-  | "vercel"
-  | "github-actions"
-  | "local"
-  | "unknown";
+type BuildInfoProvider = "vercel" | "github-actions" | "local" | "unknown";
 
 export interface AppBuildInfo {
   productName: "Life OS";
