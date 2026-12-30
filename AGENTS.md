@@ -39,7 +39,7 @@ The admin dashboard includes several core shell features:
 
 - **Command Palette** (`src/components/ui/CommandPalette.tsx`) — Accessible via `Cmd+K` (or `Ctrl+K`), allows quick navigation to any module, the dashboard, or settings.
 - **Zen Mode** (`src/components/ZenMode.tsx`) — A distraction-free mode that can be toggled to hide/show UI elements.
-- **Global Module Search** (`src/components/shell/GlobalModuleSearch.tsx`) — Integrated into the sidebar for quickly filtering modules.
+- **Global Module Search** (`src/components/shell/GlobalModuleSearch.tsx`) — Available in the sidebar, admin header, and dashboard for quickly finding modules.
 
 ### Polymorphic Data Layer
 
