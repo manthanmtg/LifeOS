@@ -721,8 +721,24 @@ COMMANDS: tuple[FuzzyCommand, ...] = (
         ("llm tokens", "openai cost", "anthropic usage", "ai spend"),
     ),
     FuzzyCommand(
+        "lifeos list ai-usage --filter provider <PROVIDER>",
+        ("filter ai usage", "openai usage", "anthropic tokens", "provider spend"),
+    ),
+    FuzzyCommand(
+        "lifeos list ai-usage --filter synced <BOOL>",
+        ("synced ai usage", "manual ai usage", "imported llm usage"),
+    ),
+    FuzzyCommand(
         "lifeos run ai-usage provider-summaries",
         ("ai providers", "provider usage"),
+    ),
+    FuzzyCommand(
+        "lifeos run ai-usage limits",
+        ("ai rate limits", "openai limits", "anthropic limits", "provider limits"),
+    ),
+    FuzzyCommand(
+        "lifeos run ai-usage sync --days <DAYS>",
+        ("sync ai usage", "refresh llm usage", "import openai usage"),
     ),
     FuzzyCommand(
         "lifeos list vehicle",

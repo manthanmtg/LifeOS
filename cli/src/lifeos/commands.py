@@ -363,10 +363,30 @@ AI_USAGE_FLAGS: dict[str, tuple[str, str]] = {
     "--model": ("model", "string"),
     "--input-tokens": ("input_tokens", "nonneg-int"),
     "--output-tokens": ("output_tokens", "nonneg-int"),
+    "--cache-read-tokens": ("cache_read_tokens", "nonneg-int"),
+    "--cache-write-tokens": ("cache_write_tokens", "nonneg-int"),
+    "--num-requests": ("num_requests", "nonneg-int"),
     "--cost": ("cost", "nonneg-number"),
     "--currency": ("currency", "string"),
     "--date": ("date", "string"),
+    "--bucket-width": ("bucket_width", "string"),
+    "--api-key-label": ("api_key_label", "string"),
+    "--session-label": ("session_label", "string"),
+    "--synced": ("synced", "boolean"),
     "--notes": ("notes", "string"),
+}
+
+AI_USAGE_PROVIDER_SUMMARIES_FLAGS: dict[str, tuple[str, str]] = {
+    "--active-only": ("active_only", "boolean"),
+}
+
+AI_USAGE_LIMITS_FLAGS: dict[str, tuple[str, str]] = {
+    "--provider-id": ("provider_id", "string"),
+}
+
+AI_USAGE_SYNC_FLAGS: dict[str, tuple[str, str]] = {
+    "--provider-id": ("provider_id", "string"),
+    "--days": ("days", "pos-int"),
 }
 
 VEHICLE_FLAGS: dict[str, tuple[str, str]] = {
@@ -663,6 +683,9 @@ RUN_FLAG_MAP: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
     ("crop-history", "rename-crop"): CROP_HISTORY_RENAME_FLAGS,
     ("slides", "link"): SLIDES_LINK_FLAGS,
     ("slides", "set-visibility"): SLIDES_VISIBILITY_FLAGS,
+    ("ai-usage", "provider-summaries"): AI_USAGE_PROVIDER_SUMMARIES_FLAGS,
+    ("ai-usage", "limits"): AI_USAGE_LIMITS_FLAGS,
+    ("ai-usage", "sync"): AI_USAGE_SYNC_FLAGS,
 }
 
 
