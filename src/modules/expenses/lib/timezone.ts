@@ -126,7 +126,7 @@ function timeZoneOffsetMs(instant: Date, timeZone: string): number {
   return wallAsUtc - instant.getTime();
 }
 
-export interface ZonedParts {
+interface ZonedParts {
   year: number;
   /** 0-11 */
   month: number;

@@ -4,7 +4,7 @@ import type { UseExpenseDataResult } from "../hooks/useExpenseData";
 
 export type ExpenseType = "income" | "expense";
 
-export interface ExpensePayload {
+interface ExpensePayload {
   amount: number;
   currency: string;
   description: string;

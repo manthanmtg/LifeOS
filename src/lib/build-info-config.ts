@@ -1,10 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-export type BuildInfoProvider =
-  | "vercel"
-  | "github-actions"
-  | "local"
-  | "unknown";
+type BuildInfoProvider = "vercel" | "github-actions" | "local" | "unknown";
 
 interface ResolvedBuildInfo {
   version: string;
