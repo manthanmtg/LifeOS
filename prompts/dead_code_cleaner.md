@@ -31,7 +31,7 @@ Pick one category per run:
 ### 2. Verify It's Actually Dead
 
 - **Search thoroughly**: Use ripgrep to confirm the export/file/dependency is genuinely unused. Check dynamic imports, string-based references, and test files.
-- **Check implicit usage**: Next.js discovers route and special files without imports; package scripts and tool configuration can use dependencies without importing them from `src/`.
+- **Check implicit usage**: Next.js discovers route and special files without imports; package scripts and tool configuration can use dependencies without importing them from `src/`. CSS classes may also be referenced by dynamically constructed names, global selectors, markup, or third-party components; trace those uses before removing a class.
 - **Be conservative**: If there's any ambiguity, do NOT remove it. Log it to `issues_to_look/` with your analysis.
 
 ### 3. Remove (Small Batches)
