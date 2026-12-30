@@ -42,7 +42,8 @@ export default function LoanList({
   onEmptyAction,
 }: LoanListProps) {
   if (loading) {
-    const skeletonCount = variant === "portfolio" ? 4 : 3;
+    const isNavigator = variant === "navigator";
+    const skeletonCount = isNavigator ? 3 : 4;
     return (
       <div
         role="status"
@@ -50,27 +51,74 @@ export default function LoanList({
         aria-label="Loading loans"
         className={cn(
           "grid gap-4 motion-safe:animate-pulse",
-          variant === "portfolio" ? "@min-[42rem]:grid-cols-2" : "grid-cols-1",
+          isNavigator ? "grid-cols-1" : "@min-[42rem]:grid-cols-2",
         )}
       >
         {Array.from({ length: skeletonCount }, (_, i) => (
           <div
             key={i}
             aria-hidden="true"
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-900/50 p-4"
+            className={cn(
+              "flex w-full flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--elevation)]",
+              isNavigator ? "p-3" : "p-4 sm:p-6",
+            )}
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-3 flex-1">
-                <SkeletonBlock className="h-5 w-1/2" />
-                <SkeletonBlock className="h-3 w-3/4" />
-                <SkeletonBlock className="h-3 w-1/3" />
+            <div className="flex w-full items-start gap-3">
+              <SkeletonBlock
+                className={cn(
+                  "shrink-0 rounded-xl",
+                  isNavigator ? "size-9" : "size-12",
+                )}
+              />
+              <div className="flex-1 space-y-2 pt-0.5">
+                <SkeletonBlock className="h-4 w-3/5" />
+                <SkeletonBlock className="h-3 w-2/5" />
               </div>
-              <SkeletonBlock className="h-8 w-20 rounded-full" />
+              {!isNavigator && (
+                <SkeletonBlock className="h-6 w-16 shrink-0 rounded-full" />
+              )}
             </div>
-            <div className="mt-5 space-y-2">
-              <SkeletonBlock className="h-2 w-full rounded-full" />
-              <SkeletonBlock className="h-3 w-2/5" />
+            <div
+              className={cn(
+                "flex items-end justify-between gap-2",
+                isNavigator ? "mt-3" : "mt-6",
+              )}
+            >
+              <div className="space-y-1.5">
+                <SkeletonBlock className="h-3 w-16" />
+                <SkeletonBlock
+                  className={isNavigator ? "h-5 w-24" : "h-6 w-28"}
+                />
+              </div>
+              {!isNavigator ? (
+                <div className="space-y-1.5">
+                  <SkeletonBlock className="ml-auto h-3 w-14" />
+                  <SkeletonBlock className="h-6 w-24" />
+                </div>
+              ) : (
+                <SkeletonBlock className="h-3 w-16" />
+              )}
             </div>
+            <div className={isNavigator ? "mt-2" : "mt-5 space-y-2"}>
+              {!isNavigator && (
+                <div className="flex justify-between gap-2">
+                  <SkeletonBlock className="h-3 w-24" />
+                  <SkeletonBlock className="h-3 w-8" />
+                </div>
+              )}
+              <SkeletonBlock
+                className={cn(
+                  "w-full rounded-full",
+                  isNavigator ? "h-1" : "h-2",
+                )}
+              />
+            </div>
+            {!isNavigator && (
+              <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--hairline)] pt-4">
+                <SkeletonBlock className="h-3 w-28" />
+                <SkeletonBlock className="h-3 w-20" />
+              </div>
+            )}
           </div>
         ))}
       </div>
