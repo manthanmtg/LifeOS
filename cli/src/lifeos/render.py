@@ -28,6 +28,7 @@ from .ui.screens.human import (
     _is_numeric_text,
     detail_field_label,
     detail_rows,
+    format_paise,
     human_date,
     human_enum,
     is_dateish_key,
@@ -125,6 +126,11 @@ def _rich_table_cell(
     if tail == "body_fat_percent" and _is_numeric_text(cleaned):
         return Text(f"{cleaned}%", style="cyan")
 
+    if resource == "lending" and tail == "principal" and _is_numeric_text(cleaned):
+        formatted = format_paise(cleaned)
+        if formatted is not None:
+            return Text(formatted, style="cyan")
+
     if tail == "rating" and cleaned.isdigit():
         score = int(cleaned)
         if resource == "binge" or 6 <= score <= 10:
@@ -219,9 +225,18 @@ def rich_record(data: dict[str, Any], stream: IO[str] | None = None) -> None:
     responses (settings/summaries) render scalars and nested sections."""
     console = _console(stream)
     if isinstance(data.get("payload"), dict):
+        module_type = data.get("module_type")
+        resource = (
+            "binge"
+            if module_type == "binge_item"
+            else "lending"
+            if module_type == "lending_loan"
+            else None
+        )
+        hero_resource = resource if resource == "lending" else str(module_type or "Record")
         console.print(
             Panel(
-                record_hero(str(data.get("module_type") or "Record"), data),
+                record_hero(hero_resource, data),
                 box=box.ROUNDED,
                 border_style="cyan",
             )
@@ -240,7 +255,6 @@ def rich_record(data: dict[str, Any], stream: IO[str] | None = None) -> None:
             )
             table.add_column("Field", style="bold cyan", ratio=1)
             table.add_column("Value", ratio=3)
-            resource = "binge" if data.get("module_type") == "binge_item" else None
             for key, value in rows:
                 raw = _raw_field_value(data, key)
                 table.add_row(

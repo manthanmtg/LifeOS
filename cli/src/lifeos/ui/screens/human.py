@@ -99,6 +99,7 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "borrower_name": "Borrower",
     "lent_on": "Lent on",
     "due_on": "Due on",
+    "paid_on": "Paid on",
     "categoryId": "Category",
     "shortName": "Short name",
     "device_type": "Device",
@@ -210,6 +211,9 @@ def is_dateish_key(key: str) -> bool:
         "next_service_due",
         "birthday",
         "last_contacted",
+        "lent_on",
+        "due_on",
+        "paid_on",
     }
 
 
@@ -371,6 +375,11 @@ def rich_cell(
     if tail == "body_fat_percent" and _is_numeric_text(cleaned):
         return Text(f"{cleaned}%", style="cyan")
 
+    if resource == "lending" and tail == "principal" and _is_numeric_text(cleaned):
+        formatted = format_paise(cleaned)
+        if formatted is not None:
+            return Text(formatted, style="cyan")
+
     if tail == "rating" and isinstance(raw, int) and not isinstance(raw, bool):
         if resource == "binge" or 6 <= raw <= 10:
             return Text(f"★ {raw}/10", style="yellow")
@@ -429,6 +438,35 @@ def record_title(record: dict[str, Any]) -> str:
             return f"{kind.strip()} · {date_text}"
         return date_text
     return "Record"
+
+
+def format_paise(value: Any) -> str | None:
+    """Format integer paise (minor INR units) as `INR 1,000.00`."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        raw = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError):
+        return None
+    if not raw.is_finite():
+        return None
+    return f"INR {raw / Decimal(100):,.2f}"
+
+
+def _lending_outstanding(source: dict[str, Any]) -> int | None:
+    principal = source.get("principal")
+    if not isinstance(principal, int) or isinstance(principal, bool):
+        return None
+    repayments = source.get("repayments")
+    paid = 0
+    if isinstance(repayments, list):
+        for item in repayments:
+            if not isinstance(item, dict):
+                continue
+            amount = item.get("amount")
+            if isinstance(amount, int) and not isinstance(amount, bool):
+                paid += amount
+    return principal - paid
 
 
 def _format_usage_cost(amount: Decimal) -> str:
@@ -514,6 +552,16 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         or record.get("module_type") == "expense_space_entry"
     )
     is_emi_loan = resource == "emi-tracker" or record.get("module_type") == "emi_loan"
+    is_lending = resource == "lending" or record.get("module_type") == "lending_loan"
+    if is_lending and not (isinstance(status, str) and status.strip()):
+        balance = _lending_outstanding(source)
+        if balance is not None:
+            is_settled = balance <= 0
+            hero.append("   ")
+            hero.append(
+                " Settled " if is_settled else " Open ",
+                style=DOMAIN_STATUS_STYLE["settled" if is_settled else "open"],
+            )
     if is_ai_usage and isinstance(source.get("synced"), bool):
         hero.append("   ")
         hero.append(
@@ -765,6 +813,27 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
             n_payments = len(payments)
             meta_parts.append(
                 f"{n_payments} {'payment' if n_payments == 1 else 'payments'}"
+            )
+    if is_lending:
+        principal_text = format_paise(source.get("principal"))
+        if principal_text is not None:
+            meta_parts.append(principal_text)
+        balance = _lending_outstanding(source)
+        if balance is not None and balance > 0:
+            balance_text = format_paise(balance)
+            if balance_text is not None:
+                meta_parts.append(f"Outstanding {balance_text}")
+        lent_on = source.get("lent_on")
+        if isinstance(lent_on, str) and lent_on.strip():
+            meta_parts.append(f"Lent {human_date(lent_on)}")
+        due_on = source.get("due_on")
+        if isinstance(due_on, str) and due_on.strip():
+            meta_parts.append(f"Due {human_date(due_on)}")
+        repayments = source.get("repayments")
+        if isinstance(repayments, list) and repayments:
+            n_repayments = len(repayments)
+            meta_parts.append(
+                f"{n_repayments} {'repayment' if n_repayments == 1 else 'repayments'}"
             )
     if is_journal:
         entry_date = source.get("date")
@@ -1059,6 +1128,42 @@ def resource_summary(
         for currency, amount in sorted(monthly_by_currency.items()):
             summary.append("   ·   ", style="dim")
             summary.append(f"{currency} {amount:,.2f}/mo", style="cyan")
+
+    elif resource == "lending":
+        open_count = 0
+        settled_count = 0
+        total_lent = 0
+        total_outstanding = 0
+        for r in records:
+            payload = r.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            principal = payload.get("principal")
+            if not isinstance(principal, int) or isinstance(principal, bool):
+                continue
+            total_lent += principal
+            balance = _lending_outstanding(payload)
+            if balance is None or balance <= 0:
+                settled_count += 1
+            else:
+                open_count += 1
+                total_outstanding += balance
+        if open_count:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{open_count} open", style="bold yellow")
+        if settled_count:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{settled_count} settled", style="bold green")
+        if total_lent > 0:
+            lent_text = format_paise(total_lent)
+            if lent_text is not None:
+                summary.append("   ·   ", style="dim")
+                summary.append(f"Lent {lent_text}", style="cyan")
+        if total_outstanding > 0:
+            outstanding_text = format_paise(total_outstanding)
+            if outstanding_text is not None:
+                summary.append("   ·   ", style="dim")
+                summary.append(f"Outstanding {outstanding_text}", style="yellow")
 
     elif resource == "ai-usage":
         totals: dict[str, Decimal] = {}
@@ -1359,18 +1464,50 @@ def _field_lines(details: Any) -> list[str]:
     return out
 
 
+def _format_lending_repayment(item: dict[str, Any]) -> str:
+    parts: list[str] = []
+    amount_text = format_paise(item.get("amount"))
+    if amount_text is not None:
+        parts.append(amount_text)
+    paid_on = item.get("paid_on")
+    if isinstance(paid_on, str) and paid_on.strip():
+        parts.append(human_date(paid_on))
+    note = item.get("note")
+    if isinstance(note, str) and note.strip():
+        parts.append(note.strip())
+    return " · ".join(parts) or "—"
+
+
 def detail_rows(record: dict[str, Any]) -> list[tuple[str, str]]:
     """Display-ready ``(label key, text)`` rows for the detail table:
     `payload` dicts flatten to one row per field (`payload.title`), embedded
     files and lists render as human summaries, empty values and
     machine-only fields are skipped — never a raw JSON blob."""
+    is_lending = record.get("module_type") == "lending_loan"
     rows: list[tuple[str, str]] = []
     for key, value in record.items():
         if key in MACHINE_KEYS:
             continue
         if isinstance(value, dict):
             for sub_key, sub_value in value.items():
-                rows.extend(field_rows(f"{key}.{sub_key}", sub_value))
+                row_key = f"{key}.{sub_key}"
+                if is_lending and row_key == "payload.principal":
+                    formatted = format_paise(sub_value)
+                    if formatted is not None:
+                        rows.append((row_key, formatted))
+                        continue
+                if (
+                    is_lending
+                    and row_key == "payload.repayments"
+                    and isinstance(sub_value, list)
+                ):
+                    for index, item in enumerate(sub_value, 1):
+                        if isinstance(item, dict):
+                            rows.append(
+                                (f"{row_key}_{index}", _format_lending_repayment(item))
+                            )
+                    continue
+                rows.extend(field_rows(row_key, sub_value))
             continue
         rows.extend(field_rows(key, value))
     return rows

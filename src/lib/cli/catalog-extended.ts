@@ -633,6 +633,13 @@ export const lendingResource: CliResourceDescriptor = {
       outputKind: "record",
       state: "available",
       inputSchema: toJsonSchema(LendingRepayInputSchema),
+      examples: [
+        {
+          title: "Record a repayment (amount in paise)",
+          command:
+            'printf \'{"amount":50000,"paid_on":"2026-12-10"}\' | lifeos run lending repay "$loan_id" --version "$version" --input -',
+        },
+      ],
     },
     {
       name: "borrowers",
@@ -642,6 +649,12 @@ export const lendingResource: CliResourceDescriptor = {
       outputKind: "list",
       state: "available",
       requiredModules: ["people"],
+      examples: [
+        {
+          title: "List People contacts eligible as borrowers",
+          command: "lifeos run lending borrowers --format json",
+        },
+      ],
     },
   ],
 };
