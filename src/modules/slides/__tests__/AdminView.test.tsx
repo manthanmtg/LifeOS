@@ -120,4 +120,48 @@ describe("SlidesAdminView", () => {
       payload: { ...payload, title: "New notes" },
     });
   });
+
+  it("exposes accessible filter controls, view mode group, and empty search status", async () => {
+    const metadata = {
+      _id: "sample",
+      module_type: "deck",
+      created_at: "2026-01-01",
+      is_public: false,
+      payload: {
+        title: "Notes",
+        format: "html",
+        visibility: "private",
+        tags: ["weekly"],
+        file_name: "notes.html",
+        file_size: 2,
+        embed_enabled: false,
+      },
+    };
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [metadata] }),
+    }) as unknown as typeof fetch;
+
+    render(<SlidesAdminView />);
+
+    const filtersButton = await screen.findByRole("button", {
+      name: "Deck filters",
+    });
+    expect(filtersButton).toHaveAttribute(
+      "aria-controls",
+      "deck-filters-panel",
+    );
+    expect(document.getElementById("deck-filters-panel")).not.toBeNull();
+    expect(
+      screen.getByRole("group", { name: "View mode" }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search decks" }), {
+      target: { value: "does-not-exist" },
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "No matching decks",
+    );
+  });
 });
