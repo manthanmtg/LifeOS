@@ -179,9 +179,10 @@ export const ResumeManager = memo(function ResumeManager({
 
       {loading ? (
         <div
+          role="status"
           aria-busy="true"
           aria-label="Loading resumes"
-          className="space-y-2 animate-pulse"
+          className="space-y-2"
         >
           {[0, 1].map((key) => (
             <div
