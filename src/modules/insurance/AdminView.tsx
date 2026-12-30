@@ -228,7 +228,7 @@ export default function InsuranceAdminView() {
           e.preventDefault();
           cancel();
         }}
-        className="fixed inset-0 m-auto max-h-dvh w-full max-w-2xl overflow-y-auto overscroll-contain scroll-pt-24 scroll-pb-24 bg-(--surface) text-zinc-50 shadow-2xl [overflow-wrap:anywhere] backdrop:bg-(--glass-bg) backdrop:backdrop-blur-sm max-sm:h-dvh sm:max-h-[90dvh] sm:rounded-3xl sm:border sm:border-zinc-800"
+        className="fixed inset-0 m-auto max-h-dvh w-full max-w-2xl overflow-y-auto overscroll-contain scroll-pt-24 scroll-pb-24 bg-(--surface) text-zinc-50 shadow-2xl [overflow-wrap:anywhere] backdrop:bg-(--glass-bg) backdrop:backdrop-blur-sm max-sm:h-dvh max-sm:pb-[env(safe-area-inset-bottom)] sm:max-h-[90dvh] sm:rounded-3xl sm:border sm:border-zinc-800"
       >
         {panel && (
           <>
