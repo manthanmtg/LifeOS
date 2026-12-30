@@ -125,4 +125,46 @@ describe("whiteboard adapter", () => {
     );
     expect((copy.data.payload as { name: string }).name).toHaveLength(100);
   });
+
+  it("reports whiteboard resource on set-visibility record-not-found and validates inputs", async () => {
+    const missingId = "507f1f77bcf86cd799439011";
+    const version = "v1-" + "a".repeat(32);
+
+    await expect(
+      adapter["set-visibility"]({
+        db,
+        id: missingId,
+        query: new URLSearchParams(),
+        body: { version, input: { is_public: true } },
+      }),
+    ).rejects.toMatchObject({
+      failure: {
+        status: 404,
+        code: "RECORD_NOT_FOUND",
+        resource: "whiteboard",
+      },
+    });
+
+    await expect(
+      adapter["set-visibility"]({
+        db,
+        id: "not-an-id",
+        query: new URLSearchParams(),
+        body: { version, input: { is_public: true } },
+      }),
+    ).rejects.toMatchObject({
+      failure: { status: 400, code: "INVALID_INPUT" },
+    });
+
+    await expect(
+      adapter["set-visibility"]({
+        db,
+        id: missingId,
+        query: new URLSearchParams(),
+        body: { version, input: { is_public: "yes" } },
+      }),
+    ).rejects.toMatchObject({
+      failure: { status: 400, code: "INVALID_INPUT" },
+    });
+  });
 });

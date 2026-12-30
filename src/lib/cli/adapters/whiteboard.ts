@@ -159,7 +159,7 @@ export function createWhiteboardAdapter() {
         module_type: "whiteboard_note",
       })) as ContentRecord | null;
       if (!record)
-        throw CliErrors.recordNotFound("content", "Record not found.");
+        throw CliErrors.recordNotFound("whiteboard", "Record not found.");
       if (recordVersion(record) !== ctx.body?.version)
         throw CliErrors.conflict(
           "The record changed since it was observed. Get the current record and retry.",
