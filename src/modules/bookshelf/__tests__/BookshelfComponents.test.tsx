@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import BookCard from "../components/BookCard";
 import BookForm from "../components/BookForm";
+import BookSkeleton from "../components/BookSkeleton";
 import BookshelfFilters from "../components/BookshelfFilters";
 import type { Book } from "../components/types";
 
@@ -111,5 +112,20 @@ describe("BookForm", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add book" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Title required");
+  });
+});
+
+describe("BookSkeleton", () => {
+  it("exposes an accessible busy status and uses motion-safe shimmer blocks", () => {
+    render(<BookSkeleton />);
+
+    const status = screen.getByRole("status", { name: "Loading library" });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(status.querySelector(".animate-pulse")).toBeNull();
+    expect(
+      status.querySelector(
+        ".motion-safe\\:animate-\\[shimmer_1\\.5s_infinite\\]",
+      ),
+    ).not.toBeNull();
   });
 });
