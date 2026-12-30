@@ -197,3 +197,58 @@ describe("resolveBuildInfo boundaries", () => {
     expect(info.branch).toBeNull();
   });
 });
+
+describe("resolveBuildInfo fallback precedence", () => {
+  const base = { now: fixedNow, readGit: () => null, version: "1.0" };
+
+  it("honors an explicit local provider even when platform metadata exists", () => {
+    const info = resolveBuildInfo({
+      ...base,
+      env: {
+        LIFEOS_DEPLOY_PROVIDER: "local",
+        VERCEL: "1",
+        GITHUB_ACTIONS: "true",
+      },
+    });
+    expect(info.provider).toBe("local");
+  });
+
+  it("prefers Vercel when both platforms are detected", () => {
+    const info = resolveBuildInfo({
+      ...base,
+      env: { VERCEL_DEPLOYMENT_ID: "v1", GITHUB_RUN_ID: "42" },
+    });
+    expect(info).toMatchObject({ provider: "vercel", deployId: "v1" });
+  });
+
+  it("uses valid local Git data when platform values are invalid or blank", () => {
+    const info = resolveBuildInfo({
+      ...base,
+      env: {
+        GITHUB_ACTIONS: "true",
+        GITHUB_SHA: "invalid",
+        GITHUB_REF_NAME: " ",
+      },
+      readGit: (args) => (args[0] === "rev-parse" ? " ABCDEF0 " : " main "),
+    });
+    expect(info).toMatchObject({ commitSha: "abcdef0", branch: "main" });
+  });
+
+  it("normalizes an explicit deployment date with a timezone offset", () => {
+    const info = resolveBuildInfo({
+      ...base,
+      env: { LIFEOS_DEPLOYED_AT: "2026-08-01T10:00:00+02:00" },
+    });
+    expect(info.deployedAt).toBe("2026-08-01T08:00:00.000Z");
+  });
+
+  it("falls back to development context and null identifiers", () => {
+    const info = resolveBuildInfo({ ...base, env: {} });
+    expect(info).toMatchObject({
+      context: "development",
+      branch: null,
+      deployId: null,
+      commitSha: null,
+    });
+  });
+});
