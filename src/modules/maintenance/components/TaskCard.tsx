@@ -184,7 +184,7 @@ export function ServiceLog({
       {entries.map(({ task, entry }) => (
         <li
           key={task._id + entry.id}
-          className="grid items-center gap-3 p-4 @2xl:grid-cols-[1fr_1.3fr]"
+          className="grid items-center gap-3 p-4 transition-colors hover:bg-zinc-800/20 @2xl:grid-cols-[1fr_1.3fr]"
         >
           <button
             className="min-w-0 rounded-lg hover:underline"
