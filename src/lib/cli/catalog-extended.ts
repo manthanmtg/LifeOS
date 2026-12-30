@@ -1335,7 +1335,8 @@ export const warrantyResource: CliResourceDescriptor = {
         },
         {
           name: "search",
-          description: "Search name, brand, model, serial, location, seller",
+          description:
+            "Search name, brand, model, serial, location, seller, notes",
           type: "string",
         },
       ],

@@ -551,6 +551,7 @@ describe("extended CLI life & media adapters", () => {
           category: "computer",
           currency: "USD",
           ownership_status: "sold",
+          notes: "AppleCare+ coverage transfer receipt",
           coverages: [{ id: coverageId, label: "AppleCare+" }],
           service_history: [
             { id: serviceId, date: "2026-10-01", description: "Battery check" },
@@ -588,6 +589,18 @@ describe("extended CLI life & media adapters", () => {
     expect((updated.data.payload as any).linked_bills).toHaveLength(1);
     expect((updated.data.payload as any).revision).toBe(2);
 
+    const activeByNote = await adapter.list({
+      db,
+      query: new URLSearchParams({
+        archived: "false",
+        category: "computer",
+        ownership: "sold",
+        search: "transfer receipt",
+      }),
+    });
+    expect(activeByNote.data).toHaveLength(1);
+    expect(activeByNote.data[0]?.id).toBe(item.data.id);
+
     const archived = await adapter.archive({
       db,
       id: item.data.id,
@@ -596,6 +609,22 @@ describe("extended CLI life & media adapters", () => {
     });
     expect((archived.data.payload as any).archived).toBe(true);
     expect((archived.data.payload as any).revision).toBe(3);
+
+    const excludedActive = await adapter.list({
+      db,
+      query: new URLSearchParams({ archived: "false" }),
+    });
+    expect(excludedActive.data).toHaveLength(0);
+
+    const includedArchived = await adapter.list({
+      db,
+      query: new URLSearchParams({
+        archived: "true",
+        search: "applecare+",
+      }),
+    });
+    expect(includedArchived.data).toHaveLength(1);
+    expect(includedArchived.data[0]?.id).toBe(item.data.id);
 
     await expect(
       adapter.update({
