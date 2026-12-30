@@ -35,11 +35,11 @@ Select a random module and ensure its dashboard widget (`Widget.tsx`) is a high-
 - Keep animations minimal; `WidgetCard` handles hover transitions (do not add `framer-motion` unless the widget already uses it meaningfully).
 - Use semantic colors (`success`, `warning`, `danger`, `accent`).
 - Respect the Widget Contract: keep exactly one hero metric plus at most one detail element, use the approved `Widget*` primitives, fetch compact data from `/api/widgets/summary`, and avoid internal `<button>`, `<input>`, form, or standalone link elements. The whole card is the action.
-- If the widget is already polished, check up to 2 more modules. If all are good, **no-op** — log "all widgets look great" and stop.
+- If the widget is already polished, check up to 2 more widgets. If all are good, **no-op** — report "all widgets look great" in the run summary and stop without creating an `issues_to_look/` file.
 
 ### 4. No-Op Protocol
 
-- If the widget already follows the Widget Contract, has proper loading states, uses semantic colors, and shows useful data — **stop**.
+- If the widget already follows the Widget Contract, has proper loading states, uses semantic colors, and shows useful data — **stop** without creating an `issues_to_look/` file.
 - If improving the widget would require changing the API, backend summary shape, or a broad contract refactor, log it to `issues_to_look/` instead of making the change.
 
 ### 5. Verify & Commit
