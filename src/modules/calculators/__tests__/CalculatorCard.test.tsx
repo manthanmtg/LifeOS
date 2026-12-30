@@ -216,6 +216,12 @@ describe("CalculatorCard", () => {
     vi.mocked(definition.compute).mockClear();
     fireEvent.change(amount, { target: { value: "1050" } });
     expect(screen.getByRole("status")).toHaveTextContent("maximum 1000");
+    expect(amount).toHaveAttribute("aria-invalid", "true");
+    expect(amount).toHaveAccessibleDescription(
+      "USD Enter the starting amount. Enter a valid value for amount (minimum 0, maximum 1000).",
+    );
     expect(definition.compute).not.toHaveBeenCalled();
+    fireEvent.change(amount, { target: { value: "500" } });
+    expect(amount).not.toHaveAttribute("aria-invalid");
   });
 });
