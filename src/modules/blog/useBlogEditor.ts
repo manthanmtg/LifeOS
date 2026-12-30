@@ -21,6 +21,7 @@ import {
 } from "@/modules/blog/types";
 import {
   buildBlogSummary,
+  estimateReadingTime,
   parseTagInput,
   slugify,
   sortPostsByNewest,
@@ -47,6 +48,21 @@ function isValidHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function payloadToDraft(payload: BlogPayload): EditorDraft {
+  return {
+    title: payload.title,
+    slug: payload.slug,
+    content: payload.content,
+    status: payload.status,
+    tagsInput: (payload.tags || []).join(", "),
+    seoDesc: payload.seo_description || "",
+    excerpt: payload.excerpt || "",
+    coverImageAlt: payload.cover_image_alt || "",
+    coverImageUrl: payload.cover_image_url || "",
+    publishedAt: payload.published_at,
+  };
 }
 
 export function useBlogEditor() {
@@ -220,12 +236,7 @@ export function useBlogEditor() {
           content: draft.content,
           status: draft.status,
           tags: parseTagInput(draft.tagsInput),
-          estimated_reading_time: Math.max(
-            1,
-            Math.ceil(
-              draft.content.trim().split(/\s+/).filter(Boolean).length / 200,
-            ),
-          ),
+          estimated_reading_time: estimateReadingTime(draft.content),
           seo_description: draft.seoDesc.trim() || undefined,
           excerpt: draft.excerpt?.trim() || undefined,
           cover_image_alt: draft.coverImageAlt?.trim() || undefined,
@@ -458,18 +469,7 @@ export function useBlogEditor() {
     try {
       const result = await persistDraftToServer("manual");
       if (session !== sessionRef.current) return;
-      const normalizedDraft: EditorDraft = {
-        title: result.payload.title,
-        slug: result.payload.slug,
-        content: result.payload.content,
-        status: result.payload.status,
-        tagsInput: result.payload.tags.join(", "),
-        seoDesc: result.payload.seo_description || "",
-        excerpt: result.payload.excerpt || "",
-        coverImageAlt: result.payload.cover_image_alt || "",
-        coverImageUrl: result.payload.cover_image_url || "",
-        publishedAt: result.payload.published_at,
-      };
+      const normalizedDraft = payloadToDraft(result.payload);
       if (JSON.stringify(draftRef.current) === JSON.stringify(draft)) {
         setDraft(normalizedDraft);
         clearLocalDraft();
@@ -543,18 +543,7 @@ export function useBlogEditor() {
       try {
         const result = await persistDraftToServer("autosave");
         if (session !== sessionRef.current) return;
-        const normalizedDraft: EditorDraft = {
-          title: result.payload.title,
-          slug: result.payload.slug,
-          content: result.payload.content,
-          status: result.payload.status,
-          tagsInput: result.payload.tags.join(", "),
-          seoDesc: result.payload.seo_description || "",
-          excerpt: result.payload.excerpt || "",
-          coverImageAlt: result.payload.cover_image_alt || "",
-          coverImageUrl: result.payload.cover_image_url || "",
-          publishedAt: result.payload.published_at,
-        };
+        const normalizedDraft = payloadToDraft(result.payload);
         const unchanged =
           JSON.stringify(draftRef.current) === JSON.stringify(draft);
         if (unchanged) {
@@ -692,22 +681,7 @@ export function useBlogEditor() {
       } catch {
         /* Keep the server copy available if recovery is unreadable. */
       }
-      openEditorWithDraft(
-        {
-          title: post.payload.title,
-          slug: post.payload.slug,
-          content: post.payload.content,
-          status: post.payload.status,
-          tagsInput: (post.payload.tags || []).join(", "),
-          seoDesc: post.payload.seo_description || "",
-          excerpt: post.payload.excerpt || "",
-          coverImageAlt: post.payload.cover_image_alt || "",
-          coverImageUrl: post.payload.cover_image_url || "",
-          publishedAt: post.payload.published_at,
-        },
-        post._id,
-        true,
-      );
+      openEditorWithDraft(payloadToDraft(post.payload), post._id, true);
     },
     [openEditorWithDraft],
   );
@@ -745,22 +719,7 @@ export function useBlogEditor() {
           previous.map((post) => (post._id === latest._id ? latest : post)),
         ),
       );
-      openEditorWithDraft(
-        {
-          title: latest.payload.title,
-          slug: latest.payload.slug,
-          content: latest.payload.content,
-          status: latest.payload.status,
-          tagsInput: (latest.payload.tags || []).join(", "),
-          seoDesc: latest.payload.seo_description || "",
-          excerpt: latest.payload.excerpt || "",
-          coverImageAlt: latest.payload.cover_image_alt || "",
-          coverImageUrl: latest.payload.cover_image_url || "",
-          publishedAt: latest.payload.published_at,
-        },
-        latest._id,
-        true,
-      );
+      openEditorWithDraft(payloadToDraft(latest.payload), latest._id, true);
       versionRef.current = latest.version;
     } catch (error) {
       if (session !== sessionRef.current) return;
