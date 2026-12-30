@@ -38,7 +38,14 @@ describe("ResumeManager", () => {
     );
 
     render(<ResumeManager setStatus={vi.fn()} />);
-    expect(screen.getByLabelText("Loading resumes")).toBeInTheDocument();
+    const status = screen.getByRole("status", { name: "Loading resumes" });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(status).not.toHaveClass("animate-pulse");
+    expect(
+      status.querySelector(
+        ".motion-safe\\:animate-\\[shimmer_1\\.5s_infinite\\]",
+      ),
+    ).not.toBeNull();
     expect(
       screen.queryByText("No resumes uploaded yet. (PDF only)"),
     ).not.toBeInTheDocument();
