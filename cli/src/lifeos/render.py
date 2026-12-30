@@ -140,7 +140,15 @@ def _rich_table_cell(
 
     if cleaned in ("True", "False") and (
         tail.startswith("is_")
-        or tail in {"completed", "promoted_to_portfolio", "rewatched", "pinned", "dashboard"}
+        or tail
+        in {
+            "completed",
+            "promoted_to_portfolio",
+            "rewatched",
+            "pinned",
+            "dashboard",
+            "synced",
+        }
     ):
         return Text("Yes", style="green") if cleaned == "True" else Text("No", style="dim")
 

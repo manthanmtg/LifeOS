@@ -932,7 +932,7 @@ export const aiUsageResource: CliResourceDescriptor = {
       examples: [
         {
           title: "List active provider summaries",
-          command: `printf '{"active_only":true}' | lifeos run ai-usage provider-summaries --input -`,
+          command: "lifeos run ai-usage provider-summaries --active-only true",
         },
       ],
     },
@@ -962,7 +962,7 @@ export const aiUsageResource: CliResourceDescriptor = {
       examples: [
         {
           title: "Sync the last seven days of usage",
-          command: `printf '{"days":7}' | lifeos run ai-usage sync --input -`,
+          command: "lifeos run ai-usage sync --days 7",
         },
       ],
     },

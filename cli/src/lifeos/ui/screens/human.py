@@ -105,6 +105,12 @@ TABLE_HEADER_LABELS: dict[str, str] = {
     "is_completed": "Completed",
     "input_tokens": "Input tokens",
     "output_tokens": "Output tokens",
+    "cache_read_tokens": "Cache read",
+    "cache_write_tokens": "Cache write",
+    "num_requests": "Requests",
+    "bucket_width": "Bucket",
+    "api_key_label": "API key",
+    "session_label": "Session label",
     "synced": "Synced",
     "fuel_type": "Fuel",
     "odometer_reading": "Odometer",
@@ -423,6 +429,17 @@ def record_title(record: dict[str, Any]) -> str:
     return "Record"
 
 
+def _format_usage_cost(amount: Decimal) -> str:
+    """Format AI usage costs without losing sub-cent precision or emitting scientific notation."""
+    if not amount.is_finite():
+        return str(amount)
+    fixed2 = amount.quantize(Decimal("0.01"))
+    if amount == fixed2:
+        return f"{amount:,.2f}"
+    text = f"{amount:,.6f}".rstrip("0").rstrip(".")
+    return text or "0.00"
+
+
 def record_hero(resource: str, record: dict[str, Any]) -> Text:
     """Rich summary card for the top of DetailScreen / `rich_record`."""
     payload = record.get("payload")
@@ -486,6 +503,7 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
 
     is_idea = resource == "ideas" or record.get("module_type") == "idea"
     is_note = resource == "notes" or record.get("module_type") == "note"
+    is_ai_usage = resource == "ai-usage" or record.get("module_type") == "ai_usage"
     is_expense_space = (
         resource == "expense-spaces" or record.get("module_type") == "expense_space"
     )
@@ -493,6 +511,12 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
         resource == "expense-spaces.entries"
         or record.get("module_type") == "expense_space_entry"
     )
+    if is_ai_usage and isinstance(source.get("synced"), bool):
+        hero.append("   ")
+        hero.append(
+            " Synced " if source["synced"] else " Manual ",
+            style="green" if source["synced"] else "dim",
+        )
     if is_idea and source.get("promoted_to_portfolio") is True:
         hero.append("  Promoted", style="green")
     if is_note and source.get("pinned") is True:
@@ -520,9 +544,11 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     meta_parts: list[str] = [human_resource_label(resource)]
     is_binge = resource == "binge" or record.get("module_type") == "binge_item"
     has_crop_id = isinstance(source.get("crop_id"), str) and bool(source["crop_id"].strip())
+    title_text = record_title(record)
     for key in (
         "author",
         "brand",
+        "provider",
         "model",
         "platform",
         "genre",
@@ -538,11 +564,35 @@ def record_hero(resource: str, record: dict[str, Any]) -> Text:
     ):
         if key == "schedule_period" and has_crop_id:
             continue
+        if is_ai_usage and key == "model" and source.get("model") == title_text:
+            continue
         val = source.get(key)
         if isinstance(val, str) and val.strip() and val.strip().lower() != "unknown":
             meta_parts.append(val.strip())
             if len(meta_parts) >= 3:
                 break
+    if is_ai_usage:
+        raw_cost = source.get("cost")
+        if isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool):
+            try:
+                cost_dec = Decimal(str(raw_cost))
+                if cost_dec.is_finite():
+                    currency = str(source.get("currency") or "").strip().upper()
+                    prefix = f"{currency} " if currency else ""
+                    meta_parts.append(f"{prefix}{_format_usage_cost(cost_dec)}")
+            except (InvalidOperation, ValueError):
+                pass
+        in_tok = source.get("input_tokens")
+        out_tok = source.get("output_tokens")
+        total_tok = (
+            (in_tok if isinstance(in_tok, int) and not isinstance(in_tok, bool) else 0)
+            + (out_tok if isinstance(out_tok, int) and not isinstance(out_tok, bool) else 0)
+        )
+        if total_tok > 0:
+            meta_parts.append(f"{total_tok:,} tokens")
+        usage_date = source.get("date")
+        if isinstance(usage_date, str) and usage_date.strip():
+            meta_parts.append(human_date(usage_date))
     if is_binge:
         if isinstance(source.get("status"), str) and isinstance(source.get("type"), str):
             item_type = source["type"].strip()
@@ -950,6 +1000,47 @@ def resource_summary(
             n_payees = len(payees)
             summary.append("   ·   ", style="dim")
             summary.append(f"{n_payees} {'payee' if n_payees == 1 else 'payees'}")
+
+    elif resource == "ai-usage":
+        totals: dict[str, Decimal] = {}
+        total_tokens = 0
+        providers: set[str] = set()
+        for r in records:
+            payload = r.get("payload")
+            if not isinstance(payload, dict):
+                continue
+            provider = payload.get("provider")
+            if isinstance(provider, str) and provider.strip():
+                providers.add(provider.strip().lower())
+            in_tok = payload.get("input_tokens")
+            out_tok = payload.get("output_tokens")
+            if isinstance(in_tok, int) and not isinstance(in_tok, bool):
+                total_tokens += in_tok
+            if isinstance(out_tok, int) and not isinstance(out_tok, bool):
+                total_tokens += out_tok
+            raw_cost = payload.get("cost")
+            if isinstance(raw_cost, bool) or raw_cost is None:
+                continue
+            try:
+                cost = Decimal(str(raw_cost))
+                if not cost.is_finite():
+                    continue
+            except (InvalidOperation, ValueError):
+                continue
+            currency = str(payload.get("currency") or "").strip().upper() or "USD"
+            totals[currency] = totals.get(currency, Decimal(0)) + cost
+        if total_tokens > 0:
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{total_tokens:,} tokens", style="cyan")
+        for currency, amount in sorted(totals.items()):
+            summary.append("   ·   ", style="dim")
+            summary.append(f"{currency} {_format_usage_cost(amount)}", style="green")
+        if providers:
+            shown = ", ".join(sorted(providers)[:3])
+            if len(providers) > 3:
+                shown += f" +{len(providers) - 3}"
+            summary.append("   ·   ", style="dim")
+            summary.append(shown, style="dim")
 
     if filters:
         active = "  ·  ".join(
