@@ -79,6 +79,26 @@ describe("PeopleWidget", () => {
     expect(screen.getByText("Tomorrow")).toBeInTheDocument();
   });
 
+  it("shows a birthday today even when contacts need a catch-up", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: {
+            total: 2,
+            staleCount: 1,
+            nextBirthday: { name: "Sam", daysUntil: 0 },
+          },
+        }),
+    });
+
+    render(React.createElement(PeopleWidget));
+
+    expect(await screen.findByText("Sam’s birthday")).toBeInTheDocument();
+    expect(screen.getByText("Today")).toBeInTheDocument();
+    expect(screen.queryByText("1 to catch up with")).not.toBeInTheDocument();
+  });
+
   it("skips summary parsing when the tile unmounts before the fetch resolves", async () => {
     let resolveFetch: (response: { json: () => Promise<unknown> }) => void;
     const json = vi.fn().mockResolvedValue({
