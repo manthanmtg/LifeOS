@@ -67,13 +67,15 @@ export default function LendingWidget() {
           />
         </div>
       ) : (
-        !loading && (
+        <div className="space-y-3">
+          <WidgetStat value="—" label="summary unavailable" />
           <WidgetHighlight
             icon={CircleAlert}
             text="Unable to load lending summary"
+            subtext="Open Lending to retry"
             variant="warning"
           />
-        )
+        </div>
       )}
     </WidgetCard>
   );

@@ -46,4 +46,35 @@ describe("LendingWidget", () => {
       screen.queryByText("Open Lending to record or review loans"),
     ).not.toBeInTheDocument();
   });
+
+  it("shows fallback hero stat and retry hint on non-ok response", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: "Forbidden" }),
+    });
+
+    render(<LendingWidget />);
+
+    expect(
+      await screen.findByText("Unable to load lending summary"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("summary unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Open Lending to retry")).toBeInTheDocument();
+    expect(screen.queryByText("No open loans")).not.toBeInTheDocument();
+  });
+
+  it("shows fallback hero stat and retry hint when fetch rejects", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("Network error"));
+
+    render(<LendingWidget />);
+
+    expect(
+      await screen.findByText("Unable to load lending summary"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("summary unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Open Lending to retry")).toBeInTheDocument();
+    expect(screen.queryByText("No open loans")).not.toBeInTheDocument();
+  });
 });
