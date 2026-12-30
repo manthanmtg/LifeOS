@@ -64,17 +64,17 @@ Discriminator Pattern with `module_type: "emi_loan"` and validated by
 `payload` fields are validated by `EmiLoanSchema` in
 [`../../lib/schemas.ts`](../../lib/schemas.ts).
 
-| Field                                                                        | Constraints / Notes                                                                                                                                            |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`, `lender_name`, `category`, `currency`                               | Loan identity and grouping (`title` max 200, optional `lender_name` max 200, `category` max 100 default `"Loan"`, `currency` defaults to `"INR"`).             |
-| `principal`, `tenure_months`, `monthly_emi`                                  | Core positive schedule inputs (`tenure_months` is an integer). `monthly_emi` is authoritative.                                                                 |
-| `interest_type`, `annual_interest_rate`, `rate_adjustments`                  | `"fixed"` (default) or `"floating"`, rate `>= 0`; adjustments store `effective_date`, rate, optional `note` (max 2000).                                        |
-| `processing_fee_amount`, `processing_fee_percent`, `processing_fee_financed` | Optional fee handling (`amount >= 0`, `percent` `0..100`, `financed` defaults to `false`).                                                                     |
-| `start_date`, `first_due_date`, `due_day_of_month`                           | ISO date-time inputs; `due_day_of_month` is an integer constrained to `1..28` (default `5`).                                                                   |
-| `recast_strategy`                                                            | `"keep_tenure_adjust_emi"` (default) or `"keep_emi_adjust_tenure"`.                                                                                            |
-| `payments`                                                                   | `emi` / `prepayment` entries with `date`, positive `amount`, optional `note` (max 2000), optional `receipt_url` (HTTP/HTTPS, max 2048).                        |
-| `documents`                                                                  | `sanction_letter`, `noc`, `interest_certificate`, or `other` (default); `title` (1..200 chars), `url` (valid URL, max 2048), optional `issued_at`, `added_at`. |
-| `status`, `closed_at`                                                        | `"active"` (default), `"closed"`, or `"archived"`, with optional ISO `closed_at`.                                                                              |
+| Field                                                                        | Constraints / Notes                                                                                                                                                               |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`, `lender_name`, `category`, `currency`                               | Loan identity and grouping (`title` max 200, optional `lender_name` max 200, `category` max 100 default `"Loan"`, `currency` defaults to `"INR"`).                                |
+| `principal`, `tenure_months`, `monthly_emi`                                  | Core positive schedule inputs (`tenure_months` is an integer). `monthly_emi` is authoritative.                                                                                    |
+| `interest_type`, `annual_interest_rate`, `rate_adjustments`                  | `"fixed"` (default) or `"floating"`, rate `>= 0`; adjustments store `effective_date`, rate, optional `note` (max 2000).                                                           |
+| `processing_fee_amount`, `processing_fee_percent`, `processing_fee_financed` | Optional fee handling (`amount >= 0`, `percent` `0..100`, `financed` defaults to `false`).                                                                                        |
+| `start_date`, `first_due_date`, `due_day_of_month`                           | ISO date-time inputs; `due_day_of_month` is an integer constrained to `1..28` (default `5`).                                                                                      |
+| `recast_strategy`                                                            | `"keep_tenure_adjust_emi"` (default) or `"keep_emi_adjust_tenure"`.                                                                                                               |
+| `payments`                                                                   | `emi` / `prepayment` entries with `date`, positive `amount`, optional `note` (max 2000), optional `receipt_url` (HTTP/HTTPS, max 2048).                                           |
+| `documents`                                                                  | `sanction_letter`, `noc`, `interest_certificate`, or `other` (default); `title` (1..200 chars), `url` (valid HTTP(S) or `data:` URL, max 2048), optional `issued_at`, `added_at`. |
+| `status`, `closed_at`                                                        | `"active"` (default), `"closed"`, or `"archived"`, with optional ISO `closed_at`.                                                                                                 |
 
 ## Dashboard Widget
 

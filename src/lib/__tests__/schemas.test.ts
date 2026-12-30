@@ -649,6 +649,64 @@ describe("schemas", () => {
         }).success,
       ).toBe(true);
     });
+
+    it("rejects unsupported document URL schemes while allowing HTTP(S) and data URLs", () => {
+      const base = {
+        title: "Home Loan",
+        principal: 5000000,
+        tenure_months: 240,
+        annual_interest_rate: 8.5,
+        monthly_emi: 43391,
+        interest_type: "floating",
+        start_date: new Date().toISOString(),
+      };
+      const document = {
+        type: "sanction_letter" as const,
+        title: "Sanction Letter",
+      };
+
+      expect(
+        EmiLoanSchema.safeParse({
+          ...base,
+          documents: [{ ...document, url: "javascript:alert(1)" }],
+        }).success,
+      ).toBe(false);
+      expect(
+        EmiLoanSchema.safeParse({
+          ...base,
+          documents: [{ ...document, url: "ftp://example.com/loan.pdf" }],
+        }).success,
+      ).toBe(false);
+      expect(
+        EmiLoanSchema.safeParse({
+          ...base,
+          documents: [{ ...document, url: "file:///etc/passwd" }],
+        }).success,
+      ).toBe(false);
+      expect(
+        EmiLoanSchema.safeParse({
+          ...base,
+          documents: [{ ...document, url: "https://example.com/loan.pdf" }],
+        }).success,
+      ).toBe(true);
+      expect(
+        EmiLoanSchema.safeParse({
+          ...base,
+          documents: [{ ...document, url: "http://example.com/loan.pdf" }],
+        }).success,
+      ).toBe(true);
+      expect(
+        EmiLoanSchema.safeParse({
+          ...base,
+          documents: [
+            {
+              ...document,
+              url: "data:application/pdf;base64,JVBERi0xLjQK",
+            },
+          ],
+        }).success,
+      ).toBe(true);
+    });
   });
 
   describe("PersonSchema", () => {

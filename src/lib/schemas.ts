@@ -855,7 +855,15 @@ export const EmiLoanSchema = z.object({
           .enum(["sanction_letter", "noc", "interest_certificate", "other"])
           .default("other"),
         title: z.string().trim().min(1).max(200),
-        url: z.string().trim().url().max(2048, "Document URL is too long"),
+        url: z
+          .string()
+          .trim()
+          .url()
+          .max(2048, "Document URL is too long")
+          .refine(
+            (url) => /^(?:https?:\/\/|data:)/i.test(url),
+            "Must use HTTP, HTTPS, or a data URL",
+          ),
         issued_at: z.string().datetime().optional(),
         added_at: z
           .string()
