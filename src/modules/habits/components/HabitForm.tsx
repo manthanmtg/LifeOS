@@ -102,6 +102,7 @@ export default function HabitForm({
             <input
               id="habit-name"
               type="text"
+              maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Exercise, Read, Meditate..."
@@ -157,6 +158,7 @@ export default function HabitForm({
             <input
               id="habit-description"
               type="text"
+              maxLength={500}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Optional..."
