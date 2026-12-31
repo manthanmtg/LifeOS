@@ -39,3 +39,49 @@ describe("buildDeliveryDedupeKey", () => {
     );
   });
 });
+
+describe("delivery occurrence identity", () => {
+  const base = {
+    module_type: "vehicle",
+    document_id: "document-1",
+    event: "service_odometer:10000",
+    event_date: "2026-07-31",
+    offset_days: 0,
+    channel_id: "channel-1",
+  };
+
+  it.each([
+    ["vehicle", "service_odometer:10000"],
+    ["expense", "budget_threshold"],
+    ["expense", "overspending"],
+    ["ai_usage", "usage_limit"],
+    ["ai_usage", "quota_exhausted"],
+  ])("ignores dates for stable %s %s conditions", (module_type, event) => {
+    const parts = { ...base, module_type, event };
+    expect(buildDeliveryDedupeKey(parts)).toBe(
+      buildDeliveryDedupeKey({ ...parts, event_date: "2026-08-01" }),
+    );
+  });
+
+  it.each([
+    ["vehicle", "service_date"],
+    ["expense", "renewal"],
+    ["other", "budget_threshold"],
+  ])("keeps occurrence dates for %s %s", (module_type, event) => {
+    const parts = { ...base, module_type, event };
+    expect(buildDeliveryDedupeKey(parts)).not.toBe(
+      buildDeliveryDedupeKey({ ...parts, event_date: "2026-08-01" }),
+    );
+  });
+
+  it.each([
+    { document_id: "document-2" },
+    { event: "service_odometer:20000" },
+    { offset_days: 1 },
+    { channel_id: "channel-2" },
+  ])("distinguishes other delivery identity fields", (change) => {
+    expect(buildDeliveryDedupeKey(base)).not.toBe(
+      buildDeliveryDedupeKey({ ...base, ...change }),
+    );
+  });
+});
