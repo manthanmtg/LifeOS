@@ -126,7 +126,7 @@ export const WidgetMiniStats = memo(function WidgetMiniStats({
             >
               {stat.value}
             </p>
-            <p className="truncate text-xs text-zinc-600 font-bold uppercase tracking-widest leading-none mt-1">
+            <p className="truncate text-xs text-zinc-400 font-bold uppercase tracking-widest leading-none mt-1">
               {stat.label}
             </p>
           </div>
