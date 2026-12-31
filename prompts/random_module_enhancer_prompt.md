@@ -22,10 +22,10 @@ Pick exactly one random module from `src/modules/` (excluding `_template`) and m
 find src/modules -maxdepth 1 -mindepth 1 -type d ! -name "_template" | sort -R | head -n 1
 ```
 
-- **Read everything**: Understand every file, every feature, every data point it handles.
+- **Inspect the target**: Read the files relevant to the chosen improvement and understand the data and behavior they handle.
 - **Spot problems**: Monolithic files (>300 lines), messy state, `any` types, missing loading states, hardcoded colors, cramped or wasteful layouts, confusing labels, bad mobile experience.
 - **Spot opportunities**: Look for places where a smart addition would genuinely help — a trend line on data that changes over time, a quick-action shortcut for a frequent task outside dashboard widgets, or a summary metric that saves scrolling. Only flag these if they'd actually be useful.
-- **Map all features**: List every existing capability. Nothing gets dropped — features can move or get reorganized, but they must all remain accessible.
+- **Preserve behavior**: Identify the existing capabilities affected by the change and keep them accessible.
 
 ### 2. Refactor
 
