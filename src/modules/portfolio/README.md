@@ -61,12 +61,16 @@ experience periods to 100.
 
 Resume payloads are validated by `ResumeSchema`.
 
-| Field         | Type      | Notes                                      |
-| ------------- | --------- | ------------------------------------------ |
-| `filename`    | `string`  | Required original uploaded PDF filename.   |
-| `content`     | `string`  | Required base64 data URL for PDF content.  |
-| `is_active`   | `boolean` | Only the active resume is served publicly. |
-| `uploaded_at` | `string`  | ISO datetime, defaulted on create.         |
+| Field         | Type      | Notes                                                  |
+| ------------- | --------- | ------------------------------------------------------ |
+| `filename`    | `string`  | Required original uploaded PDF filename.               |
+| `content`     | `string`  | Required nonempty string, up to 10,485,760 characters. |
+| `is_active`   | `boolean` | Only the active resume is served publicly.             |
+| `uploaded_at` | `string`  | ISO datetime, defaulted on create.                     |
+
+The resume manager accepts PDF files up to 5 MiB and stores them as base64
+data URLs. The payload schema itself checks the content string length, not its
+PDF format.
 
 ## Features
 
