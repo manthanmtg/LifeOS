@@ -326,4 +326,77 @@ describe("AnalyticsAdminView", () => {
     expect(within(recentSection).getByText("—")).toBeInTheDocument();
     expect(within(recentSection).queryByText(/undefined/i)).toBeNull();
   });
+
+  it("exposes named regions, accessible heatmap grid roles, Home/End keys, and live pagination", async () => {
+    const base = Date.now();
+    const data = Array.from({ length: 12 }, (_, i) => ({
+      _id: `ev-${i}`,
+      path: `/mod-${i}`,
+      module: `mod_${i}`,
+      action: "page_view",
+      device_type: "desktop",
+      session_id: `s-${i}`,
+      is_admin: false,
+      timestamp: new Date(base - i * 60_000).toISOString(),
+    }));
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data }),
+    });
+
+    render(<AnalyticsAdminView />);
+
+    expect(
+      await screen.findByRole("region", { name: "Modules" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Activity by hour" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Browser devices" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Top pages" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Traffic sources" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Recent events" }),
+    ).toBeInTheDocument();
+
+    const grid = screen.getByRole("grid", {
+      name: "Events by weekday and hour",
+    });
+    expect(
+      within(grid).getByRole("columnheader", { name: "Day" }),
+    ).toBeTruthy();
+    expect(
+      within(grid).getByRole("columnheader", { name: "00:00" }),
+    ).toHaveAttribute("aria-colspan", "4");
+    expect(within(grid).getAllByRole("rowheader")).toHaveLength(7);
+
+    fireEvent.focus(grid);
+    const initialId = grid.getAttribute("aria-activedescendant")!;
+    const rowStart =
+      Math.floor(Number(initialId.replace("hour-", "")) / 24) * 24;
+    fireEvent.keyDown(grid, { key: "Home" });
+    expect(grid).toHaveAttribute("aria-activedescendant", `hour-${rowStart}`);
+    fireEvent.keyDown(grid, { key: "End" });
+    expect(grid).toHaveAttribute(
+      "aria-activedescendant",
+      `hour-${rowStart + 23}`,
+    );
+
+    const modulesRegion = screen.getByRole("region", { name: "Modules" });
+    expect(within(modulesRegion).getByText("1–7 of 12")).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
+    const recentRegion = screen.getByRole("region", { name: "Recent events" });
+    expect(within(recentRegion).getByText("1–10 of 12")).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
+  });
 });

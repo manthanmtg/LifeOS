@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -43,6 +43,7 @@ export function ModuleRanking({
   day?: string;
   onSelect: (module: string) => void;
 }) {
+  const headingId = useId();
   const [type, setType] = useState<EventType>("all");
   const [offset, setOffset] = useState(0);
   const events = byEventType(metrics, type);
@@ -50,9 +51,9 @@ export function ModuleRanking({
   const size = 7;
   const start = offset >= rows.length ? 0 : offset;
   return (
-    <section className={cn(panel, "flex flex-col")}>
+    <section aria-labelledby={headingId} className={cn(panel, "flex flex-col")}>
       <div className="flex items-center justify-between">
-        <h2 className={heading}>
+        <h2 id={headingId} className={heading}>
           Modules
           {day && (
             <span className="ml-2 text-xs font-normal text-zinc-400">
@@ -62,7 +63,9 @@ export function ModuleRanking({
         </h2>
         {rows.length > size && (
           <div className="flex items-center gap-1 text-xs text-zinc-400">
-            {start + 1}–{Math.min(rows.length, start + size)} of {rows.length}
+            <span aria-live="polite">
+              {start + 1}–{Math.min(rows.length, start + size)} of {rows.length}
+            </span>
             <button
               type="button"
               className="grid size-8 place-items-center rounded-md hover:bg-zinc-900 disabled:opacity-30"
@@ -70,7 +73,7 @@ export function ModuleRanking({
               aria-label="Previous modules"
               onClick={() => setOffset(start - size)}
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={16} aria-hidden />
             </button>
             <button
               type="button"
@@ -79,7 +82,7 @@ export function ModuleRanking({
               aria-label="Next modules"
               onClick={() => setOffset(start + size)}
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={16} aria-hidden />
             </button>
           </div>
         )}
@@ -175,15 +178,18 @@ export function ModuleRanking({
 
 const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function HourlyBars({ report }: { report: Report }) {
+  const headingId = useId();
   const { date, displayDate } = report.daily[0];
   const counts = report.heatmap[new Date(date).getDay()];
   const max = Math.max(...counts);
   const [active, setActive] = useState<number | null>(null);
   const index = active ?? counts.indexOf(max);
   return (
-    <section className={panel}>
+    <section aria-labelledby={headingId} className={panel}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={heading}>Activity on {displayDate}</h2>
+        <h2 id={headingId} className={heading}>
+          Activity on {displayDate}
+        </h2>
         <span className="text-xs text-zinc-400" aria-live="polite">
           {active === null ? "Peak · " : ""}
           {String(index).padStart(2, "0")}:00 ·{" "}
@@ -240,6 +246,7 @@ function HourlyBars({ report }: { report: Report }) {
 }
 
 function Heatmap({ heatmap }: { heatmap: Report["heatmap"] }) {
+  const headingId = useId();
   const counts = heatmap.flat();
   const max = Math.max(...counts);
   const [cell, setCell] = useState<number | null>(null);
@@ -247,9 +254,11 @@ function Heatmap({ heatmap }: { heatmap: Report["heatmap"] }) {
   const index = cell ?? peak;
   const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
   return (
-    <section className={panel}>
+    <section aria-labelledby={headingId} className={panel}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={heading}>Activity by hour</h2>
+        <h2 id={headingId} className={heading}>
+          Activity by hour
+        </h2>
         <span className="text-xs text-zinc-400" aria-live="polite">
           {cell === null ? "Peak · " : ""}
           {days[Math.floor(index / 24)]} {hourLabel(index % 24)} ·{" "}
@@ -265,6 +274,16 @@ function Heatmap({ heatmap }: { heatmap: Report["heatmap"] }) {
         onFocus={() => setCell(index)}
         onBlur={() => setCell(null)}
         onKeyDown={(e) => {
+          if (e.key === "Home") {
+            e.preventDefault();
+            setCell(Math.floor(index / 24) * 24);
+            return;
+          }
+          if (e.key === "End") {
+            e.preventDefault();
+            setCell(Math.floor(index / 24) * 24 + 23);
+            return;
+          }
           const moves: Record<string, number> = {
             ArrowUp: -24,
             ArrowDown: 24,
@@ -278,16 +297,27 @@ function Heatmap({ heatmap }: { heatmap: Report["heatmap"] }) {
         }}
         onMouseLeave={() => setCell(null)}
       >
-        <span />
-        {[0, 4, 8, 12, 16, 20].map((h) => (
-          <span className="col-span-4" key={h}>
-            {String(h).padStart(2, "0")}
-            <span className="hidden @md:inline">:00</span>
+        <div role="row" className="contents">
+          <span role="columnheader">
+            <span className="sr-only">Day</span>
           </span>
-        ))}
+          {[0, 4, 8, 12, 16, 20].map((h) => (
+            <span
+              role="columnheader"
+              aria-colspan={4}
+              className="col-span-4"
+              key={h}
+            >
+              {String(h).padStart(2, "0")}
+              <span className="hidden @md:inline">:00</span>
+            </span>
+          ))}
+        </div>
         {heatmap.map((row, d) => (
           <div role="row" className="contents" key={days[d]}>
-            <span className="leading-4">{days[d]}</span>
+            <span role="rowheader" className="leading-4">
+              {days[d]}
+            </span>
             {row.map((count, h) => {
               const description = `${days[d]} ${hourLabel(h)} · ${formatEventCount(count)}`;
               return (
@@ -339,6 +369,7 @@ function Heatmap({ heatmap }: { heatmap: Report["heatmap"] }) {
 }
 
 function Devices({ report }: { report: Report }) {
+  const headingId = useId();
   const other =
     report.browser.length - report.devices.reduce((n, d) => n + d.value, 0);
   const devices = other
@@ -352,8 +383,13 @@ function Devices({ report }: { report: Report }) {
   ];
   const total = report.browser.length;
   return (
-    <section className={cn(panel, "@container/devices flex flex-col")}>
-      <h2 className={heading}>Browser devices</h2>
+    <section
+      aria-labelledby={headingId}
+      className={cn(panel, "@container/devices flex flex-col")}
+    >
+      <h2 id={headingId} className={heading}>
+        Browser devices
+      </h2>
       {!devices.length ? (
         <p className="mt-4 text-sm text-zinc-400">No browser activity.</p>
       ) : (
@@ -411,6 +447,7 @@ function Devices({ report }: { report: Report }) {
                   className="flex items-center gap-2 py-2 text-[13px]"
                 >
                   <span
+                    aria-hidden
                     className="size-2 shrink-0 rounded-sm"
                     style={{ backgroundColor: colors[i] }}
                   />
@@ -464,17 +501,22 @@ function RankingList({
 }
 
 function EventLog({ events }: { events: MetricEvent[] }) {
+  const headingId = useId();
   const [offset, setOffset] = useState(0);
   const pageSize = 10;
   const start = offset >= events.length ? 0 : offset;
   return (
-    <section className={panel}>
+    <section aria-labelledby={headingId} className={panel}>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className={heading}>Recent events</h2>
+        <h2 id={headingId} className={heading}>
+          Recent events
+        </h2>
         {events.length > pageSize && (
           <div className="flex items-center gap-1 text-xs text-zinc-400">
-            {start + 1}–{Math.min(events.length, start + pageSize)} of{" "}
-            {events.length.toLocaleString()}
+            <span aria-live="polite">
+              {start + 1}–{Math.min(events.length, start + pageSize)} of{" "}
+              {events.length.toLocaleString()}
+            </span>
             <button
               type="button"
               className="grid size-9 place-items-center rounded-md hover:bg-zinc-900 disabled:opacity-30"
@@ -482,7 +524,7 @@ function EventLog({ events }: { events: MetricEvent[] }) {
               aria-label="Newer events"
               onClick={() => setOffset(start - pageSize)}
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={16} aria-hidden />
             </button>
             <button
               type="button"
@@ -491,7 +533,7 @@ function EventLog({ events }: { events: MetricEvent[] }) {
               aria-label="Older events"
               onClick={() => setOffset(start + pageSize)}
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={16} aria-hidden />
             </button>
           </div>
         )}
@@ -548,11 +590,14 @@ function EventLog({ events }: { events: MetricEvent[] }) {
 }
 
 function Calls({ report }: { report: Report }) {
+  const headingId = useId();
   const writes = report.summary.cliWrites;
   const count = report.commands.length;
   return (
-    <section className={panel}>
-      <h2 className={heading}>CLI results</h2>
+    <section aria-labelledby={headingId} className={panel}>
+      <h2 id={headingId} className={heading}>
+        CLI results
+      </h2>
       <dl className="mt-4 space-y-3 text-sm">
         {[
           ["Reads", count - writes],
@@ -579,6 +624,9 @@ export function Breakdowns({
   cli: boolean;
   onCli: () => void;
 }) {
+  const commandsHeadingId = useId();
+  const errorsHeadingId = useId();
+  const sourcesHeadingId = useId();
   const [view, setView] = useState<"pages" | "actions">(
     report.visits.length ? "pages" : "actions",
   );
@@ -602,7 +650,8 @@ export function Breakdowns({
             >
               {report.commands.length.toLocaleString()} CLI call
               {report.commands.length === 1 ? "" : "s"} ·{" "}
-              {report.summary.failures} failed <ChevronRight size={15} />
+              {report.summary.failures} failed{" "}
+              <ChevronRight size={15} aria-hidden />
             </button>
           )}
         </div>
@@ -616,15 +665,19 @@ export function Breakdowns({
         {cli ? (
           <>
             <Calls report={report} />
-            <section className={panel}>
-              <h2 className={cn(heading, "mb-2")}>Commands</h2>
+            <section aria-labelledby={commandsHeadingId} className={panel}>
+              <h2 id={commandsHeadingId} className={cn(heading, "mb-2")}>
+                Commands
+              </h2>
               <RankingList
                 rows={report.operations}
                 total={report.commands.length}
               />
             </section>
-            <section className={panel}>
-              <h2 className={cn(heading, "mb-2")}>Errors</h2>
+            <section aria-labelledby={errorsHeadingId} className={panel}>
+              <h2 id={errorsHeadingId} className={cn(heading, "mb-2")}>
+                Errors
+              </h2>
               {report.errors.length ? (
                 <RankingList
                   rows={report.errors}
@@ -638,7 +691,12 @@ export function Breakdowns({
         ) : (
           <>
             <Devices report={report} />
-            <section className={panel}>
+            <section
+              aria-label={
+                view === "pages" ? "Top pages" : "Events by module and action"
+              }
+              className={panel}
+            >
               <div
                 role="group"
                 aria-label="Breakdown ranking view"
@@ -668,8 +726,10 @@ export function Breakdowns({
                 }
               />
             </section>
-            <section className={panel}>
-              <h2 className={cn(heading, "mb-2")}>Traffic sources</h2>
+            <section aria-labelledby={sourcesHeadingId} className={panel}>
+              <h2 id={sourcesHeadingId} className={cn(heading, "mb-2")}>
+                Traffic sources
+              </h2>
               <RankingList
                 rows={report.channels}
                 total={report.visits.length}
