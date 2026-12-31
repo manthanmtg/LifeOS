@@ -92,26 +92,6 @@ export default function HabitsWidget() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: "easeOut" }}
       >
-        {!!summary.totalHabits && (
-          <div
-            className="flex gap-1.5"
-            role="img"
-            aria-label={
-              "Last seven days · " + (summary.last7Days || []).join(", ")
-            }
-          >
-            {summary.last7Days?.map((n, i) => (
-              <span
-                key={i}
-                className="h-3 flex-1 bg-accent rounded-sm"
-                style={{
-                  opacity:
-                    0.15 + (0.85 * n) / Math.max(1, ...summary.last7Days),
-                }}
-              />
-            ))}
-          </div>
-        )}
         <WidgetStat value={heroValue} label={heroLabel} />
         <WidgetHighlight
           icon={summary.bestCurrentStreak > 0 ? Flame : TrendingUp}
