@@ -38,7 +38,8 @@ export default function RainTrackerWidget() {
         return r.json();
       })
       .then((d) => {
-        if (!ac.signal.aborted) setData(d.data ?? null);
+        if (!d.data) throw new Error("Missing rainfall summary");
+        if (!ac.signal.aborted) setData(d.data);
       })
       .catch(() => {
         if (!ac.signal.aborted) setHasError(true);

@@ -12,6 +12,10 @@ describe("RainTrackerWidget", () => {
   it.each([
     ["server error", () => Promise.resolve({ ok: false, status: 500 })],
     ["network error", () => Promise.reject(new Error("Offline"))],
+    [
+      "missing summary",
+      () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
+    ],
   ])("shows an unavailable state on %s", async (_label, fetchResult) => {
     global.fetch = vi.fn().mockImplementation(fetchResult);
     render(<RainTrackerWidget />);
