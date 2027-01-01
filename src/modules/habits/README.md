@@ -89,18 +89,29 @@ It presents:
 }
 ```
 
+Write requests require an admin session and a same-origin header. First, sign in and save the session cookie (replace the password placeholder):
+
+```bash
+curl -c /tmp/lifeos-habits-cookies -X POST http://localhost:3091/api/auth/login \
+  -H 'content-type: application/json' \
+  -H 'Origin: http://localhost:3091' \
+  -d '{"password":"<admin-password>"}'
+```
+
 Create with curl:
 
 ```bash
 curl -X POST http://localhost:3091/api/content \
+  -b /tmp/lifeos-habits-cookies -H 'Origin: http://localhost:3091' \
   -H 'content-type: application/json' \
   -d '{"module_type":"habit","is_public":false,"payload":{"name":"Morning walk","frequency":"daily","target_count":1,"color":"#10b981","completions":[]}}'
 ```
 
-Update an existing record:
+Replace `HABIT_ID` with the record ID, then update it:
 
 ```bash
-curl -X PUT http://localhost:3091/api/content/<habit-id> \
+curl -X PUT http://localhost:3091/api/content/HABIT_ID \
+  -b /tmp/lifeos-habits-cookies -H 'Origin: http://localhost:3091' \
   -H 'content-type: application/json' \
   -d '{"payload":{"name":"Morning walk","description":"Tracked habit","frequency":"daily","target_count":1,"color":"#10b981","completions":[{"date":"2026-05-21","count":1}]}}'
 ```
@@ -108,7 +119,9 @@ curl -X PUT http://localhost:3091/api/content/<habit-id> \
 Delete:
 
 ```bash
-curl -X DELETE http://localhost:3091/api/content/<habit-id>
+curl -X DELETE http://localhost:3091/api/content/HABIT_ID \
+  -b /tmp/lifeos-habits-cookies -H 'Origin: http://localhost:3091'
+rm -f /tmp/lifeos-habits-cookies
 ```
 
 ## Cross-module references
