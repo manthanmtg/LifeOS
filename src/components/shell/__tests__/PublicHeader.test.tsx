@@ -42,6 +42,22 @@ describe("PublicHeader", () => {
     expect(screen.getAllByRole("link", { name: "Blog" })).toHaveLength(1);
   });
 
+  it("closes the mobile menu and returns focus on Escape", () => {
+    render(<PublicHeader publicModules={modules} />);
+
+    const menuButton = screen.getByRole("button", {
+      name: "Open navigation menu",
+    });
+    fireEvent.click(menuButton);
+    const links = screen.getAllByRole("link", { name: "Blog" });
+    const mobileLink = links[links.length - 1];
+    mobileLink.focus();
+    fireEvent.keyDown(mobileLink, { key: "Escape" });
+
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    expect(menuButton).toHaveFocus();
+  });
+
   it("labels the mobile menu button and exposes its expanded state", () => {
     render(<PublicHeader publicModules={[]} />);
 

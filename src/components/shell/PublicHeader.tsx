@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Menu, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { PublicModuleLink } from "@/lib/public-data";
@@ -16,6 +16,7 @@ export default function PublicHeader({
   publicModules = [],
 }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -77,6 +78,7 @@ export default function PublicHeader({
 
         {/* Mobile hamburger */}
         <button
+          ref={menuButtonRef}
           onClick={() => setMobileOpen(!mobileOpen)}
           type="button"
           aria-label={
@@ -102,7 +104,15 @@ export default function PublicHeader({
             exit={{ height: 0, opacity: 0 }}
             className="md:hidden overflow-hidden border-t border-zinc-800"
           >
-            <nav className="max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain px-6 py-4 space-y-1">
+            <nav
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setMobileOpen(false);
+                  menuButtonRef.current?.focus();
+                }
+              }}
+              className="max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain px-6 py-4 space-y-1"
+            >
               {navLinks.map((link) => (
                 <Link
                   key={link.href}
