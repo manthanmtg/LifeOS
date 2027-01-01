@@ -147,4 +147,45 @@ describe("CalculatorsAdminView", () => {
       "focus-visible:ring-accent",
     );
   });
+
+  it("disables save when edits return to the initial visibility state", async () => {
+    render(<CalculatorsAdminView />);
+    const panel = await manage();
+    const saveButton = panel.getByRole("button", { name: "Save changes" });
+    const sipToggle = panel.getByRole("switch", { name: "SIP Calculator" });
+
+    expect(saveButton).toBeDisabled();
+    fireEvent.click(sipToggle);
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(sipToggle);
+    expect(saveButton).toBeDisabled();
+
+    fireEvent.click(panel.getByText("Bulk actions"));
+    const controls = within(panel.getByRole("group", { name: "Calculators" }));
+    fireEvent.click(controls.getByRole("button", { name: "Enable all" }));
+    expect(saveButton).toBeDisabled();
+  });
+
+  it("clears dialog search and category filters from the empty state", async () => {
+    render(<CalculatorsAdminView />);
+    const panel = await manage();
+
+    const picker = panel.getByRole("combobox", {
+      name: "Filter settings by category",
+    });
+    const search = panel.getByRole("searchbox", {
+      name: "Search calculator settings",
+    });
+
+    fireEvent.change(picker, { target: { value: "debt" } });
+    fireEvent.change(search, { target: { value: "does-not-exist" } });
+    expect(panel.getByText("No matching calculators.")).toBeVisible();
+
+    fireEvent.click(panel.getByRole("button", { name: "Clear filters" }));
+
+    expect(picker).toHaveValue("all");
+    expect(search).toHaveValue("");
+    expect(panel.getByText("Bulk actions")).toBeVisible();
+    expect(panel.getByRole("region", { name: "Loans & Debt" })).toBeVisible();
+  });
 });

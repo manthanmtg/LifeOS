@@ -21,6 +21,18 @@ import CalculatorsPublicView, { matchesTool } from "./PublicView";
 const defaults = buildDefaultCalculatorsSettings();
 type Scope = "enabledCategories" | "enabledCalculators";
 
+function hasVisibilityChanges(
+  initial: CalculatorsModuleSettings,
+  draft: CalculatorsModuleSettings,
+) {
+  return (["enabledCategories", "enabledCalculators"] as const).some((scope) =>
+    Object.keys(defaults[scope]).some(
+      (id) =>
+        (initial[scope]?.[id] !== false) !== (draft[scope]?.[id] !== false),
+    ),
+  );
+}
+
 export default function CalculatorsAdminView() {
   const { settings, loaded, error, updateResult, updateSettings } =
     useModuleSettings<CalculatorsModuleSettings>(
@@ -131,6 +143,7 @@ function VisibilityDialog({
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const filtered = !!query.trim() || category !== "all";
+  const dirty = hasVisibilityChanges(initial, draft);
   const visible = visibleCalculatorIds(draft);
   const groups = CALCULATOR_CATEGORIES.filter(
     (c) => category === "all" || c.id === category,
@@ -332,9 +345,21 @@ function VisibilityDialog({
             );
           })}
           {!groups.length && (
-            <p role="status" className="pb-8 text-center text-sm text-zinc-400">
-              No matching calculators.
-            </p>
+            <div className="space-y-2 pb-8 text-center">
+              <p role="status" className="text-sm text-zinc-400">
+                No matching calculators.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setCategory("all");
+                }}
+                className="min-h-11 rounded-xl px-3 text-sm font-semibold text-zinc-200 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Clear filters
+              </button>
+            </div>
           )}
         </fieldset>
       </div>
@@ -355,7 +380,7 @@ function VisibilityDialog({
         <Button
           className="h-11 rounded-xl text-sm normal-case tracking-normal"
           onClick={save}
-          disabled={saving || draft === initial}
+          disabled={saving || !dirty}
         >
           {saving ? "Saving…" : "Save changes"}
         </Button>
