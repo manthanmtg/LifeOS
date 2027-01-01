@@ -604,7 +604,7 @@ export default function PortfolioAdminView() {
               <button
                 onClick={addSocialLink}
                 disabled={saving}
-                className="flex items-center gap-1 text-xs text-accent hover:text-accent-hover transition-colors disabled:opacity-50"
+                className="flex min-h-11 items-center gap-1 text-xs text-accent hover:text-accent-hover transition-colors disabled:opacity-50 md:min-h-0"
               >
                 <Plus className="w-3.5 h-3.5" /> Add link
               </button>
@@ -663,7 +663,7 @@ export default function PortfolioAdminView() {
                         type="button"
                         onClick={() => removeSocialLink(i)}
                         disabled={saving}
-                        className="p-2 text-zinc-500 hover:text-danger transition-colors disabled:opacity-50"
+                        className="min-h-11 min-w-11 p-2 text-zinc-500 hover:text-danger transition-colors disabled:opacity-50 md:min-h-0 md:min-w-0"
                         aria-label={`Remove ${link.platform.trim() || `social link ${i + 1}`}`}
                       >
                         <Trash2 className="w-4 h-4" />
