@@ -34,7 +34,7 @@ Select a random module and ensure its dashboard widget (`Widget.tsx`) is a high-
 - Examples of single improvements: add a loading skeleton, fix a missing semantic color, add one meaningful metric, improve empty state copy.
 - Keep animations minimal; `WidgetCard` handles hover transitions (do not add `framer-motion` unless the widget already uses it meaningfully).
 - Use semantic colors (`success`, `warning`, `danger`, `accent`).
-- Respect the Widget Contract: keep exactly one hero metric plus at most one detail element, use the approved `Widget*` primitives, fetch compact data from `/api/widgets/summary`, and avoid internal `<button>`, `<input>`, form, or standalone link elements. The whole card is the action.
+- Respect the Widget Contract: keep exactly one hero metric plus at most one detail element, use the approved `Widget*` primitives, fetch compact data from `/api/widgets/summary` via `fetchWidgetSummary`, and avoid internal `<button>`, `<input>`, form, or standalone link elements. The whole card is the action.
 - If the widget is already polished, check up to 2 more widgets. If all are good, **no-op** — report "all widgets look great" in the run summary and stop without creating an `issues_to_look/` file.
 
 ### 4. No-Op Protocol
