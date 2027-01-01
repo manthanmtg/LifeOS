@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Db } from "mongodb";
 
 // Mocking mongodb before importing the module under test
@@ -178,5 +178,76 @@ describe("metrics-cache", () => {
     expect(result).toHaveProperty("valid");
     expect(result).not.toHaveProperty("null");
     expect(Object.keys(result)).toHaveLength(1);
+  });
+});
+
+describe("metrics-cache expiry and recovery", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-01T12:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    [0, 1],
+    [299_999, 1],
+    [300_000, 2],
+    [300_001, 2],
+  ])("refreshes at the expiry boundary after %i ms", async (elapsed, calls) => {
+    const { getTieredVisits } = await import("../metrics-cache");
+    const { getDb } = await import("@/lib/mongodb");
+    const aggregate = vi
+      .fn()
+      .mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) });
+    vi.mocked(getDb).mockResolvedValue({
+      collection: () => ({ aggregate }),
+    } as unknown as Db);
+
+    await getTieredVisits();
+    vi.advanceTimersByTime(elapsed);
+    await getTieredVisits();
+
+    expect(aggregate).toHaveBeenCalledTimes(calls);
+  });
+
+  it("retries after an initial database failure", async () => {
+    const { getTieredVisits } = await import("../metrics-cache");
+    const { getDb } = await import("@/lib/mongodb");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const aggregate = vi
+      .fn()
+      .mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) });
+    vi.mocked(getDb)
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce({
+        collection: () => ({ aggregate }),
+      } as unknown as Db);
+
+    expect(await getTieredVisits()).toEqual({});
+    expect(await getTieredVisits()).toEqual({});
+    expect(getDb).toHaveBeenCalledTimes(2);
+    expect(aggregate).toHaveBeenCalledTimes(1);
+  });
+
+  it("queries the 90-day window relative to the current time", async () => {
+    const { getTieredVisits } = await import("../metrics-cache");
+    const { getDb } = await import("@/lib/mongodb");
+    const aggregate = vi
+      .fn()
+      .mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) });
+    vi.mocked(getDb).mockResolvedValue({
+      collection: () => ({ aggregate }),
+    } as unknown as Db);
+
+    await getTieredVisits();
+    expect(aggregate.mock.calls[0][0][0].$match.timestamp.$gte).toBe(
+      "2026-03-03T12:00:00.000Z",
+    );
   });
 });
