@@ -167,7 +167,8 @@ export default function BlogAdminView() {
                 <>
                   <p>No posts match the current filters.</p>
                   <button
-                    className="mt-2 text-accent"
+                    type="button"
+                    className="mt-2 rounded text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     onClick={() => {
                       setSearch("");
                       setStatusFilter("all");
