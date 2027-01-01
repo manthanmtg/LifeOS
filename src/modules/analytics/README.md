@@ -51,6 +51,17 @@ The dashboard uses 7, 30, or 90 local calendar days, with today compared to the 
 
 The dashboard fixes both UTC ISO boundaries and follows pages of 5,000 rows in descending timestamp and ObjectId order. When `X-Metrics-More` is set, send the last row’s timestamp and ID as `before` and `id`. A failed read returns 503 and the dashboard discards the partial result. The legacy `?days=30` endpoint retains its 10,000-row cap and empty-array fallback.
 
+The paginated report API requires `from` and `until` as canonical UTC ISO timestamps, with `from` earlier than `until` and a range no longer than 181 days. Both boundaries are inclusive. For example, with an authenticated admin session:
+
+```sh
+curl -G 'http://localhost:3091/api/metrics' \
+  -H 'Cookie: lifeos_token=<admin-session-token>' \
+  --data-urlencode 'from=2026-12-01T00:00:00.000Z' \
+  --data-urlencode 'until=2026-12-31T23:59:59.999Z'
+```
+
+If the response has `X-Metrics-More: 1`, repeat the request with the same boundaries and add `before=<last-row-timestamp>` and `id=<last-row-_id>`. The cursor uses both fields to avoid skipping events that share a timestamp.
+
 The compact widget compares UTC days up to the same time. The CLI summary uses a rolling day range and UTC calendar counts. Its existing `byAction` includes CLI calls, while server operations are excluded from devices and top paths.
 
 ```sh
