@@ -22,7 +22,7 @@ Generate a complete, standard-compliant LifeOS module based on a user-provided n
    - `AdminView.tsx`: Full CRUD interface using `/api/content`.
    - `Widget.tsx`: Dashboard summary card.
    - `PublicView.tsx` (if `is_public` is true).
-4. **Integration**: Update `src/app/admin/page.tsx` with a dynamic import for the new Widget.
+4. **Integration**: Update `src/app/admin/page.tsx` with a dynamic import for the new Widget. For public modules, register `PublicView.tsx` in `src/app/[module]/PublicModuleClient.tsx`.
 5. **Icons**: Add the module icon to `IconMap` in `src/components/shell/AdminSidebar.tsx`, `src/components/shell/AdminHeader.tsx`, `src/components/shell/GlobalModuleSearch.tsx`, and `src/components/ui/CommandPalette.tsx`.
 6. **CLI Catalog**: Add a catalog entry in `src/lib/cli/catalog.ts` (directly or via `src/lib/cli/catalog-extended.ts`) in the same change (`src/lib/cli/__tests__/catalog.test.ts` enforces parity with `src/registry.ts` in both directions).
 7. **Analytics**: Follow `src/modules/analytics/README.md#module-analytics-contract` — map any secondary `contentType` values in `src/lib/metrics/server.ts`, use `withModuleAnalytics` or `recordMutation` for dedicated write handlers, and avoid duplicating events in the browser.
