@@ -74,7 +74,7 @@ export default function BookshelfFilters({
               value={sortField}
               onChange={(e) => onSortFieldChange(e.target.value as SortField)}
               aria-label="Sort field"
-              className="min-w-0 bg-zinc-950/70 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-zinc-300 focus:outline-none focus:ring-2 focus:ring-accent/35"
+              className="min-h-11 min-w-0 bg-zinc-950/70 border border-zinc-800 rounded-lg px-2.5 py-2 text-xs text-zinc-300 focus:outline-none focus:ring-2 focus:ring-accent/35"
             >
               {SORT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -89,7 +89,7 @@ export default function BookshelfFilters({
               }
               aria-label={`Sort ${sortDirection === "asc" ? "descending" : "ascending"}`}
               className={cn(
-                "p-2 rounded-lg border border-zinc-800 bg-zinc-950/70 text-zinc-400 hover:text-zinc-200 transition-colors shrink-0",
+                "min-h-11 min-w-11 flex items-center justify-center p-2 rounded-lg border border-zinc-800 bg-zinc-950/70 text-zinc-400 hover:text-zinc-200 transition-colors shrink-0",
                 sortDirection === "desc" && "rotate-180",
               )}
             >
