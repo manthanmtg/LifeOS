@@ -29,3 +29,31 @@ describe("siteIconUrl", () => {
     expect(siteIconUrl(icon)).toBe(icon);
   });
 });
+
+describe("site icon cache keys", () => {
+  it("returns the same key for the same embedded icon", () => {
+    const icon = "data:image/png;base64,YQ==";
+    expect(siteIconUrl(icon)).toBe(siteIconUrl(icon));
+  });
+
+  it("changes the key when image data changes", () => {
+    expect(siteIconUrl("data:image/png;base64,YQ==")).not.toBe(
+      siteIconUrl("data:image/png;base64,Yg=="),
+    );
+  });
+
+  it("changes the key when the media type changes", () => {
+    expect(siteIconUrl("data:image/png;base64,YQ==")).not.toBe(
+      siteIconUrl("data:image/gif;base64,YQ=="),
+    );
+  });
+
+  it.each([
+    "data:image/png;base64,",
+    "data:image/png;base64,YQ===",
+    "data:image/png;base64,YQ==\n",
+    "data:image/png;base64,YQ!",
+  ])("preserves malformed embedded data: %s", (icon) => {
+    expect(siteIconUrl(icon)).toBe(icon);
+  });
+});
