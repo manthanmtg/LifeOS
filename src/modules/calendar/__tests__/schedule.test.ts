@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CalendarEventSchema } from "@/lib/schemas";
 import {
   byDate,
   eventEntry,
+  formatDay,
   groupDays,
   monthDays,
   monthStart,
@@ -88,5 +89,32 @@ describe("Calendar", () => {
       reminder,
       event,
     ]);
+  });
+
+  it("formats days in UTC and reuses cached Intl.DateTimeFormat instances", () => {
+    const OriginalDateTimeFormat = Intl.DateTimeFormat;
+    const spy = vi
+      .spyOn(Intl, "DateTimeFormat")
+      .mockImplementation(function (locales, options) {
+        return new OriginalDateTimeFormat(locales, options);
+      });
+    try {
+      expect(formatDay("2028-02-29", { month: "long", day: "numeric" })).toBe(
+        "29 February",
+      );
+      expect(formatDay("2028-03-01", { day: "numeric", month: "long" })).toBe(
+        "1 March",
+      );
+      expect(
+        formatDay("2028-03-01", {
+          day: "numeric",
+          month: "long",
+          timeZone: "America/New_York",
+        }),
+      ).toBe("1 March");
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

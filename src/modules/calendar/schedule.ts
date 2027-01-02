@@ -35,11 +35,29 @@ export function monthDays(day: string) {
   ).filter((date) => /^\d{4}-/.test(date));
 }
 
-export function formatDay(day: string, options: Intl.DateTimeFormatOptions) {
-  return new Date(day).toLocaleDateString("en-GB", {
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+const MAX_FORMATTERS = 32;
+
+function getDayFormatter(options: Intl.DateTimeFormatOptions) {
+  const key = JSON.stringify(
+    Object.entries(options)
+      .filter(([name, value]) => name !== "timeZone" && value !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+  const cached = dayFormatters.get(key);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat("en-GB", {
     ...options,
     timeZone: "UTC",
   });
+  if (dayFormatters.size < MAX_FORMATTERS) {
+    dayFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+export function formatDay(day: string, options: Intl.DateTimeFormatOptions) {
+  return getDayFormatter(options).format(new Date(day));
 }
 
 export function eventEntry(record: EventRecord): Entry {
