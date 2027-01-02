@@ -48,9 +48,13 @@ describe("rain CLI input schemas", () => {
       RainAreaCreateInputSchema.safeParse({ name: "North", extra: true })
         .success,
     ).toBe(false);
+    expect(RainAreaUpdateInputSchema.safeParse({}).success).toBe(false);
     expect(RainAreaUpdateInputSchema.safeParse({ extra: true }).success).toBe(
       false,
     );
+    expect(RainAreaUpdateInputSchema.parse({ name: "Renamed" })).toEqual({
+      name: "Renamed",
+    });
     expect(
       RainAreaUpdateInputSchema.safeParse({ is_active: false }).success,
     ).toBe(true);
@@ -87,12 +91,19 @@ describe("rain CLI input schemas", () => {
         date: "2026-06-15T08:30:00",
       }).success,
     ).toBe(false);
+    expect(RainEntryUpdateInputSchema.safeParse({}).success).toBe(false);
     expect(RainEntryUpdateInputSchema.safeParse({ unknown: 1 }).success).toBe(
       false,
     );
+    expect(RainEntryUpdateInputSchema.parse({ notes: "Updated" })).toEqual({
+      notes: "Updated",
+    });
     expect(
       RainEntryUpdateInputSchema.safeParse({ rainfall_amount: 3.5 }).success,
     ).toBe(true);
+    expect(RainEntryUpdateInputSchema.parse({ source: "sensor" })).toEqual({
+      source: "sensor",
+    });
   });
 
   it("defaults analytics unit to mm and rejects empty settings updates", () => {
