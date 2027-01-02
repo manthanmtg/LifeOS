@@ -4,7 +4,8 @@ import BookCard from "../components/BookCard";
 import BookForm from "../components/BookForm";
 import BookSkeleton from "../components/BookSkeleton";
 import BookshelfFilters from "../components/BookshelfFilters";
-import type { Book } from "../components/types";
+import BookshelfMetrics from "../components/BookshelfMetrics";
+import type { Book, BookshelfStats } from "../components/types";
 
 const sampleBook: Book = {
   _id: "book-1",
@@ -127,5 +128,36 @@ describe("BookSkeleton", () => {
         ".motion-safe\\:animate-\\[shimmer_1\\.5s_infinite\\]",
       ),
     ).not.toBeNull();
+  });
+});
+
+describe("BookshelfMetrics", () => {
+  const emptyStats: BookshelfStats = {
+    total: 0,
+    reading: 0,
+    completed: 0,
+    wantToRead: 0,
+    abandoned: 0,
+    goal: 0,
+    goalProgress: 0,
+    avgRating: 0,
+    totalPagesRead: 0,
+    avgPagesPerBook: 0,
+    completionRate: 0,
+    monthlyCompletions: [],
+  };
+
+  it("renders an accessible reduced-motion-safe skeleton while loading", () => {
+    render(<BookshelfMetrics books={[]} stats={emptyStats} loading />);
+
+    const status = screen.getByRole("status", {
+      name: "Loading bookshelf metrics",
+    });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(
+      status.querySelectorAll(".motion-safe\\:animate-pulse"),
+    ).toHaveLength(6);
+    expect(status.querySelectorAll(".animate-pulse")).toHaveLength(0);
+    expect(screen.queryByText("Total Books")).not.toBeInTheDocument();
   });
 });

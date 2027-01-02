@@ -165,12 +165,18 @@ export default function BookshelfMetrics({
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Loading bookshelf metrics"
+        className="space-y-4"
+      >
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3 flex flex-col gap-1.5 animate-pulse"
+              aria-hidden="true"
+              className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3 flex flex-col gap-1.5 motion-safe:animate-pulse"
             >
               <SkeletonBlock className="h-3.5 w-3.5" />
               <SkeletonBlock className="h-6 w-12" />
