@@ -544,8 +544,9 @@ export default function PeopleAdminView() {
             return (
               <button
                 key={type}
+                type="button"
                 disabled={saving}
-                className="flex min-h-11 items-center gap-2 rounded-xl bg-zinc-800 px-3 text-sm text-zinc-100 hover:bg-zinc-700"
+                className="flex min-h-11 items-center gap-2 rounded-xl bg-zinc-800 px-3 text-sm text-zinc-100 transition-colors hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
                 onClick={() => handleQuickLog(type)}
               >
                 <Icon className="size-4" />
@@ -554,8 +555,9 @@ export default function PeopleAdminView() {
             );
           })}
           <button
+            type="button"
             disabled={saving}
-            className="text-sm text-zinc-300"
+            className="min-h-11 rounded-xl border border-zinc-700/60 px-3 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
             onClick={() => setLogPerson(null)}
           >
             Cancel
