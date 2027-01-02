@@ -320,3 +320,14 @@ admin Settings → Notifications can generate and store
 encryption (such as CLI device-login tokens), `src/lib/secret-box.ts` checks
 `LIFEOS_SECRET_KEY`, then `NOTIFICATION_ENCRYPTION_KEY`, then
 `system.notificationEncryptionKey`.
+
+Other optional flags and overrides (see `.env.local.example`):
+`DEV_BYPASS_AUTH` (`"true"` or `"1"` to skip login in `development`, excluding
+routes checked before bypass in `src/proxy.ts`), `LIFEOS_CLI_ENABLED` (on by
+default; `"false"` disables `/api/cli/*` and `/api/admin/cli-{token,device}/*`),
+`LIFEOS_CLI_WHEEL_URL` (override redirect target for `/api/cli/wheel`),
+`LIFEOS_APP_ORIGIN` (base URL for links in notification messages),
+`LIFEOS_NOTIFICATION_WORKER` (`"on"` / `"off"` override for the background
+worker; defaults on in production and off in development), and
+`CROP_HISTORY_SHARING_ENABLED` (defaults to `"true"`; any other value disables
+Crop History sharing).
