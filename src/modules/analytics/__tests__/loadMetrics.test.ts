@@ -50,4 +50,16 @@ describe("Dashboard paging", () => {
       loadMetrics(7, now, new AbortController().signal),
     ).rejects.toThrow("Unavailable");
   });
+  it("rejects a pagination cursor cycle instead of fetching indefinitely", async () => {
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([first], true))
+      .mockResolvedValueOnce(page([second], true))
+      .mockResolvedValueOnce(page([first], true));
+    vi.stubGlobal("fetch", fetchPage);
+    await expect(
+      loadMetrics(7, now, new AbortController().signal),
+    ).rejects.toThrow("Incomplete analytics page.");
+    expect(fetchPage).toHaveBeenCalledTimes(3);
+  });
 });
