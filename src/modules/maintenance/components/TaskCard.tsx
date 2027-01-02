@@ -1,4 +1,5 @@
 "use client";
+import { useMemo } from "react";
 import {
   BellOff,
   Check,
@@ -158,21 +159,25 @@ export function ServiceLog({
   query: string;
   open: Open;
 }) {
-  const term = query.toLowerCase().trim();
-  const entries = rows
-    .flatMap(({ task, search }) =>
-      task.payload.history
-        .filter(
-          (e) =>
-            search.includes(term) ||
-            [e.notes, e.vendor].join(" ").toLowerCase().includes(term),
-        )
-        .map((entry) => ({ task, entry })),
-    )
-    .sort(
-      (a, b) =>
-        Date.parse(b.entry.completed_at) - Date.parse(a.entry.completed_at),
-    );
+  const entries = useMemo(() => {
+    const term = query.toLowerCase().trim();
+    return rows
+      .flatMap(({ task, search }) =>
+        task.payload.history
+          .filter(
+            (e) =>
+              !term ||
+              search.includes(term) ||
+              [e.notes, e.vendor].join(" ").toLowerCase().includes(term),
+          )
+          .map((entry) => ({
+            task,
+            entry,
+            completedAtMs: Date.parse(entry.completed_at),
+          })),
+      )
+      .sort((a, b) => b.completedAtMs - a.completedAtMs);
+  }, [rows, query]);
   if (!entries.length)
     return (
       <p className="p-10 text-center text-sm text-zinc-400">
