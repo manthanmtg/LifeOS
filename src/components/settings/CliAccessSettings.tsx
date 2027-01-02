@@ -336,7 +336,20 @@ export function CliAccessSettings() {
 
   if (phase === "loading") {
     return (
-      <section className="space-y-4" aria-busy="true">
+      <section
+        role="status"
+        aria-busy="true"
+        aria-label="Loading CLI access settings"
+        className="space-y-4 motion-safe:animate-pulse"
+      >
+        <div className="flex items-center gap-3">
+          <SkeletonBlock className="h-9 w-9 shrink-0 rounded-xl" />
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <SkeletonBlock className="h-6 w-32 rounded" />
+            <SkeletonBlock className="h-3.5 w-72 max-w-full rounded" />
+          </div>
+          <SkeletonBlock className="h-3.5 w-28 shrink-0 rounded hidden sm:block" />
+        </div>
         <div className="bg-zinc-900/60 border border-zinc-400/20 rounded-3xl p-6 space-y-4">
           <SkeletonBlock className="h-6 w-48 rounded" />
           <SkeletonBlock className="h-4 w-2/3 rounded" />

@@ -73,6 +73,49 @@ describe("CliAccessSettings token manager", () => {
       json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } });
   });
 
+  it("renders an accessible skeleton while loading and clears it on load", async () => {
+    let resolveTokens!: (value: ReturnType<typeof json>) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = input.toString();
+        if (url === "/api/cli/install-info") {
+          return Promise.resolve(json({ success: true, data: INSTALL_INFO }));
+        }
+        return new Promise((resolve) => {
+          resolveTokens = resolve;
+        });
+      }),
+    );
+
+    render(<CliAccessSettings />);
+    const status = screen.getByRole("status", {
+      name: /loading cli access settings/i,
+    });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText(/loading\.\.\./i)).not.toBeInTheDocument();
+
+    resolveTokens(
+      json({ success: true, data: { tokens: [ACTIVE_TOKEN, REVOKED_TOKEN] } }),
+    );
+    expect(await screen.findByText("cron")).toBeTruthy();
+    expect(
+      screen.queryByRole("status", { name: /loading cli access settings/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("clears the loading skeleton and shows an error when loading fails", async () => {
+    responses = () => json({ success: false }, 500);
+
+    render(<CliAccessSettings />);
+    expect(
+      await screen.findByText(/could not load cli token state/i),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("status", { name: /loading cli access settings/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("renders every named token with its status", async () => {
     render(<CliAccessSettings />);
 
