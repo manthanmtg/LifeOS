@@ -78,7 +78,13 @@ export default function BillsWidget() {
         >
           <WidgetStat
             value={error ? "—" : (stats?.total ?? 0)}
-            label="bills archived"
+            label={
+              error
+                ? "bills summary unavailable"
+                : stats?.total === 1
+                  ? "bill archived"
+                  : "bills archived"
+            }
           />
           {error ? (
             <WidgetHighlight
