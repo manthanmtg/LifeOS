@@ -40,13 +40,13 @@ Check one small area per run:
 - Keep the diff small and factual. Do not rewrite whole sections.
 - Prefer updating `AGENTS.md` for canonical project guidance.
 - Prefer updating `CLAUDE.md` only when Claude-specific orientation or cross-links are stale.
-- If the docs already match the code, no-op and log "agent docs are current".
+- If the docs already match the code, report "agent docs are current" in the run summary and stop without creating an `issues_to_look/` file.
 
 ### 4. No-Op Conditions
 
 - If fixing the drift requires deciding a new policy, log the question in `issues_to_look/` instead of inventing one.
 - If the apparent drift is caused by unmerged branch work, do not document it as canonical yet. Log a note or wait until it lands.
-- If `AGENTS.md` and `CLAUDE.md` are already accurate for the audited area, stop.
+- If `AGENTS.md` and `CLAUDE.md` are already accurate for the audited area, stop without creating an `issues_to_look/` file.
 
 ### 5. Verify
 
