@@ -72,3 +72,54 @@ describe("public data helpers", () => {
     expect(typeof post._id).toBe("string");
   });
 });
+
+describe("public data edge cases", () => {
+  it("uses safe defaults for a blog record without a payload", () => {
+    const post = toBlogPost({ _id: "post-1" });
+    expect(post.created_at).toBe("1970-01-01T00:00:00.000Z");
+    expect(post.payload).toMatchObject({
+      title: "",
+      slug: "",
+      content: "",
+      status: "draft",
+      tags: [],
+      excerpt: "",
+      cover_image_alt: "",
+    });
+  });
+
+  it.each(["draft", "unexpected", ""])(
+    "treats status %s as draft",
+    (status) => {
+      expect(toBlogPost({ _id: "1", payload: { status } }).payload.status).toBe(
+        "draft",
+      );
+    },
+  );
+
+  it("preserves archived status and optional blog metadata", () => {
+    const payload = {
+      status: "archived",
+      published_at: "2026-01-01",
+      estimated_reading_time: 3,
+      seo_description: "Description",
+      cover_image_url: "/cover.png",
+    };
+    expect(toBlogPost({ _id: "1", payload }).payload).toMatchObject(payload);
+  });
+
+  it("replaces malformed tags with an empty list", () => {
+    const payload = { tags: "not an array" } as unknown as { tags: string[] };
+    expect(toBlogPost({ _id: "1", payload }).payload.tags).toEqual([]);
+  });
+
+  it("serializes missing ids and nested dates without changing the input", () => {
+    const date = new Date("2026-01-01T00:00:00.000Z");
+    const document = { payload: { date } };
+    expect(serializePublicContent(document)).toEqual({
+      _id: "",
+      payload: { date: "2026-01-01T00:00:00.000Z" },
+    });
+    expect(document.payload.date).toBe(date);
+  });
+});
