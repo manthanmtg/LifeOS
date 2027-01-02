@@ -18,6 +18,7 @@ type Summary = {
 export default function RemindersWidget() {
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [overdue, setOverdue] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     fetchWidgetSummary("/api/widgets/summary?module_type=reminder", {
@@ -26,7 +27,13 @@ export default function RemindersWidget() {
       .then(async (response) => {
         if (!response.ok) return;
         const { data } = await response.json();
-        if (!controller.signal.aborted) setSummary(data ?? null);
+        if (!controller.signal.aborted) {
+          setSummary(data ?? null);
+          setOverdue(
+            !!data?.first &&
+              new Date(data.first.due_at).getTime() <= Date.now(),
+          );
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setSummary(null);
@@ -66,11 +73,13 @@ export default function RemindersWidget() {
           <WidgetHighlight
             icon={Clock}
             text={first.title}
-            subtext={new Date(first.due_at).toLocaleString(undefined, {
+            subtext={`${overdue ? "Overdue · " : ""}${new Date(
+              first.due_at,
+            ).toLocaleString(undefined, {
               dateStyle: "medium",
               timeStyle: "short",
-            })}
-            variant="accent"
+            })}`}
+            variant={overdue ? "warning" : "accent"}
           />
         ) : (
           <WidgetHighlight
