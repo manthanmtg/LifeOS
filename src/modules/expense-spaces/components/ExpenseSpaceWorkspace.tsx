@@ -115,14 +115,15 @@ export default function ExpenseSpaceWorkspace({
           <ArrowLeft size={17} className="mr-2" /> All spaces
         </Button>
         {!space ? (
-          <span
+          <div
             role="status"
             aria-label="Loading expense space"
             aria-busy="true"
-            className="text-sm font-medium text-zinc-300"
+            className="motion-safe:animate-pulse"
           >
-            Opening space…
-          </span>
+            <SkeletonBlock className="h-11 w-24 rounded-lg @sm/workspace:w-36" />
+            <span className="sr-only">Opening space…</span>
+          </div>
         ) : (
           <Button
             type="button"
