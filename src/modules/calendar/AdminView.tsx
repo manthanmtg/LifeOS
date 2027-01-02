@@ -419,6 +419,12 @@ export default function AdminView() {
                   className="grid grid-cols-[3rem_minmax(0,1fr)] gap-2 py-2 @sm:grid-cols-[5rem_minmax(0,1fr)]"
                 >
                   <button
+                    aria-label={formatDay(date, {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
                     aria-pressed={date === day}
                     onClick={() => select(date)}
                     className={cn(
