@@ -25,12 +25,21 @@ export default function Gallery({
     () => [...new Set(boards.flatMap((b) => b.payload.tags))].sort(),
     [boards],
   );
-  const rows = useMemo(() => filterBoards(boards, filters), [boards, filters]);
+  const activeTag = tags.includes(filters.tag) ? filters.tag : "";
+  const effectiveFilters = useMemo(
+    () =>
+      activeTag === filters.tag ? filters : { ...filters, tag: activeTag },
+    [activeTag, filters],
+  );
+  const rows = useMemo(
+    () => filterBoards(boards, effectiveFilters),
+    [boards, effectiveFilters],
+  );
   const filtered =
-    filters.query ||
-    filters.tag ||
-    filters.favorites ||
-    filters.visibility !== "all";
+    effectiveFilters.query ||
+    effectiveFilters.tag ||
+    effectiveFilters.favorites ||
+    effectiveFilters.visibility !== "all";
   if (!boards.length)
     return (
       <div className={cn(panel, "p-10 text-center text-zinc-400")}>
@@ -119,7 +128,7 @@ export default function Gallery({
         <select
           className={cn(field, "flex-1 basis-24 px-2 text-sm @2xl:max-w-36")}
           aria-label="Filter by tag"
-          value={filters.tag}
+          value={activeTag}
           onChange={(e) => set({ ...filters, tag: e.target.value })}
         >
           <option value="">All tags</option>
@@ -154,7 +163,7 @@ export default function Gallery({
         <div
           className={
             compact
-              ? cn(panel, "divide-y divide-zinc-800")
+              ? cn(panel, "divide-y divide-zinc-800 overflow-hidden")
               : "grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3"
           }
         >
