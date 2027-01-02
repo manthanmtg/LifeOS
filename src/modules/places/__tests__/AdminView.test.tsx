@@ -73,6 +73,15 @@ it("moves a saved restaurant into visit history and favourites only after saving
   fireEvent.click(filtersButton);
   expect(filtersButton).toHaveAttribute("aria-expanded", "true");
   expect(document.getElementById(filtersPanelId!)).toBeVisible();
+  expect(
+    screen.getByRole("region", { name: "Restaurants 1" }),
+  ).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("All categories"), {
+    target: { value: "restaurants" },
+  });
+  expect(
+    screen.getByRole("button", { name: "Filters (1 active)" }),
+  ).toBeInTheDocument();
 }, 20000);
 
 it("lets users retry a failed initial load and add a place in the selected category", async () => {
@@ -83,10 +92,16 @@ it("lets users retry a failed initial load and add a place in the selected categ
   vi.stubGlobal("fetch", fetcher);
   render(<PlacesAdmin />);
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Outdoors" }));
+  expect(
+    await screen.findByRole("region", { name: "Where do you want to go?" }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Outdoors" }));
   const addDialog = screen.getByRole("dialog", { name: "Add place" });
   expect(
     within(addDialog).getByRole("group", { name: "Place status" }),
   ).toBeInTheDocument();
   expect(screen.getByLabelText("Category")).toHaveValue("nature");
+  expect(screen.getByLabelText("Map link")).toHaveAccessibleDescription(
+    "Leave blank to search Google Maps by name and location.",
+  );
 }, 20000);
