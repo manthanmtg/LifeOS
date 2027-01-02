@@ -63,7 +63,7 @@ export default function ActionMenu({
           setOpen(!open);
         }}
         className={cn(
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
           showLabel
             ? "inline-flex min-h-11 items-center gap-2 rounded-xl bg-zinc-50 px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
             : "grid size-11 place-items-center rounded-xl hover:bg-zinc-800",
