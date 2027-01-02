@@ -355,7 +355,11 @@ export default function PlacesAdmin() {
                   secondary,
                   expanded && "border-accent text-accent",
                 )}
-                aria-label="Filters"
+                aria-label={
+                  filterCount > 0
+                    ? `Filters (${filterCount} active)`
+                    : "Filters"
+                }
                 aria-expanded={expanded}
                 aria-controls={filtersPanelId}
                 onClick={() => setExpanded(!expanded)}

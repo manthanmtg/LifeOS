@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import Image from "next/image";
 import {
   Bookmark,
@@ -76,9 +77,10 @@ export function Starters({
   view: View;
   add: (category: Category) => void;
 }) {
+  const headingId = useId();
   return (
-    <section>
-      <h2 className="text-xl font-semibold tracking-tight">
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-xl font-semibold tracking-tight">
         {view === "explore"
           ? "Where do you want to go?"
           : view === "visited"
@@ -265,8 +267,10 @@ export function Collection({
   category: Category;
   add: (category: Category) => void;
 }) {
+  const headingId = useId();
   return (
     <section
+      aria-labelledby={headingId}
       className={cn(
         "min-w-0",
         compact &&
@@ -286,7 +290,10 @@ export function Collection({
             className="h-16 w-24 shrink-0 rounded-xl @lg:h-24 @lg:w-40"
           />
         )}
-        <h2 className="text-lg font-semibold tracking-tight @lg:text-xl">
+        <h2
+          id={headingId}
+          className="text-lg font-semibold tracking-tight @lg:text-xl"
+        >
           {categories[category]}{" "}
           <span className="ml-1 text-sm font-normal tabular-nums text-zinc-300">
             {entries.length}

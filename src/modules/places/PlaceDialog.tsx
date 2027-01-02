@@ -169,6 +169,8 @@ export default function PlaceDialog({
   save,
 }: Props) {
   const titleId = useId();
+  const mapUrlId = useId();
+  const mapHintId = useId();
   const original = panel.mode === "add" ? null : panel.entry.payload;
   const [mode, setMode] = useState<Panel["mode"] | "edit">(panel.mode);
   const [draft, setDraft] = useState<Place>(() =>
@@ -469,20 +471,27 @@ export default function PlaceDialog({
                     placeholder="Street or landmark"
                   />
                 </label>
-                <label className="block space-y-1">
-                  <span>Map link</span>
-                  <input
-                    type="url"
-                    className={field}
-                    maxLength={2048}
-                    value={draft.mapUrl}
-                    onChange={(e) => change({ mapUrl: e.target.value })}
-                    placeholder="https://maps.app.goo.gl/…"
-                  />
-                  <span className="block text-xs font-normal text-zinc-300">
+                <div className="space-y-1">
+                  <label htmlFor={mapUrlId} className="block space-y-1">
+                    <span>Map link</span>
+                    <input
+                      id={mapUrlId}
+                      type="url"
+                      className={field}
+                      maxLength={2048}
+                      aria-describedby={mapHintId}
+                      value={draft.mapUrl}
+                      onChange={(e) => change({ mapUrl: e.target.value })}
+                      placeholder="https://maps.app.goo.gl/…"
+                    />
+                  </label>
+                  <p
+                    id={mapHintId}
+                    className="text-xs font-normal text-zinc-300"
+                  >
                     Leave blank to search Google Maps by name and location.
-                  </span>
-                </label>
+                  </p>
+                </div>
                 {visited && (
                   <div className="space-y-2">
                     <h3 className="font-semibold">Visits · dates optional</h3>
