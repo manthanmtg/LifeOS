@@ -112,6 +112,15 @@ export function libraryIssue(p: Library) {
   if (new Set(documents.map((d) => d.id)).size !== documents.length)
     return "Duplicate document ID.";
 }
+const contentType = z
+  .string()
+  .trim()
+  .min(1, "Content type is required")
+  .max(150, "Content type is too long")
+  .regex(
+    /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i,
+    "Must be a valid MIME type",
+  );
 export const documentWrites = {
   "create-category": z.strictObject({ name: category }),
   "rename-category": z.strictObject({ category, name: category }),
@@ -122,7 +131,7 @@ export const documentWrites = {
     filename,
     data,
     chunk: chunk.optional(),
-    content_type: z.string().max(150).optional(),
+    content_type: contentType.optional(),
   }),
   "add-link": z.strictObject({
     name: title,
