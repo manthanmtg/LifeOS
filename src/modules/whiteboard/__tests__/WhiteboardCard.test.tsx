@@ -85,4 +85,11 @@ describe("WhiteboardCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     expect(props.actions?.edit).toHaveBeenCalledWith(board);
   });
+
+  it("keeps a 44px minimum touch target for opening boards in compact view", () => {
+    renderCard({ compact: true, actions: undefined });
+    expect(
+      screen.getByRole("button", { name: "Open Architecture Sketch" }),
+    ).toHaveClass("min-h-11");
+  });
 });

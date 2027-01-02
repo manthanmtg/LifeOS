@@ -86,7 +86,7 @@ export default function WhiteboardCard({
         className={cn(
           "min-w-0 rounded-2xl text-left focus-visible:outline-accent",
           compact
-            ? "flex flex-1 basis-52 items-center gap-3"
+            ? "flex min-h-11 flex-1 basis-52 items-center gap-3"
             : "flex flex-1 flex-col [&>span]:w-full",
         )}
       >
