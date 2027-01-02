@@ -103,7 +103,7 @@ export function LedgerHead({
             onClick={() => onSort(next)}
             aria-label={`Sort by ${label} ${next.endsWith("asc") ? "ascending" : "descending"}`}
             className={cn(
-              "flex min-h-11 items-center gap-1 text-left hover:text-zinc-100",
+              "flex min-h-11 items-center gap-1 text-left transition-colors hover:text-zinc-100",
               i === 0 && "pl-7",
               (i === 1 || i === 2) && "justify-end text-right",
               i === 3 && "pl-2 @5xl:pl-12",
@@ -136,7 +136,7 @@ interface Props {
 }
 
 const action =
-  "flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-50";
+  "flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-zinc-200 transition-colors hover:bg-zinc-800 disabled:opacity-50";
 export default memo(function ExpenseRow({
   expense,
   numberFormat,
@@ -194,7 +194,7 @@ export default memo(function ExpenseRow({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       aria-label={p.name}
       className={cn(
-        "relative min-w-0 text-sm text-zinc-100 tabular-nums hover:bg-accent/5 has-[[role=group]]:z-10",
+        "relative min-w-0 text-sm text-zinc-100 tabular-nums transition-colors hover:bg-accent/5 has-[[role=group]]:z-10",
         grid
           ? "rounded-2xl border border-zinc-800 bg-zinc-900"
           : "border-b border-zinc-800/75 last:border-0",
@@ -212,7 +212,7 @@ export default memo(function ExpenseRow({
             {...attributes}
             {...listeners}
             aria-label={`Drag ${p.name}`}
-            className="flex h-11 w-6 shrink-0 touch-none cursor-grab items-center text-zinc-500 hover:text-zinc-200 active:cursor-grabbing"
+            className="flex h-11 w-6 shrink-0 touch-none cursor-grab items-center text-zinc-500 transition-colors hover:text-zinc-200 active:cursor-grabbing"
           >
             <GripVertical className="size-4" />
           </button>
@@ -243,7 +243,7 @@ export default memo(function ExpenseRow({
             </span>
             <ChevronDown
               className={cn(
-                "size-3.5 shrink-0 text-zinc-500",
+                "size-3.5 shrink-0 text-zinc-500 motion-safe:transition-transform",
                 expanded && "rotate-180",
               )}
             />
@@ -313,7 +313,7 @@ export default memo(function ExpenseRow({
             title="Mark as renewed"
             disabled={busy}
             onClick={() => onRenew(expense)}
-            className="grid size-11 place-items-center rounded-xl text-zinc-400 hover:bg-accent/10 hover:text-accent disabled:opacity-50"
+            className="grid size-11 place-items-center rounded-xl text-zinc-400 transition-colors hover:bg-accent/10 hover:text-accent disabled:opacity-50"
           >
             {busy ? (
               <RefreshCw className="size-4 animate-spin" />
