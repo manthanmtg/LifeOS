@@ -48,6 +48,8 @@ describe("BillsWidget", () => {
       await screen.findByText("Couldn’t refresh bills summary"),
     ).toBeInTheDocument();
     expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("bills summary unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("bills archived")).not.toBeInTheDocument();
     expect(screen.queryByText("0")).not.toBeInTheDocument();
   });
 
@@ -66,7 +68,30 @@ describe("BillsWidget", () => {
       await screen.findByText("Couldn’t refresh bills summary"),
     ).toBeInTheDocument();
     expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("bills summary unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("bills archived")).not.toBeInTheDocument();
     expect(screen.queryByText("0")).not.toBeInTheDocument();
+  });
+
+  it("uses singular label when exactly one bill is archived", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: {
+            total: 1,
+            folderCount: 1,
+            totalAttachments: 0,
+          },
+        }),
+      }),
+    );
+
+    render(<BillsWidget />);
+
+    expect(await screen.findByText("1")).toBeInTheDocument();
+    expect(screen.getByText("bill archived")).toBeInTheDocument();
   });
 
   it("aborts the summary request when unmounted before completion", async () => {
