@@ -59,10 +59,10 @@ The Crop History module stores periodic crop records in the polymorphic `content
 
 Validation rules in `CropHistorySchema` (`src/lib/schemas.ts`):
 
-- `crop_id` and `schedule_period` are required.
+- `crop_id` and `schedule_period` are trimmed, required, and limited to 100 characters each.
 - `source_data` maps area ids -> field ids -> numeric values.
 - `summary_data` maps field ids -> numeric values.
-- All numeric fields are normalized through `z.coerce.number()`.
+- Numeric values accept numbers or numeric strings, including signed and scientific notation. An empty string is coerced to `0`; arbitrary text and whitespace-only strings are rejected.
 - `notes` is trimmed and capped at 2,000 characters.
 
 ### Crop configuration (system config)
