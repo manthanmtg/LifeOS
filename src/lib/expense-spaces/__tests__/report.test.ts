@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildExpenseSpaceReport,
   createExpenseSpaceReportFilename,
+  formatExpenseReportMoney,
 } from "../report";
 
 const space = {
@@ -106,5 +107,44 @@ describe("expense space report model", () => {
         new Date("2026-10-02"),
       ),
     ).toBe("expense-space-house-renovation-2026-10-02.pdf");
+  });
+
+  it("reuses cached Intl.NumberFormat instances across report rows and breakdowns", () => {
+    const OriginalNumberFormat = Intl.NumberFormat;
+    const numberFormatSpy = vi
+      .spyOn(Intl, "NumberFormat")
+      .mockImplementation(function (...args) {
+        return new OriginalNumberFormat(...args);
+      } as typeof Intl.NumberFormat);
+
+    try {
+      expect(formatExpenseReportMoney(123456, "USD", "international")).toBe(
+        "$123,456",
+      );
+      expect(formatExpenseReportMoney(7890, "USD", "international")).toBe(
+        "$7,890",
+      );
+      expect(numberFormatSpy).toHaveBeenCalledTimes(1);
+
+      const report = buildExpenseSpaceReport({
+        space: {
+          ...space,
+          payload: {
+            ...space.payload,
+            currency: "USD",
+            number_format: "international",
+          },
+        },
+        entries: Array.from({ length: 10 }, (_, index) =>
+          entry(`cached-${index}`, `2026-08-0${(index % 9) + 1}`, index + 100),
+        ),
+        generatedAt: new Date("2026-10-02T00:00:00.000Z"),
+      });
+
+      expect(report.ledger).toHaveLength(10);
+      expect(numberFormatSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      numberFormatSpy.mockRestore();
+    }
   });
 });

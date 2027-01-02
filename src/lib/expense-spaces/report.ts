@@ -78,17 +78,37 @@ interface ExpenseSpaceReportInput {
   generatedAt: Date;
 }
 
+const MAX_CACHED_FORMATTERS = 32;
+const currencyFormatterCache = new Map<string, Intl.NumberFormat>();
+
+function getCurrencyFormatter(
+  currency: string,
+  numberFormat: ExpenseSpaceNumberFormat,
+) {
+  const locale = numberFormat === "indian" ? "en-IN" : "en-US";
+  const cacheKey = `${locale}:${currency}`;
+  let formatter = currencyFormatterCache.get(cacheKey);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    });
+    if (currencyFormatterCache.size >= MAX_CACHED_FORMATTERS) {
+      currencyFormatterCache.clear();
+    }
+    currencyFormatterCache.set(cacheKey, formatter);
+  }
+  return formatter;
+}
+
 export function formatExpenseReportMoney(
   amount: number,
   currency: string,
   numberFormat: ExpenseSpaceNumberFormat,
 ) {
-  return new Intl.NumberFormat(numberFormat === "indian" ? "en-IN" : "en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return getCurrencyFormatter(currency, numberFormat).format(amount);
 }
 
 function addBreakdown(
