@@ -80,25 +80,55 @@ const RainDateInputSchema = z
     );
   }, "Use YYYY-MM-DD or an ISO datetime with an offset.");
 
+type UnwrapOptionalAndDefault<T> =
+  T extends z.ZodOptional<infer Inner>
+    ? UnwrapOptionalAndDefault<Inner>
+    : T extends z.ZodDefault<infer Inner>
+      ? UnwrapOptionalAndDefault<Inner>
+      : T extends z.ZodType
+        ? T
+        : never;
+
+// Unwrap ZodOptional/ZodDefault before marking fields optional so Zod v4 does
+// not inject defaults (like `is_active: true`, `rainfall_unit: "mm"`, or
+// `source: "manual"`) for omitted keys during partial updates.
+function partialWithoutDefaults<Shape extends z.ZodRawShape>(
+  schema: z.ZodObject<Shape>,
+) {
+  const shape = Object.fromEntries(
+    Object.entries(schema.shape).map(([key, field]) => {
+      let inner: unknown = field;
+      while (inner instanceof z.ZodOptional || inner instanceof z.ZodDefault) {
+        inner = inner.unwrap();
+      }
+      return [key, (inner as z.ZodType).optional()];
+    }),
+  ) as unknown as {
+    [K in keyof Shape]: z.ZodOptional<UnwrapOptionalAndDefault<Shape[K]>>;
+  };
+
+  return z.object(shape).strict();
+}
+
 export const RainAreaCreateInputSchema = RainAreaSchema.strict();
 
-export const RainAreaUpdateInputSchema = RainAreaSchema.partial()
-  .strict()
-  .refine(
-    (value) => Object.keys(value).length > 0,
-    "Provide at least one field to update.",
-  );
+export const RainAreaUpdateInputSchema = partialWithoutDefaults(
+  RainAreaSchema,
+).refine(
+  (value) => Object.keys(value).length > 0,
+  "Provide at least one field to update.",
+);
 
 export const RainEntryCreateInputSchema = RainEntrySchema.extend({
   date: RainDateInputSchema,
 }).strict();
 
-export const RainEntryUpdateInputSchema = RainEntryCreateInputSchema.partial()
-  .strict()
-  .refine(
-    (value) => Object.keys(value).length > 0,
-    "Provide at least one field to update.",
-  );
+export const RainEntryUpdateInputSchema = partialWithoutDefaults(
+  RainEntryCreateInputSchema,
+).refine(
+  (value) => Object.keys(value).length > 0,
+  "Provide at least one field to update.",
+);
 
 export const RainAnalyticsInputSchema = z
   .object({
