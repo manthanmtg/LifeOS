@@ -13,6 +13,7 @@ export async function loadMetrics(
     until: now.toISOString(),
   });
   const events: MetricEvent[] = [];
+  const seenCursors = new Set<string>();
   while (true) {
     const response = await fetch(`/api/metrics?${params}`, {
       signal,
@@ -28,8 +29,15 @@ export async function loadMetrics(
     events.push(...body.data);
     if (response.headers?.get("X-Metrics-More") !== "1") return events;
     const last = events.at(-1);
-    if (!last?._id || last._id === params.get("id"))
+    if (
+      !last?._id ||
+      !last.timestamp ||
+      !Number.isFinite(Date.parse(last.timestamp))
+    )
       throw new Error("Incomplete analytics page.");
+    const cursor = JSON.stringify([last.timestamp, last._id]);
+    if (seenCursors.has(cursor)) throw new Error("Incomplete analytics page.");
+    seenCursors.add(cursor);
     params.set("before", last.timestamp);
     params.set("id", last._id);
   }
