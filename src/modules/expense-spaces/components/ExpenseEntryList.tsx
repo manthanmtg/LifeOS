@@ -151,11 +151,21 @@ export default function ExpenseEntryList({
               <h3 className="text-lg font-semibold text-zinc-50">
                 Expense ledger
               </h3>
-              <p className="mt-1 text-sm text-zinc-400">
-                {loading
-                  ? "Loading expenses…"
-                  : `${data.total} ${data.total === 1 ? "expense" : "expenses"} in this view`}
-              </p>
+              {loading ? (
+                <div
+                  role="status"
+                  aria-label="Loading expense count"
+                  aria-busy="true"
+                  className="mt-1 motion-safe:animate-pulse"
+                >
+                  <SkeletonBlock className="h-5 w-36 rounded-md" />
+                  <span className="sr-only">Loading expenses…</span>
+                </div>
+              ) : (
+                <p className="mt-1 text-sm text-zinc-400">
+                  {`${data.total} ${data.total === 1 ? "expense" : "expenses"} in this view`}
+                </p>
+              )}
             </div>
           )}
           <div className="flex flex-wrap gap-2 [&_button]:flex-1 [&_button]:whitespace-nowrap [&_button]:px-3 max-[360px]:[&_button]:px-2 [&_button]:text-sm [&_button]:normal-case [&_button]:tracking-normal sm:[&_button]:flex-auto">
