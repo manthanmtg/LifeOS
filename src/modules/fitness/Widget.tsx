@@ -3,7 +3,7 @@
 import { fetchWidgetSummary } from "@/lib/fetch-widget-summary";
 
 import { useEffect, useState } from "react";
-import { Dumbbell } from "lucide-react";
+import { AlertTriangle, Dumbbell } from "lucide-react";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import {
   WidgetHighlight,
@@ -51,18 +51,40 @@ export default function FitnessWidget() {
       href="/admin/fitness"
       loading={loading}
     >
-      <WidgetStat
-        value={summary?.count ?? "—"}
-        label={summary ? "workouts this week" : "fitness summary unavailable"}
-      />
-      {summary?.latest && (
-        <WidgetHighlight
-          icon={Dumbbell}
-          text={summary.latest.title}
-          subtext={formatFitnessDate(summary.latest.date)}
-          variant="default"
+      <div className="space-y-3">
+        <WidgetStat
+          value={summary?.count ?? "—"}
+          label={
+            summary
+              ? summary.count === 1
+                ? "workout this week"
+                : "workouts this week"
+              : "fitness summary unavailable"
+          }
         />
-      )}
+        {!summary ? (
+          <WidgetHighlight
+            icon={AlertTriangle}
+            text="Fitness unavailable"
+            subtext="Open Fitness to retry"
+            variant="warning"
+          />
+        ) : summary.latest ? (
+          <WidgetHighlight
+            icon={Dumbbell}
+            text={summary.latest.title}
+            subtext={formatFitnessDate(summary.latest.date)}
+            variant="default"
+          />
+        ) : (
+          <WidgetHighlight
+            icon={Dumbbell}
+            text="No workouts logged yet"
+            subtext="Open Fitness to log a session"
+            variant="default"
+          />
+        )}
+      </div>
     </WidgetCard>
   );
 }
