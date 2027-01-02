@@ -105,4 +105,18 @@ describe("maintenance adapter", () => {
       failure: { status: 400, code: "INVALID_INPUT" },
     });
   });
+
+  it("rejects empty, whitespace, and oversized cursors in due-schedule", async () => {
+    for (const cursor of ["", "   ", "a".repeat(513)]) {
+      await expect(
+        adapter["due-schedule"]({
+          db,
+          query: new URLSearchParams(),
+          body: { input: { cursor } },
+        }),
+      ).rejects.toMatchObject({
+        failure: { status: 422, code: "VALIDATION_FAILED" },
+      });
+    }
+  });
 });

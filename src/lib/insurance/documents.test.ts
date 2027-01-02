@@ -214,6 +214,31 @@ describe("insurance documents", () => {
         }).success,
       ).toBe(false);
     }
+
+    expect(
+      documentWrites["upload-document"].safeParse({
+        ...valid,
+        content_type: "  application/pdf  ",
+      }),
+    ).toMatchObject({
+      success: true,
+      data: { content_type: "application/pdf" },
+    });
+
+    for (const badContentType of [
+      "",
+      "   ",
+      "not-a-mime-type",
+      "image/png; invalid",
+      `application/${"a".repeat(140)}`,
+    ]) {
+      expect(
+        documentWrites["upload-document"].safeParse({
+          ...valid,
+          content_type: badContentType,
+        }).success,
+      ).toBe(false);
+    }
   });
 
   it("validates document read actions and accepts legacy or UUID document IDs", () => {

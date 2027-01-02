@@ -67,7 +67,7 @@ export const MaintenanceCompletionSchema = z
 
 export const MaintenanceScheduleSchema = z
   .object({
-    cursor: z.string().optional(),
+    cursor: z.string().trim().min(1).max(512).optional(),
     limit: z.number().int().min(1).max(100).optional(),
   })
   .strict();
